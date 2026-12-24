@@ -1,7 +1,8 @@
 # Local game builds
 
 Build the [launcher and tools](building.md#build-the-tools) first. Run one
-command below for a game you own. Use PowerShell 7 on your Windows desktop.
+command below for a game you own. Use PowerShell 7 on Windows or follow
+the [Linux x64 preview instructions](building.md#linux-x64-preview).
 Replace the example paths with your own files. The script does not run in CI.
 
 ```powershell

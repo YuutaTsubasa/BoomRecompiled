@@ -1,5 +1,9 @@
+using System.IO.Pipes;
+
 internal static partial class BitHelper
 {
+    internal static PipeOptions Combine(PipeOptions left, PipeOptions right) => left | right;
+
     private const int LOW_BIT = 1;
 
     internal static int Combine(int left, int right) => left | right;

@@ -1,7 +1,6 @@
 using static BitHelper;
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace Boom.Wiiu;
 
@@ -25,24 +24,16 @@ public static unsafe class M
 
     public static byte* Base { get; private set; }
 
-    private const uint MEM_RESERVE = 0x2000, MEM_COMMIT = 0x1000, PAGE_READ_WRITE = 0x04;
-
-    [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "VirtualAlloc")]
-    private static extern void* _VirtualAlloc(void* address, nuint size, uint type, uint protect);
-
     public static void Initialize()
     {
         if (Base != null) return;
 
-        const ulong GUEST_ADDRESS_SPACE = 0x1_0000_0000UL;
-        Base = (byte*)_VirtualAlloc(null, nuint.CreateChecked(GUEST_ADDRESS_SPACE), MEM_RESERVE, PAGE_READ_WRITE);
-        if (Base == null) throw new OutOfMemoryException("Could not reserve 4 GiB for guest memory.");
+        Base = GuestMemory.Reserve();
     }
 
     public static void Map(uint address, uint size)
     {
-        if (_VirtualAlloc(Base + address, size, MEM_COMMIT, PAGE_READ_WRITE) == null)
-            throw new OutOfMemoryException($"Could not commit guest memory 0x{address:X8}+0x{size:X}.");
+        GuestMemory.Commit(Base, address, size);
 
         var first = (int)ShiftRight(address, PAGE_SHIFT);
         var last = (int)ShiftRight(address + size - 1, PAGE_SHIFT);

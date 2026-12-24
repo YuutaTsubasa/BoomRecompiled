@@ -48,6 +48,7 @@ internal static unsafe partial class Display
         Log.Write(WINDOW_LOG);
 
         using var cancel = MenuStartup.OpenCancelEvent();
+        using var connection = MenuStartup.Connection;
         var deadline = SDL_GetTicks() + WINDOW_TIMEOUT;
         bool Drained() => _PollEvent(waiting, pads);
 

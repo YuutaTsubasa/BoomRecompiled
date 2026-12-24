@@ -59,8 +59,9 @@ internal static unsafe partial class Program
             SDL_SetRenderLogicalPresentation(renderer, Picker.Width, Picker.Height,
                 SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX);
             using var view = new Picker(renderer);
-            var parent = _WindowHandle(window);
-            using var preloads = new Preloads(args.Contains(PRELOAD_OPTION) ? NO_PARENT : parent, library.Start);
+            var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
+            var disabled = args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !OperatingSystem.IsLinux();
+            using var preloads = new Preloads(parent, library.Start, disabled);
             var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot);
             menu.LoadPreviews();
             EventPump.RunUntil(menu.Frame);
@@ -137,29 +138,38 @@ internal static unsafe partial class Program
             return SDL_GetPointerProperty(SDL_GetWindowProperties(window), key, NO_HANDLE);
     }
 
-    private static string _Launch(nint parent, Picker view, int selected, ProcessStartInfo info, GameSession? preload)
+    private static string _Launch(SDL_Window* window, nint parent, Picker view, int selected, ProcessStartInfo info, GameSession? preload)
     {
-        if (parent == 0) throw new InvalidOperationException("Cannot find the launcher window.");
+        if (parent == 0 && !OperatingSystem.IsLinux()) throw new InvalidOperationException("Cannot find the launcher window.");
 
         if (preload != null)
         {
             using (preload)
-                if (_Run(preload, view, selected) is { } result) return result;
+                if (_Run(window, preload, view, selected) is { } result) return result;
         }
 
         view.Loading(selected, false);
         using var session = new GameSession(parent, info);
-        return _Run(session, view, selected) ?? STARTUP_ERROR;
+        return _Run(window, session, view, selected) ?? STARTUP_ERROR;
     }
 
-    private static string? _Run(GameSession session, Picker view, int selected)
+    private static string? _Run(SDL_Window* window, GameSession session, Picker view, int selected)
     {
-        var game = new RunningGame(session, view, selected);
+        var game = new RunningGame(window, session, view, selected);
         try
         {
             EventPump.RunUntil(game.Finished);
             return game.Result;
         }
-        finally { _FlushInput(); }
+        finally
+        {
+            if (game.Hidden)
+            {
+                SDL_ShowWindow(window);
+                SDL_RaiseWindow(window);
+            }
+
+            _FlushInput();
+        }
     }
 }

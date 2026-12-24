@@ -11,5 +11,7 @@
     <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
+    <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
+    <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
   </ItemGroup>
 </Project>

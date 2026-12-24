@@ -1,3 +1,4 @@
+using Boom.Launcher;
 using static BitHelper;
 using SDL;
 using System.Runtime.InteropServices;
@@ -26,8 +27,12 @@ internal static unsafe class MenuStartup
     private static nint _child;
     private static int _width, _height;
     private static string? _session;
-    private static readonly bool PRELOADING = Waiting && PARENT != 0 &&
+    private static readonly bool LAUNCHED = PARENT != 0 || OperatingSystem.IsLinux() && Waiting &&
+        Environment.GetCommandLineArgs().Contains(CANCEL_OPTION);
+    private static readonly bool PRELOADING = LAUNCHED &&
         Environment.GetCommandLineArgs().Contains("--preload");
+    private static MenuPipe? _pipe;
+    public static IDisposable? Connection => _pipe;
     private static volatile bool _parked;
     private static bool _notified;
     private static long _parkedAt, _pausedTicks;
@@ -37,7 +42,7 @@ internal static unsafe class MenuStartup
     private static EventWaitHandle? _activate;
     private static ulong _checkParent;
 
-    private static uint _heldAtReveal = PARENT == 0 ? NO_BUTTONS : uint.MaxValue;
+    private static uint _heldAtReveal = LAUNCHED ? uint.MaxValue : NO_BUTTONS;
     public static uint FilterInitialButtons(uint buttons, uint confirmMask)
     {
         _heldAtReveal = Mask(_heldAtReveal, Mask(buttons, confirmMask));
@@ -78,10 +83,14 @@ internal static unsafe class MenuStartup
 
     public static EventWaitHandle? OpenCancelEvent()
     {
-        if (!Waiting || !OperatingSystem.IsWindows()) return null;
+        if (!Waiting) return null;
 
         var args = Environment.GetCommandLineArgs();
         var i = Array.IndexOf(args, CANCEL_OPTION);
+        if (OperatingSystem.IsLinux()) return i >= 0 && i + 1 < args.Length ? _Connect(args[i + 1]) : null;
+
+        if (!OperatingSystem.IsWindows()) return null;
+
         if (i < 0 || i + 1 >= args.Length || !EventWaitHandle.TryOpenExisting(args[i + 1], out var handle))
         {
             if (PRELOADING) Environment.Exit(LOST_LAUNCHER);
@@ -94,10 +103,34 @@ internal static unsafe class MenuStartup
         return handle;
     }
 
+    private static EventWaitHandle _Connect(string name)
+    {
+        var cancel = new ManualResetEvent(false);
+        if (PRELOADING) _activate = new ManualResetEvent(false);
+        _pipe = MenuPipe.Connect(name, notice =>
+        {
+            if (notice == MenuPipe.Notice.Cancel) cancel.Set();
+            if (notice == MenuPipe.Notice.Activate) _activate?.Set();
+        });
+        return cancel;
+    }
+
     public static void TitleLoaded() => _Notify(TITLE_SUFFIX);
 
     private static void _Notify(string suffix)
     {
+        if (_pipe != null)
+        {
+            _pipe.Send(suffix switch
+            {
+                TITLE_SUFFIX => MenuPipe.Notice.Title,
+                PARKED_SUFFIX => MenuPipe.Notice.Parked,
+                READY_SUFFIX => MenuPipe.Notice.Ready,
+                _ => throw new ArgumentOutOfRangeException(nameof(suffix))
+            });
+            return;
+        }
+
         if (!OperatingSystem.IsWindows() || _session == null ||
             !EventWaitHandle.TryOpenExisting(_session + suffix, out var signal)) return;
 
@@ -151,7 +184,7 @@ internal static unsafe class MenuStartup
         if (_activate == null) return true;
 
         var now = SDL_GetTicks();
-        if (now >= _checkParent)
+        if (PARENT != 0 && now >= _checkParent)
         {
             if (!_IsWindow(PARENT)) { exit(LOST_LAUNCHER); return false; }
 
@@ -184,7 +217,7 @@ internal static unsafe class MenuStartup
 
         if (Waiting && SDL_GetTicks() < deadline) return false;
 
-        if (Waiting && PARENT != 0) { exit(STARTUP_TIMEOUT); return false; }
+        if (Waiting && LAUNCHED) { exit(STARTUP_TIMEOUT); return false; }
 
         Waiting = false;
         if (!headless)

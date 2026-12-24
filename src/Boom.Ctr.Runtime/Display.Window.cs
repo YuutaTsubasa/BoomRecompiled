@@ -51,6 +51,7 @@ public static unsafe partial class Display
         var pads = new List<nint>();
         var mouseDown = false;
         using var cancel = MenuStartup.OpenCancelEvent();
+        using var connection = MenuStartup.Connection;
         if (!_WaitForGraphics(cancel)) { Runtime.Exit(EXIT_NORMAL); return; }
 
         if (waiting && Gpu.GpuThread.Failed) { Runtime.Exit(EXIT_GRAPHICS); return; }
