@@ -54,9 +54,13 @@ public static unsafe partial class Pica
         var h = (int)Mask(REGS[t.Dims], DIMENSION_MASK);
         var pa = Mask(REGS[t.Address], ADDRESS_MASK) * ADDRESS_UNIT;
         var format = Mask(REGS[t.Format], NIBBLE);
-        Gl.BindTextureUnit((uint)u, _TextureFor(pa, format, w, h));
+        var texture = _TextureFor(pa, format, w, h);
+        Gl.BindTextureUnit((uint)u, texture);
+        _ReplayTexture(u, texture, w, h);
         Gl.BindSampler((uint)u, _Sampler(REGS[t.Param], REGS[t.Border]));
     }
+
+    static partial void _ReplayTexture(int unit, uint texture, int width, int height);
 
     private static int _texDumps;
     private static readonly bool TEX_LOG = Environment.GetEnvironmentVariable("BOOM_TEX_LOG") == "1";

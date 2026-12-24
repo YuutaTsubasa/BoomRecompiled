@@ -1,5 +1,4 @@
-// Headless test for the two synthetic shader pairs emitted by Boom.Tests.
-// Run one pair per process, without SDL, a swapchain or game data.
+// Headless test for Boom.Tests synthetic pairs or one local PICA replay.
 #include <vulkan/vulkan.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -41,6 +40,10 @@ static VkPipeline pipeline;
 static Buffer vertices, vsParams, psParams, upload, readback;
 static Image texture, target;
 static const VkImageSubresourceRange color = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
+static uint32_t targetWidth = WIDTH, targetHeight = HEIGHT, texWidth = 2, texHeight = 2, vertexCount = 3;
+static VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
+static unsigned char *reference;
+static uint32_t filters;
 
 static void fail(const char *message)
 {
@@ -168,7 +171,7 @@ static Image image(uint32_t width, uint32_t height, VkImageUsageFlags usage)
     return im;
 }
 
-static void inputs(bool pica)
+static void synthetic(bool pica)
 {
     // One oversized triangle, with (0,0) at the top left of a positive-height viewport.
     const float triangle[3][8] = {
@@ -191,12 +194,66 @@ static void inputs(bool pica)
         psParams = buffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, sizeof(alpha), &alpha);
     }
     upload = buffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, sizeof(texels), texels);
-    readback = buffer(VK_BUFFER_USAGE_TRANSFER_DST_BIT, WIDTH * HEIGHT * 4, NULL);
-    texture = image(2, 2, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
-    target = image(WIDTH, HEIGHT, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+}
+
+static void *readBytes(FILE *file, size_t size)
+{
+    void *data = malloc(size);
+    if (!data || fread(data, 1, size, file) != size) fail("Could not read draw.bin payload");
+    return data;
+}
+
+static Buffer readBuffer(FILE *file, VkBufferUsageFlags usage, size_t size)
+{
+    void *data = readBytes(file, size);
+    Buffer result = buffer(usage, size, data);
+    free(data);
+    return result;
+}
+
+static void replay(void)
+{
+    // PIC1: little-endian dimensions, GL primitive, expanded vertex count and PICA filter bits.
+    FILE *file = fopen("draw.bin", "rb");
+    uint32_t header[8];
+    if (!file || fread(header, 1, sizeof(header), file) != sizeof(header) || memcmp(header, "PIC1", 4))
+        fail("Expected a local PIC1 draw.bin");
+    targetWidth = header[1];
+    targetHeight = header[2];
+    texWidth = header[3];
+    texHeight = header[4];
+    vertexCount = header[6];
+    filters = header[7];
+    if (filters & ~6u) fail("Invalid filter flags");
+    if (!targetWidth || !targetHeight || targetWidth > 2048 || targetHeight > 2048 ||
+        !texWidth || !texHeight || texWidth > 1024 || texHeight > 1024 ||
+        vertexCount < 3 || vertexCount > 65536) fail("Invalid draw dimensions");
+    switch (header[5]) {
+    case 4: topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; break;
+    case 5: topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP; break;
+    case 6: topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_FAN; break;
+    default: fail("Unsupported draw primitive");
+    }
+    vertices = readBuffer(file, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vertexCount * 16 * 16);
+    vsParams = readBuffer(file, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, 102 * 16);
+    psParams = readBuffer(file, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, 9 * 16);
+    upload = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, texWidth * texHeight * 4);
+    reference = readBytes(file, targetWidth * targetHeight * 4);
+    if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after reference image");
+    fclose(file);
+}
+
+static void resources(void)
+{
+    readback = buffer(VK_BUFFER_USAGE_TRANSFER_DST_BIT, targetWidth * targetHeight * 4, NULL);
+    texture = image(texWidth, texHeight, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+    target = image(targetWidth, targetHeight, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
+    VkSamplerAddressMode address = reference ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     VkSamplerCreateInfo sc = {
-        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO, .magFilter = VK_FILTER_NEAREST,
-        .minFilter = VK_FILTER_NEAREST, .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST
+        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+        .magFilter = (filters & 2) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
+        .addressModeU = address, .addressModeV = address, .addressModeW = address,
+        .minFilter = (filters & 4) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST, .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST
     };
     VK(vkCreateSampler(device, &sc, NULL, &sampler));
 }
@@ -289,7 +346,7 @@ static void renderTarget(void)
     VK(vkCreateRenderPass(device, &pc, NULL, &pass));
     VkFramebufferCreateInfo fc = {
         .sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO, .renderPass = pass,
-        .attachmentCount = 1, .pAttachments = &target.view, .width = WIDTH, .height = HEIGHT, .layers = 1
+        .attachmentCount = 1, .pAttachments = &target.view, .width = targetWidth, .height = targetHeight, .layers = 1
     };
     VK(vkCreateFramebuffer(device, &fc, NULL, &framebuffer));
 }
@@ -323,10 +380,11 @@ static void buildPipeline(void)
     };
     VkPipelineVertexInputStateCreateInfo vi = { .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo ia = {
-        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO, .topology = topology
     };
-    VkViewport vp = { 0, 0, WIDTH, HEIGHT, 0, 1 };
+    VkViewport vp = { 0, 0, (float)targetWidth, (float)targetHeight, 0, 1 };
     VkRect2D scissor = { { LEFT, TOP }, { RIGHT - LEFT, BOTTOM - TOP } };
+    if (reference) scissor = (VkRect2D){ {0, 0}, {targetWidth, targetHeight} };
     VkPipelineViewportStateCreateInfo viewport = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .viewportCount = 1, .pViewports = &vp,
         .scissorCount = 1, .pScissors = &scissor
@@ -366,7 +424,7 @@ static void draw(void)
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
         0, 0, NULL, 0, NULL, 1, &barrier);
     VkBufferImageCopy copy = {
-        .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { 2, 2, 1 }
+        .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { texWidth, texHeight, 1 }
     };
     vkCmdCopyBufferToImage(cmd, upload.handle, texture.handle, barrier.newLayout, 1, &copy);
     barrier.oldLayout = barrier.newLayout;
@@ -379,16 +437,16 @@ static void draw(void)
     VkClearValue clear = {0};
     VkRenderPassBeginInfo render = {
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, .renderPass = pass, .framebuffer = framebuffer,
-        .renderArea = { {0, 0}, {WIDTH, HEIGHT} }, .clearValueCount = 1, .pClearValues = &clear
+        .renderArea = { {0, 0}, {targetWidth, targetHeight} }, .clearValueCount = 1, .pClearValues = &clear
     };
     vkCmdBeginRenderPass(cmd, &render, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 3, sets, 0, NULL);
-    vkCmdDraw(cmd, 3, 1, 0, 0);
+    vkCmdDraw(cmd, vertexCount, 1, 0, 0);
     vkCmdEndRenderPass(cmd);
 
-    copy.imageExtent.width = WIDTH;
-    copy.imageExtent.height = HEIGHT;
+    copy.imageExtent.width = targetWidth;
+    copy.imageExtent.height = targetHeight;
     vkCmdCopyImageToBuffer(cmd, target.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback.handle, 1, &copy);
     VkMemoryBarrier host = {
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER, .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
@@ -409,23 +467,40 @@ static bool matches(const char *name)
     const unsigned char clear[4] = {0};
     void *mapped;
     VK(vkMapMemory(device, readback.memory, 0, readback.size, 0, &mapped));
-    unsigned errors = 0;
-    for (int y = 0; y < HEIGHT; ++y) {
-        for (int x = 0; x < WIDTH; ++x) {
-            const unsigned char *actual = (const unsigned char *)mapped + 4 * (y * WIDTH + x);
-            int cell = (x >= WIDTH / 2) + 2 * (y >= HEIGHT / 2);
-            bool inside = x >= LEFT && x < RIGHT && y >= TOP && y < BOTTOM;
-            const unsigned char *expected = inside && cell != 3 ? texels[cell] : clear;
+    unsigned errors = 0, covered = 0, maxDelta = 0, differences = 0, coverageErrors = 0;
+    for (uint32_t y = 0; y < targetHeight; ++y) {
+        for (uint32_t x = 0; x < targetWidth; ++x) {
+            size_t offset = 4 * (y * targetWidth + x);
+            const unsigned char *actual = (const unsigned char *)mapped + offset;
+            const unsigned char *expected = clear;
+            if (reference) expected = reference + offset;
+            else if (x >= LEFT && x < RIGHT && y >= TOP && y < BOTTOM) {
+                int cell = (x >= WIDTH / 2) + 2 * (y >= HEIGHT / 2);
+                if (cell != 3) expected = texels[cell];
+            }
+            if (memcmp(expected, clear, 4)) covered++;
             if (!memcmp(expected, actual, 4)) continue;
+            differences++;
+            unsigned delta = 0;
+            for (int channel = 0; channel < 4; ++channel) {
+                unsigned d = (unsigned)abs(expected[channel] - actual[channel]);
+                if (d > delta) delta = d;
+            }
+            if (delta > maxDelta) maxDelta = delta;
+            if (!memcmp(expected, clear, 4) || !memcmp(actual, clear, 4)) coverageErrors++;
+            else if (reference && delta <= 1) continue;
             if (errors++ == 0) {
-                fprintf(stderr, "%s (%d,%d): expected %d %d %d %d, got %d %d %d %d\n",
+                fprintf(stderr, "%s (%u,%u): expected %d %d %d %d, got %d %d %d %d\n",
                     name, x, y, expected[0], expected[1], expected[2], expected[3],
                     actual[0], actual[1], actual[2], actual[3]);
             }
         }
     }
     vkUnmapMemory(device, readback.memory);
-    printf("%s %s: %u/%u RGBA pixels matched\n", errors ? "FAIL" : "PASS", name, WIDTH * HEIGHT - errors, (unsigned)(WIDTH * HEIGHT));
+    if (!covered) fail("Empty reference image");
+    unsigned total = targetWidth * targetHeight;
+    printf("%s %s: %u/%u exact RGBA pixels (%u nonzero), max delta %u, coverage errors %u, errors %u\n",
+        errors ? "FAIL" : "PASS", name, total - differences, total, covered, maxDelta, coverageErrors, errors);
     return errors == 0;
 }
 
@@ -456,15 +531,19 @@ static void cleanup(void)
 
 int main(int argc, char **argv)
 {
-    if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2"))) fail("Expected pica or gx2");
-    bool pica = !strcmp(argv[1], "pica");
+    if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") && strcmp(argv[1], "replay")))
+        fail("Expected pica, gx2 or replay");
+    bool pica = strcmp(argv[1], "gx2") != 0;
     init();
-    inputs(pica);
+    if (!strcmp(argv[1], "replay")) replay();
+    else synthetic(pica);
+    resources();
     bindings(pica);
     renderTarget();
     buildPipeline();
     draw();
     bool passed = matches(argv[1]);
     cleanup();
+    free(reference);
     return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

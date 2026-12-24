@@ -64,6 +64,48 @@ cc -std=c11 -Wall -Wextra tests/vulkan/readback.c -lvulkan -o __work__/gpu-tests
 dotnet run --project tests/Boom.Tests -c Release -- --vulkan-readback __work__/gpu-tests/readback
 ```
 
+The Vulkan command also writes a synthetic indexed PICA triangle strip in
+the local replay format and checks the resulting 32 × 16 image. It exercises
+index rebasing, UV orientation and alpha discard without game data.
+
+### Local PICA draw comparison
+
+This optional diagnostic is for the maintainer's desktop only. Keep the
+entire working directory under `__work__/`. Each capture includes translated
+shaders, vertices, uniforms, a texture and OpenGL pixels. Never upload, sync,
+attach, package or run these files in CI. Only replay files you generated
+yourself on this computer.
+
+1. Use a separate local game build and save directory. Build the 3DS runtime
+   with `dotnet build src/Boom.Ctr.Runtime -c Release -p:BoomPicaReplay=true -o __work__/gpu-tests/runtime`.
+   Put that runtime DLL beside the isolated game executable. Ordinary builds
+   omit both hooks and the capture writer.
+2. Run the isolated game with `--main-menu` and `BOOM_PICA_REPLAY=1` in
+   its process environment. Use a fresh working directory under `__work__/`.
+   Once startup releases the menu, the diagnostic tries up to 48 unlit draws
+   using only 2D texture unit zero. It saves the first result with at least
+   256 nonzero pixels and two distinct nonzero colors. An existing
+   `pica-replay/` directory disables capture. Exit the game before replay.
+3. Set `runner` to the absolute path of the Vulkan executable built above.
+   In the new `pica-replay/` directory run these commands in order, stopping
+   at the first failure.
+
+```sh
+glslangValidator -V -l draw.vert draw.frag &&
+spirv-val --target-env vulkan1.0 vert.spv &&
+spirv-val --target-env vulkan1.0 frag.spv &&
+"$runner" replay
+```
+
+Use the same driver for both APIs. The selected draw can vary with startup
+timing. Both passes use an isolated RGBA8 target, a full viewport and
+clamp-to-edge sampling with the original min/mag filters. They omit depth,
+stencil, culling, scissor and blend. The runner reports exact matches and
+the largest byte difference. A change between zero and nonzero RGBA, an
+empty reference or a channel difference above one fails replay. The two
+original synthetic tests still require exact matches. This comparison
+covers one draw and does not switch the launcher or game renderer.
+
 ### Metal
 
 On an Apple Silicon Mac with Swift and `spirv-cross` on PATH, run
