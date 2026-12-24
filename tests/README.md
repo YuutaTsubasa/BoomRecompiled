@@ -229,6 +229,36 @@ unit throughout. Scenes without a qualifying draw produce no capture in
 sampling supports transparent black, opaque black and opaque white.
 The earlier modes still write PIC1 files with clamp-to-edge sampling.
 
+### PICA fragment lighting
+
+The synthetic Vulkan suite checks three draws on the same 32 × 16 target.
+The first writes depth and shades a checkerboard with an unsigned lookup.
+An unlit draw covers it in white. The last uses a signed lookup with a
+different slope. Both later draws require equal depth. The expected
+colors include ambient, diffuse and specular contributions.
+
+For local comparison, follow the same desktop-only rules and use a fresh
+working directory at 1× scale. Both modes can sample during startup.
+
+| `BOOM_PICA_REPLAY` | Capture | Compile and run |
+| --- | --- | --- |
+| `lighting` | One isolated lit draw with at least 128 nonzero pixels and two nonzero colors, within 48 attempts | Use the single-draw procedure and `"$runner" replay` |
+| `lit-sequence` | One to eight draws starting with lighting and a depth or stencil change | Use the numbered folders and `"$runner" sequence` |
+
+The sequence probe spaces starting attempts at least eight frames apart
+to avoid spending all 128 attempts on a small opening effect. The first
+draw must change at least 256 color pixels. Each adjacent draw must
+change at least 16 and use the same frame and attachments. A break ends
+the run, so a lone lit object can be checked with its original depth.
+The PLS1 header identifies this case. Ordinary PSQ1 sequences still
+require at least three draws.
+
+Lit draws use PIC3, which appends 57 four-component lighting vectors and
+a 256 × 24 RG32F lookup texture after the PIC2 texture records and before
+the reference image. Unlit draws in the same run use PIC2. The 2D texture
+and border restrictions above still apply. Keep all captures under
+`__work__/` on the maintainer's desktop.
+
 ### Metal
 
 On an Apple Silicon Mac with Swift and `spirv-cross` on PATH, run

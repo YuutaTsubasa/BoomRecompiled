@@ -15,10 +15,14 @@ public static unsafe partial class Pica
     private const string REPLAY_LOG = "[replay] captured {0} vertices at {1}x{2}";
     private static readonly string? MODE = Environment.GetEnvironmentVariable(REPLAY_FLAG);
     private const string MULTI_MODE = "multi", SAMPLER_MODE = "samplers";
-    private static readonly bool KEEP_SAMPLERS = MODE is MULTI_MODE or SAMPLER_MODE;
+    private const string LIGHT_MODE = "lighting", LIGHT_SEQUENCE = "lit-sequence";
+    private const int MAX_LIGHT_CANDIDATES = 128;
+    private static readonly int BUDGET = MODE == LIGHT_SEQUENCE ? MAX_LIGHT_CANDIDATES : MAX_REPLAYS;
+    private static readonly bool LIT = MODE is LIGHT_MODE or LIGHT_SEQUENCE;
+    private static readonly bool KEEP_SAMPLERS = LIT || MODE is MULTI_MODE or SAMPLER_MODE;
     private static int _attemptsLeft = (KEEP_SAMPLERS || MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE) &&
         Environment.CurrentDirectory.Split(Path.DirectorySeparatorChar).Contains(WORK) &&
-        !Directory.Exists(REPLAY_DIRECTORY) ? MAX_REPLAYS : DONE;
+        !Directory.Exists(REPLAY_DIRECTORY) ? BUDGET : DONE;
     private static readonly (uint Texture, int Width, int Height)[] REPLAY_TEXTURES = new (uint, int, int)[CUBE_UNIT];
     private static readonly int[] REPLAY_UNITS = [UNIT_A, UNIT_B, UNIT_C];
 
@@ -44,8 +48,8 @@ public static unsafe partial class Pica
     }
 
     private static bool _CanReplay(int count, int width, int height) =>
-        _attemptsLeft > 0 && !MenuStartup.Waiting && count <= MAX_VERTICES && width <= REPLAY_LIMIT && height <= REPLAY_LIMIT &&
-        _SupportedUnits() && !PicaLighting.Enabled(REGS);
+        _attemptsLeft > 0 && (LIT || !MenuStartup.Waiting) && count <= MAX_VERTICES && width <= REPLAY_LIMIT && height <= REPLAY_LIMIT &&
+        (MODE == LIGHT_SEQUENCE || PicaLighting.Enabled(REGS) == LIT) && _SupportedUnits();
 
     private static bool _SupportedUnits()
     {
@@ -69,7 +73,8 @@ public static unsafe partial class Pica
         if (KEEP_SAMPLERS)
         {
             var textures = REPLAY_UNITS.Where(_ActiveUnit).Select(_CaptureUnit).ToArray();
-            draw.WriteTextures(stream, _vertexData, indices, min, VS_DATA, FS_DATA, textures, pixels);
+            ReplayLighting? lighting = PicaLighting.Enabled(REGS) ? new(PicaLighting.DATA, PicaLighting.LUT) : null;
+            draw.WriteTextures(stream, _vertexData, indices, min, VS_DATA, FS_DATA, textures, pixels, lighting);
             return;
         }
 
@@ -79,13 +84,15 @@ public static unsafe partial class Pica
 
     static partial void _ReplayDraw(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
     {
-        if (MODE is not (REPLAY_ON or MULTI_MODE) || !_CanReplay(count, width, height)) return;
+        if (MODE is not (REPLAY_ON or MULTI_MODE or LIGHT_MODE) || !_CanReplay(count, width, height)) return;
 
+        const int minimumLitCoverage = 128;
+        var minimum = LIT ? minimumLitCoverage : MIN_COVERAGE;
         _attemptsLeft--;
         var reference = _Reference(indices, min, count, topology, target, width, height);
         var colors = MemoryMarshal.Cast<byte, uint>(reference);
         var first = colors.IndexOfAnyExcept(CLEAR_PIXEL);
-        if (first < 0 || colors.Length - colors.Count(CLEAR_PIXEL) < MIN_COVERAGE || colors.IndexOfAnyExcept(CLEAR_PIXEL, colors[first]) < 0) return;
+        if (first < 0 || colors.Length - colors.Count(CLEAR_PIXEL) < minimum || colors.IndexOfAnyExcept(CLEAR_PIXEL, colors[first]) < 0) return;
 
         _attemptsLeft = DONE;
         Directory.CreateDirectory(REPLAY_DIRECTORY);

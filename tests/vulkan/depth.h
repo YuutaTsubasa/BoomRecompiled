@@ -48,7 +48,7 @@ static void readDepth(FILE *file)
     VkImageFormatProperties support;
     if (vkGetPhysicalDeviceImageFormatProperties(gpu, VK_FORMAT_D24_UNORM_S8_UINT, VK_IMAGE_TYPE_2D,
         VK_IMAGE_TILING_OPTIMAL, usage, 0, &support) != VK_SUCCESS) fail("D24S8 transfer support required");
-    zImage = image(targetWidth, targetHeight, usage);
+    zImage = image(targetWidth, targetHeight, VK_FORMAT_D24_UNORM_S8_UINT, usage);
 }
 
 static VkPipelineDepthStencilStateCreateInfo depthPipeline(VkPipelineRasterizationStateCreateInfo *raster)

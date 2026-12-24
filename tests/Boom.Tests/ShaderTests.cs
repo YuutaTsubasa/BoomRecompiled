@@ -92,6 +92,7 @@ internal static partial class ShaderTests
         _Compile(gx2.Vs, gx2.Ps);
         Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps));
         Array.ForEach(new[] { _TextureShader(false), _TextureShader(true) }, pair => _Compile(pair.Vs, pair.Ps));
+        Array.ForEach(new[] { _LightShader(false), _LightShader(true) }, pair => _Compile(pair.Vs, pair.Ps));
     }
 
     private static void _Compile(string vertex, string fragment, Action<DirectoryInfo>? onCompiled = null)

@@ -96,7 +96,8 @@ public static unsafe partial class Pica
 
     private static void _EndRun()
     {
-        if (PENDING.Count >= PicaStep.MIN_COUNT)
+        var lightStart = MODE == LIGHT_SEQUENCE;
+        if (PENDING.Count >= (lightStart ? PicaStep.MIN_LIT : PicaStep.MIN_COUNT))
         {
             _attemptsLeft = DONE;
             var steps = PENDING.Select((item, index) =>
@@ -106,7 +107,7 @@ public static unsafe partial class Pica
                 return new PicaStep(item.State, depth.State, depth.Output);
             }).ToArray();
             var first = PENDING.First();
-            PicaStep.Save(REPLAY_DIRECTORY, first.Initial, first.Depth!.Initial, steps);
+            PicaStep.Save(REPLAY_DIRECTORY, first.Initial, first.Depth!.Initial, steps, lightStart);
             Runtime.Log(string.Format(SEQUENCE_LOG, steps.Length));
         }
 
@@ -126,9 +127,24 @@ public static unsafe partial class Pica
         return (new Position(Frame, Draws, surface, attachment), state);
     }
 
+    private static long _nextLightFrame;
+
+    private static bool _CanStart(Position position)
+    {
+        const int sampleInterval = 8;
+        if (position.Depth != null && !_WritableDepth(position.Depth)) return false;
+
+        if (MODE != LIGHT_SEQUENCE) return true;
+
+        if (position.FrameNumber < _nextLightFrame || !PicaLighting.Enabled(REGS)) return false;
+
+        _nextLightFrame = position.FrameNumber + sampleInterval;
+        return true;
+    }
+
     static partial void _ReplayPair(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
     {
-        if (MODE is not (PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE or SAMPLER_MODE) || _attemptsLeft == DONE) return;
+        if (MODE is not (PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE or SAMPLER_MODE or LIGHT_SEQUENCE) || _attemptsLeft == DONE) return;
 
         if (_Candidate(count, width, height) is not { } candidate) { _EndRun(); return; }
 
@@ -137,9 +153,9 @@ public static unsafe partial class Pica
         if (_attemptsLeft == DONE) return;
 
         var previous = PENDING.LastOrDefault();
-        var attachment = position.Depth;
-        if (previous == null && attachment != null && !_WritableDepth(attachment)) return;
+        if (previous == null && !_CanStart(position)) return;
 
+        var attachment = position.Depth;
         _attemptsLeft--;
         var seed = previous?.Output ?? _Pixels(position.Target.Tex, width, height);
         var depth = attachment == null ? null : _DepthPass(attachment, previous?.Depth);
@@ -147,7 +163,8 @@ public static unsafe partial class Pica
         if (previous == null && depth is { Changed: false }) return;
 
         var changes = Enumerable.Range(FIRST, width * height).Count(i => BitConverter.ToUInt32(seed, i * RGBA_BYTES) != BitConverter.ToUInt32(pixels, i * RGBA_BYTES));
-        if (changes < MIN_CHANGE) { _EndRun(); return; }
+        var minimum = previous == null && MODE == LIGHT_SEQUENCE ? MIN_COVERAGE : MIN_CHANGE;
+        if (changes < minimum) { _EndRun(); return; }
 
         var (_, w, h) = REPLAY_TEXTURES[UNIT_A];
         var draw = new PicaReplay(width, height, w, h, topology, count, _Filters());
@@ -158,7 +175,7 @@ public static unsafe partial class Pica
 
     private static void _AppendDraw(PendingDraw current, PendingDraw? previous, int width, int height)
     {
-        if (MODE is SEQUENCE_MODE or SAMPLER_MODE || previous == null)
+        if (MODE is SEQUENCE_MODE or SAMPLER_MODE or LIGHT_SEQUENCE || previous == null)
         {
             PENDING.Add(current);
             if (PENDING.Count == PicaStep.MAX_COUNT || _attemptsLeft == DONE) _EndRun();
