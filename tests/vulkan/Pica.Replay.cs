@@ -15,10 +15,11 @@ public static unsafe partial class Pica
     private const string REPLAY_LOG = "[replay] captured {0} vertices at {1}x{2}";
     private static readonly string? MODE = Environment.GetEnvironmentVariable(REPLAY_FLAG);
     private const string MULTI_MODE = "multi", SAMPLER_MODE = "samplers";
-    private const string LIGHT_MODE = "lighting", LIGHT_SEQUENCE = "lit-sequence";
+    private const string LIGHT_MODE = "lighting", LIGHT_SEQUENCE = "lit-sequence", TRANSITION_MODE = "lit-transition";
     private const int MAX_LIGHT_CANDIDATES = 128;
-    private static readonly int BUDGET = MODE == LIGHT_SEQUENCE ? MAX_LIGHT_CANDIDATES : MAX_REPLAYS;
-    private static readonly bool LIT = MODE is LIGHT_MODE or LIGHT_SEQUENCE;
+    private static readonly bool LIGHT_RUN = MODE is LIGHT_SEQUENCE or TRANSITION_MODE;
+    private static readonly int BUDGET = LIGHT_RUN ? MAX_LIGHT_CANDIDATES : MAX_REPLAYS;
+    private static readonly bool LIT = LIGHT_RUN || MODE == LIGHT_MODE;
     private static readonly bool KEEP_SAMPLERS = LIT || MODE is MULTI_MODE or SAMPLER_MODE;
     private static int _attemptsLeft = (KEEP_SAMPLERS || MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE) &&
         Environment.CurrentDirectory.Split(Path.DirectorySeparatorChar).Contains(WORK) &&
@@ -49,7 +50,7 @@ public static unsafe partial class Pica
 
     private static bool _CanReplay(int count, int width, int height) =>
         _attemptsLeft > 0 && (LIT || !MenuStartup.Waiting) && count <= MAX_VERTICES && width <= REPLAY_LIMIT && height <= REPLAY_LIMIT &&
-        (MODE == LIGHT_SEQUENCE || PicaLighting.Enabled(REGS) == LIT) && _SupportedUnits();
+        (LIGHT_RUN || PicaLighting.Enabled(REGS) == LIT) && _SupportedUnits();
 
     private static bool _SupportedUnits()
     {

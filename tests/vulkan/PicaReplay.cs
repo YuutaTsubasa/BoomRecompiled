@@ -2,6 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace Boom.Graphics;
 
+internal readonly record struct ReplayTarget(byte[] Color, uint[] DepthStencil)
+{
+    internal bool Matches(ReadOnlySpan<byte> color, ReadOnlySpan<uint> depthStencil) =>
+        color.SequenceEqual(Color) && depthStencil.SequenceEqual(DepthStencil);
+}
+
 internal readonly record struct ReplayLighting(float[] Uniforms, float[] Lookup)
 {
     internal void Write(BinaryWriter writer)
