@@ -7,7 +7,7 @@ namespace Boom.Tests;
 
 internal static partial class ShaderTests
 {
-    private const string VALIDATE_OPTION = "--validate-shaders";
+    internal const string VALIDATE_OPTION = "--validate-shaders";
     private const string VERTEX = "test.vert", FRAGMENT = "test.frag";
     private const string GLSLANG = "glslangValidator", VALIDATOR = "spirv-val";
     private const string TARGET = "--target-env", VULKAN_ENV = "vulkan1.0";
@@ -81,16 +81,13 @@ internal static partial class ShaderTests
         Equal(true, ps.Contains(SAMPLERS));
     }
 
-    internal static void Validate(string[] args)
+    internal static void Validate()
     {
-        var runner = _Readback(args);
-        if (runner == null && !args.Contains(VALIDATE_OPTION)) return;
-
         var pica = _Pica();
         var gx2 = ShaderDecompiler.Translate(_Gx2());
         _Compile(pica.Vs, pica.Ps);
         _Compile(gx2.Vs, gx2.Ps);
-        Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps, work => runner?.Invoke(work, pair.Name)));
+        Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps));
     }
 
     private static void _Compile(string vertex, string fragment, Action<DirectoryInfo>? onCompiled = null)

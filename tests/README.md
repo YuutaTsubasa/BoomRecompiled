@@ -40,7 +40,8 @@ border and the discarded lower-right quadrant. Alpha 128 must pass and
 127 must fail. A mismatch reports the first failing pixel and exits nonzero.
 
 Run from the repository root with the .NET 11 SDK, `glslangValidator` and
-`spirv-val` on PATH. The test harness runs the specified local executable
+`spirv-val` on PATH. The readback options run independently of the normal
+suite so they work without guest memory support. They run the specified local executable
 once per shader pair in a fresh temporary directory. Only use the executable
 you built. No ROM, game assembly, window or audio device is needed.
 

@@ -8,6 +8,15 @@ internal static partial class ShaderTests
 {
     private readonly record struct Draw(string Name, string Vs, string Ps);
 
+    internal static bool RunReadback(string[] args)
+    {
+        var runner = _Readback(args);
+        if (runner == null) return false;
+
+        Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps, work => runner(work, pair.Name)));
+        return true;
+    }
+
     private static Action<DirectoryInfo, string>? _Readback(string[] args)
     {
         const string vulkan = "--vulkan-readback", metal = "--metal-readback";

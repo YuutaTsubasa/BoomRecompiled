@@ -1,5 +1,7 @@
 using Boom.Tests;
 
+if (ShaderTests.RunReadback(args)) return;
+
 Action[] tests =
 [
     ArmTests.DiscoverMixedModeCalls,
@@ -33,4 +35,4 @@ Array.ForEach(tests, test =>
     Console.WriteLine($"PASS {test.Method.Name}");
 });
 Console.WriteLine($"{tests.Length} tests passed.");
-ShaderTests.Validate(args);
+if (args.Contains(ShaderTests.VALIDATE_OPTION)) ShaderTests.Validate();
