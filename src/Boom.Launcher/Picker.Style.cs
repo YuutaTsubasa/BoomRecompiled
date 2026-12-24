@@ -68,14 +68,14 @@ internal sealed unsafe partial class Picker
     private const int TAB_MAX = 625, GAME_MIN = 600, GAME_MAX = 840, CONFIRM_LEFT = 854, CONFIRM_RIGHT = 1080;
     private const int TITLE_TOLERANCE = 8, SIDE_LEFT = 12, SIDE_RIGHT = 247, SIDE_HEIGHT = 71, FIRST_ROW = 0;
     private const int PREVIOUS_LEFT = 251, PREVIOUS_RIGHT = 315, LAYOUT_LEFT = 14, LAYOUT_RIGHT = 416;
-    private const int LAYOUT_TOP = 433, LAYOUT_BOTTOM = 523, LAYOUT_STEP = 134, TV_ROWS = 2, HANDHELD_ROWS = 3;
+    private const int LAYOUT_TOP = 433, LAYOUT_BOTTOM = 523, LAYOUT_STEP = 134;
     private const int STEP = 1, ROW_WIDTH = 496, MISSING_ROW = -1;
     private const float ROW_SLOPE = .12f;
     private const int ROW_ORIGIN = 291, ROW_INDENT = 6, BACK_EDGE = 195, TAB_TOP = 31, TAB_BOTTOM = 82;
     private const int MONITOR_HALF = 18, MONITOR_RISE = 14, MONITOR_WIDTH = 36, MONITOR_HEIGHT = 24;
     private const int STAND_STROKE = 3, STEM_HALF = 2, STEM_TOP = 9, STEM_WIDTH = 4, STEM_HEIGHT = 5;
     private const float MONITOR_SCALE = .86f;
-    private const int SCALE_ICON = 1, SCREEN_HALF = 16, SCREEN_RISE = 12, SCREEN_WIDTH = 32;
+    private const int SCREEN_HALF = 16, SCREEN_RISE = 12, SCREEN_WIDTH = 32;
     private const int SCREEN_HEIGHT = 24;
     private const float OUTLINE_STROKE = 2.5f;
     private const int ARROW_X = 11, ROW_ICON_ARROW_Y = 7, ARROW_TAIL = 5, DRIVE_RISE = 10, TRAY_HALF = 17;
@@ -103,6 +103,8 @@ internal sealed unsafe partial class Picker
     private const string NATIVE_LABEL = "× Native";
     private const int VALUE_LIMIT = 151, ICON_X = 35, ICON_Y = 31;
     private const string LAYOUT_LABEL = "Screen Layout", SCALE_LABEL = "Render Scale";
+    private const string RENDERER_LABEL = "Renderer", ZINK_LABEL = "Vulkan (Zink)", DEFAULT_LABEL = "Default";
+    private const string ZINK_NOTE = "Zink requires Mesa and a Vulkan driver.";
     private const string CHANGE_LABEL = "Change ROM", CHOOSE_ROM_LABEL = "Choose ROM";
     private const int HEADER_HEIGHT = 164, HEADER_ALPHA = 209, LABEL_X = 66, LABEL_LIMIT = 163;
     private const int NEXT_ARROW_X = 470, PREVIEW_RISE = 49, PREVIEW_WIDTH = 430, PREVIEW_HEIGHT = 455;

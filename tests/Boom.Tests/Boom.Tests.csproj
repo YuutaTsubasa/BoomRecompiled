@@ -13,5 +13,6 @@
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
+    <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
   </ItemGroup>
 </Project>

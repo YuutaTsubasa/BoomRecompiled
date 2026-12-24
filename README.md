@@ -55,6 +55,10 @@ plays music only for the highlighted game. For *Rise of Lyric*, follow the
 The launcher can prepare games in the background. Run it with `--no-preload`
 to save memory.
 
+To try Vulkan for the launcher, pass `--vulkan-launcher`. On Linux you can
+also choose **Settings → Renderer → Vulkan (Zink)** separately for each
+game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
+
 ## Playing on one monitor
 
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or

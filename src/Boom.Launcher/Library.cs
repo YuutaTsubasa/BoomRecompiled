@@ -113,6 +113,8 @@ internal sealed class Library(string work)
     private const string RESOLUTION_OPTION = "--resolution-scale", PREVIEW_OPTION = "--title-preview";
     private const string LOG_OPTION = "--log", LOG_FILE = "play.log", BINDING_EXTENSION = ".json";
     private const string LAYOUT_EXTENSION = ".layout", SCALE_EXTENSION = ".scale";
+    private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default";
+    private const string MESA_DRIVER = "MESA_LOADER_DRIVER_OVERRIDE";
     private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
 
     private string _Binding(Game game) => Path.Combine(work, SETTINGS_DIRECTORY, game.Id + BINDING_EXTENSION);
@@ -128,6 +130,18 @@ internal sealed class Library(string work)
         int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DEFAULT_SCALE;
     public void SaveLayout(Game game, ScreenMode mode) => _SaveSetting(game, LAYOUT_EXTENSION, mode.ToString());
     public void SaveResolution(Game game, int scale) => _SaveSetting(game, SCALE_EXTENSION, scale.ToString());
+    public bool UseZink(Game game) => OperatingSystem.IsLinux() && _ReadSetting(game, RENDERER_EXTENSION) == ZINK;
+    public void SaveZink(Game game, bool enabled) => _SaveSetting(game, RENDERER_EXTENSION, enabled ? ZINK : DEFAULT_DRIVER);
+    internal static bool RequestsZink(ProcessStartInfo info) =>
+        OperatingSystem.IsLinux() && info.Environment.TryGetValue(MESA_DRIVER, out var driver) && driver == ZINK;
+    internal static bool InheritsZink => Environment.GetEnvironmentVariable(MESA_DRIVER) == ZINK;
+
+    internal void ConfigureRenderer(Game game, ProcessStartInfo info)
+    {
+        if (!UseZink(game)) return;
+
+        info.Environment[MESA_DRIVER] = ZINK;
+    }
     private void _SaveSetting(Game game, string extension, string value)
     {
         var path = Path.Combine(work, SETTINGS_DIRECTORY, game.Id + extension);
@@ -206,6 +220,7 @@ internal sealed class Library(string work)
         var run = _RunDirectory(game);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
+        ConfigureRenderer(game, info);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
             : [dir, CCI_OPTION, files.Image];

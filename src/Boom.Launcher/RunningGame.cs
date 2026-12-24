@@ -13,6 +13,8 @@ internal static unsafe partial class Program
         private const string SUCCESS_MESSAGE = "", TIMEOUT_MESSAGE = "Game startup timed out. Check play.log.";
         private const int LOADING_DELAY_MS = 100, OPEN_GL_FAILURE = 4;
         private const string GRAPHICS_MESSAGE = "Cannot open an OpenGL 4.5 window. Check play.log.";
+        private const string ZINK_MESSAGE = "Zink failed. Set Renderer to Default in Settings.";
+        private const string MESA_MESSAGE = "Zink failed. Check MESA_LOADER_DRIVER_OVERRIDE.";
         private const int ATTACH_FAILURE = 5;
         private const string WINDOW_MESSAGE = "Could not attach the game to this window.";
         private const int TIMEOUT = 6;
@@ -99,6 +101,7 @@ internal static unsafe partial class Program
             return process.ExitCode switch
             {
                 0 => SUCCESS_MESSAGE,
+                OPEN_GL_FAILURE when Library.RequestsZink(process.StartInfo) => Library.InheritsZink ? MESA_MESSAGE : ZINK_MESSAGE,
                 OPEN_GL_FAILURE => GRAPHICS_MESSAGE,
                 ATTACH_FAILURE => WINDOW_MESSAGE,
                 TIMEOUT => TIMEOUT_MESSAGE,

@@ -248,7 +248,7 @@ internal sealed unsafe partial class Picker : IDisposable
     }
 
     public void Draw(GameFiles?[] files, int selected, bool controller, string message, string? shot,
-        ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE)
+        ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE, bool zink = false)
     {
         _UpdateMedia(files, selected, shot != null);
         bool scaled = _canvas != null && SDL_SetRenderTarget(_r, _canvas);
@@ -263,7 +263,7 @@ internal sealed unsafe partial class Picker : IDisposable
         {
             if (_TitleReady(selected)) _TitlePrompt(selected, controller);
         }
-        else _DrawShell(files, selected, controller, mode, scale);
+        else _DrawShell(files, selected, controller, mode, scale, zink);
         if (message.Length > 0)
         {
             _Box(ORIGIN, FOOTER - BANNER_HEIGHT, WIDTH, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);
