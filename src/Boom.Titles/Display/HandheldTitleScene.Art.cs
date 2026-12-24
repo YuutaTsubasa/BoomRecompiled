@@ -74,7 +74,7 @@ internal sealed partial class HandheldTitleScene
             if (!models.Geometry.TryGetValue(obj.Definition, out var id))
                 return children;
 
-            var parts = HandheldMeshBatch.Create(models, [new(obj, models.Meshes[id], world)]).ToArray();
+            var parts = HandheldMeshBatch.Create(models, models.Meshes[id], world).ToArray();
             return parts.Length == FIRST_LAYER ? children : children.Prepend(new(parts, world.Translation, obj.YRotation));
         }
     }

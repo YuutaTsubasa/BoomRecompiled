@@ -5,8 +5,8 @@ namespace Boom.Titles.Display;
 
 internal sealed partial class OfflineScene
 {
-    private const int FIRST_VERTEX = 0;
-    private const float NEAR_PLANE = 0;
+    private const int FIRST_VERTEX = 0, SECOND_VERTEX = 1, THIRD_VERTEX = 2;
+    private const float NEAR_PLANE = 0, ZERO_AREA = 0, EDGE_ORIGIN = 0;
     private static float _Near(Vertex v) => v.Clip.W + v.Clip.Z;
 
     private static Vertex _Split(Vertex a, Vertex b)
@@ -20,8 +20,8 @@ internal sealed partial class OfflineScene
     {
         Vertex At(int j) => draw.Vertices[draw.Indices[i * TRIANGLE_SIZE + j]];
         var a = At(FIRST_VERTEX);
-        var b = At(UNIT);
-        var c = At(BLUE);
+        var b = At(SECOND_VERTEX);
+        var c = At(THIRD_VERTEX);
         var x = _Near(a) >= NEAR_PLANE;
         var y = _Near(b) >= NEAR_PLANE;
         var z = _Near(c) >= NEAR_PLANE;
@@ -52,8 +52,8 @@ internal sealed partial class OfflineScene
 
     private Vector2 _Screen(Vector4 p) => new((UNIT + p.X / p.W) * _width * HALF, (UNIT - p.Y / p.W) * _height * HALF);
     private static float _Edge(Vector2 d, Vector2 p) => d.X * p.Y - d.Y * p.X;
-    private static bool _Inside(float weight, Vector2 edge) => weight > NEAR_PLANE
-        || weight == NEAR_PLANE && (edge.Y < NEAR_PLANE || edge.Y == NEAR_PLANE && edge.X > NEAR_PLANE);
+    private static bool _Inside(float weight, Vector2 edge) => weight > EDGE_ORIGIN
+        || weight == EDGE_ORIGIN && (edge.Y < EDGE_ORIGIN || edge.Y == EDGE_ORIGIN && edge.X > EDGE_ORIGIN);
 
     private void _Triangle(Draw draw, Vertex a, Vertex b, Vertex c)
     {
@@ -63,10 +63,10 @@ internal sealed partial class OfflineScene
         var min = Vector2.Max(Vector2.Zero, Vector2.Min(p, Vector2.Min(q, r)));
         var max = Vector2.Min(new(_width, _height), Vector2.Max(p, Vector2.Max(q, r)));
         var area = _Edge(q - p, r - p);
-        if (!float.IsFinite(area) || area == NEAR_PLANE || min.X >= max.X || min.Y >= max.Y)
+        if (!float.IsFinite(area) || area == ZERO_AREA || min.X >= max.X || min.Y >= max.Y)
             return;
 
-        if (area < NEAR_PLANE)
+        if (area < ZERO_AREA)
             (b, c, q, r, area) = (c, b, r, q, -area);
         var left = (int)min.X;
         var top = (int)min.Y;

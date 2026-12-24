@@ -86,7 +86,7 @@ internal readonly record struct CookedScene(SceneObject[] Objects)
             return null;
 
         var count = checked((int)Word(COUNT));
-        var index = Enumerable.Range(PLACED_BIT, count).FirstOrDefault(i => Word(TABLE + i * WORD) == key, NOT_FOUND);
+        var index = Enumerable.Range(FIRST_INDEX, count).FirstOrDefault(i => Word(TABLE + i * WORD) == key, NOT_FOUND);
         return index < FIRST_INDEX ? (ReadOnlyMemory<byte>?)null : data[(TABLE + Short(VALUES) + Short(TABLE + Short(OFFSETS) + index * SHORT))..];
     }
 

@@ -8,7 +8,7 @@ namespace Boom.Titles.Display;
 internal sealed partial class OfflineScene
 {
     private readonly record struct ScrollPixel(int Pixel, int Left, int Right, float Mix, float Y);
-    private const int MIN_COLUMN = 0;
+    private const int MIN_ROW = 0;
     private readonly Dictionary<SurfaceMap, Vector4[]> _scrollTextures = [];
     private Action<int, Vector2>? _recordUv;
 
@@ -65,7 +65,7 @@ internal sealed partial class OfflineScene
                 var y = p.Y + offset;
                 var row = (int)MathF.Floor(y);
                 var mix = y - row;
-                var top = row < MIN_COLUMN
+                var top = row < MIN_ROW
                     ? row + height
                     : row >= height
                         ? row - height

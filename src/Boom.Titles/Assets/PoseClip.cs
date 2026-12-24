@@ -131,7 +131,7 @@ internal sealed partial class PoseClip
             var omit = (int)BitHelper.Extract(word, OMIT, OMIT_MASK);
             var packed = (Span<float>)stackalloc float[W + UNIT];
             var source = FIRST_INDEX;
-            var sum = MIN_DURATION;
+            var sum = MIN_SQUARED;
             Fill(X, ref source, ref sum, packed, word, omit);
             Fill(Y, ref source, ref sum, packed, word, omit);
             Fill(Z, ref source, ref sum, packed, word, omit);

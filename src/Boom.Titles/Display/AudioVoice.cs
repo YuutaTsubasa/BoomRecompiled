@@ -49,7 +49,7 @@ public sealed unsafe class AudioVoice : IDisposable
 
     private static void _Validate(int start, int end, int frames)
     {
-        if (start < MIN_CHANNELS || end <= start || end > frames)
+        if (start < START || end <= start || end > frames)
             throw new InvalidDataException("Invalid title music loop bounds.");
     }
 

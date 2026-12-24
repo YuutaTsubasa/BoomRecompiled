@@ -17,7 +17,7 @@ internal sealed class MovieStreams : IDisposable
     private const char SEPARATOR = ':';
     private const double MIN_FPS = 0;
     private const string FULL_RANGE = "XCOLORRANGE=FULL";
-    private const int FIRST_BYTE = 0;
+    private const int SUCCESS = 0;
     private const string FRAME = "FRAME";
     private const string FRAME_PREFIX = "FRAME ";
     private const string HEADER_PREFIX = "YUV4MPEG2 ";
@@ -80,7 +80,7 @@ internal sealed class MovieStreams : IDisposable
         if (marker == null)
         {
             _video.WaitForExit();
-            if (_video.ExitCode != FIRST_BYTE)
+            if (_video.ExitCode != SUCCESS)
                 throw new InvalidDataException("Movie decoder failed");
 
             if (_binkFrames > START && _decoded != _binkFrames)
@@ -100,7 +100,7 @@ internal sealed class MovieStreams : IDisposable
     public void LoopBink()
     {
         _Stop();
-        _decoded = FIRST_BYTE;
+        _decoded = START;
         _video = MediaConvert.OpenBink(_input);
         if (_Line(_video.StandardOutput.BaseStream)?.StartsWith(HEADER_PREFIX, StringComparison.Ordinal) != true)
             throw new InvalidDataException("Invalid looping movie header.");
@@ -122,7 +122,7 @@ internal sealed class MovieStreams : IDisposable
             line.Add((byte)value);
             return true;
         });
-        return line.Count == FIRST_BYTE ? null : Encoding.ASCII.GetString(line.ToArray());
+        return line.Count == START ? null : Encoding.ASCII.GetString(line.ToArray());
     }
 
     public void Dispose()

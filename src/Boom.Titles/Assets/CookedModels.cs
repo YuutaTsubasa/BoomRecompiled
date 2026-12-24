@@ -12,7 +12,7 @@ internal sealed class SurfaceMap(int width, int height, byte[] rgba)
     public byte[] Rgba { get; } = rgba;
 }
 internal readonly record struct SceneMesh(uint Id, MeshPart[] Parts);
-internal readonly record struct MeshInstance(SceneObject Item, SceneMesh Mesh, Matrix4x4 Transform);
+internal readonly record struct MeshInstance(SceneMesh Mesh, Matrix4x4 Transform);
 internal sealed class CookedModels(Dictionary<uint, SceneMesh> meshes,
     Dictionary<uint, uint> geometry,
     Dictionary<uint, uint> materials,
@@ -136,10 +136,10 @@ internal sealed class CookedModels(Dictionary<uint, SceneMesh> meshes,
         }
     }
 
-    public IEnumerable<MeshInstance> Hierarchy(SceneObject item, SceneObject template, Matrix4x4 transform)
+    private IEnumerable<MeshInstance> _Hierarchy(SceneObject template, Matrix4x4 transform)
     {
-        var root = Geometry.TryGetValue(template.Definition, out var mesh) ? new[] { new MeshInstance(item, Meshes[mesh], transform) } : [];
-        return root.Concat(template.Children.SelectMany(c => Hierarchy(item, c, c.Transform * transform)));
+        var root = Geometry.TryGetValue(template.Definition, out var mesh) ? new[] { new MeshInstance(Meshes[mesh], transform) } : [];
+        return root.Concat(template.Children.SelectMany(c => _Hierarchy(c, c.Transform * transform)));
     }
 
     public IEnumerable<MeshPart> Visible(SceneMesh mesh) => mesh.Parts.Where(p => !HiddenMaterials.Contains(p.Material)
@@ -148,7 +148,7 @@ internal sealed class CookedModels(Dictionary<uint, SceneMesh> meshes,
     public IEnumerable<MeshInstance> DisplayedInstances(CookedScene scene, Func<SceneObject, bool>? include = null)
     {
         var templates = scene.Objects.Where(o => o.Children.Length > FIRST_INDEX && !o.Placed).ToLookup(o => o.Definition);
-        return scene.Objects.Where(o => o.Placed && (include == null || include(o))).SelectMany(o => Hierarchy(o, o.Children.Length > FIRST_INDEX ? o : templates[o.Definition].FirstOrDefault(o), o.Transform));
+        return scene.Objects.Where(o => o.Placed && (include == null || include(o))).SelectMany(o => _Hierarchy(o.Children.Length > FIRST_INDEX ? o : templates[o.Definition].FirstOrDefault(o), o.Transform));
     }
 
     private static Vector4 _Rgba(ReadOnlySpan<byte> p) => new Vector4(p[X], p[Y], p[Z], p[W]) / byte.MaxValue;
