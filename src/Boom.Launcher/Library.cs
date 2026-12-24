@@ -134,6 +134,7 @@ internal sealed class Library(string work)
     public void SaveZink(Game game, bool enabled) => _SaveSetting(game, RENDERER_EXTENSION, enabled ? ZINK : DEFAULT_DRIVER);
     internal static bool RequestsZink(ProcessStartInfo info) =>
         OperatingSystem.IsLinux() && info.Environment.TryGetValue(MESA_DRIVER, out var driver) && driver == ZINK;
+    internal static bool InheritsZink => Environment.GetEnvironmentVariable(MESA_DRIVER) == ZINK;
 
     internal void ConfigureRenderer(Game game, ProcessStartInfo info)
     {

@@ -51,7 +51,9 @@ OpenGL calls to Vulkan. The 3DS and Wii U runtimes still need an OpenGL
 4.5 core context. Install Mesa with Zink and a compatible Vulkan driver.
 Check the OpenGL renderer in `__work__/<game>/play/play.log` (or
 `__work__/rol/run/play.log` for Rise of Lyric) for `zink`. If the game
-fails to start, switch its renderer back to **Default**.
+fails to start, switch its renderer back to **Default**. If you already
+exported `MESA_LOADER_DRIVER_OVERRIDE=zink`, unset it in the shell before
+restarting the launcher to restore normal driver selection.
 
 All three games reached their menus and returned to the launcher on Ubuntu
 22.04 under WSL using Mesa's software Vulkan driver. Hardware performance
