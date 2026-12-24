@@ -49,10 +49,10 @@ internal sealed unsafe class TitleScene(GameFiles files) : IDisposable
             using var disc = GameDisc.Open(files);
             if (files.DiscKey != null)
             {
-                (_logo, _secondPage) = TitleArtwork.Lyric(disc, import: true);
-                _movie = new(disc.Assets.Single(a => a.Path == TITLE_MOVIE), videoOnly: true);
+                (_logo, _secondPage) = TitleArtwork.Lyric(disc);
+                _movie = new(disc.Assets.Single(a => a.Path == TITLE_MOVIE));
             }
-            else _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP), import: true);
+            else _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP));
         }
 
         if (_scene != null)

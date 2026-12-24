@@ -1,33 +1,13 @@
 <Project>
-  <!-- Share the title renderer and format readers, never the remake's bundled game data. -->
   <PropertyGroup>
-    <RemakeRoot Condition="'$(RemakeRoot)' == ''">$(MSBuildProjectDirectory)/../../../BoomTriedRemake</RemakeRoot>
-    <Remake>$(RemakeRoot)/src/Boom</Remake>
-    <BitHelper>$(RemakeRoot)/../FreeRidersRemake/FreeRiders.Core/IO/BitHelper.cs</BitHelper>
-    <Bink>$(RemakeRoot)/private/tools/release/boom-bink-video.exe</Bink>
-    <LiveTitles Condition="'$(LiveTitles)' == '' And Exists('$(Remake)/Display/HandheldTitleScene.cs') And Exists('$(BitHelper)')">true</LiveTitles>
+    <TitleSources>$(MSBuildProjectDirectory)/../../third_party</TitleSources>
+    <Remake>$(TitleSources)/BoomTriedRemake/src</Remake>
+    <Bink>$(MSBuildProjectDirectory)/../../__work__/bink/tools/release/boom-bink-video.exe</Bink>
   </PropertyGroup>
-  <ItemGroup Condition="'$(LiveTitles)' == 'true'">
-    <Compile Include="$(BitHelper);$(RemakeRoot)/src/DiscFormats/PicaTexture.cs;$(Remake)/Collections/Sequence.cs" />
-    <TitleAsset Include="AcbCueSheet;Afs2Bank;AwbBank;CriTable;CueSheet;FevEvents;FsbBank;WaveLoop;
-                         CookedBurst;HandheldStageTag;HandheldWeatherVolume;SceneWeather;CookedModels;CookedScene;CookedSpline;FieldLight;HandheldLightHeader;HandheldMaterialHeader;
-                         HandheldTextureScroll;PoseClip;Skeleton;StageDoor;StageGeometry;StageScore;Xmb;
-                         CryStream;DdsAtlas;MediaConvert;BackgroundEncoder;ImageScale;LyricText;MovieStreams;Mp4Tracks;PngImage" />
-    <TitleDisplay Include="AudioVoice;SoftwareCanvas;HandheldTitleScene;HandheldTitleScene.Art;HandheldMeshBatch;IHandheldScene;
-                           OfflineScene;OfflineScene.Triangles;OfflineScene.Pixels;OfflineScene.Scroll;
-                           FilteredLayer;MovieTexture" />
-    <TitlePipeline Include="PoseTracks;GlbData;VertexSkin;CameraSequence;BundleJson;TitleArtwork" />
-    <Compile Include="@(TitleAsset->'$(Remake)/Assets/%(Identity).cs')" />
-    <Compile Include="@(TitleDisplay->'$(Remake)/Display/%(Identity).cs')" />
-    <Compile Include="@(TitlePipeline->'$(Remake)/Pipeline/%(Identity).cs')" />
-    <EmbeddedResource Include="$(Remake)/Display/LyricTitleLayout.json" LogicalName="LyricTitleLayout.json" />
+  <ItemGroup>
+    <Compile Include="$(Remake)/DiscFormats/*.cs;$(Remake)/Boom/*/*.cs" />
+    <Compile Include="$(TitleSources)/FreeRidersRemake/FreeRiders.Core/IO/BitHelper.cs" />
+    <EmbeddedResource Include="$(Remake)/Boom/Display/LyricTitleLayout.json" LogicalName="LyricTitleLayout.json" />
     <Content Include="$(Bink)" Link="boom-bink-video.exe" CopyToOutputDirectory="PreserveNewest" Condition="Exists('$(Bink)')" />
   </ItemGroup>
-  <ItemGroup Condition="'$(LiveTitles)' != 'true'">
-    <Compile Remove="Titles/*.cs" />
-  </ItemGroup>
-  <Target Name="ReportTitleSupport" BeforeTargets="CoreCompile">
-    <Warning Condition="'$(LiveTitles)' == ''" Text="Missing BoomTriedRemake or BitHelper sources. Building with static title previews only." />
-    <Warning Condition="'$(LiveTitles)' == 'true' And !Exists('$(Bink)')" Text="Missing boom-bink-video.exe. Rise of Lyric will use its static preview." />
-  </Target>
 </Project>
