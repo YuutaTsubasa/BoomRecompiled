@@ -1,5 +1,7 @@
 using Boom.Tests;
 
+if (ShaderTests.RunReadback(args)) return;
+
 Action[] tests =
 [
     ArmTests.DiscoverMixedModeCalls,
@@ -18,6 +20,7 @@ Action[] tests =
     DisplayTests.Letterboxing,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
+    ShaderTests.TexturedDraws,
     PlatformTests.GuestMemoryMapping,
     PlatformTests.PerGameRenderer,
     PlatformTests.MenuNotifications,

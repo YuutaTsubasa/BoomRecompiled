@@ -5,7 +5,7 @@ using static Boom.Tests.Check;
 
 namespace Boom.Tests;
 
-internal static class ShaderTests
+internal static partial class ShaderTests
 {
     internal const string VALIDATE_OPTION = "--validate-shaders";
     private const string VERTEX = "test.vert", FRAGMENT = "test.frag";
@@ -87,9 +87,10 @@ internal static class ShaderTests
         var gx2 = ShaderDecompiler.Translate(_Gx2());
         _Compile(pica.Vs, pica.Ps);
         _Compile(gx2.Vs, gx2.Ps);
+        Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps));
     }
 
-    private static void _Compile(string vertex, string fragment)
+    private static void _Compile(string vertex, string fragment, Action<DirectoryInfo>? onCompiled = null)
     {
         var work = Directory.CreateTempSubdirectory();
         try
@@ -100,6 +101,7 @@ internal static class ShaderTests
             _Run(work, GLSLANG, VULKAN, LINK, VERTEX, FRAGMENT);
             _Run(work, VALIDATOR, TARGET, VULKAN_ENV, VERTEX_MODULE);
             _Run(work, VALIDATOR, TARGET, VULKAN_ENV, FRAGMENT_MODULE);
+            onCompiled?.Invoke(work);
         }
         finally { work.Delete(true); }
     }
