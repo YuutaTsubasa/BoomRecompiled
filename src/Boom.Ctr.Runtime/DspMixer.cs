@@ -110,6 +110,7 @@ public static unsafe partial class DspMixer
     private static ushort _outputFormat = ACTIVE;
     private static readonly short[] FINAL = new short[FRAME_SAMPLES * 2];
 
+    private static readonly object OUTPUT_GATE = new();
     private static SDL_AudioStream* _stream;
     private static Thread? _thread;
     private static volatile bool _running;
@@ -118,7 +119,23 @@ public static unsafe partial class DspMixer
     private static void _WD32(uint a, uint v) => M.W32(a, Combine(ShiftLeft(v, COEFFICIENT_COUNT), ShiftRight(v, COEFFICIENT_COUNT)));
     private static float _F(uint a) => BitConverter.UInt32BitsToSingle(M.R32(a));
 
+    public static void CloseOutput()
+    {
+        lock (OUTPUT_GATE)
+        {
+            if (_stream == null) return;
+
+            SDL_DestroyAudioStream(_stream);
+            _stream = null;
+        }
+    }
+
     public static void OpenOutput()
+    {
+        lock (OUTPUT_GATE) _OpenOutput();
+    }
+
+    private static void _OpenOutput()
     {
         var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_S16LE, channels = SAMPLE_BYTES, freq = RATE };
         _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, EMPTY);
@@ -288,6 +305,11 @@ public static unsafe partial class DspMixer
             if (_dumpSamples >= RATE * DUMP_LIMIT_SECONDS) FinishDump();
         }
 
+        lock (OUTPUT_GATE) _QueueAudio();
+    }
+
+    private static void _QueueAudio()
+    {
         if (_stream == null) return;
 
         const int queueDivisor = 10;

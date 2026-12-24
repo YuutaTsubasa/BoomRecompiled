@@ -30,6 +30,9 @@ a display or an audio device.
 - **Platform integration** — check overlapping 3DS and Wii U memory mappings,
   title and preload notifications, activation, disconnects and cancellation
   before the game connects. These tests need a 64-bit process and local pipes.
+- **GPU shutdown** — stop the 3DS queue with a command in progress. Verify
+  that nested work completes, a failing command releases its caller, duplicate
+  presents coalesce, and submissions after shutdown return without running.
 
 ## Offscreen draws
 

@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Boom.Wiiu.Gpu;
 using SDL;
 using static SDL.SDL3;
@@ -7,23 +6,16 @@ namespace Boom.Ctr.Gpu;
 
 internal static unsafe class GpuThread
 {
-    private sealed class Work
-    {
-        public Action? Action;
-        public readonly ManualResetEventSlim Done = new(false);
-    }
-
-    private const int SWAP_IMMEDIATE = 0, QUEUED = 1, IDLE = 0;
+    private const int SWAP_IMMEDIATE = 0;
 
     private const string THREAD_NAME = "GPU";
     private const string START_ERROR = "[gpu] could not start OpenGL: {0}";
     private const string TASK_ERROR = "[gpu] {0}: {1}\n{2}";
 
-    private static readonly BlockingCollection<Work?> QUEUE = new();
+    private static readonly GpuQueue QUEUE = new(Pica.PresentNow, e => Runtime.Log(string.Format(TASK_ERROR, e.GetType().Name, e.Message, e.StackTrace)));
     private static readonly ManualResetEventSlim READY = new(false);
     public static bool Initialized => READY.IsSet;
     private static Thread? _thread;
-    [ThreadStatic] private static Work? _work;
     public static SDL_Window* Window;
     public static SDL_GLContextState* Context;
     public static bool Failed, Headless;
@@ -62,18 +54,25 @@ internal static unsafe class GpuThread
         }
 
         READY.Set();
-        QUEUE.GetConsumingEnumerable().All(_Dispatch);
+        try { QUEUE.Run(); }
+        finally { SDL_GL_MakeCurrent(Window, null); }
     }
 
-    private static bool _Dispatch(Work? w)
+    public static void Stop()
     {
-        if (w is null) { Pica.PresentNow(); return true; }
+        const int pollMs = 4;
+        QUEUE.Complete();
+        var thread = _thread;
+        if (thread == null) return;
 
-        try { w.Action!(); }
-        catch (Exception e) { Runtime.Log(string.Format(TASK_ERROR, e.GetType().Name, e.Message, e.StackTrace)); }
+        EventPump.RunUntil(() =>
+        {
+            if (thread.Join(pollMs)) return true;
 
-        w.Done.Set();
-        return true;
+            SDL_PumpEvents();
+            return false;
+        });
+        SDL_GL_DestroyContext(Context);
     }
 
     public static void Invoke(Action action)
@@ -81,26 +80,13 @@ internal static unsafe class GpuThread
         READY.Wait();
         if (Failed) return;
 
-        if (Thread.CurrentThread == _thread) { action(); return; }
-
-        var w = _work ??= new Work();
-        w.Action = action;
-        w.Done.Reset();
-        QUEUE.Add(w);
-        w.Done.Wait();
-        w.Action = null;
+        QUEUE.Invoke(action);
     }
-
-    private static int _presentQueued;
 
     public static void PostPresent()
     {
         if (!READY.IsSet || Failed) return;
 
-        if (Interlocked.Exchange(ref _presentQueued, QUEUED) != 0) return;
-
-        QUEUE.Add(null);
+        QUEUE.PostPresent();
     }
-
-    public static void PresentDone() => Volatile.Write(ref _presentQueued, IDLE);
 }

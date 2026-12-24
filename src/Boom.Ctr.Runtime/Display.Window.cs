@@ -56,9 +56,17 @@ public static unsafe partial class Display
 
         if (waiting && Gpu.GpuThread.Failed) { Runtime.Exit(EXIT_GRAPHICS); return; }
 
-        main.Start();
-        _ProcessEvents(exited, window, headless, waiting, pads, mouseDown, cancel);
-        SDL_Quit();
+        try
+        {
+            main.Start();
+            _ProcessEvents(exited, window, headless, waiting, pads, mouseDown, cancel);
+        }
+        finally
+        {
+            DspMixer.CloseOutput();
+            Gpu.GpuThread.Stop();
+            SDL_Quit();
+        }
     }
 
     private static bool _WaitForGraphics(EventWaitHandle? cancel)
