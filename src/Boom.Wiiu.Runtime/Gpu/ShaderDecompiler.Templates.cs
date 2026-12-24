@@ -202,9 +202,9 @@ internal static partial class ShaderDecompiler
         private const string COMPONENT = "{0}.{1}";
         private const string WRITE_COMPONENT = "R[{0}].{1} = {2};";
         private const string BAD_VERTEX = "VTX clause ({0})";
-        private const string INSTANCE_DIVISOR = "(gl_InstanceID / {0})";
-        private const string INSTANCE_ID = "gl_InstanceID";
-        private const string VERTEX_ID = "gl_VertexID";
+        private const string INSTANCE_DIVISOR = "(BOOM_INSTANCE / {0})";
+        private const string INSTANCE_ID = "BOOM_INSTANCE";
+        private const string VERTEX_ID = "BOOM_VERTEX";
         private const string ATTRIBUTE_ADDRESS = "{{ int va = {0} * vbStride[{1}] + {2} - vbBase[{3}];";
         private const string ATTRIBUTE_VALUE = "  ivec4 v = {0};";
         private const string SWIZZLE = "v.{0}";
@@ -234,7 +234,7 @@ internal static partial class ShaderDecompiler
         private const string SCALE_QUAD = "4.0";
         private const string BLACK = "0.0, 0.0, 0.0, 1.0";
         private const string WHITE_INVERSE = "1.0, 1.0, 1.0, 0.0";
-        private const string VERSION = "#version 450 core\n";
+        private const string VERSION = "#version 450 core\n" + Graphics.ShaderPrelude.GLSL;
         private const string UNSUPPORTED = "// UNSUPPORTED: ";
         private const string UNIFORM_BLOCK = "layout(std430, binding = {0}) readonly buffer UB{1}{2} {{ ivec4 {3}{4}[]; }};\n";
         private const string VERTEX_BLOCK = "VRegs";
@@ -247,22 +247,44 @@ internal static partial class ShaderDecompiler
         private const string SAMPLER_SHADOW = "sampler2DShadow";
         private const string SAMPLER_ARRAY_SHADOW = "sampler2DArrayShadow";
         private const string SAMPLER_2D = "sampler2D";
-        private const string TEXTURE_BINDING = "layout(binding = {0}) uniform {1} {2}{3};\n";
+        private const string TEXTURE_BINDING = "BOOM_SAMPLER({0}) uniform {1} {2}{3};\n";
         private const string VERTEX_BUFFER = "layout(std430, binding = {0}) readonly buffer VB{1} {{ uint vb{2}[]; }};\n";
         private const string BUFFER_READ = "uint vbr{0}(int a) {{ int w = a >> 2, s = (a & 3) * 8; return s == 0 ? vb{1}[w] : (vb{2}[w] >> s) | (vb{3}[w + 1] << (32 - s)); }}\n";
-        private const string STRIDES = "uniform int vbStride[16];\nuniform int vbBase[16];\n";
+        private const string STRIDES = """
+            #ifdef VULKAN
+            layout(std430, set = 2, binding = 0) readonly buffer VertexFetch {
+                int vbStride[16];
+                int vbBase[16];
+            };
+            #else
+            uniform int vbStride[16];
+            uniform int vbBase[16];
+            #endif
+
+            """;
         private const string FLAT = "flat ";
         private const string VERTEX_OUTPUT = "layout(location = {0}) {1}out vec4 v{2};\n";
         private const string PIXEL_INPUT = "layout(location = {0}) {1}in vec4 v{2};\n";
         private const string PIXEL_OUTPUT = "layout(location = {0}) out vec4 o{1};\n";
-        private const string ALPHA_PARAMS = "uniform int alphaFunc;\nuniform float alphaRef;\n";
+        private const string ALPHA_PARAMS = """
+            #ifdef VULKAN
+            layout(std140, set = 2, binding = 1) uniform AlphaTest {
+                int alphaFunc;
+                float alphaRef;
+            };
+            #else
+            uniform int alphaFunc;
+            uniform float alphaRef;
+            #endif
+
+            """;
         private const string MAIN = "\nvoid main() {\n";
         private const string REGISTERS = "    ivec4 R[128];\n    ivec4 PV = ivec4(0); int PS = 0;\n    bool act = true;\n";
         private const string MASK_STACK = "    bool stk[16]; int sp = 0;\n";
         private const string PREDICATE_INIT = "    bool pred = false;\n";
         private const string ADDRESS_INIT = "    ivec4 AR = ivec4(0); int AL = 0;\n";
         private const string GRADIENT_INIT = "    vec4 gradH = vec4(0.0), gradV = vec4(0.0);\n";
-        private const string VERTEX_INIT = "    R[0] = ivec4(gl_VertexID, 0, 0, gl_InstanceID);\n";
+        private const string VERTEX_INIT = "    R[0] = ivec4(BOOM_VERTEX, 0, 0, BOOM_INSTANCE);\n";
         private const string VARYING_INIT = "    R[{0}] = floatBitsToInt(v{1});\n";
         private const string DEFAULT_INIT = "    R[{0}] = floatBitsToInt(vec4({1}));\n";
         private const string COORD_INIT = "    R[{0}] = floatBitsToInt(gl_FragCoord);\n";

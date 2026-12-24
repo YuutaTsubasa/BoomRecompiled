@@ -16,6 +16,8 @@ Action[] tests =
     CpuTests.ConditionRegister,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
+    ShaderTests.PicaInterface,
+    ShaderTests.Gx2Interface,
     PlatformTests.GuestMemoryMapping,
     PlatformTests.MenuNotifications,
     PlatformTests.CancelBeforeConnect,
@@ -29,3 +31,4 @@ Array.ForEach(tests, test =>
     Console.WriteLine($"PASS {test.Method.Name}");
 });
 Console.WriteLine($"{tests.Length} tests passed.");
+if (args.Contains(ShaderTests.VALIDATE_OPTION)) ShaderTests.Validate();

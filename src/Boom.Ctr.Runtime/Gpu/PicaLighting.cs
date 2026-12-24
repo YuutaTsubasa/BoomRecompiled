@@ -139,7 +139,7 @@ public static partial class PicaLighting
 
     public const string DECLARATIONS = """
         layout(std140, binding = 3) uniform Lights { vec4 light[8 * 7]; vec4 globalAmbient; };
-        layout(binding = 4) uniform sampler2D lightLut;
+        BOOM_SAMPLER(4) uniform sampler2D lightLut;
         float LutAt(int t, int i, float d) { vec2 e = texelFetch(lightLut, ivec2(i, t), 0).rg; return e.r + e.g * d; }
         float LutU(int t, float p) { int i = int(clamp(floor(p * 256.0), 0.0, 255.0)); return LutAt(t, i, p * 256.0 - float(i)); }
         float LutS(int t, float p) { int i = int(clamp(floor(p * 128.0), -128.0, 127.0)); float d = p * 128.0 - float(i); if (i < 0) i += 256; return LutAt(t, i, d); }

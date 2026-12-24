@@ -32,15 +32,14 @@ public static partial class PicaShader
 
     public const int SEM_POSITION = 0, SEM_QUAT = 4, SEM_COLOR = 8, SEM_TC0 = 12, SEM_TC1 = 14, SEM_TC0_W = 16, SEM_VIEW = 18, SEM_TC2 = 22;
 
-    public const string VERTEX_HEADER = """
-        #version 450
+    public const string VERTEX_HEADER = "#version 450\n" + Graphics.ShaderPrelude.GLSL + """
         layout(std430, binding = 0) readonly buffer Vertices { vec4 vtx[]; };
         layout(std140, binding = 1) uniform Vs { vec4 c[96]; ivec4 ints[4]; uvec4 misc; vec4 projection; };
-        out vec4 vColor;
-        out vec4 vTc01;
-        out vec4 vTc2;
-        out vec4 vQuat;
-        out vec4 vView;
+        layout(location = 0) out vec4 vColor;
+        layout(location = 1) out vec4 vTc01;
+        layout(location = 2) out vec4 vTc2;
+        layout(location = 3) out vec4 vQuat;
+        layout(location = 4) out vec4 vView;
         invariant gl_Position;
         """;
 
