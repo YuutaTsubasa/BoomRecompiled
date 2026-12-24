@@ -13,7 +13,7 @@ public static unsafe partial class Pica
     private const string REPLAY_VERTEX = "draw.vert", REPLAY_FRAGMENT = "draw.frag";
     private const string REPLAY_LOG = "[replay] captured {0} vertices at {1}x{2}";
     private static readonly string? MODE = Environment.GetEnvironmentVariable(REPLAY_FLAG);
-    private static int _attemptsLeft = MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE &&
+    private static int _attemptsLeft = MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE &&
         Environment.CurrentDirectory.Split(Path.DirectorySeparatorChar).Contains(WORK) &&
         !Directory.Exists(REPLAY_DIRECTORY) ? MAX_REPLAYS : DONE;
     private static (uint Texture, int Width, int Height) _replayTexture;

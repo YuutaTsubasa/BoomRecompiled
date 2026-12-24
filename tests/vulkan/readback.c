@@ -54,11 +54,20 @@ typedef struct {
     uint32_t mask, blend, factors, constant;
 } Raster;
 
-static Raster states[2];
+enum { MAX_DRAWS = 8 };
+static uint32_t step, drawCount;
+static bool sequence;
+static Raster states[MAX_DRAWS];
 static const Raster *state;
 static Buffer initial;
 
-static bool second(void) { return state == &states[1]; }
+static FILE *drawFile(const char *name)
+{
+    char path[64];
+    if (sequence) snprintf(path, sizeof(path), "draw-%u/%s", step + 1, name);
+    else snprintf(path, sizeof(path), "%s%s", step ? "second/" : "", name);
+    return fopen(path, "rb");
+}
 
 static void fail(const char *message)
 {
@@ -262,7 +271,7 @@ static void synthetic(bool pica)
 static void *readBytes(FILE *file, size_t size)
 {
     void *data = malloc(size);
-    if (!data || fread(data, 1, size, file) != size) fail("Could not read draw.bin payload");
+    if (!data || fread(data, 1, size, file) != size) fail("Could not read replay payload");
     return data;
 }
 
@@ -277,11 +286,11 @@ static Buffer readBuffer(FILE *file, VkBufferUsageFlags usage, size_t size)
 static void replay(void)
 {
     // PIC1: little-endian dimensions, GL primitive, expanded vertex count and PICA filter bits.
-    FILE *file = fopen(second() ? "second/draw.bin" : "draw.bin", "rb");
+    FILE *file = drawFile("draw.bin");
     uint32_t header[8];
     if (!file || fread(header, 1, sizeof(header), file) != sizeof(header) || memcmp(header, "PIC1", 4))
         fail("Expected a local PIC1 draw.bin");
-    if (second() && (targetWidth != header[1] || targetHeight != header[2])) fail("Pair targets differ");
+    if (step && (targetWidth != header[1] || targetHeight != header[2])) fail("Replay targets differ");
     targetWidth = header[1];
     targetHeight = header[2];
     texWidth = header[3];
@@ -307,14 +316,19 @@ static void replay(void)
     fclose(file);
 }
 
-static void readPair(void)
+#include "depth.h"
+
+static void readStates(void)
 {
     _Static_assert(sizeof(Raster) == 48, "Unexpected raster layout");
-    FILE *file = fopen("pair.bin", "rb");
+    FILE *file = fopen(sequence ? "sequence.bin" : "pair.bin", "rb");
     char magic[4];
-    if (!file || fread(magic, 1, 4, file) != 4 || memcmp(magic, "PRC1", 4) ||
-        fread(states, sizeof(Raster), 2, file) != 2) fail("Expected two PRC1 raster states");
-    for (int i = 0; i < 2; ++i) {
+    if (!file || fread(magic, 1, 4, file) != 4 || memcmp(magic, sequence ? "PSQ1" : "PRC1", 4))
+        fail("Invalid raster header");
+    if (sequence && (fread(&drawCount, sizeof(drawCount), 1, file) != 1 || drawCount < 3 || drawCount > MAX_DRAWS))
+        fail("Invalid sequence length");
+    if (fread(states, sizeof(Raster), drawCount, file) != drawCount) fail("Missing raster states");
+    for (uint32_t i = 0; i < drawCount; ++i) {
         const Raster *r = &states[i];
         if (r->width <= 0 || r->width > 4096 || r->height <= 0 || r->height > 4096 ||
             r->x < -1024 || r->x > 1024 || r->y < -1024 || r->y > 1024 ||
@@ -323,16 +337,21 @@ static void readPair(void)
             !r->mask || r->mask > 15 || r->blend > 1) fail("Invalid raster state");
     }
     initial = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, targetWidth * targetHeight * 4);
-    if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after initial image");
+    if (sequence) readDepth(file);
+    if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after replay states");
     fclose(file);
-    state = &states[0];
+    if (withDepth && !sequence) {
+        file = fopen("depth.bin", "rb");
+        if (!file || fread(magic, 1, 4, file) != 4 || memcmp(magic, "PDS1", 4)) fail("Expected PDS1 depth states");
+        readDepth(file);
+        if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after depth references");
+        fclose(file);
+    }
 }
-
-#include "depth.h"
 
 static void resources(void)
 {
-    if (!second()) {
+    if (!step) {
         readback = buffer(VK_BUFFER_USAGE_TRANSFER_DST_BIT, targetWidth * targetHeight * 4, NULL);
         target = image(targetWidth, targetHeight, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
             VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
@@ -458,7 +477,7 @@ static void renderTarget(void)
 
 static VkShaderModule shader(const char *path)
 {
-    FILE *file = fopen(path, "rb");
+    FILE *file = drawFile(path);
     if (!file || fseek(file, 0, SEEK_END)) fail(path);
     long bytes = ftell(file);
     if (bytes <= 0 || bytes % 4) fail("Bad SPIR-V module length");
@@ -501,9 +520,9 @@ static void buildPipeline(void)
 {
     VkPipelineShaderStageCreateInfo stages[] = {
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT,
-          .module = shader(second() ? "second/vert.spv" : "vert.spv"), .pName = "main" },
+          .module = shader("vert.spv"), .pName = "main" },
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
-          .module = shader(second() ? "second/frag.spv" : "frag.spv"), .pName = "main" }
+          .module = shader("frag.spv"), .pName = "main" }
     };
     VkPipelineVertexInputStateCreateInfo vi = { .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo ia = {
@@ -573,8 +592,8 @@ static void prepareTarget(bool depth)
         .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT
     };
-    // The second pass loads the first Vulkan result, never the reference pixels.
-    if (!second()) {
+    // Only the first draw uploads a seed. Subsequent draws load the preceding Vulkan result.
+    if (!step) {
         vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
             0, 0, NULL, 0, NULL, 1, &barrier);
         VkBufferImageCopy copy = {
@@ -583,11 +602,11 @@ static void prepareTarget(bool depth)
         if (depth) vkCmdCopyBufferToImage(cmd, zInitial.handle, zImage.handle, barrier.newLayout, 2, zRegions);
         else vkCmdCopyBufferToImage(cmd, initial.handle, target.handle, barrier.newLayout, 1, &copy);
     }
-    barrier.oldLayout = second() ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.oldLayout = step ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
     barrier.newLayout = depth ? VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
     VkPipelineStageFlags source = VK_PIPELINE_STAGE_TRANSFER_BIT;
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
-    if (second()) {
+    if (step) {
         source |= stages;
         barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT | writes;
     }
@@ -716,7 +735,7 @@ static bool runDraw(const char *name, bool pica)
 {
     resources();
     bindings(pica);
-    if (!second()) renderTarget();
+    if (!step) renderTarget();
     buildPipeline();
     draw();
     bool passed = matches(name);
@@ -728,21 +747,33 @@ static bool runDraw(const char *name, bool pica)
 int main(int argc, char **argv)
 {
     if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") &&
-        strcmp(argv[1], "replay") && strcmp(argv[1], "pair") && strcmp(argv[1], "depth")))
-        fail("Expected pica, gx2, replay, pair or depth");
+        strcmp(argv[1], "replay") && strcmp(argv[1], "pair") && strcmp(argv[1], "depth") && strcmp(argv[1], "sequence")))
+        fail("Expected pica, gx2, replay, pair, depth or sequence");
     bool pica = strcmp(argv[1], "gx2") != 0;
-    withDepth = !strcmp(argv[1], "depth");
-    bool pair = withDepth || !strcmp(argv[1], "pair");
+    sequence = !strcmp(argv[1], "sequence");
+    withDepth = sequence || !strcmp(argv[1], "depth");
+    bool batch = withDepth || !strcmp(argv[1], "pair");
     init(withDepth);
-    if (pair || !strcmp(argv[1], "replay")) replay();
+    if (batch || !strcmp(argv[1], "replay")) replay();
     else synthetic(pica);
-    if (pair) readPair();
-    if (withDepth) readDepth();
-    bool passed = runDraw(pair ? "first" : argv[1], pica);
-    if (pair) {
-        state = &states[1];
-        replay();
-        if (!runDraw("second", true)) passed = false;
+    drawCount = batch ? 2 : 1;
+    if (batch) readStates();
+    bool passed = true;
+    for (step = 0; step < drawCount; ++step) {
+        char label[32];
+        const char *name = argv[1];
+        if (batch) {
+            state = &states[step];
+            name = step ? "second" : "first";
+            if (sequence) {
+                snprintf(label, sizeof(label), "draw-%u", step + 1);
+                name = label;
+            }
+        }
+        if (step) replay();
+        if (!runDraw(name, pica)) passed = false;
+    }
+    if (batch) {
         vkDestroyBuffer(device, initial.handle, NULL);
         vkFreeMemory(device, initial.memory, NULL);
     }

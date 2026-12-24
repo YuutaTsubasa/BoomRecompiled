@@ -27,15 +27,15 @@ public static unsafe partial class Pica
 
         public void SavePair(PendingDraw next)
         {
-            _Save(REPLAY_DIRECTORY);
-            next._Save(Path.Combine(REPLAY_DIRECTORY, PicaRaster.SECOND));
+            Save(REPLAY_DIRECTORY);
+            next.Save(Path.Combine(REPLAY_DIRECTORY, PicaRaster.SECOND));
             State.SavePair(REPLAY_DIRECTORY, next.State, Initial);
             if (Depth == null || next.Depth == null) return;
 
             Depth.State.SavePair(REPLAY_DIRECTORY, next.Depth.State, Depth.Initial, Depth.Output, next.Depth.Output);
         }
 
-        private void _Save(string directory)
+        public void Save(string directory)
         {
             Directory.CreateDirectory(directory);
             File.WriteAllText(Path.Combine(directory, REPLAY_VERTEX), _vertex);
@@ -45,11 +45,12 @@ public static unsafe partial class Pica
     }
 
     private const string PAIR_MODE = "pair", DEPTH_PAIR_MODE = "depth", DRAW_FILE = "draw.bin";
+    private const string SEQUENCE_MODE = "sequence", SEQUENCE_LOG = "[replay] sequence of {0} draws";
     private const string PAIR_LOG = "[replay] pair {0}x{1}, changed {2} and {3} pixels";
     private const int MIN_CHANGE = 16;
     private const uint NO_CHANNELS = 0;
     private static RasterBox _viewport, _scissor;
-    private static PendingDraw? _previous;
+    private static readonly List<PendingDraw> PENDING = [];
 
     static partial void _ReplayViewport(int x, int y, int width, int height) => _viewport = new(x, y, width, height);
     static partial void _ReplayScissor(int x, int y, int width, int height) => _scissor = new(x, y, width, height);
@@ -93,45 +94,80 @@ public static unsafe partial class Pica
             surface.Format == STENCIL_FORMAT && HasAny(stencil, FLAG) && Extract(stencil, BYTE_BITS, BYTE_MASK) != 0;
     }
 
-    private static PendingDraw? _TakePrevious(Position position)
+    private static void _EndRun()
     {
-        var previous = _previous;
-        _previous = null;
-        return previous != null && previous.Precedes(position) ? previous : null;
+        if (PENDING.Count >= PicaStep.MIN_COUNT)
+        {
+            _attemptsLeft = DONE;
+            var steps = PENDING.Select((item, index) =>
+            {
+                item.Save(Path.Combine(REPLAY_DIRECTORY, PicaStep.Folder(index)));
+                var depth = item.Depth!;
+                return new PicaStep(item.State, depth.State, depth.Output);
+            }).ToArray();
+            var first = PENDING.First();
+            PicaStep.Save(REPLAY_DIRECTORY, first.Initial, first.Depth!.Initial, steps);
+            Runtime.Log(string.Format(SEQUENCE_LOG, steps.Length));
+        }
+
+        PENDING.Clear();
+    }
+
+    private static (Position, PicaRaster)? _Candidate(int count, int width, int height)
+    {
+        if (!_CanReplay(count, width, height) || Surfaces.Current is not { Scale: NATIVE_SCALE } surface) return null;
+
+        var attachment = MODE == PAIR_MODE ? null : Surfaces.CurrentDepth;
+        if (MODE != PAIR_MODE && !_NativeDepth(attachment, width, height)) return null;
+
+        var state = _Raster(width, height);
+        if (state.WriteMask == NO_CHANNELS || state.Viewport.Width <= 0 || state.Viewport.Height <= 0) return null;
+
+        return (new Position(Frame, Draws, surface, attachment), state);
     }
 
     static partial void _ReplayPair(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
     {
-        if (MODE is not (PAIR_MODE or DEPTH_PAIR_MODE) || !_CanReplay(count, width, height) || Surfaces.Current is not { Scale: NATIVE_SCALE } surface) return;
+        if (MODE is not (PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE) || _attemptsLeft == DONE) return;
 
-        var attachment = MODE == DEPTH_PAIR_MODE ? Surfaces.CurrentDepth : null;
-        if (MODE == DEPTH_PAIR_MODE && !_NativeDepth(attachment, width, height)) return;
+        if (_Candidate(count, width, height) is not { } candidate) { _EndRun(); return; }
 
-        var state = _Raster(width, height);
-        if (state.WriteMask == NO_CHANNELS || state.Viewport.Width <= 0 || state.Viewport.Height <= 0) return;
+        var (position, state) = candidate;
+        if (PENDING.LastOrDefault()?.Precedes(position) == false) _EndRun();
+        if (_attemptsLeft == DONE) return;
 
-        var position = new Position(Frame, Draws, surface, attachment);
-        var previous = _TakePrevious(position);
+        var previous = PENDING.LastOrDefault();
+        var attachment = position.Depth;
         if (previous == null && attachment != null && !_WritableDepth(attachment)) return;
 
         _attemptsLeft--;
-        var seed = previous?.Output ?? _Pixels(surface.Tex, width, height);
+        var seed = previous?.Output ?? _Pixels(position.Target.Tex, width, height);
         var depth = attachment == null ? null : _DepthPass(attachment, previous?.Depth);
         var pixels = _Reference(indices, min, count, topology, target, width, height, seed, depth);
         if (previous == null && depth is { Changed: false }) return;
 
         var changes = Enumerable.Range(FIRST, width * height).Count(i => BitConverter.ToUInt32(seed, i * RGBA_BYTES) != BitConverter.ToUInt32(pixels, i * RGBA_BYTES));
-        if (changes < MIN_CHANGE) return;
+        if (changes < MIN_CHANGE) { _EndRun(); return; }
 
         var (texture, w, h) = _replayTexture;
         var draw = new PicaReplay(width, height, w, h, topology, count, _Filters());
         using var stream = new MemoryStream();
         draw.Write(stream, _vertexData, indices, min, VS_DATA, FS_DATA, _Pixels(texture, w, h), pixels);
-        var current = new PendingDraw(position, state, seed, pixels, changes, stream.ToArray(), depth);
-        if (previous == null) { _previous = current; return; }
+        _AppendDraw(new(position, state, seed, pixels, changes, stream.ToArray(), depth), previous, width, height);
+    }
+
+    private static void _AppendDraw(PendingDraw current, PendingDraw? previous, int width, int height)
+    {
+        if (MODE == SEQUENCE_MODE || previous == null)
+        {
+            PENDING.Add(current);
+            if (PENDING.Count == PicaStep.MAX_COUNT || _attemptsLeft == DONE) _EndRun();
+            return;
+        }
 
         _attemptsLeft = DONE;
         previous.SavePair(current);
-        Runtime.Log(string.Format(PAIR_LOG, width, height, previous.Changes, changes));
+        PENDING.Clear();
+        Runtime.Log(string.Format(PAIR_LOG, width, height, previous.Changes, current.Changes));
     }
 }
