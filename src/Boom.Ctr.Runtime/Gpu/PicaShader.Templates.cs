@@ -100,8 +100,8 @@ public static partial class PicaShader
     private const string SET_COMPARISON = "            cc = bvec2({0}, {1});\n";
     private const string ADD = "({0} + {1})";
     private const string DOT_XYZ = "vec4(dot({0}.xyz, {1}.xyz))";
-    private const string DOT_XYZW = "vec4(dot({0}, {1}))";
-    private const string DOT_HOMOGENEOUS = "vec4(dot(vec4({0}.xyz, 1.0), {1}))";
+    private const string DOT_XYZW = "vec4(picaDot4({0}, {1}))";
+    private const string DOT_HOMOGENEOUS = "vec4(picaDot4(vec4({0}.xyz, 1.0), {1}))";
     private const string DISTANCE = "vec4(1.0, {0}.y * {1}.y, {2}.z, {3}.w)";
     private const string EXPONENT = "vec4(exp2({0}.x))";
     private const string LOGARITHM = "vec4(log2({0}.x))";

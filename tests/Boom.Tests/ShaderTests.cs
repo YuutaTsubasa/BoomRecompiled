@@ -18,11 +18,11 @@ internal static partial class ShaderTests
 
     private static (string Vs, string Ps) _Pica()
     {
-        const uint end = 0x88000000, enableTextures = 7;
+        const uint dp4 = 0x08000000, dph = 0x0C200000, end = 0x88000000, enableTextures = 7, identity = 0x36F;
         const int registers = 0x300, textureConfig = 0x80, entry = 0;
         var state = new uint[registers];
         state[textureConfig] = enableTextures;
-        return (PicaShader.Translate([end], [], entry, []), PicaFragment.Generate(state));
+        return (PicaShader.Translate([dp4, dph, end], [identity], entry, []), PicaFragment.Generate(state));
     }
 
     private static ShaderPair _Gx2()
@@ -55,6 +55,9 @@ internal static partial class ShaderTests
         const string lastInput = "layout(location = 4) in vec4 vView";
         const string lookup = "vtx[BOOM_VERTEX", lut = "BOOM_SAMPLER(4) uniform sampler2D lightLut";
         var (vs, ps) = _Pica();
+        const string dot4 = "vec4(picaDot4(", homogeneous = "vec4(picaDot4(vec4(";
+        Equal(true, vs.Replace(homogeneous, string.Empty).Contains(dot4));
+        Equal(true, vs.Contains(homogeneous));
         Equal(true, vs.Contains(VERTEX_INDEX));
         Equal(true, vs.Contains(lookup));
         Equal(true, ps.Contains(lut));

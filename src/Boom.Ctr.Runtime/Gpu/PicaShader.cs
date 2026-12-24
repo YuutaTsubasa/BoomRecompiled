@@ -41,6 +41,13 @@ public static partial class PicaShader
         layout(location = 3) out vec4 vQuat;
         layout(location = 4) out vec4 vView;
         invariant gl_Position;
+        #ifdef VULKAN
+        float picaDot4(vec4 a, vec4 b) {
+            return fma(a.w, b.w, fma(a.z, b.z, fma(a.y, b.y, a.x * b.x)));
+        }
+        #else
+        #define picaDot4 dot
+        #endif
         """;
 
     public static string Translate(uint[] code, uint[] swizzle, int entry, byte[] outputs)

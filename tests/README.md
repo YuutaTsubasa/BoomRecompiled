@@ -148,6 +148,34 @@ same Vulkan image after the first readback. Each stage is compared against
 its own OpenGL result with the same tolerance as single-draw replay. Both
 must pass. The test waits for each readback and does not measure frame rate.
 
+### Depth, stencil and back-face culling
+
+The optional Vulkan test also uses a synthetic D24S8 attachment. It tests
+masked stencil compare and writes, all three stencil outcomes, depth writes
+and a read-only second pass. It reverses the winding for both draws and
+checks that back faces leave every attachment unchanged. These cases
+require Vulkan support for D24S8 attachment and transfer operations.
+In depth mode the runner uses the OpenGL last-vertex convention when
+Vulkan 1.1 and the `VK_EXT_provoking_vertex` feature are available. It
+reports a first-vertex fallback otherwise. Both use the same thresholds.
+
+For a desktop-only game comparison, follow the pair procedure above with
+`BOOM_PICA_REPLAY=depth` and run `"$runner" depth` instead of `"$runner" pair`.
+This mode requires the same native-resolution color and depth surfaces
+across both draws. The first draw must also change depth or stencil.
+The original depth, stencil and culling state is active on the isolated
+target. The extra local `depth.bin` contains both states, the initial
+packed depth/stencil image and the two OpenGL reference images. Keep it
+under `__work__/` with the other private capture files.
+
+Vulkan loads the initial D24 and S8 planes once. The runner checks the
+color comparison, the set of pixels whose depth changed, each depth
+value (at most one D24 step apart), and every stencil byte (exact).
+Any failed comparison gives a nonzero exit status. Depth interpolation
+can differ between drivers even when the same pixels change. Retain
+failing inputs locally to distinguish arithmetic changes from different
+draw selection on subsequent launches.
+
 ### Metal
 
 On an Apple Silicon Mac with Swift and `spirv-cross` on PATH, run
