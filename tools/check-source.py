@@ -17,6 +17,7 @@ TEXT = {".cs", ".csproj", ".targets", ".props", ".slnx", ".md", ".ps1", ".py", "
 SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
+    "tests/metal/Readback.swift",
     "third_party/BoomTriedRemake/tools/bink-video/.gitattributes",
     "third_party/BoomTriedRemake/src/Boom/Display/LyricTitleLayout.json",
 }

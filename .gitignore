@@ -12,6 +12,12 @@ game/
 *.wav
 *.bmp
 *.dmp
+*.vert
+*.frag
+*.spv
+*.metal
+*.air
+*.metallib
 *.zip
 *.7z
 *.exe

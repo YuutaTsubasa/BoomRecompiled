@@ -5,9 +5,9 @@ using static Boom.Tests.Check;
 
 namespace Boom.Tests;
 
-internal static class ShaderTests
+internal static partial class ShaderTests
 {
-    internal const string VALIDATE_OPTION = "--validate-shaders";
+    private const string VALIDATE_OPTION = "--validate-shaders";
     private const string VERTEX = "test.vert", FRAGMENT = "test.frag";
     private const string GLSLANG = "glslangValidator", VALIDATOR = "spirv-val";
     private const string TARGET = "--target-env", VULKAN_ENV = "vulkan1.0";
@@ -81,15 +81,19 @@ internal static class ShaderTests
         Equal(true, ps.Contains(SAMPLERS));
     }
 
-    internal static void Validate()
+    internal static void Validate(string[] args)
     {
+        var runner = _Readback(args);
+        if (runner == null && !args.Contains(VALIDATE_OPTION)) return;
+
         var pica = _Pica();
         var gx2 = ShaderDecompiler.Translate(_Gx2());
         _Compile(pica.Vs, pica.Ps);
         _Compile(gx2.Vs, gx2.Ps);
+        Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps, work => runner?.Invoke(work, pair.Name)));
     }
 
-    private static void _Compile(string vertex, string fragment)
+    private static void _Compile(string vertex, string fragment, Action<DirectoryInfo>? onCompiled = null)
     {
         var work = Directory.CreateTempSubdirectory();
         try
@@ -100,6 +104,7 @@ internal static class ShaderTests
             _Run(work, GLSLANG, VULKAN, LINK, VERTEX, FRAGMENT);
             _Run(work, VALIDATOR, TARGET, VULKAN_ENV, VERTEX_MODULE);
             _Run(work, VALIDATOR, TARGET, VULKAN_ENV, FRAGMENT_MODULE);
+            onCompiled?.Invoke(work);
         }
         finally { work.Delete(true); }
     }

@@ -193,9 +193,11 @@ No title images, video or music are bundled. See [component credits](../THIRD_PA
 
 With `glslangValidator` and `spirv-val` from the Vulkan SDK on PATH, run
 `dotnet run --project tests/Boom.Tests -c Release -- --validate-shaders`.
-This optional check generates synthetic PICA and GX2 shader pairs, links
-each pair under OpenGL and Vulkan rules and validates all four SPIR-V
-modules against Vulkan 1.0. It needs no game files or graphics device.
+This optional check generates four synthetic shader pairs across PICA and
+GX2, links each pair under OpenGL and Vulkan rules and validates all eight
+SPIR-V modules against Vulkan 1.0. It needs no game files or graphics device.
+The [offscreen tests](../tests/README.md#offscreen-draws) also check the
+pixels returned by Vulkan or Metal on a local device.
 
 The game runtimes still submit draws through OpenGL. The shared GLSL
 prelude selects Vulkan indices and descriptor sets when the compiler
@@ -204,8 +206,9 @@ combined image samplers at their texture unit indices. GX2 uses set 2
 for vertex fetch state (binding 0, two packed arrays of 16 signed 32-bit
 integers in stride then base order) and alpha testing (binding 1, a 32-bit
 integer function and a float reference at byte offsets 0 and 4).
-Vulkan draw submission, coordinate conventions and resource uploads
-still need implementation.
+The native test programs submit a synthetic triangle. The game runtimes
+still need their own native resource uploads, coordinate handling and
+draw submission.
 
 Run `dotnet run --project tests/Boom.Tests -c Release` for the
 [synthetic regression suite](../tests/README.md). Python 3.12 runs

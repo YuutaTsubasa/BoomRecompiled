@@ -8,6 +8,15 @@ guard = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/check-so
 
 
 class SourceGuard(unittest.TestCase):
+    def test_gpu_probes(self):
+        path = "tests/metal/Readback.swift"
+        guard["check_path"](path, "100644")
+        with self.assertRaises(ValueError):
+            guard["check_blob"](path, "", b"\x00\xff")
+        for item in ("other.swift", "test.vert", "test.frag", "test.metal", "test.spv", "test.air", "test.metallib"):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                guard["check_path"]("tests/metal/" + item, "100644")
+
     def test_denied_paths(self):
         for path in ("private/demo.cs", "__work__/sc/gen/Program.cs", "src/Functions_004.cs",
                      "file.3DS.md", "save/slot.cs", "backup.disckey.cs", "key.bin",
