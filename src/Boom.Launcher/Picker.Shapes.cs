@@ -107,10 +107,16 @@ internal sealed unsafe partial class Picker
         _Box(x - STEM_TOP*s, y + MONITOR_RISE*s, MONITOR_HALF*s, STAND_STROKE*s, color);
     }
 
-    private void _RowIcon(int kind, float x, float y, uint color)
+    private void _RowIcon(MenuAction kind, float x, float y, uint color)
     {
-        if (kind == 0) _Monitor(x, y, color, MONITOR_SCALE);
-        else if (kind == SCALE_ICON)
+        if (kind == MenuAction.Layout) _Monitor(x, y, color, MONITOR_SCALE);
+        else if (kind == MenuAction.Renderer)
+        {
+            _Outline(x-SCREEN_HALF, y-SCREEN_RISE, SCREEN_WIDTH, SCREEN_HEIGHT, OUTLINE_STROKE, color);
+            const int chipHalf = 7, chipSize = 14;
+            _Box(x-chipHalf, y-chipHalf, chipSize, chipSize, color);
+        }
+        else if (kind == MenuAction.Scale)
         {
             _Outline(x-SCREEN_HALF, y-SCREEN_RISE, SCREEN_WIDTH, SCREEN_HEIGHT, OUTLINE_STROKE, color);
             Array.ForEach(CORNERS, i => Array.ForEach(CORNERS, j =>

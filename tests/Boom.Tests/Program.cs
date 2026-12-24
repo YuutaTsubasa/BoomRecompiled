@@ -17,6 +17,7 @@ Action[] tests =
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     PlatformTests.GuestMemoryMapping,
+    PlatformTests.PerGameRenderer,
     PlatformTests.MenuNotifications,
     PlatformTests.CancelBeforeConnect,
     FormatTests.StreamBoundaries,

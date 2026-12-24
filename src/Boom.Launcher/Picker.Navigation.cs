@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Extras, Title }
-internal enum MenuAction { None, Play, Bind, Layout, Scale, Quit }
+internal enum MenuAction { None, Play, Bind, Layout, Scale, Renderer, Quit }
 
 internal sealed unsafe partial class Picker
 {
@@ -22,7 +22,15 @@ internal sealed unsafe partial class Picker
         _row = FIRST_ROW;
     }
 
-    private static int _RowCount(int selected) => Game.All[selected].WiiU ? TV_ROWS : HANDHELD_ROWS;
+    private static readonly MenuAction[] TV_OPTIONS = OperatingSystem.IsLinux()
+        ? [MenuAction.Layout, MenuAction.Renderer, MenuAction.Bind]
+        : [MenuAction.Layout, MenuAction.Bind];
+    private static readonly MenuAction[] HANDHELD_OPTIONS = OperatingSystem.IsLinux()
+        ? [MenuAction.Layout, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
+        : [MenuAction.Layout, MenuAction.Scale, MenuAction.Bind];
+
+    private static MenuAction[] _Rows(int selected) => Game.All[selected].WiiU ? TV_OPTIONS : HANDHELD_OPTIONS;
+    private static int _RowCount(int selected) => _Rows(selected).Length;
     private static int _Wrap(int value, int delta, int count) => (value + delta + count) % count;
 
     public MenuAction Navigate(SDL_Scancode key, ref int selected, out int delta)
@@ -68,11 +76,8 @@ internal sealed unsafe partial class Picker
         if (vertical) _row = _Wrap(_row, delta, _RowCount(selected));
         if (!confirm && !horizontal) return MenuAction.None;
 
-        if (_row == 0) return MenuAction.Layout;
-
-        if (_row == _RowCount(selected) - 1) return confirm ? MenuAction.Bind : MenuAction.None;
-
-        return MenuAction.Scale;
+        var action = _Rows(selected)[_row];
+        return action == MenuAction.Bind && !confirm ? MenuAction.None : action;
     }
 
     private static int _RowAt(float x, float y, int selected)

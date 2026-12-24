@@ -16,6 +16,7 @@ internal static unsafe partial class Program
     private const string TITLE = "Sonic Boom Recompiled";
     private const int VSYNC_INTERVAL = 1;
     private const string PRELOAD_OPTION = "--no-preload";
+    private const string VULKAN_OPTION = "--vulkan-launcher", VULKAN_DRIVER = "vulkan";
     private const int NO_PARENT = 0, SUCCESS = 0;
     private const string WII_FILTER = "Rise of Lyric (WUX)", CTR_FILTER = "Decrypted 3DS image";
     private const string WII_PATTERN = "wux", CTR_PATTERN = "cci;3ds";
@@ -39,6 +40,22 @@ internal static unsafe partial class Program
         return _FindProject(d.Parent);
     }
 
+    private static SDL_Renderer* _CreateRenderer(SDL_Window* window, bool vulkan)
+    {
+        if (!vulkan) return SDL_CreateRenderer(window, (string?)null);
+
+        var renderer = SDL_CreateRenderer(window, VULKAN_DRIVER);
+        if (renderer == null)
+        {
+            Console.Error.WriteLine($"[launcher] Vulkan unavailable: {SDL_GetError()}");
+            renderer = SDL_CreateRenderer(window, (string?)null);
+        }
+
+        if (renderer != null) Console.Error.WriteLine($"[launcher] Renderer: {SDL_GetRendererName(renderer)}");
+
+        return renderer;
+    }
+
     internal static int Main(string[] args)
     {
         var root = _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
@@ -52,7 +69,7 @@ internal static unsafe partial class Program
                 BitHelper.PickerWindow(shot != null));
             if (window == null) return FAILURE;
 
-            var renderer = SDL_CreateRenderer(window, (string?)null);
+            var renderer = _CreateRenderer(window, args.Contains(VULKAN_OPTION));
             if (renderer == null) return FAILURE;
 
             SDL_SetRenderVSync(renderer, VSYNC_INTERVAL);

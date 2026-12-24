@@ -33,6 +33,30 @@ rendering and existing locally generated game assemblies. All three games
 reached their menus and returned to the picker. Native Linux GPU performance,
 audio playback and a fresh Linux game build still need verification.
 
+## Trying Vulkan
+
+Pass `--vulkan-launcher` on Windows or Linux to request SDL's Vulkan renderer
+for the picker. The launcher reports the active renderer on standard error.
+If Vulkan initialization fails, it retries with SDL's default renderer.
+This switch leaves the games' graphics settings alone.
+
+On Linux, open **Settings**, select a game, then change **Renderer** from
+**Default** to **Vulkan (Zink)**. The launcher saves the choice per game and
+discards any existing preload for that game. It sets
+`MESA_LOADER_DRIVER_OVERRIDE=zink` only for that game's process.
+**Default** preserves your environment.
+
+[Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) translates the games'
+OpenGL calls to Vulkan. The 3DS and Wii U runtimes still need an OpenGL
+4.5 core context. Install Mesa with Zink and a compatible Vulkan driver.
+Check the OpenGL renderer in `__work__/<game>/play/play.log` (or
+`__work__/rol/run/play.log` for Rise of Lyric) for `zink`. If the game
+fails to start, switch its renderer back to **Default**.
+
+All three games reached their menus and returned to the launcher on Ubuntu
+22.04 under WSL using Mesa's software Vulkan driver. Hardware performance
+and full gameplay remain untested.
+
 ## Build the tools
 
 Use Windows x64, PowerShell 7 and the .NET 11 SDK. Both graphics runtimes

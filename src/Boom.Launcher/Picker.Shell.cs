@@ -5,7 +5,7 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    private void _DrawShell(GameFiles?[] files, int selected, bool controller, ScreenMode mode, int scale)
+    private void _DrawShell(GameFiles?[] files, int selected, bool controller, ScreenMode mode, int scale, bool zink)
     {
         if (Page != Page.Games)
         {
@@ -15,7 +15,7 @@ internal sealed unsafe partial class Picker
             _Heading(selected);
             if (Page == Page.Settings)
             {
-                _Options(selected, mode, scale, files[selected] != null);
+                _Options(selected, mode, scale, files[selected] != null, zink);
                 _Preview(selected, mode, files[selected] != null);
             }
             else _Controls(selected);
@@ -99,20 +99,32 @@ internal sealed unsafe partial class Picker
         _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
     }
 
-    private void _Options(int selected, ScreenMode mode, int scale, bool bound)
+    private void _Options(int selected, ScreenMode mode, int scale, bool bound, bool zink)
     {
-        int n = _RowCount(selected);
-        Array.ForEach(Game.All[selected].WiiU ? TV_ROW_INDICES : HANDHELD_ROW_INDICES,
-            row => _Option(selected, mode, scale, bound, row, row == n - 1));
+        var rows = _Rows(selected);
+        int row = FIRST_ROW;
+        Array.ForEach(rows, action =>
+        {
+            var (label, value) = action switch
+            {
+                MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
+                MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
+                MenuAction.Renderer => (RENDERER_LABEL, zink ? ZINK_LABEL : DEFAULT_LABEL),
+                _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
+            };
+            _Option(selected, row++, action, label, value);
+        });
         var note = mode == ScreenMode.Single ? RENDER_NOTE : SINGLE_NOTE;
-        _Text(NOTE_X, ROW_TOP+ROW_STEP*n+NOTE_GAP, NOTE_SIZE, n == TV_ROWS ? WII_NOTE : note, QUIET, NOTE_LIMIT, alignLeft: true);
+        if (Game.All[selected].WiiU) note = WII_NOTE;
+
+        if (rows[_row] == MenuAction.Renderer) note = ZINK_NOTE;
+
+        _Text(NOTE_X, ROW_TOP+ROW_STEP*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
     }
 
-    private static readonly int[] TV_ROW_INDICES = [0, 1], HANDHELD_ROW_INDICES = [0, 1, 2], TABS = [0, 1, 2];
+    private static readonly int[] TABS = [0, 1, 2];
 
-    private const int ROM_ICON = 2;
-
-    private void _Option(int selected, ScreenMode mode, int scale, bool bound, int row, bool rom)
+    private void _Option(int selected, int row, MenuAction action, string label, string value)
     {
         int y = ROW_TOP + ROW_STEP * row;
         float x = _RowLeft(row, y);
@@ -125,15 +137,13 @@ internal sealed unsafe partial class Picker
             _Plate(x-HIGHLIGHT_INSET, y-1, HIGHLIGHT_WIDTH, ROW_HEIGHT+BORDER_GROWTH, _Accent(selected), _Accent(selected), -HIGHLIGHT_LEAN);
         }
         else _Plate(x, y, ROW_WIDTH, ROW_HEIGHT, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
-        if (!rom)
+        if (action != MenuAction.Bind)
         {
             _Chevron(x+PREV_ARROW_X, y+ARROW_MID, -ADVANCE, text);
-            _Text(x+VALUE_X, y+OPTION_TOP, OPTION_SIZE, row == 0 ? mode.Label() : scale + NATIVE_LABEL, text, VALUE_LIMIT, Face.ExtraBold);
+            _Text(x+VALUE_X, y+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
         }
 
-        _RowIcon(rom ? ROM_ICON : row, x+ICON_X, y+ICON_Y, on ? INK : QUIET);
-        string label = row == 0 ? LAYOUT_LABEL : SCALE_LABEL;
-        if (rom) label = bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL;
+        _RowIcon(action, x+ICON_X, y+ICON_Y, on ? INK : QUIET);
         _Text(x+LABEL_X, y+OPTION_TOP, OPTION_SIZE, label, text, LABEL_LIMIT, Face.ExtraBold, true);
         _Chevron(x+NEXT_ARROW_X, y+ARROW_MID, ADVANCE, text);
     }

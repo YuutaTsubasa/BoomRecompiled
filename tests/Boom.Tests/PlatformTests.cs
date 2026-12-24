@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Boom.Launcher;
 using static Boom.Tests.Check;
 using Inbox = System.Collections.Concurrent.BlockingCollection<Boom.Launcher.MenuPipe.Notice>;
@@ -13,6 +14,32 @@ internal static class PlatformTests
     private const string PREFIX = "Boom-Test-", FORMAT = "N";
     private const byte EMPTY = 0;
     private static string _Name() => PREFIX + Guid.NewGuid().ToString(FORMAT);
+
+    internal static void PerGameRenderer()
+    {
+        const string driver = "MESA_LOADER_DRIVER_OVERRIDE", inherited = "existing", zink = "zink";
+        var work = Directory.CreateTempSubdirectory(PREFIX);
+        try
+        {
+            var library = new Library(work.FullName);
+            var game = Game.All.First();
+            var other = Game.All.Last();
+            var info = new ProcessStartInfo();
+            info.Environment[driver] = inherited;
+            Equal(false, library.UseZink(game));
+            library.SaveZink(game, true);
+            var reopened = new Library(work.FullName);
+            reopened.ConfigureRenderer(other, info);
+            Equal(inherited, info.Environment[driver]!);
+            Equal(false, Library.RequestsZink(info));
+            reopened.ConfigureRenderer(game, info);
+            Equal(OperatingSystem.IsLinux() ? zink : inherited, info.Environment[driver]!);
+            Equal(OperatingSystem.IsLinux(), Library.RequestsZink(info));
+            reopened.SaveZink(game, false);
+            Equal(false, library.UseZink(game));
+        }
+        finally { work.Delete(true); }
+    }
 
     internal static void GuestMemoryMapping()
     {

@@ -17,6 +17,7 @@ internal static unsafe partial class Program
         private readonly GameFiles?[] _files = Game.All.Select(library.Load).ToArray();
         private readonly ScreenMode[] _layouts = Game.All.Select(library.Layout).ToArray();
         private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
+        private readonly bool[] _zink = Game.All.Select(library.UseZink).ToArray();
         private int _selected;
         private string _message = EMPTY_MESSAGE;
         private bool _controller;
@@ -34,7 +35,7 @@ internal static unsafe partial class Program
             if (_action == MenuAction.Quit) return true;
 
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
-            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected]);
+            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _zink[_selected]);
             if (shot != null) return true;
 
             if (view.Page is Page.Games or Page.Title) preloads.Update(_files, _selected);
@@ -58,7 +59,7 @@ internal static unsafe partial class Program
 
             _message = EMPTY_MESSAGE;
             _action = view.Navigate(key, ref _selected, out int delta);
-            if (_action is MenuAction.Scale or MenuAction.Layout) _ApplySetting(_action, delta);
+            if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer) _ApplySetting(_action, delta);
 
             return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind;
         }
@@ -115,7 +116,13 @@ internal static unsafe partial class Program
             var game = Game.All[_selected];
             try
             {
-                if (action == MenuAction.Scale)
+                if (action == MenuAction.Renderer)
+                {
+                    bool enabled = !_zink[_selected];
+                    library.SaveZink(game, enabled);
+                    _zink[_selected] = enabled;
+                }
+                else if (action == MenuAction.Scale)
                 {
                     int scale = (_scales[_selected] - 1 + delta + SCALE_COUNT) % SCALE_COUNT + 1;
                     library.SaveResolution(game, scale);
