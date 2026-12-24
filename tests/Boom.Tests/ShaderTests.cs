@@ -12,7 +12,8 @@ internal static class ShaderTests
     private const string GLSLANG = "glslangValidator", VALIDATOR = "spirv-val";
     private const string TARGET = "--target-env", VULKAN_ENV = "vulkan1.0";
     private const string LINK = "-l", VULKAN = "-V", VERTEX_MODULE = "vert.spv", FRAGMENT_MODULE = "frag.spv";
-    private const string VERTEX_INDEX = "gl_VertexIndex", INSTANCE_INDEX = "gl_InstanceIndex";
+    private const string VERTEX_INDEX = "#define BOOM_VERTEX gl_VertexIndex";
+    private const string INSTANCE_INDEX = "#define BOOM_INSTANCE gl_InstanceIndex";
     private const string SAMPLERS = "set = 1, binding = slot";
 
     private static (string Vs, string Ps) _Pica()
@@ -52,8 +53,11 @@ internal static class ShaderTests
     {
         const string lastOutput = "layout(location = 4) out vec4 vView";
         const string lastInput = "layout(location = 4) in vec4 vView";
+        const string lookup = "vtx[BOOM_VERTEX", lut = "BOOM_SAMPLER(4) uniform sampler2D lightLut";
         var (vs, ps) = _Pica();
         Equal(true, vs.Contains(VERTEX_INDEX));
+        Equal(true, vs.Contains(lookup));
+        Equal(true, ps.Contains(lut));
         Equal(true, vs.Contains(lastOutput));
         Equal(true, ps.Contains(lastInput));
         Equal(true, ps.Contains(SAMPLERS));
@@ -62,6 +66,7 @@ internal static class ShaderTests
     internal static void Gx2Interface()
     {
         const string strides = "set = 2, binding = 0", alpha = "set = 2, binding = 1";
+        const string fetch = "BOOM_INSTANCE / 2", sampler = "BOOM_SAMPLER(0) uniform sampler2D";
         var (vs, ps, vi, pi) = ShaderDecompiler.Translate(_Gx2());
         Equal(false, vi.Unsupported.Any());
         Equal(false, pi.Unsupported.Any());
@@ -69,6 +74,8 @@ internal static class ShaderTests
         Equal(single, vi.VertexBuffers.Length);
         Equal(single, pi.Textures.Length);
         Equal(true, vs.Contains(INSTANCE_INDEX));
+        Equal(true, vs.Contains(fetch));
+        Equal(true, ps.Contains(sampler));
         Equal(true, vs.Contains(strides));
         Equal(true, ps.Contains(alpha));
         Equal(true, ps.Contains(SAMPLERS));
