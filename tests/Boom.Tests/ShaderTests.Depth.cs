@@ -44,5 +44,45 @@ internal static partial class ShaderTests
         color.SavePair(back.FullName, color, _Bytes(initial));
         a.SavePair(back.FullName, b, Tile(Z_INITIAL), Tile(Z_INITIAL), Tile(Z_INITIAL));
         _Run(back, path, depth);
+
+        _Sequence(work, path, color, a, b, initial, Save);
+    }
+
+    private static void _Sequence(DirectoryInfo work, string path, PicaRaster color, PicaDepth write, PicaDepth read,
+        uint[] initial, Action<DirectoryInfo, uint, int[], uint[]> save)
+    {
+        const string sequence = "sequence";
+        const int start = 0, bands = 4, referenceShift = 16;
+        const uint far = 0xFFFFFFA5, replaced = 0x35, baseColor = 0xFF402080, colorStep = 16;
+        var directory = work.CreateSubdirectory(sequence);
+        var width = color.Viewport.Width;
+        var span = width / bands;
+        var seed = Enumerable.Repeat(far, initial.Length).ToArray();
+        var columns = Enumerable.Range(start, initial.Length).Select(i => i % width / span).ToArray();
+        uint BandColor(int band) => baseColor + (uint)band * colorStep;
+        PicaStep WriteBand(int index)
+        {
+            var clip = color.Scissor with { X = index * span, Width = span };
+            var pixels = columns.Select((column, i) => column <= index ? BandColor(column) : initial[i]).ToArray();
+            var depth = columns.Select(column => column <= index ? replaced : far).ToArray();
+            var folder = directory.CreateSubdirectory(PicaStep.Folder(index));
+            save(folder, BandColor(index), STRIP_INDICES, pixels);
+            return new PicaStep(color with { Scissor = clip }, write, depth);
+        }
+
+        PicaStep IncrementStencil(int index)
+        {
+            var increments = (uint)(index - bands);
+            var state = read with { Stencil = read.Stencil + BitHelper.ShiftLeft(increments, referenceShift) };
+            var solid = BandColor(index);
+            var folder = directory.CreateSubdirectory(PicaStep.Folder(index));
+            save(folder, solid, REVERSE_STRIP, Enumerable.Repeat(solid, initial.Length).ToArray());
+            return new PicaStep(color, state, Enumerable.Repeat(replaced + increments + 1, initial.Length).ToArray());
+        }
+
+        var steps = Enumerable.Range(start, bands).Select(WriteBand)
+            .Concat(Enumerable.Range(bands, PicaStep.MAX_COUNT - bands).Select(IncrementStencil)).ToArray();
+        PicaStep.Save(directory.FullName, _Bytes(initial), seed, steps);
+        _Run(directory, path, sequence);
     }
 }

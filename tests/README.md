@@ -176,6 +176,36 @@ can differ between drivers even when the same pixels change. Retain
 failing inputs locally to distinguish arithmetic changes from different
 draw selection on subsequent launches.
 
+### Three to eight consecutive PICA draws
+
+Use the desktop-only depth procedure with `BOOM_PICA_REPLAY=sequence`.
+The diagnostic keeps the first run of three or more qualifying draws.
+It stops at eight draws, a gap, a frame or surface change, or the end
+of the 48-attempt budget. Each draw uses one texture and changes at least
+16 color pixels. The first must also change depth or stencil. Shorter
+runs are discarded. A run below eight draws needs a subsequent command
+or the end of the attempt budget to finish the capture.
+
+After exiting the game, run from the private `pica-replay/` directory.
+Keep all numbered folders and `sequence.bin` together under `__work__/`.
+
+```sh
+set -e
+for dir in draw-*; do
+    (cd "$dir" &&
+        glslangValidator -V -l draw.vert draw.frag &&
+        spirv-val --target-env vulkan1.0 vert.spv &&
+        spirv-val --target-env vulkan1.0 frag.spv)
+done
+"$runner" sequence
+```
+
+The runner uploads the initial color and D24S8 images once, then checks
+each numbered draw against its own OpenGL result. A later match cannot
+clear an earlier failure. The synthetic eight-draw test writes four
+adjacent bands, then checks four full-screen draws that depend on the
+previous stencil value.
+
 ### Metal
 
 On an Apple Silicon Mac with Swift and `spirv-cross` on PATH, run

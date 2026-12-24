@@ -1,32 +1,28 @@
-// Optional D24S8 attachment for the headless PICA pair runner.
+// Optional D24S8 attachment shared by all draws in a PICA replay.
 typedef struct {
     uint32_t test, stencil, operations, cull;
 } DepthState;
 
 static bool withDepth;
-static DepthState zStates[2];
+static DepthState zStates[MAX_DRAWS];
 static Image zImage;
 static Buffer zInitial, zReadback;
 static VkBufferImageCopy zRegions[2];
-static uint32_t *zReference[2];
+static uint32_t *zReference[MAX_DRAWS];
 static uint32_t *zPrevious;
 static const VkPipelineStageFlags depthStages =
     VK_PIPELINE_STAGE_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_LATE_FRAGMENT_TESTS_BIT;
 
-static void readDepth(void)
+static void readDepth(FILE *file)
 {
     _Static_assert(sizeof(DepthState) == 16, "Unexpected depth state layout");
-    FILE *file = fopen("depth.bin", "rb");
-    char magic[4];
-    if (!file || fread(magic, 1, 4, file) != 4 || memcmp(magic, "PDS1", 4) ||
-        fread(zStates, sizeof(DepthState), 2, file) != 2) fail("Expected two PDS1 depth states");
-    if (zStates[0].cull > 3 || zStates[1].cull > 3) fail("Invalid face configuration");
+    if (fread(zStates, sizeof(DepthState), drawCount, file) != drawCount) fail("Missing depth states");
+    for (uint32_t i = 0; i < drawCount; ++i)
+        if (zStates[i].cull > 3) fail("Invalid face configuration");
 
     size_t count = (size_t)targetWidth * targetHeight;
     uint32_t *packed = readBytes(file, count * 4);
-    for (int i = 0; i < 2; ++i) zReference[i] = readBytes(file, count * 4);
-    if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after depth references");
-    fclose(file);
+    for (uint32_t i = 0; i < drawCount; ++i) zReference[i] = readBytes(file, count * 4);
 
     // GL packs depth above stencil. Vulkan transfers X8_D24 and S8 as separate aspects.
     uint32_t *planes = malloc(count * 5);
@@ -65,7 +61,7 @@ static VkPipelineDepthStencilStateCreateInfo depthPipeline(VkPipelineRasterizati
         VK_STENCIL_OP_KEEP, VK_STENCIL_OP_ZERO, VK_STENCIL_OP_REPLACE, VK_STENCIL_OP_INCREMENT_AND_CLAMP,
         VK_STENCIL_OP_DECREMENT_AND_CLAMP, VK_STENCIL_OP_INVERT, VK_STENCIL_OP_INCREMENT_AND_WRAP, VK_STENCIL_OP_DECREMENT_AND_WRAP
     };
-    DepthState s = zStates[second() ? 1 : 0];
+    DepthState s = zStates[step];
     if (s.cull == 1 || s.cull == 2) {
         raster->cullMode = VK_CULL_MODE_BACK_BIT;
         // A positive-height viewport reverses GL's window-space winding in Vulkan.
@@ -88,13 +84,13 @@ static bool matchesDepth(const char *name)
 {
     void *mapped;
     VK(vkMapMemory(device, zReadback.memory, 0, zReadback.size, 0, &mapped));
-    const uint32_t *depth = mapped, *expected = zReference[second() ? 1 : 0];
+    const uint32_t *depth = mapped, *expected = zReference[step];
     uint32_t count = targetWidth * targetHeight;
     const unsigned char *stencil = (const unsigned char *)(depth + count);
     unsigned depthErrors = 0, stencilErrors = 0, maxDelta = 0, rounded = 0, changed = 0, mismatched = 0;
     for (uint32_t i = 0; i < count; ++i) {
         uint32_t actual = depth[i] & 0xffffff;
-        uint32_t prior = second() ? zReference[0][i] >> 8 : zPrevious[i] >> 8;
+        uint32_t prior = step ? zReference[step - 1][i] >> 8 : zPrevious[i] >> 8;
         bool updated = (expected[i] >> 8) != prior;
         if (updated) ++changed;
         if (updated != (actual != (zPrevious[i] >> 8))) ++mismatched;
@@ -121,7 +117,6 @@ static void destroyDepth(void)
     vkFreeMemory(device, zInitial.memory, NULL);
     vkDestroyBuffer(device, zReadback.handle, NULL);
     vkFreeMemory(device, zReadback.memory, NULL);
-    free(zReference[0]);
-    free(zReference[1]);
+    for (uint32_t i = 0; i < drawCount; ++i) free(zReference[i]);
     free(zPrevious);
 }

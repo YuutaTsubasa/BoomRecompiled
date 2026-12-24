@@ -43,7 +43,7 @@ internal readonly record struct PicaDepth(uint Test, uint Stencil, uint Operatio
     private const string FILE_NAME = "depth.bin";
     private static readonly byte[] MAGIC = "PDS1"u8.ToArray();
 
-    private void _Write(BinaryWriter writer)
+    internal void Write(BinaryWriter writer)
     {
         writer.Write(Test);
         writer.Write(Stencil);
@@ -55,8 +55,8 @@ internal readonly record struct PicaDepth(uint Test, uint Stencil, uint Operatio
     {
         using var writer = new BinaryWriter(File.Open(Path.Combine(directory, FILE_NAME), FileMode.CreateNew));
         writer.Write(MAGIC);
-        _Write(writer);
-        next._Write(writer);
+        Write(writer);
+        next.Write(writer);
         writer.Write(MemoryMarshal.AsBytes(seed.AsSpan()));
         writer.Write(MemoryMarshal.AsBytes(first.AsSpan()));
         writer.Write(MemoryMarshal.AsBytes(second.AsSpan()));
@@ -81,7 +81,7 @@ internal readonly record struct PicaRaster(RasterBox Viewport, RasterBox Scissor
     private static readonly byte[] MAGIC = "PRC1"u8.ToArray();
     private const uint ON = 1, OFF = 0;
 
-    private void _Write(BinaryWriter writer)
+    internal void Write(BinaryWriter writer)
     {
         Viewport.Write(writer);
         Scissor.Write(writer);
@@ -95,8 +95,31 @@ internal readonly record struct PicaRaster(RasterBox Viewport, RasterBox Scissor
     {
         using var writer = new BinaryWriter(File.Open(Path.Combine(directory, FILE_NAME), FileMode.CreateNew));
         writer.Write(MAGIC);
-        _Write(writer);
-        next._Write(writer);
+        Write(writer);
+        next.Write(writer);
         writer.Write(initial);
+    }
+}
+
+internal readonly record struct PicaStep(PicaRaster Raster, PicaDepth Depth, uint[] Reference)
+{
+    internal const int MIN_COUNT = 3, MAX_COUNT = 8;
+    private const string FILE_NAME = "sequence.bin", FOLDER = "draw-{0}";
+    private static readonly byte[] MAGIC = "PSQ1"u8.ToArray();
+
+    internal static string Folder(int index) => string.Format(System.Globalization.CultureInfo.InvariantCulture, FOLDER, index + 1);
+
+    internal static void Save(string directory, byte[] color, uint[] depth, PicaStep[] steps)
+    {
+        if (steps.Length is < MIN_COUNT or > MAX_COUNT) throw new ArgumentOutOfRangeException(nameof(steps));
+
+        using var writer = new BinaryWriter(File.Open(Path.Combine(directory, FILE_NAME), FileMode.CreateNew));
+        writer.Write(MAGIC);
+        writer.Write(steps.Length);
+        Array.ForEach(steps, step => step.Raster.Write(writer));
+        writer.Write(color);
+        Array.ForEach(steps, step => step.Depth.Write(writer));
+        writer.Write(MemoryMarshal.AsBytes(depth.AsSpan()));
+        Array.ForEach(steps, step => writer.Write(MemoryMarshal.AsBytes(step.Reference.AsSpan())));
     }
 }
