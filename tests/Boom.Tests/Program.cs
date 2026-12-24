@@ -25,6 +25,7 @@ Action[] tests =
     PlatformTests.PerGameRenderer,
     PlatformTests.MenuNotifications,
     PlatformTests.CancelBeforeConnect,
+    PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
     FormatTests.BackwardCompression
 ];

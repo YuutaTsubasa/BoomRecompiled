@@ -15,6 +15,39 @@ internal static class PlatformTests
     private const byte EMPTY = 0;
     private static string _Name() => PREFIX + Guid.NewGuid().ToString(FORMAT);
 
+    internal static void GpuShutdown()
+    {
+        const int none = 0, once = 1;
+        int presents = none, nested = none, late = none, failures = none;
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var queue = new Ctr.Gpu.GpuQueue(() => presents++, _ => failures++);
+        var worker = new Thread(queue.Run) { IsBackground = true };
+        worker.Start();
+        var caller = Task.Run(() => queue.Invoke(() =>
+        {
+            entered.Set();
+            if (release.Wait(WAIT_MS))
+            {
+                queue.Invoke(() => nested++);
+                throw new InvalidOperationException();
+            }
+        }));
+        Equal(true, entered.Wait(WAIT_MS));
+        queue.PostPresent();
+        queue.PostPresent();
+        queue.Complete();
+        release.Set();
+        Equal(true, caller.Wait(WAIT_MS));
+        Equal(true, worker.Join(WAIT_MS));
+        queue.PostPresent();
+        Equal(true, Task.Run(() => queue.Invoke(() => late++)).Wait(WAIT_MS));
+        Equal(once, presents);
+        Equal(once, nested);
+        Equal(once, failures);
+        Equal(none, late);
+    }
+
     internal static void PerGameRenderer()
     {
         const string driver = "MESA_LOADER_DRIVER_OVERRIDE", inherited = "existing", zink = "zink";

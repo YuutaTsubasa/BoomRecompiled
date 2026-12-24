@@ -104,6 +104,5 @@ public static unsafe partial class Pica
     {
         try { Display.Present(); }
         catch (Exception e) { Runtime.Log(string.Format(PRESENT_ERROR, e.Message)); }
-        finally { GpuThread.PresentDone(); }
     }
 }
