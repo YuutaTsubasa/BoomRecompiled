@@ -12,27 +12,26 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
-## Shared project sources
+## Title library
 
-The following source subsets are maintained here so the launcher builds
-without adjacent repositories. They are listed separately in YTS reports.
-
-| Local path | Source and changes |
-| --- | --- |
-| [BoomTriedRemake](third_party/BoomTriedRemake) | [BoomTrilogyRemake](https://github.com/YuutaTsubasa/BoomTrilogyRemake) local revision `42eadfd`. Adapted format readers, software renderer, camera and audio code, UI layout and helper build scripts. The launcher reads the selected image directly. |
-| [FreeRidersRemake](third_party/FreeRidersRemake) | [FreeRidersRemake](https://github.com/YuutaTsubasa/FreeRidersRemake) local revision `d037c79`. Bit operations used by the title readers. |
+[Boom.Titles](src/Boom.Titles) adapts the title readers, software renderer,
+camera, layout and audio code from [BoomTrilogyRemake](https://github.com/YuutaTsubasa/BoomTrilogyRemake)
+(local revision `42eadfd`). The Bink helper scripts share that origin.
+The library now uses this project's bit helpers and PICA texture decoder.
+The previous bit helper from [FreeRidersRemake](https://github.com/YuutaTsubasa/FreeRidersRemake)
+(revision `d037c79`) is no longer included.
 
 ## External media tools
 
 - For Rise of Lyric, [FFmpeg](https://ffmpeg.org/legal.html) runs as a
   separate local program for audio and some texture formats. Its licensing
   depends on the selected build. No FFmpeg binary is tracked here.
-- The [Bink helper](third_party/BoomTriedRemake/tools/bink-video) uses a
+- The [Bink helper](tools/bink-video) uses a
   pinned [mobipeg revision](https://github.com/quatric/mobipeg/tree/9be301440827cbb297bc99a5cebdfa1011df648a).
   Its [Bink 2 decoder](https://github.com/quatric/mobipeg/blob/9be301440827cbb297bc99a5cebdfa1011df648a/libavcodec/bink2dec.c)
   credits quatric and Kostya Shishkov (NihAV) and declares AGPL-3.0-or-later.
   The decoder tables also credit Simon Berda and contributors.
-  [Setup](third_party/BoomTriedRemake/tools/setup-bink.ps1) downloads
+  [Setup](tools/setup-bink.ps1) downloads
   source into the ignored work directory and builds a separate local
   executable. It can fetch a checksum-verified MSYS2 Make package when needed.
   The launcher-only packaging script excludes the decoder and FFmpeg.

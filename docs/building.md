@@ -23,7 +23,7 @@ hides while the game window is open. Close the game to return to the picker.
 Use `--no-preload` to disable background loading.
 
 For the optional Rise of Lyric title video, install Git, GCC, Make and the
-standard C build tools. Run `bash third_party/BoomTriedRemake/tools/bink-video/build.sh`
+standard C build tools. Run `bash tools/bink-video/build.sh`
 from a clean Linux checkout before building the launcher. This builds the
 helper in `__work__/bink/tools/linux-x64/`. Install FFmpeg on PATH for audio
 and texture conversion. Neither tool is included.
@@ -173,13 +173,18 @@ The launcher falls back to the ordinary Release build if the cache is stale.
 
 ### Animated titles
 
-The 3DS titles use the [included readers and renderer](../third_party/BoomTriedRemake/src).
+Build [Boom.Titles](../src/Boom.Titles) on its own with
+`dotnet build src/Boom.Titles -c Release`. The launcher references it directly.
+It includes the 3DS readers and software renderer, and shares the texture
+decoder with the 3DS runtime. This build needs no other checkout, game
+image or media helper.
+
 For Rise of Lyric, install FFmpeg on PATH for audio and texture conversion.
 The title video needs the Bink 2 decoder. With Git, MSYS2 and
 `mingw-w64-x86_64-gcc` installed, run these steps from this repository.
 
 ```powershell
-./third_party/BoomTriedRemake/tools/setup-bink.ps1
+./tools/setup-bink.ps1
 dotnet build src/Boom.Launcher/Boom.Launcher.csproj -c Release
 ```
 
@@ -218,8 +223,7 @@ Check each outgoing commit with `--ref <commit>` before pushing.
 After building the solution, run `pwsh -File tools/check-yts.ps1 -Summary`
 with a local Yts.Analyzers checkout. Use `-AnalyzerRoot <directory>` if it
 is outside `../Codex/Analyzers`. Omit `-Summary` for individual diagnostics.
-The check covers eight projects, counts shared sources once and reports
-the imported sources under `third_party/` separately.
+The check includes the title library and counts shared sources once.
 
 On the maintainer desktop, `./scripts/package-launcher.ps1 -CheckOnly`
 builds a clean export of HEAD and stages an explicit list of Windows x64

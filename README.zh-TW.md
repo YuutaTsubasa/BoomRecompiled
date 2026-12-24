@@ -31,7 +31,7 @@
 3. 再次選擇遊戲展開標題畫面，按 **Enter** 或 **Start** 進入原作選單。首次啟動可能需要一些時間。
 4. 關閉遊戲視窗即可回到三款遊戲的選單。遊戲中按 **Esc** 相當於按下原作的 Start 或 Plus，啟動途中則可用 **Esc** 取消。
 
-啟動器已內建動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。Rise of Lyric 的影片和音訊另需[設定 Bink 2 與 FFmpeg](docs/building.md#animated-titles)。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
+啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。Rise of Lyric 的影片和音訊另需[設定 Bink 2 與 FFmpeg](docs/building.md#animated-titles)。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
 
 ## 單螢幕遊玩
 

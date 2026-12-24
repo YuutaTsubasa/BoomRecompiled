@@ -8,6 +8,12 @@ guard = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/check-so
 
 
 class SourceGuard(unittest.TestCase):
+    def test_title_layout(self):
+        path = guard["LAYOUT"]
+        guard["check_path"](path, "100644")
+        with self.assertRaisesRegex(ValueError, "title layout"):
+            guard["check_blob"](path, "", b"[]")
+
     def test_gpu_probes(self):
         path = "tests/metal/Readback.swift"
         guard["check_path"](path, "100644")

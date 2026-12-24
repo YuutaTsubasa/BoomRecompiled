@@ -9,8 +9,6 @@ $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $targets = Join-Path $PSScriptRoot 'Yts.targets'
 $check = [guid]::NewGuid().ToString('N')
 $own = @{}
-$linked = @{}
-$external = (Join-Path $root 'third_party') + [IO.Path]::DirectorySeparatorChar
 $projects = @(Get-ChildItem -Path "$root/src/$Project/*.csproj","$root/tests/$Project/*.csproj" -File)
 if (!$projects.Count) { throw "No matching projects for $Project" }
 
@@ -40,10 +38,6 @@ foreach ($item in $projects) {
         $found++
         $path = [IO.Path]::GetFullPath($Matches[1])
         $key = "$path($($Matches[2])) $($Matches[3])"
-        if ($path.StartsWith($external, [StringComparison]::OrdinalIgnoreCase)) {
-            $linked[$key] = $true
-            continue
-        }
         if (!$Summary -and !$own.ContainsKey($key)) { Write-Host $line }
         $own[$key] = $Matches[3]
     }
@@ -51,5 +45,5 @@ foreach ($item in $projects) {
     Write-Host "$($item.BaseName)  $($own.Count - $before) unique local diagnostics"
 }
 $own.Values | Group-Object | Sort-Object Name | Format-Table Name, Count
-Write-Host "Unique diagnostics  $($own.Count) local, $($linked.Count) external (excluded)"
+Write-Host "Unique diagnostics  $($own.Count) local"
 if ($own.Count) { exit 1 }

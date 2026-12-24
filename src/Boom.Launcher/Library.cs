@@ -23,7 +23,7 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
     public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();
 }
 
-internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null)
+internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null) : Titles.ITitleSource
 {
     private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
     private const int MAIN_PARTITION = 0;

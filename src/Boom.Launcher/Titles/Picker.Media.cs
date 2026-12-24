@@ -1,5 +1,4 @@
-using Boom.Remake.Assets;
-using Boom.Remake.Display;
+using Boom.Titles;
 using SDL;
 using static SDL.SDL3;
 
@@ -8,24 +7,10 @@ namespace Boom.Launcher;
 internal sealed unsafe partial class Picker
 {
     private readonly TitleScene?[] _scenes = new TitleScene?[Game.All.Length];
-    private readonly (GameFiles? Files, Task<PcmClip>? Load)[] _themes = new (GameFiles?, Task<PcmClip>?)[Game.All.Length];
+    private readonly (GameFiles? Files, Task<TitleTheme>? Load)[] _themes = new (GameFiles?, Task<TitleTheme>?)[Game.All.Length];
     private AudioVoice? _voice;
     private GameFiles? _focused;
     private bool? _audio;
-
-    private static PcmClip _Theme(GameFiles files)
-    {
-        using var disc = GameDisc.Open(files);
-        if (files.DiscKey != null)
-        {
-            var bank = disc.Assets.Single(a => a.Path == WII_MUSIC_BANK);
-            return new CueSheet(bank).Decode(disc, bank.Path, TITLE_CUE);
-        }
-
-        var events = new FevEvents(disc.Assets.Single(a => a.Path == EVENTS_FILE));
-        var track = events.Sample(TITLE_EVENT) ?? throw new InvalidDataException("Missing Music_Title event.");
-        return new FsbBank(disc.Assets.Single(a => a.Path == HANDHELD_MUSIC_BANK)).Decode(track);
-    }
 
     private void _Music(int index, GameFiles? files)
     {
@@ -41,12 +26,12 @@ internal sealed unsafe partial class Picker
         if (_audio != true) return;
 
         ref var theme = ref _themes[index];
-        if (theme.Files != files) theme = (files, Task.Run(() => _Theme(files)));
+        if (theme.Files != files) theme = (files, Task.Run(() => TitleTheme.Load(files)));
         if (theme.Load is not { IsCompleted: true } load) return;
 
         try
         {
-            _voice ??= new AudioVoice(load.GetAwaiter().GetResult(), MUSIC_VOLUME);
+            _voice ??= load.GetAwaiter().GetResult().Play(MUSIC_VOLUME);
             _voice.Loop();
         }
         catch (Exception ex)

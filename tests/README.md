@@ -25,6 +25,8 @@ a display or an audio device.
 - **CPU runtimes** — compare carry, borrow and signed overflow with wider
   arithmetic, then check shifts, floating-point register aliases and
   condition register updates.
+- **Animated titles** — load the embedded layout and create a scene without
+  opening a game image or initializing a display.
 - **Formats and display** — exercise bounded reads, overlapping BLZ copies,
   layout cycling and centering on square and ultrawide monitors.
 - **Platform integration** — check overlapping 3DS and Wii U memory mappings,

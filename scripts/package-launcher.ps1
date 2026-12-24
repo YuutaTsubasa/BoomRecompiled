@@ -27,7 +27,7 @@ try {
     $bin = "$source/$project/bin/Release/net11.0"
     $files = @(
         'BoomRecompiled.exe', 'BoomRecompiled.dll', 'BoomRecompiled.deps.json',
-        'BoomRecompiled.runtimeconfig.json', 'Boom.Formats.dll', 'SDL3-CS.dll',
+        'BoomRecompiled.runtimeconfig.json', 'Boom.Formats.dll', 'Boom.Titles.dll', 'SDL3-CS.dll',
         'runtimes/win-x64/native/SDL3.dll', 'Fonts/OFL.txt', 'Fonts/UiFont.png', 'Fonts/UiFont.json'
     )
     $stage = New-Item -ItemType Directory -Path "$work/launcher"

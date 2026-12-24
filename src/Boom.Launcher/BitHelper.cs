@@ -11,7 +11,6 @@ internal static class BitHelper
 
     public static byte Red(uint rgb) => (byte)(rgb >> RED_SHIFT);
     public static byte Green(uint rgb) => (byte)(rgb >> GREEN_SHIFT);
-    public static bool Intersects(uint bits, uint mask) => (bits & mask) != 0;
 
     public static SDL_InitFlags PickerDevices() =>
         SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD;

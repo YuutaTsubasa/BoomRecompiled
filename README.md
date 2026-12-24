@@ -49,7 +49,7 @@ StreetPass off. Keep a backup of your saves while testing.
 4. Close the game window to return to the picker. During play, **Esc** sends
    the game's own Start or Plus button. During startup, **Esc** cancels the launch.
 
-The launcher includes the animated title renderer. It reads your images and
+The launcher includes the [Boom.Titles](src/Boom.Titles) animated title renderer. It reads your images and
 plays music only for the highlighted game. For *Rise of Lyric*, follow the
 [Bink 2 and FFmpeg setup](docs/building.md#animated-titles) for video and audio.
 The launcher can prepare games in the background. Run it with `--no-preload`
