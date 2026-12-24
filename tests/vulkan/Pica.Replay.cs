@@ -12,7 +12,8 @@ public static unsafe partial class Pica
     private const int DONE = 0;
     private const string REPLAY_VERTEX = "draw.vert", REPLAY_FRAGMENT = "draw.frag";
     private const string REPLAY_LOG = "[replay] captured {0} vertices at {1}x{2}";
-    private static int _attemptsLeft = Environment.GetEnvironmentVariable(REPLAY_FLAG) == REPLAY_ON &&
+    private static readonly string? MODE = Environment.GetEnvironmentVariable(REPLAY_FLAG);
+    private static int _attemptsLeft = MODE is REPLAY_ON or PAIR_MODE &&
         Environment.CurrentDirectory.Split(Path.DirectorySeparatorChar).Contains(WORK) &&
         !Directory.Exists(REPLAY_DIRECTORY) ? MAX_REPLAYS : DONE;
     private static (uint Texture, int Width, int Height) _replayTexture;
@@ -24,13 +25,14 @@ public static unsafe partial class Pica
         _replayTexture = (texture, width, height);
     }
 
+    private static bool _CanReplay(int count, int width, int height) =>
+        _attemptsLeft > 0 && !MenuStartup.Waiting && count <= MAX_VERTICES && width <= REPLAY_LIMIT && height <= REPLAY_LIMIT &&
+        Mask(REGS[TEXTURE_CONFIG], TYPE_MASK) == FLAG && Extract(REGS[UNITS[UNIT_A].Param], TYPE_SHIFT, TYPE_MASK) == 0 &&
+        _replayTexture.Texture != _emptyTex && !PicaLighting.Enabled(REGS);
+
     static partial void _ReplayDraw(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
     {
-        if (_attemptsLeft == 0 || MenuStartup.Waiting || count > MAX_VERTICES || width > REPLAY_LIMIT || height > REPLAY_LIMIT) return;
-
-        if (Mask(REGS[TEXTURE_CONFIG], TYPE_MASK) != FLAG || Extract(REGS[UNITS[UNIT_A].Param], TYPE_SHIFT, TYPE_MASK) != 0) return;
-
-        if (_replayTexture.Texture == _emptyTex || PicaLighting.Enabled(REGS)) return;
+        if (MODE != REPLAY_ON || !_CanReplay(count, width, height)) return;
 
         _attemptsLeft--;
         var reference = _Reference(indices, min, count, topology, target, width, height);
@@ -57,7 +59,7 @@ public static unsafe partial class Pica
         return bytes;
     }
 
-    private static byte[] _Reference(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
+    private static byte[] _Reference(int[]? indices, int min, int count, uint topology, uint target, int width, int height, byte[]? initial = null)
     {
         uint color, fbo;
         Gl.CreateTextures(Gl.TEXTURE_2D, GL_COUNT, &color);
@@ -67,17 +69,25 @@ public static unsafe partial class Pica
             Gl.TextureStorage2D(color, LEVELS, Gl.RGBA8, width, height);
             Gl.NamedFramebufferTexture(fbo, Gl.COLOR_ATTACHMENT0, color, BASE_LEVEL);
             Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, fbo);
-            Gl.Viewport(ORIGIN, ORIGIN, width, height);
-            Gl.Disable(Gl.SCISSOR_TEST);
             Gl.Disable(Gl.DEPTH_TEST);
             Gl.Disable(Gl.STENCIL_TEST);
             Gl.Disable(Gl.CULL_FACE);
-            Gl.Disablei(Gl.BLEND, ATTACHMENT);
-            Gl.ColorMaski(ATTACHMENT, ENABLED, ENABLED, ENABLED, ENABLED);
             Gl.BindSampler(UNIT_A, _Sampler(_Filters(), BORDER));
-            var zero = stackalloc float[VEC_SIZE];
-            new Span<float>(zero, VEC_SIZE).Clear();
-            Gl.ClearNamedFramebufferfv(fbo, Gl.COLOR, ATTACHMENT, zero);
+            if (initial == null)
+            {
+                Gl.Viewport(ORIGIN, ORIGIN, width, height);
+                Gl.Disable(Gl.SCISSOR_TEST);
+                Gl.Disablei(Gl.BLEND, ATTACHMENT);
+                Gl.ColorMaski(ATTACHMENT, ENABLED, ENABLED, ENABLED, ENABLED);
+                var zero = stackalloc float[VEC_SIZE];
+                new Span<float>(zero, VEC_SIZE).Clear();
+                Gl.ClearNamedFramebufferfv(fbo, Gl.COLOR, ATTACHMENT, zero);
+            }
+            else
+            {
+                fixed (byte* p = initial) Gl.TextureSubImage2D(color, BASE_LEVEL, ORIGIN, ORIGIN, width, height, Gl.RGBA, Gl.UNSIGNED_BYTE, p);
+            }
+
             _Submit(indices, min, count, topology, false, out _);
             return _Pixels(color, width, height);
         }
