@@ -56,7 +56,7 @@ internal static partial class ShaderTests
         const string lookup = "vtx[BOOM_VERTEX", lut = "BOOM_SAMPLER(4) uniform sampler2D lightLut";
         var (vs, ps) = _Pica();
         const string dot4 = "vec4(picaDot4(", homogeneous = "vec4(picaDot4(vec4(";
-        Equal(true, vs.Contains(dot4));
+        Equal(true, vs.Replace(homogeneous, string.Empty).Contains(dot4));
         Equal(true, vs.Contains(homogeneous));
         Equal(true, vs.Contains(VERTEX_INDEX));
         Equal(true, vs.Contains(lookup));
