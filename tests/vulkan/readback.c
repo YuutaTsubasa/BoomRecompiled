@@ -35,18 +35,25 @@ static VkDescriptorSet sets[3];
 static VkPipelineLayout pipelineLayout;
 static VkRenderPass pass;
 static VkFramebuffer framebuffer;
-static VkSampler sampler;
 static VkPipeline pipeline;
-static Buffer vertices, vsParams, psParams, upload, readback;
-static Image texture, target;
+static Buffer vertices, vsParams, psParams, readback;
+static Image target;
+enum { MAX_TEXTURES = 3 };
+typedef struct {
+    uint32_t unit, width, height, params, border;
+    Buffer upload;
+    Image image;
+    VkSampler sampler;
+} Texture;
+static Texture textures[MAX_TEXTURES];
+static uint32_t textureCount;
 static const VkImageSubresourceRange color = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 };
 static const VkImageSubresourceRange depthStencil = {
     VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT, 0, 1, 0, 1
 };
-static uint32_t targetWidth = WIDTH, targetHeight = HEIGHT, texWidth = 2, texHeight = 2, vertexCount = 3;
+static uint32_t targetWidth = WIDTH, targetHeight = HEIGHT, vertexCount = 3;
 static VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 static unsigned char *reference;
-static uint32_t filters;
 
 typedef struct {
     int32_t x, y, width, height;
@@ -265,7 +272,9 @@ static void synthetic(bool pica)
         vsParams = buffer(VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, sizeof(fetch), fetch);
         psParams = buffer(VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, sizeof(alpha), &alpha);
     }
-    upload = buffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, sizeof(texels), texels);
+    textureCount = 1;
+    textures[0] = (Texture){ .width = 2, .height = 2, .params = 0x2200,
+        .upload = buffer(VK_BUFFER_USAGE_TRANSFER_SRC_BIT, sizeof(texels), texels) };
 }
 
 static void *readBytes(FILE *file, size_t size)
@@ -283,23 +292,52 @@ static Buffer readBuffer(FILE *file, VkBufferUsageFlags usage, size_t size)
     return result;
 }
 
+static VkSamplerAddressMode wrap(uint32_t mode)
+{
+    switch (mode & 7) {
+    case 1: case 5: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
+    case 2: case 6: case 7: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
+    case 3: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
+    default: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+    }
+}
+
+static void readTextures(FILE *file, const uint32_t *header, bool multi)
+{
+    textureCount = multi ? header[3] : 1;
+    if (!textureCount || textureCount > MAX_TEXTURES || (multi && (header[4] || header[7])))
+        fail("Invalid texture header");
+    if (!multi && (header[7] & ~6u)) fail("Invalid filter flags");
+    uint32_t used = 0;
+    for (uint32_t i = 0; i < textureCount; ++i) {
+        uint32_t fields[5] = { 0, header[3], header[4], header[7], 0 };
+        if (multi && fread(fields, sizeof(fields), 1, file) != 1) fail("Missing texture state");
+        Texture *t = &textures[i];
+        *t = (Texture){ .unit = fields[0], .width = fields[1], .height = fields[2],
+            .params = fields[3], .border = fields[4] };
+        if (t->unit >= MAX_TEXTURES || (used & (1u << t->unit))) fail("Invalid texture unit");
+        used |= 1u << t->unit;
+        if (!t->width || !t->height || t->width > 1024 || t->height > 1024 || (t->params & ~0x7706u))
+            fail("Invalid texture dimensions or parameters");
+        if ((wrap(t->params >> 12) == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER ||
+             wrap(t->params >> 8) == VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER) &&
+            t->border && t->border != 0xff000000u && t->border != 0xffffffffu) fail("Unsupported border color");
+        t->upload = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, t->width * t->height * 4);
+    }
+}
+
 static void replay(void)
 {
-    // PIC1: little-endian dimensions, GL primitive, expanded vertex count and PICA filter bits.
+    // PIC2 replaces PIC1's texture dimensions and filters with a count and per-unit records.
     FILE *file = drawFile("draw.bin");
     uint32_t header[8];
-    if (!file || fread(header, 1, sizeof(header), file) != sizeof(header) || memcmp(header, "PIC1", 4))
-        fail("Expected a local PIC1 draw.bin");
+    if (!file || fread(header, 1, sizeof(header), file) != sizeof(header) ||
+        (memcmp(header, "PIC1", 4) && memcmp(header, "PIC2", 4))) fail("Expected PIC1 or PIC2 draw.bin");
     if (step && (targetWidth != header[1] || targetHeight != header[2])) fail("Replay targets differ");
     targetWidth = header[1];
     targetHeight = header[2];
-    texWidth = header[3];
-    texHeight = header[4];
     vertexCount = header[6];
-    filters = header[7];
-    if (filters & ~6u) fail("Invalid filter flags");
     if (!targetWidth || !targetHeight || targetWidth > 2048 || targetHeight > 2048 ||
-        !texWidth || !texHeight || texWidth > 1024 || texHeight > 1024 ||
         vertexCount < 3 || vertexCount > 65536) fail("Invalid draw dimensions");
     switch (header[5]) {
     case 4: topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST; break;
@@ -310,7 +348,7 @@ static void replay(void)
     vertices = readBuffer(file, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, vertexCount * 16 * 16);
     vsParams = readBuffer(file, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, 102 * 16);
     psParams = readBuffer(file, VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, 9 * 16);
-    upload = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, texWidth * texHeight * 4);
+    readTextures(file, header, !memcmp(header, "PIC2", 4));
     reference = readBytes(file, targetWidth * targetHeight * 4);
     if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after reference image");
     fclose(file);
@@ -356,15 +394,21 @@ static void resources(void)
         target = image(targetWidth, targetHeight, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
             VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     }
-    texture = image(texWidth, texHeight, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
-    VkSamplerAddressMode address = reference ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
-    VkSamplerCreateInfo sc = {
-        .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-        .magFilter = (filters & 2) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
-        .addressModeU = address, .addressModeV = address, .addressModeW = address,
-        .minFilter = (filters & 4) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST, .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST
-    };
-    VK(vkCreateSampler(device, &sc, NULL, &sampler));
+    for (uint32_t i = 0; i < textureCount; ++i) {
+        Texture *t = &textures[i];
+        t->image = image(t->width, t->height, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+        VkSamplerCreateInfo sc = {
+            .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
+            .magFilter = (t->params & 2) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
+            .minFilter = (t->params & 4) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
+            // Keep level zero while allowing a positive LOD to select the minification filter.
+            .mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST, .maxLod = 0.25f,
+            .addressModeU = wrap(t->params >> 12), .addressModeV = wrap(t->params >> 8),
+            .borderColor = t->border == 0xffffffffu ? VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE :
+                t->border == 0xff000000u ? VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK : VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK
+        };
+        VK(vkCreateSampler(device, &sc, NULL, &t->sampler));
+    }
 }
 
 static void writeBuffer(uint32_t set, VkDescriptorSetLayoutBinding binding, const Buffer *source)
@@ -388,10 +432,12 @@ static void bindings(bool pica)
     VkDescriptorSetLayoutBinding buffers[] = {
         { pica ? 0u : 40u, storage, 1, vs, NULL }, { 1, uniform, 1, vs, NULL }, { 2, uniform, 1, fs, NULL }
     };
-    VkDescriptorSetLayoutBinding sampled[] = { { 0, combined, 1, fs, NULL } };
+    VkDescriptorSetLayoutBinding sampled[MAX_TEXTURES];
+    for (uint32_t i = 0; i < textureCount; ++i)
+        sampled[i] = (VkDescriptorSetLayoutBinding){ textures[i].unit, combined, 1, fs, NULL };
     VkDescriptorSetLayoutBinding params[] = { { 0, storage, 1, vs, NULL }, { 1, uniform, 1, fs, NULL } };
     VkDescriptorSetLayoutBinding *groups[] = { buffers, sampled, params };
-    uint32_t counts[] = { pica ? 3u : 1u, 1, pica ? 0u : 2u };
+    uint32_t counts[] = { pica ? 3u : 1u, textureCount, pica ? 0u : 2u };
     for (int i = 0; i < 3; ++i) {
         VkDescriptorSetLayoutCreateInfo lc = {
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
@@ -403,7 +449,7 @@ static void bindings(bool pica)
         .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, .setLayoutCount = 3, .pSetLayouts = layouts
     };
     VK(vkCreatePipelineLayout(device, &pc, NULL, &pipelineLayout));
-    VkDescriptorPoolSize sizes[] = { { storage, 2 }, { uniform, 2 }, { combined, 1 } };
+    VkDescriptorPoolSize sizes[] = { { storage, 2 }, { uniform, 2 }, { combined, textureCount } };
     VkDescriptorPoolCreateInfo dc = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, .maxSets = 3,
         .poolSizeCount = 3, .pPoolSizes = sizes
@@ -422,13 +468,16 @@ static void bindings(bool pica)
         writeBuffer(2, params[0], &vsParams);
         writeBuffer(2, params[1], &psParams);
     }
-    VkDescriptorImageInfo tex = { sampler, texture.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-    VkWriteDescriptorSet write = {
-        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = sets[1],
-        .dstBinding = sampled[0].binding, .descriptorCount = 1,
-        .descriptorType = combined, .pImageInfo = &tex
-    };
-    vkUpdateDescriptorSets(device, 1, &write, 0, NULL);
+    for (uint32_t i = 0; i < textureCount; ++i) {
+        const Texture *t = &textures[i];
+        VkDescriptorImageInfo tex = { t->sampler, t->image.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        VkWriteDescriptorSet write = {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = sets[1],
+            .dstBinding = t->unit, .descriptorCount = 1,
+            .descriptorType = combined, .pImageInfo = &tex
+        };
+        vkUpdateDescriptorSets(device, 1, &write, 0, NULL);
+    }
 }
 
 static void renderTarget(void)
@@ -615,14 +664,10 @@ static void prepareTarget(bool depth)
         0, 0, NULL, 0, NULL, 1, &barrier);
 }
 
-static void draw(void)
+static void uploadTexture(const Texture *t)
 {
-    VkCommandBufferBeginInfo begin = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
-    VK(vkBeginCommandBuffer(cmd, &begin));
-    if (state) prepareTarget(false);
-    if (withDepth) prepareTarget(true);
     VkImageMemoryBarrier barrier = {
-        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .image = texture.handle, .subresourceRange = color,
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .image = t->image.handle, .subresourceRange = color,
         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
         .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT
@@ -630,15 +675,24 @@ static void draw(void)
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
         0, 0, NULL, 0, NULL, 1, &barrier);
     VkBufferImageCopy copy = {
-        .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { texWidth, texHeight, 1 }
+        .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { t->width, t->height, 1 }
     };
-    vkCmdCopyBufferToImage(cmd, upload.handle, texture.handle, barrier.newLayout, 1, &copy);
+    vkCmdCopyBufferToImage(cmd, t->upload.handle, t->image.handle, barrier.newLayout, 1, &copy);
     barrier.oldLayout = barrier.newLayout;
     barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
         0, 0, NULL, 0, NULL, 1, &barrier);
+}
+
+static void draw(void)
+{
+    VkCommandBufferBeginInfo begin = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
+    VK(vkBeginCommandBuffer(cmd, &begin));
+    if (state) prepareTarget(false);
+    if (withDepth) prepareTarget(true);
+    for (uint32_t i = 0; i < textureCount; ++i) uploadTexture(&textures[i]);
 
     VkClearValue clear = {0};
     VkRenderPassBeginInfo render = {
@@ -651,8 +705,9 @@ static void draw(void)
     vkCmdDraw(cmd, vertexCount, 1, 0, 0);
     vkCmdEndRenderPass(cmd);
 
-    copy.imageExtent.width = targetWidth;
-    copy.imageExtent.height = targetHeight;
+    VkBufferImageCopy copy = {
+        .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = { targetWidth, targetHeight, 1 }
+    };
     vkCmdCopyImageToBuffer(cmd, target.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, readback.handle, 1, &copy);
     if (withDepth) vkCmdCopyImageToBuffer(cmd, zImage.handle, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, zReadback.handle, 2, zRegions);
     VkMemoryBarrier host = {
@@ -718,11 +773,16 @@ static void finishDraw(void)
     vkDestroyPipelineLayout(device, pipelineLayout, NULL);
     vkDestroyDescriptorPool(device, descriptors, NULL);
     for (int i = 0; i < 3; ++i) vkDestroyDescriptorSetLayout(device, layouts[i], NULL);
-    vkDestroySampler(device, sampler, NULL);
-    vkDestroyImageView(device, texture.view, NULL);
-    vkDestroyImage(device, texture.handle, NULL);
-    vkFreeMemory(device, texture.memory, NULL);
-    Buffer buffers[] = { vertices, vsParams, psParams, upload };
+    for (uint32_t i = 0; i < textureCount; ++i) {
+        const Texture *t = &textures[i];
+        vkDestroySampler(device, t->sampler, NULL);
+        vkDestroyImageView(device, t->image.view, NULL);
+        vkDestroyImage(device, t->image.handle, NULL);
+        vkFreeMemory(device, t->image.memory, NULL);
+        vkDestroyBuffer(device, t->upload.handle, NULL);
+        vkFreeMemory(device, t->upload.memory, NULL);
+    }
+    Buffer buffers[] = { vertices, vsParams, psParams };
     for (size_t i = 0; i < sizeof(buffers) / sizeof(*buffers); ++i) {
         vkDestroyBuffer(device, buffers[i].handle, NULL);
         vkFreeMemory(device, buffers[i].memory, NULL);

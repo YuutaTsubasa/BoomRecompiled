@@ -2,11 +2,25 @@ using System.Runtime.InteropServices;
 
 namespace Boom.Graphics;
 
+internal readonly record struct ReplayTexture(int Unit, int Width, int Height, uint Parameters, uint Border, byte[] Pixels)
+{
+    internal void Write(BinaryWriter writer)
+    {
+        writer.Write(Unit);
+        writer.Write(Width);
+        writer.Write(Height);
+        writer.Write(Parameters);
+        writer.Write(Border);
+        writer.Write(Pixels);
+    }
+}
+
 internal readonly record struct PicaReplay(int Width, int Height, int TextureWidth, int TextureHeight, uint Topology, int Count, uint Filters)
 {
     private const int FIRST = 0, STRIDE = 64;
-    private const string FILE_NAME = "draw.bin";
+    internal const string FILE_NAME = "draw.bin";
     private static readonly byte[] MAGIC = "PIC1"u8.ToArray();
+    private static readonly byte[] TEXTURES = "PIC2"u8.ToArray();
 
     internal void Save(string directory, float[] vertices, int[]? indices, int min, float[] vs, float[] fs, byte[] texture, byte[] reference)
     {
@@ -17,14 +31,30 @@ internal readonly record struct PicaReplay(int Width, int Height, int TextureWid
     internal void Write(Stream stream, float[] vertices, int[]? indices, int min, float[] vs, float[] fs, byte[] texture, byte[] reference)
     {
         using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
-        writer.Write(MAGIC);
+        _WriteGeometry(writer, vertices, indices, min, vs, fs);
+        writer.Write(texture);
+        writer.Write(reference);
+    }
+
+    internal void WriteTextures(Stream stream, float[] vertices, int[]? indices, int min, float[] vs, float[] fs, ReplayTexture[] textures, byte[] reference)
+    {
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true);
+        _WriteGeometry(writer, vertices, indices, min, vs, fs, textures.Length);
+        Array.ForEach(textures, texture => texture.Write(writer));
+        writer.Write(reference);
+    }
+
+    private void _WriteGeometry(BinaryWriter writer, float[] vertices, int[]? indices, int min, float[] vs, float[] fs, int? units = null)
+    {
+        const int reserved = 0;
+        writer.Write(units.HasValue ? TEXTURES : MAGIC);
         writer.Write(Width);
         writer.Write(Height);
-        writer.Write(TextureWidth);
-        writer.Write(TextureHeight);
+        writer.Write(units ?? TextureWidth);
+        writer.Write(units.HasValue ? reserved : TextureHeight);
         writer.Write(Topology);
         writer.Write(Count);
-        writer.Write(Filters);
+        writer.Write(units.HasValue ? (uint)reserved : Filters);
         Array.ForEach(Enumerable.Range(FIRST, Count).ToArray(), i =>
         {
             var vertex = indices == null ? i : indices[i] - min;
@@ -33,8 +63,6 @@ internal readonly record struct PicaReplay(int Width, int Height, int TextureWid
 
         writer.Write(MemoryMarshal.AsBytes(vs.AsSpan()));
         writer.Write(MemoryMarshal.AsBytes(fs.AsSpan()));
-        writer.Write(texture);
-        writer.Write(reference);
     }
 }
 

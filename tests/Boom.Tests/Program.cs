@@ -21,6 +21,7 @@ Action[] tests =
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.TexturedDraws,
+    ShaderTests.TextureBindings,
     PlatformTests.GuestMemoryMapping,
     PlatformTests.PerGameRenderer,
     PlatformTests.MenuNotifications,
