@@ -6,7 +6,7 @@ public static partial class PicaShader
 
             void main() {
                 vec4 v[16];
-                for (int i = 0; i < 16; i++) v[i] = vtx[gl_VertexID * 16 + i];
+                for (int i = 0; i < 16; i++) v[i] = vtx[BOOM_VERTEX * 16 + i];
                 vec4 r[16];
                 vec4 o[16];
                 for (int i = 0; i < 16; i++) { r[i] = vec4(0.0); o[i] = vec4(0.0, 0.0, 0.0, 1.0); }

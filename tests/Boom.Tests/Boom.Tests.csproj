@@ -5,6 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../src/ShaderPrelude.cs" Link="ShaderPrelude.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ShaderDecompiler*.cs" Link="Gpu/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="../../src/Boom.Arm/Boom.Arm.csproj" />
     <ProjectReference Include="../../src/Boom.Ppc/Boom.Ppc.csproj" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />

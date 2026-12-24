@@ -11,6 +11,10 @@ first failure. It uses the existing project dependencies. All inputs are
 constructed in memory, so the tests run without a ROM, keys, game builds,
 a display or an audio device.
 
+- **Shaders** — exercise PICA varying locations, a GX2 instanced attribute,
+  a texture fetch and shader resource bindings. The optional
+  [compiler check](../docs/building.md#development-checks) also links the
+  stages and validates SPIR-V using the Vulkan SDK.
 - **ARM and Thumb** — discover a call across instruction sets, sample 65,536
   ARM conditional branch encodings, check instruction widths for all 65,536
   Thumb first halfwords with a fixed suffix, and verify signed branch targets

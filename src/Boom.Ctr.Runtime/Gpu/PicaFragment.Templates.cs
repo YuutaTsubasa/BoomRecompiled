@@ -4,18 +4,18 @@ public static partial class PicaFragment
 {
     private const string STAGE_KEY = "{0:X}.{1:X}.{2:X}.{3:X};";
     private const string FRAGMENT_KEY = "{0:X};{1:X};{2:X}{3:X}{4:X};{5:X};{6}";
-    private const string VERSION = "#version 450\n";
+    private const string VERSION = "#version 450\n" + Graphics.ShaderPrelude.GLSL;
     private const char NEWLINE = '\n';
     private const string INPUTS = """
-            in vec4 vColor;
-            in vec4 vTc01;
-            in vec4 vTc2;
-            in vec4 vQuat;
-            in vec4 vView;
-            layout(binding = 0) uniform sampler2D tex0;
-            layout(binding = 1) uniform sampler2D tex1;
-            layout(binding = 2) uniform sampler2D tex2;
-            layout(binding = 3) uniform samplerCube texCube;
+            layout(location = 0) in vec4 vColor;
+            layout(location = 1) in vec4 vTc01;
+            layout(location = 2) in vec4 vTc2;
+            layout(location = 3) in vec4 vQuat;
+            layout(location = 4) in vec4 vView;
+            BOOM_SAMPLER(0) uniform sampler2D tex0;
+            BOOM_SAMPLER(1) uniform sampler2D tex1;
+            BOOM_SAMPLER(2) uniform sampler2D tex2;
+            BOOM_SAMPLER(3) uniform samplerCube texCube;
             layout(location = 0) out vec4 fragColor;
             void main() {
                 vec4 primary = vColor;

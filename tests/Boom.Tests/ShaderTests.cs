@@ -1,0 +1,116 @@
+using System.Diagnostics;
+using Boom.Ctr.Gpu;
+using Boom.Wiiu.Gpu;
+using static Boom.Tests.Check;
+
+namespace Boom.Tests;
+
+internal static class ShaderTests
+{
+    internal const string VALIDATE_OPTION = "--validate-shaders";
+    private const string VERTEX = "test.vert", FRAGMENT = "test.frag";
+    private const string GLSLANG = "glslangValidator", VALIDATOR = "spirv-val";
+    private const string TARGET = "--target-env", VULKAN_ENV = "vulkan1.0";
+    private const string LINK = "-l", VULKAN = "-V", VERTEX_MODULE = "vert.spv", FRAGMENT_MODULE = "frag.spv";
+    private const string VERTEX_INDEX = "#define BOOM_VERTEX gl_VertexIndex";
+    private const string INSTANCE_INDEX = "#define BOOM_INSTANCE gl_InstanceIndex";
+    private const string SAMPLERS = "set = 1, binding = slot";
+
+    private static (string Vs, string Ps) _Pica()
+    {
+        const uint end = 0x88000000, enableTextures = 7;
+        const int registers = 0x300, textureConfig = 0x80, entry = 0;
+        var state = new uint[registers];
+        state[textureConfig] = enableTextures;
+        return (PicaShader.Translate([end], [], entry, []), PicaFragment.Generate(state));
+    }
+
+    private static ShaderPair _Gx2()
+    {
+        const uint fetch = 0x09800000, export = 0x13800688, exportDone = 0x14200688;
+        const uint position = 0xA03C, varying = 0x4000, texture = 0x00800000, sample = 0x10;
+        const uint empty = 0, textureSlot = 2, count = 1, instance = 1;
+        const uint location = 0, buffer = 0, offset = 0, nativeEndian = 0;
+        const uint rgba = 0x00010203, float4 = 0x13, unusedSemantics = 0xFFFFFF00;
+        const int inputs = 16, outputs = 3, semantics = 4, vertexRegisters = 18, divisor = 2;
+        var vs = new uint[vertexRegisters];
+        vs[inputs] = count;
+        vs[outputs] = count;
+        vs[semantics] = unusedSemantics;
+        return new ShaderPair
+        {
+            VsCode = [empty, fetch, position, export, varying, exportDone],
+            PsCode = [textureSlot, texture, empty, exportDone, sample, empty, empty, empty],
+            VsRegs = vs,
+            PsRegs = [empty, empty, empty, empty, count, location],
+            Attribs = [new(location, buffer, offset, float4, instance, divisor, rgba, nativeEndian)],
+            VsTex = [],
+            PsTex = [TexKind.Tex2D]
+        };
+    }
+
+    internal static void PicaInterface()
+    {
+        const string lastOutput = "layout(location = 4) out vec4 vView";
+        const string lastInput = "layout(location = 4) in vec4 vView";
+        const string lookup = "vtx[BOOM_VERTEX", lut = "BOOM_SAMPLER(4) uniform sampler2D lightLut";
+        var (vs, ps) = _Pica();
+        Equal(true, vs.Contains(VERTEX_INDEX));
+        Equal(true, vs.Contains(lookup));
+        Equal(true, ps.Contains(lut));
+        Equal(true, vs.Contains(lastOutput));
+        Equal(true, ps.Contains(lastInput));
+        Equal(true, ps.Contains(SAMPLERS));
+    }
+
+    internal static void Gx2Interface()
+    {
+        const string strides = "set = 2, binding = 0", alpha = "set = 2, binding = 1";
+        const string fetch = "BOOM_INSTANCE / 2", sampler = "BOOM_SAMPLER(0) uniform sampler2D";
+        var (vs, ps, vi, pi) = ShaderDecompiler.Translate(_Gx2());
+        Equal(false, vi.Unsupported.Any());
+        Equal(false, pi.Unsupported.Any());
+        const int single = 1;
+        Equal(single, vi.VertexBuffers.Length);
+        Equal(single, pi.Textures.Length);
+        Equal(true, vs.Contains(INSTANCE_INDEX));
+        Equal(true, vs.Contains(fetch));
+        Equal(true, ps.Contains(sampler));
+        Equal(true, vs.Contains(strides));
+        Equal(true, ps.Contains(alpha));
+        Equal(true, ps.Contains(SAMPLERS));
+    }
+
+    internal static void Validate()
+    {
+        var pica = _Pica();
+        var gx2 = ShaderDecompiler.Translate(_Gx2());
+        _Compile(pica.Vs, pica.Ps);
+        _Compile(gx2.Vs, gx2.Ps);
+    }
+
+    private static void _Compile(string vertex, string fragment)
+    {
+        var work = Directory.CreateTempSubdirectory();
+        try
+        {
+            File.WriteAllText(Path.Combine(work.FullName, VERTEX), vertex);
+            File.WriteAllText(Path.Combine(work.FullName, FRAGMENT), fragment);
+            _Run(work, GLSLANG, LINK, VERTEX, FRAGMENT);
+            _Run(work, GLSLANG, VULKAN, LINK, VERTEX, FRAGMENT);
+            _Run(work, VALIDATOR, TARGET, VULKAN_ENV, VERTEX_MODULE);
+            _Run(work, VALIDATOR, TARGET, VULKAN_ENV, FRAGMENT_MODULE);
+        }
+        finally { work.Delete(true); }
+    }
+
+    private static void _Run(DirectoryInfo work, string tool, params string[] args)
+    {
+        var start = new ProcessStartInfo(tool) { WorkingDirectory = work.FullName, UseShellExecute = false };
+        Array.ForEach(args, start.ArgumentList.Add);
+        using var process = Process.Start(start) ?? throw new InvalidOperationException(tool);
+        process.WaitForExit();
+        const int success = 0;
+        Equal(success, process.ExitCode, tool);
+    }
+}
