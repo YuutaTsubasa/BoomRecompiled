@@ -1,0 +1,69 @@
+# Sonic Boom Recompiled
+
+[English](README.md) · [建置指南](docs/building.md) · [操作方式](#操作方式)
+
+用一個 Windows 啟動器玩三款《Sonic Boom》。選好遊戲，從標題畫面進入原作選單，遊玩結束後就能回到同一個視窗選下一款。兩款 3DS 遊戲支援單螢幕模式，會把觸控按鈕整合到主畫面，部分關卡也能以 16:9 寬螢幕遊玩。
+
+這是非官方的靜態重編譯移植專案。重編譯器在你的電腦上將 Wii U 的 PowerPC 與 3DS 的 ARM、Thumb 指令轉成 C#。兩套執行階段透過 .NET 11、SDL3 和 OpenGL 處理繪圖、音效、輸入和系統服務。
+
+> [!IMPORTANT]
+> **目前只提供原始碼。** 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
+> 請先按照[建置指南](docs/building.md)在本機建置各款遊戲。啟動器的選檔功能只會將映像檔連結到已建置的遊戲。
+
+## 目前進度
+
+三款遊戲在 Windows x64 都已測到能進入原作選單、調整視窗大小，以及返回啟動器。尚未完整測試通關。
+
+| 遊戲 | 需自行準備 | 啟動後的選單 |
+| --- | --- | --- |
+| **Rise of Lyric** · Wii U | `.wux`、光碟金鑰與 Wii U 共用金鑰 | 以 File 1 進主選單。已有 File 2 或 3 時先選擇存檔 |
+| **Shattered Crystal** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
+| **Fire & Ice** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
+
+首次啟動時，Rise of Lyric 會視需要建立 File 1，兩款 3DS 遊戲則預設關閉 StreetPass。測試期間建議先備份存檔。
+
+## 開始遊玩
+
+1. 在 Windows x64 安裝 .NET 11 SDK，確認顯示卡驅動程式支援 OpenGL 4.5。依照[建置指南](docs/building.md)準備想玩的遊戲。
+2. 執行 `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`。選擇灰色的 **No File** 欄位，再指定映像檔。Wii U 版可能會提示選取兩份金鑰檔。選好後會回到三款遊戲的選單。
+3. 再次選擇遊戲展開標題畫面，按 **Enter** 或 **Start** 進入原作選單。首次啟動可能需要一些時間。
+4. 關閉遊戲視窗即可回到三款遊戲的選單。遊戲中按 **Esc** 相當於按下原作的 Start 或 Plus，啟動途中則可用 **Esc** 取消。
+
+單獨建置這個專案時使用靜態預覽。搭配[額外的標題渲染器](docs/building.md#animated-titles)後，三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。啟動器會在背景預載遊戲，若想節省記憶體，可加上 `--no-preload` 啟動。
+
+## 單螢幕遊玩
+
+在 **Settings** 可分別為三款遊戲選擇單螢幕（Single Screen）、子母畫面（Picture in Picture）或左右並排（Side by Side）。
+
+單螢幕模式下，Rise of Lyric 預設顯示電視畫面。兩款 3DS 遊戲會依場景整合觸控按鈕、地圖與提示，渲染倍率可選 1～4 倍，預設 3 倍。
+
+部分選單仍會顯示雙螢幕，場景切換時版面偶爾會短暫跳動，提示也可能遮到遊戲畫面。按 **F2** 可放大觸控畫面，按 **F3** 可直接切換版面。
+
+## 操作方式
+
+啟動器支援手把、鍵盤及滑鼠。用方向鍵移動，**A / Enter** 確認，**B / Esc** 返回，**X / Tab** 開啟設定，**LB / RB** 或 **Q / E** 切換分頁。
+
+| 遊戲內操作 | 3DS 鍵盤 | Wii U 鍵盤 |
+| --- | --- | --- |
+| 類比滑墊／左搖桿 | 方向鍵 | W A S D |
+| 十字鍵 | I J K L | 方向鍵 |
+| A / B / X / Y | X / Z / S / A | Z / X / C / V |
+| L / R | Q / W | Q / E |
+| ZL / ZR | — | 1 / 3 |
+| Start / Plus | Enter 或 Esc | Enter 或 Esc |
+| Select / Minus | Backspace | Tab |
+| 放大觸控畫面／切換版面 | F2 / F3 | F2 / F3 |
+
+用滑鼠在觸控畫面上點選或拖曳。3DS 也可以按 R3 放大觸控畫面，移動右搖桿瞄準，按住 L3 模擬觸碰。
+
+## 開發與問題回報
+
+- [建置、本機檔案位置與疑難排解](docs/building.md)
+- [架構與待改善項目](docs/PLAN.md)
+- [ARM 和 Thumb](src/Boom.Arm/README.md) · [PowerPC](src/Boom.Ppc/README.md) · [3DS 執行階段](src/Boom.Ctr.Runtime/README.md)
+
+回報問題時，請附上遊戲名稱、重現步驟、畫面配置與顯示卡型號。貼出紀錄片段前請移除個人路徑。請勿將遊戲檔、金鑰、存檔或產生的遊戲程式碼附在問題回報、Git 提交或分享的建置產物中。
+
+## 致謝
+
+《Sonic Boom》與角色的權利歸各權利人所有。本專案由愛好者獨立製作，與 SEGA 和任天堂無關。啟動器使用依 SIL Open Font License 授權的 [Rubik 字型](src/Boom.Launcher/Fonts/OFL.txt)，並與執行階段一同透過 `ppy.SDL3-CS` 使用 SDL3。

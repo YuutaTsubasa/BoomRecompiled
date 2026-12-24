@@ -1,0 +1,116 @@
+using System.Text;
+using static System.String;
+
+namespace Boom.Ppc;
+
+public sealed partial class PpcEmitter(PpcProgram program)
+{
+    private const string FUNCTION_NAME = "F_{0:X8}";
+    private const string FUNCTION_HEADER = "    /// <summary>{0}</summary>\n    public static void {1}(Cpu c)\n    {{\n";
+    private const string FUNCTION_END = "    }\n";
+    private const string SAVE_PREFIX = "_save";
+    private const string RESTORE_PREFIX = "_rest";
+    private const string CURRENT_FUNCTION = "        c.Fn = 0x{0:X}u;\n";
+    private const string TRACE_ENTRY = "        if (FunctionTrace.On) FunctionTrace.Enter(0x{0:X}u);\n";
+    private const string LABEL = "    L_{0:X8}:\n";
+    private const string INDENT = "        ";
+    private const char SPACE = ' ';
+    private const char NEW_LINE = '\n';
+    private const string GUARDED_TRANSFER = "if ({0}) {{ {1} }}";
+    private const string DIRECT_CALL = "{0}(c);";
+    private const string DISPATCH = "Guest.Dispatch(c, 0x{0:X}u);";
+    private const string TAIL_RETURN = " return;";
+    private const string JUMP = "goto L_{0:X8};";
+    private const string IMPORT_CALL = "Hle.Import(c, {0}); /* {1} */";
+    private const string INDIRECT_CALL = "Guest.Dispatch(c, c.npc);";
+    private const string RETURN = "return;";
+    private const string TABLE_START = "switch (c.npc) { ";
+    private const string TABLE_CASE = "case 0x{0:X}u: goto L_{0:X8}; ";
+    private const string TABLE_END = "default: Guest.Dispatch(c, c.npc); return; }";
+
+    private readonly Dictionary<string, int> _importIds = new();
+    public IReadOnlyDictionary<string, int> ImportIds => _importIds;
+    public static string Name(uint address) => Format(FUNCTION_NAME, address);
+
+    private int _ImportId(string name)
+    {
+        lock (_importIds)
+        {
+            if (!_importIds.TryGetValue(name, out var id)) _importIds[name] = id = _importIds.Count;
+            return id;
+        }
+    }
+
+    public string EmitFunction(PpcFunction f)
+    {
+        var sb = new StringBuilder();
+        var labels = program.Labels(f);
+        var tableTargets = program.JumpTableTargets(f).Distinct().ToArray();
+        sb.AppendFormat(FUNCTION_HEADER, System.Security.SecurityElement.Escape(f.Name), Name(f.Start));
+        if (!_IsRegisterHelper(f.Name)) sb.AppendFormat(CURRENT_FUNCTION, f.Start);
+        sb.AppendFormat(TRACE_ENTRY, f.Start);
+
+        var terminated = false;
+        StringBuilder Emit(StringBuilder builder, PpcLifted instruction)
+        {
+            if (labels.Contains(instruction.Address)) builder.AppendFormat(LABEL, instruction.Address);
+            builder.Append(INDENT);
+            if (instruction.Code.Length > 0) builder.Append(instruction.Code).Append(SPACE);
+            var transfer = _Transfer(f, instruction, tableTargets);
+            terminated = _Terminates(instruction);
+            return builder.Append(transfer).Append(NEW_LINE);
+        }
+
+        program.Instructions(f).Aggregate(sb, Emit);
+
+        if (!terminated) sb.Append(INDENT).Append(_TailCall(f.End)).Append(NEW_LINE);
+        return sb.Append(FUNCTION_END).ToString();
+    }
+
+    private static bool _IsRegisterHelper(string name) =>
+        name.StartsWith(SAVE_PREFIX) || name.StartsWith(RESTORE_PREFIX);
+
+    private static bool _Terminates(PpcLifted instruction) =>
+        instruction.Condition is null && instruction.Flow is
+            PpcFlow.Jump or PpcFlow.Return or PpcFlow.IndirectJump or PpcFlow.Undefined ||
+        instruction.Flow == PpcFlow.ImportCall && instruction.Note == PpcLifter.TAIL_CALL;
+
+    private string _TailCall(uint target) => _Call(target) + TAIL_RETURN;
+
+    private string _Call(uint target) => program.ByStart.ContainsKey(target)
+        ? Format(DIRECT_CALL, Name(target))
+        : Format(DISPATCH, target);
+
+    private string _Transfer(PpcFunction f, PpcLifted instruction, uint[] tableTargets)
+    {
+        var target = instruction.Target;
+        var transfer = instruction.Flow switch
+        {
+            PpcFlow.Jump => f.Contains(target) ? Format(JUMP, target) : _TailCall(target),
+            PpcFlow.Call => _Call(target),
+            PpcFlow.ImportCall => _Import(instruction),
+            PpcFlow.IndirectCall => INDIRECT_CALL,
+            PpcFlow.Return => RETURN,
+            PpcFlow.IndirectJump => _IndirectJump(tableTargets),
+            _ => string.Empty
+        };
+        if (instruction.Condition is null || transfer.Length == 0) return transfer;
+
+        return Format(GUARDED_TRANSFER, instruction.Condition, transfer);
+    }
+
+    private string _Import(PpcLifted instruction)
+    {
+        var call = Format(IMPORT_CALL, _ImportId(instruction.Import!), instruction.Import);
+        return instruction.Note == PpcLifter.TAIL_CALL ? call + TAIL_RETURN : call;
+    }
+
+    private static string _IndirectJump(uint[] tableTargets)
+    {
+        if (tableTargets.Length == 0) return INDIRECT_CALL + TAIL_RETURN;
+
+        var result = new StringBuilder(TABLE_START);
+        Array.ForEach(tableTargets, target => result.AppendFormat(TABLE_CASE, target));
+        return result.Append(TABLE_END).ToString();
+    }
+}

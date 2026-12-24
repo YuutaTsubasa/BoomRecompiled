@@ -1,0 +1,19 @@
+using SDL;
+
+namespace Boom.Launcher;
+
+internal static class BitHelper
+{
+    private const int RED_SHIFT = 16, GREEN_SHIFT = 8;
+
+    public static byte Red(uint rgb) => (byte)(rgb >> RED_SHIFT);
+    public static byte Green(uint rgb) => (byte)(rgb >> GREEN_SHIFT);
+    public static bool Intersects(uint bits, uint mask) => (bits & mask) != 0;
+
+    public static SDL_InitFlags PickerDevices() =>
+        SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD;
+
+    public static SDL_WindowFlags PickerWindow(bool hidden) =>
+        hidden ? SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIDDEN
+               : SDL_WindowFlags.SDL_WINDOW_RESIZABLE;
+}

@@ -1,0 +1,151 @@
+using System.Diagnostics;
+
+namespace Boom.Launcher;
+
+internal sealed class GameSession : IDisposable
+{
+    private const int POLL_ONLY = 0, STARTUP_TIMEOUT_MS = 45000;
+    private const string SIGNAL_PREFIX = "Boom-Menu-", GUID_FORMAT = "N", CANCEL_SUFFIX = "";
+    private const string TITLE_SUFFIX = "-title", READY_SUFFIX = "-ready", PARKED_SUFFIX = "-parked";
+    private const string ACTIVATE_SUFFIX = "-activate", PARENT_HANDLE = "BOOM_LAUNCHER_HWND";
+    private const string CANCEL_OPTION = "--cancel-event";
+    private const int SHUTDOWN_TIMEOUT_MS = 3000;
+
+    private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate;
+    private readonly PreloadFiles? _snapshot;
+    private readonly long _started = Environment.TickCount64;
+    private bool _activated;
+    public Process Process { get; }
+    public bool Playing => _ready.WaitOne(POLL_ONLY);
+    public bool AtTitle => _title.WaitOne(POLL_ONLY);
+    public bool Parked => _parked.WaitOne(POLL_ONLY);
+    public bool Expired => Process.HasExited || !Parked && Environment.TickCount64 - _started > STARTUP_TIMEOUT_MS;
+    public bool NeedsActivation => _snapshot != null && !_activated;
+
+    public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
+    {
+        var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
+        EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset, name + suffix);
+        _cancel = Signal(CANCEL_SUFFIX);
+        _title = Signal(TITLE_SUFFIX);
+        _ready = Signal(READY_SUFFIX);
+        _parked = Signal(PARKED_SUFFIX);
+        _activate = Signal(ACTIVATE_SUFFIX);
+        try
+        {
+            info.Environment[PARENT_HANDLE] = parent.ToString();
+            info.ArgumentList.Add(CANCEL_OPTION);
+            info.ArgumentList.Add(name);
+            if (game != null && files != null) _snapshot = new PreloadFiles(info, game, files, name);
+            Process = Process.Start(info) ?? throw new InvalidOperationException("Could not start the game.");
+        }
+        catch { Dispose(); throw; }
+    }
+
+    public bool Activate()
+    {
+        try
+        {
+            if (!Parked || Process.HasExited || !_snapshot!.Publish()) return false;
+
+            _activated = true;
+            _activate.Set();
+            return true;
+        }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    public void Cancel() => _cancel.Set();
+
+    private void _StopProcess()
+    {
+        if (Process.HasExited) return;
+
+        _cancel.Set();
+        if (!NeedsActivation && Process.WaitForExit(SHUTDOWN_TIMEOUT_MS)) return;
+
+        try { Process.Kill(); }
+        catch (InvalidOperationException) when (Process.HasExited) { }
+
+        Process.WaitForExit();
+    }
+
+    public void Dispose()
+    {
+        if (Process != null)
+        {
+            _StopProcess();
+            Process.Dispose();
+        }
+
+        _snapshot?.CleanUp(_activated);
+        _activate.Dispose();
+        _parked.Dispose();
+        _ready.Dispose();
+        _title.Dispose();
+        _cancel.Dispose();
+    }
+}
+
+internal sealed class Preloads(nint parent, Func<Game, GameFiles, ProcessStartInfo> start) : IDisposable
+{
+    private const int INITIAL_DELAY_MS = 400, POLL_INTERVAL_MS = 100, MISSING_SESSION = -1;
+
+    private readonly GameSession?[] _games = new GameSession?[Game.All.Length];
+    private readonly bool[] _failed = new bool[Game.All.Length];
+    private long _next = Environment.TickCount64 + INITIAL_DELAY_MS;
+
+    public void Update(GameFiles?[] files, int selected)
+    {
+        if (parent == 0 || Environment.TickCount64 < _next) return;
+
+        _next = Environment.TickCount64 + POLL_INTERVAL_MS;
+        if (Game.Indices.Any(_IsStarting)) return;
+
+        var next = Game.Indices.Select(offset => (selected + offset) % _games.Length)
+            .FirstOrDefault(i => !_failed[i] && _games[i] == null && files[i] != null, MISSING_SESSION);
+        if (next < 0) return;
+
+        var game = Game.All[next];
+        var image = files[next]!;
+        try { _games[next] = new GameSession(parent, start(game, image), game, image); }
+        catch (Exception) { _failed[next] = true; }
+    }
+
+    private bool _IsStarting(int i)
+    {
+        if (_games[i] is not { } session) return false;
+
+        if (!session.Expired) return !session.Parked;
+
+        Reset(i);
+        _failed[i] = true;
+        return false;
+    }
+
+    public GameSession? Take(int index)
+    {
+        var session = _games[index];
+        _games[index] = null;
+        Array.ForEach(Game.Indices, i =>
+        {
+            if (_games[i] is { Parked: false }) Reset(i);
+        });
+        if (session is { Expired: true }) { session.Dispose(); return null; }
+
+        return session;
+    }
+
+    public void Reset(int i)
+    {
+        _games[i]?.Dispose();
+        _games[i] = null;
+        _failed[i] = false;
+    }
+
+    public void Dispose()
+    {
+        Array.ForEach(Game.Indices, Reset);
+    }
+}

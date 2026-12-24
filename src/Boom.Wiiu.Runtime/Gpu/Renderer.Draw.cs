@@ -1,0 +1,177 @@
+using static BitHelper;
+using System.Buffers.Binary;
+using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Text;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Wiiu.Gpu;
+
+internal static unsafe partial class Renderer
+{
+    public static void Draw(GpuState s, uint mode, uint count, uint first, uint instances, uint indexType, uint indices, int baseVertex)
+    {
+        Stats.Draws++;
+        if (s.VertexShader == 0 || s.PixelShader == 0 || count == 0) { Stats.Skipped++; return; }
+
+        const uint points = 1, lines = 2, strip = 3, triangles = 4, fan = 5, triangleStrip = 6, quadStrip = 0x14;
+        var prim = mode switch
+        {
+            points => Gl.POINTS,
+            lines => Gl.LINES,
+            strip => Gl.LINE_STRIP,
+            triangles or QUADS => Gl.TRIANGLES,
+            fan => Gl.TRIANGLE_FAN,
+            triangleStrip or quadStrip => Gl.TRIANGLE_STRIP,
+            LINE_LOOP => Gl.LINE_LOOP,
+            _ => uint.MaxValue,
+        };
+        if (prim == uint.MaxValue) { _Warn(string.Format(PRIMITIVE_ERROR, mode)); Stats.Skipped++; return; }
+
+        var vsKinds = _Kinds(s.VsTex);
+        var psKinds = _Kinds(s.PsTex);
+        _phaseT = System.Diagnostics.Stopwatch.GetTimestamp();
+        var prog = _Program(s, vsKinds, psKinds);
+        if (prog is null) { Stats.Skipped++; return; }
+
+        _Phase(PROGRAM_PHASE);
+        _BindTargets(s, prog.Ps.ColorOutputs, out _, out _);
+        _ApplyState(s);
+        Gl.UseProgram(prog.Id);
+
+        _Phase(STATE_PHASE);
+
+        var inst = (int)Math.Max(ENABLED, instances);
+        var range = _PrepareIndices(s, mode, count, first, indexType, indices);
+        _BindShaderResources(s, prog);
+        _BindVertices(s, prog, range, inst, baseVertex);
+        _Phase(VERTEX_PHASE);
+        _BindTextures(s.PsTex, s.PsSampler, prog.Ps.Textures, EMPTY);
+        _BindTextures(s.VsTex, s.VsSampler, prog.Vs.Textures, ShaderDecompiler.VS_TEXTURE_BASE);
+        _Phase(TEXTURE_PHASE);
+        if (Tracing) _CapturePass(s, prog, mode, count, range.Indexed, range.Min, range.Max);
+        _DrawPrimitive(s, range, prim, first, inst, indices, indexType, baseVertex);
+    }
+
+    private const int PROGRAM_PHASE = 0, STATE_PHASE = 1, VERTEX_PHASE = 2, TEXTURE_PHASE = 3;
+    private const int U32_LE = 1, U16_BE = 4, U32_BE = 9;
+    private const int QUAD_VERTICES = 4, QUAD_INDICES = 6;
+
+    private static DrawRange _PrepareIndices(GpuState state, uint mode, uint count, uint first, uint type, uint indices)
+    {
+        if (indices == 0 && mode != QUADS) return new(false, first, first + count - 1, count);
+
+        var size = mode == QUADS ? count / QUAD_VERTICES * QUAD_INDICES : count;
+        var bytes = checked((int)size * WORD_BYTES);
+        var data = _Staging(bytes);
+        fixed (byte* address = data)
+        {
+            var restart = type is U32_LE or U32_BE ? state.RestartIndex : Mask(state.RestartIndex, HALF_MASK);
+            var writer = new IndexWriter((uint*)address, first, indices, type, restart);
+            if (mode == QUADS)
+            {
+                var quads = new QuadWriter(writer);
+                PixelTraversal.Apply(ref quads, EMPTY, (int)(count / QUAD_VERTICES));
+                writer = quads.Indices;
+            }
+            else PixelTraversal.Apply(ref writer, EMPTY, (int)size);
+
+            Gl.NamedBufferData(_indexBuffer, bytes, address, Gl.STREAM_DRAW);
+            return new(true, writer.Min > writer.Max ? DISABLED : writer.Min, writer.Max, size);
+        }
+    }
+
+    private static void _BindShaderResources(GpuState s, GlProgram prog)
+    {
+        Array.ForEach(prog.Vs.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.VS_UNIFORM_BASE + b), s.VsUbAddr[b], s.VsUbSize[b]));
+        Array.ForEach(prog.Ps.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.PS_UNIFORM_BASE + b), s.PsUbAddr[b], s.PsUbSize[b]));
+        if (prog.Vs.UsesRegs) _BindRegs(ShaderDecompiler.VS_REG_BINDING, s.VsRegs);
+        if (!prog.Ps.UsesRegs) return;
+
+        _BindRegs(ShaderDecompiler.PS_REG_BINDING, s.PsRegs);
+    }
+
+    private static void _BindVertices(GpuState s, GlProgram prog, DrawRange range, int instances, int baseVertex)
+    {
+        var strides = stackalloc int[VERTEX_SLOTS];
+        var bases = stackalloc int[VERTEX_SLOTS];
+        new Span<int>(bases, VERTEX_SLOTS).Clear();
+        s.VbStride.AsSpan().CopyTo(new Span<uint>(strides, VERTEX_SLOTS));
+        var attribs = Gx2State.Attribs(s.FetchShader);
+        Array.ForEach(prog.Vs.VertexBuffers, slot =>
+        {
+            var (low, high) = _VertexBounds(attribs, slot, range, instances, baseVertex, s.VbStride[slot], s.VbSize[slot]);
+            bases[slot] = _BindVertexBuffer((uint)(ShaderDecompiler.VERTEX_BUFFER_BASE + slot), s.VbAddr[slot],
+                s.VbSize[slot], Without(low, WORD_MASK), high);
+        });
+
+        if (prog.StrideLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.StrideLoc, VERTEX_SLOTS, strides);
+        if (prog.BaseLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.BaseLoc, VERTEX_SLOTS, bases);
+        if (prog.AlphaFuncLoc >= 0) Gl.ProgramUniform1i(prog.Id, prog.AlphaFuncLoc, s.AlphaTest ? (int)s.AlphaFunc : WRAP_MASK);
+        if (prog.AlphaRefLoc < 0) return;
+
+        Gl.ProgramUniform1f(prog.Id, prog.AlphaRefLoc, s.AlphaRef);
+    }
+
+    private static (uint Low, uint High) _VertexBounds(Attrib[] attribs, int slot, DrawRange range, int instances,
+        int baseVertex, uint stride, uint size)
+    {
+        const int instanceAttribute = 1, minimumDivisor = 1, attributeBytes = 16;
+        uint low = uint.MaxValue, high = EMPTY;
+        var offset = range.Indexed ? baseVertex : EMPTY;
+        Array.ForEach(attribs, a =>
+        {
+            if (a.Buffer != slot) return;
+
+            var perInstance = a.Type == instanceAttribute;
+            var start = perInstance ? DISABLED : (ulong)((long)range.Min + offset);
+            var end = perInstance ? (ulong)(instances - 1) / Math.Max(minimumDivisor, a.Divisor) : (ulong)((long)range.Max + offset);
+            low = (uint)Math.Min(low, Math.Min(start * stride + a.Offset, uint.MaxValue));
+            high = (uint)Math.Max(high, Math.Min(end * stride + a.Offset + attributeBytes, uint.MaxValue));
+        });
+        return low == uint.MaxValue ? (DISABLED, size) : (low, high);
+    }
+
+    private static void _CapturePass(GpuState s, GlProgram prog, uint mode, uint count, bool indexed, uint minIndex, uint maxIndex)
+    {
+        var rt = s.Color[0] is { } c0 ? Surfaces.Target(c0) : null;
+        if (_traceRt is not null && rt != _traceRt && _dumps < DUMP_LIMIT)
+        {
+            DumpSurface(_traceRt, string.Format(COLOR_PASS, _tracePass));
+            if (_traceRt1 is not null) DumpSurface(_traceRt1, string.Format(SECOND_PASS, _tracePass));
+            _tracePass++;
+        }
+
+        _traceRt1 = s.Color[ENABLED] is { } c1 && Array.IndexOf(prog.Ps.ColorOutputs, ENABLED) >= 0 ? Surfaces.Target(c1) : null;
+        if (_pendingRt1 is not null) { DumpSurface(_pendingRt1, SECOND_OUTPUT); _pendingRt1 = null; }
+
+        if (_traceRt1 is { Address: TRACED_ADDRESS } && _rt1Dumps < COLOR_SLOTS) { _rt1Dumps++; _pendingRt1 = _traceRt1; Log.Write(string.Format(NEXT_DUMP, prog.Name)); }
+
+        _traceRt = rt;
+        _TraceDraw(s, prog, mode, count, indexed, minIndex, maxIndex);
+    }
+
+    private static void _DrawPrimitive(GpuState s, DrawRange range, uint prim, uint first, int inst,
+        uint indices, uint indexType, int baseVertex)
+    {
+        if (!range.Indexed)
+        {
+            Gl.DrawArraysInstanced(prim, (int)first, (int)range.Count, inst);
+            return;
+        }
+
+        var restart = prim is Gl.TRIANGLE_STRIP or Gl.LINE_STRIP or Gl.TRIANGLE_FAN;
+        if (restart)
+        {
+            Gl.Enable(Gl.PRIMITIVE_RESTART);
+            Gl.PrimitiveRestartIndex(indexType is U32_LE or U32_BE ? s.RestartIndex : Mask(s.RestartIndex, HALF_MASK));
+        }
+
+        Gl.DrawElementsInstancedBaseVertex(prim, (int)range.Count, Gl.UNSIGNED_INT, null, inst, indices == 0 ? EMPTY : baseVertex);
+        if (!restart) return;
+
+        Gl.Disable(Gl.PRIMITIVE_RESTART);
+    }
+}

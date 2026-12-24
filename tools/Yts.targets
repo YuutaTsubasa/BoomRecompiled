@@ -1,0 +1,11 @@
+<Project>
+  <ItemGroup>
+    <Analyzer Include="$(YtsAnalyzerPath)" />
+    <CompilerVisibleProperty Include="YtsBitHelperType" />
+    <CustomAdditionalCompileInputs Include="$(IntermediateOutputPath)$(YtsCheckId).force" />
+  </ItemGroup>
+  <Target Name="RequireLiveTitlesForAnalysis" BeforeTargets="CoreCompile"
+          Condition="'$(MSBuildProjectName)' == 'Boom.Launcher' And '$(LiveTitles)' != 'true'">
+    <Error Text="Link the local title sources before checking the launcher. A static build skips the title adapters." />
+  </Target>
+</Project>

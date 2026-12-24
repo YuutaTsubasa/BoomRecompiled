@@ -1,0 +1,203 @@
+using static BitHelper;
+using SDL;
+using System.Runtime.InteropServices;
+using static SDL.SDL3;
+
+namespace Boom;
+
+internal static unsafe class MenuStartup
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect { public int Left, Top, Right, Bottom; }
+    private const int BOOT_SPEED = 3, PLAY_SPEED = 1, BYTES_PER_PIXEL = 4, NO_BUTTONS = 0;
+    private const int TOP_WINDOW = 0, ORIGIN = 0, NO_HANDLE = 0, POLL_ONLY = 0;
+    private const int ATTACH_ERROR = 5, STARTUP_TIMEOUT = 6, LOST_LAUNCHER = 7, PARENT_CHECK_MS = 500;
+    private const string LIVE_SAVE_ROOT = "..";
+    private const string READY_SUFFIX = "-ready";
+    private const string PARKED_SUFFIX = "-parked";
+    private const string TITLE_SUFFIX = "-title";
+    private const string ACTIVATION_SUFFIX = "-activate";
+    private const string CANCEL_OPTION = "--cancel-event";
+    private const string PREVIEW_PATH = "launcher-title.bmp";
+    private const string MENU_OPTION = "--main-menu";
+    public static volatile bool Waiting = Environment.GetCommandLineArgs().Contains(MENU_OPTION);
+    private static readonly nint PARENT = Waiting && OperatingSystem.IsWindows() &&
+        nint.TryParse(Environment.GetEnvironmentVariable("BOOM_LAUNCHER_HWND"), out var parent) ? parent : 0;
+    private static nint _child;
+    private static int _width, _height;
+    private static string? _session;
+    private static readonly bool PRELOADING = Waiting && PARENT != 0 &&
+        Environment.GetCommandLineArgs().Contains("--preload");
+    private static volatile bool _parked;
+    private static bool _notified;
+    private static long _parkedAt, _pausedTicks;
+    public static long PausedTicks => _parked
+        ? System.Diagnostics.Stopwatch.GetTimestamp() - _parkedAt : Volatile.Read(ref _pausedTicks);
+    private static readonly ManualResetEventSlim RESUME = new(false);
+    private static EventWaitHandle? _activate;
+    private static ulong _checkParent;
+
+    private static uint _heldAtReveal = PARENT == 0 ? NO_BUTTONS : uint.MaxValue;
+    public static uint FilterInitialButtons(uint buttons, uint confirmMask)
+    {
+        _heldAtReveal = Mask(_heldAtReveal, Mask(buttons, confirmMask));
+        return Without(buttons, _heldAtReveal);
+    }
+
+    public static void ParkAtMenu()
+    {
+        if (!PRELOADING) { Waiting = false; return; }
+
+        _parkedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        _parked = true;
+        RESUME.Wait();
+    }
+
+    public static void WaitIfParked()
+    {
+        if (!_parked) return;
+
+        RESUME.Wait();
+    }
+
+    public static int Speed => Waiting ? BOOT_SPEED : PLAY_SPEED;
+
+    public static readonly bool CAPTURE = Environment.GetCommandLineArgs().Contains("--title-preview");
+
+    public static void SavePreview(uint[] pixels, int width, int height)
+    {
+        fixed (uint* data = pixels)
+        {
+            var surface = SDL_CreateSurfaceFrom(width, height, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888, (nint)data, width * BYTES_PER_PIXEL);
+            if (surface == null) return;
+
+            SDL_SaveBMP(surface, PREVIEW_PATH);
+            SDL_DestroySurface(surface);
+        }
+    }
+
+    public static EventWaitHandle? OpenCancelEvent()
+    {
+        if (!Waiting || !OperatingSystem.IsWindows()) return null;
+
+        var args = Environment.GetCommandLineArgs();
+        var i = Array.IndexOf(args, CANCEL_OPTION);
+        if (i < 0 || i + 1 >= args.Length || !EventWaitHandle.TryOpenExisting(args[i + 1], out var handle))
+        {
+            if (PRELOADING) Environment.Exit(LOST_LAUNCHER);
+            return null;
+        }
+
+        _session = args[i + 1];
+        if (PRELOADING && !EventWaitHandle.TryOpenExisting(_session + ACTIVATION_SUFFIX, out _activate))
+            Environment.Exit(LOST_LAUNCHER);
+        return handle;
+    }
+
+    public static void TitleLoaded() => _Notify(TITLE_SUFFIX);
+
+    private static void _Notify(string suffix)
+    {
+        if (!OperatingSystem.IsWindows() || _session == null ||
+            !EventWaitHandle.TryOpenExisting(_session + suffix, out var signal)) return;
+
+        using (signal) signal.Set();
+    }
+    [DllImport("user32", EntryPoint = "GetWindowLongW")] private static extern int _GetWindowLongW(nint hwnd, int index);
+    [DllImport("user32", EntryPoint = "SetWindowLongW")] private static extern int _SetWindowLongW(nint hwnd, int index, int value);
+    [DllImport("user32", EntryPoint = "SetParent")] private static extern nint _SetParent(nint child, nint parent);
+    [DllImport("user32", EntryPoint = "GetParent")] private static extern nint _GetParent(nint child);
+    [DllImport("user32", EntryPoint = "GetFocus")] private static extern nint _GetFocus();
+    [DllImport("user32", EntryPoint = "IsWindow")] private static extern bool _IsWindow(nint hwnd);
+    [DllImport("user32", EntryPoint = "SetFocus")] private static extern nint _SetFocus(nint hwnd);
+    [DllImport("user32", EntryPoint = "GetClientRect")] private static extern bool _GetClientRect(nint hwnd, out Rect rect);
+    [DllImport("user32", EntryPoint = "SetWindowPos")] private static extern bool _SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
+
+    private static bool _Attach(SDL_Window* window)
+    {
+        fixed (byte* key = SDL_PROP_WINDOW_WIN32_HWND_POINTER)
+            _child = SDL_GetPointerProperty(SDL_GetWindowProperties(window), key, NO_HANDLE);
+        if (_child == 0) return false;
+
+        const int Style = -16, ExStyle = -20, Child = 0x40000000, Popup = int.MinValue;
+        const int OverlappedWindow = 0x00CF0000, AppWindow = 0x40000;
+        _SetWindowLongW(_child, Style, Combine(Without(_GetWindowLongW(_child, Style), Combine(Popup, OverlappedWindow)), Child));
+        _SetWindowLongW(_child, ExStyle, Without(_GetWindowLongW(_child, ExStyle), AppWindow));
+        _SetParent(_child, PARENT);
+        return _GetParent(_child) == PARENT && FitWindow();
+    }
+
+    public static bool FitWindow()
+    {
+        if (_child == 0) return true;
+
+        if (!_GetClientRect(PARENT, out var rect)) return false;
+
+        if (rect.Right > 0 && rect.Bottom > 0 && (_width != rect.Right || _height != rect.Bottom))
+        {
+            const uint FrameChanged = 0x20, NoActivate = 0x10;
+            if (!_SetWindowPos(_child, TOP_WINDOW, ORIGIN, ORIGIN, rect.Right, rect.Bottom, Combine(FrameChanged, NoActivate))) return false;
+
+            _width = rect.Right;
+            _height = rect.Bottom;
+        }
+
+        if (_GetFocus() == PARENT) _SetFocus(_child);
+        return true;
+    }
+
+    private static bool _Activate(ulong deadline, Action<int> exit)
+    {
+        if (_activate == null) return true;
+
+        var now = SDL_GetTicks();
+        if (now >= _checkParent)
+        {
+            if (!_IsWindow(PARENT)) { exit(LOST_LAUNCHER); return false; }
+
+            _checkParent = now + PARENT_CHECK_MS;
+        }
+
+        if (!_parked)
+        {
+            if (now >= deadline) exit(STARTUP_TIMEOUT);
+            return false;
+        }
+
+        if (!_notified) { _Notify(PARKED_SUFFIX); _notified = true; }
+
+        if (!_activate.WaitOne(POLL_ONLY)) return false;
+
+        _activate.Dispose();
+        _activate = null;
+        Directory.SetCurrentDirectory(LIVE_SAVE_ROOT);
+        Volatile.Write(ref _pausedTicks, System.Diagnostics.Stopwatch.GetTimestamp() - _parkedAt);
+        Waiting = false;
+        _parked = false;
+        RESUME.Set();
+        return true;
+    }
+
+    public static bool Reveal(SDL_Window* window, bool headless, ulong deadline, Action audio, Action<int> exit)
+    {
+        if (!_Activate(deadline, exit)) return false;
+
+        if (Waiting && SDL_GetTicks() < deadline) return false;
+
+        if (Waiting && PARENT != 0) { exit(STARTUP_TIMEOUT); return false; }
+
+        Waiting = false;
+        if (!headless)
+        {
+            if (PARENT != 0 && !_Attach(window)) { exit(ATTACH_ERROR); return false; }
+
+            _Notify(READY_SUFFIX);
+            SDL_ShowWindow(window);
+            if (PARENT == 0) SDL_RaiseWindow(window);
+            else FitWindow();
+            audio();
+        }
+
+        return true;
+    }
+}

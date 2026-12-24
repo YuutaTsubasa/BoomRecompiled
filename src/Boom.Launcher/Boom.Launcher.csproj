@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <YtsBitHelperType>Boom.Launcher.BitHelper</YtsBitHelperType>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>BoomRecompiled</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\EventPump.cs" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />
+    <Content Include="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Import Project="Titles/Remake.targets" />
+</Project>

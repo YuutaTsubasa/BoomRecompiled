@@ -1,0 +1,225 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Boom.Formats.Ctr;
+using Boom.Formats.Wiiu;
+
+namespace Boom.Launcher;
+
+internal sealed class Game(string id, string name, string assembly, ulong programId = 0)
+{
+    public string Id => id;
+    public string Name => name;
+    public string Assembly => assembly;
+    public ulong ProgramId => programId;
+    public bool WiiU => ProgramId == 0;
+    public static readonly Game[] GAMES =
+    [
+        new("rol", "Rise of Lyric", "RiseOfLyric"),
+        new("sc", "Shattered Crystal", "ShatteredCrystal", 0x0004000000127500),
+        new("fi", "Fire & Ice", "FireAndIce", 0x0004000000161300),
+    ];
+
+    public static Game[] All => GAMES;
+    public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();
+}
+
+internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null)
+{
+    private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
+    private const int MAIN_PARTITION = 0;
+    private const string LYRIC_PRODUCT = "WUP-P-BSSE-";
+    private const int KEY_BYTES = 16;
+    private const string DISC_LABEL = "disc key", COMMON_LABEL = "Wii U common key";
+    private const string LAUNCHER_PATH = "/code/WiiULauncher.rpx";
+
+    private static readonly byte[] ROM_FS_MAGIC = "IVFC"u8.ToArray();
+    public string Image { get; } = image;
+    public string? DiscKey { get; } = discKey;
+    public string? CommonKey { get; } = commonKey;
+
+    public static GameFiles FromImage(Game game, string path)
+    {
+        path = Path.GetFullPath(path);
+        if (!game.WiiU) return new(path);
+
+        var disc = Path.ChangeExtension(path, DISC_EXTENSION);
+        var common = Path.Combine(Path.GetDirectoryName(path)!, COMMON_FILE);
+        return new(path, File.Exists(disc) ? disc : null, File.Exists(common) ? common : null);
+    }
+
+    public void Validate(Game game)
+    {
+        if (!File.Exists(Image)) throw new InvalidDataException("Image missing. Choose your ROM again.");
+
+        if (game.WiiU) _ValidateDisc();
+        else _ValidateCard(game);
+    }
+
+    private void _ValidateCard(Game game)
+    {
+        var length = new FileInfo(Image).Length;
+        using var card = new Ncsd(Image);
+        var (offset, size) = card.Partitions[0];
+        if (size == 0 || offset + size > length) throw new InvalidDataException("Incomplete 3DS image.");
+
+        var app = card.OpenPartition(MAIN_PARTITION);
+        if (app.ProgramId != game.ProgramId) throw new InvalidDataException($"Choose the US version of {game.Name}.");
+
+        if (!app.NoCrypto) throw new InvalidDataException("Choose a decrypted .cci or .3ds image.");
+
+        if (app.RomFsSize == 0 || app.RomFsOffset + app.RomFsSize > size)
+            throw new InvalidDataException("Incomplete 3DS RomFS.");
+
+        using var stream = File.OpenRead(Image);
+        stream.Position = offset + app.RomFsOffset;
+        Span<byte> magic = stackalloc byte[ROM_FS_MAGIC.Length];
+        stream.ReadExactly(magic);
+        if (!magic.SequenceEqual(ROM_FS_MAGIC)) throw new InvalidDataException("Invalid 3DS RomFS.");
+    }
+
+    private void _ValidateDisc()
+    {
+        using var image = new WuxImage(Image);
+        if (!image.ReadProductCode().StartsWith(LYRIC_PRODUCT, StringComparison.Ordinal))
+            throw new InvalidDataException("Choose the US Rise of Lyric WUX.");
+
+        static byte[] Key(string? file, string name)
+        {
+            if (!File.Exists(file) || new FileInfo(file).Length != KEY_BYTES)
+                throw new InvalidDataException($"Choose a 16-byte {name}.");
+
+            return File.ReadAllBytes(file);
+        }
+
+        var disc = new WudDisc(image, Key(DiscKey, DISC_LABEL));
+        var (fst, _) = disc.OpenGame(Key(CommonKey, COMMON_LABEL));
+        if (!fst.Files.Any(f => f.Path.Equals(LAUNCHER_PATH, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("Missing Wii U game executable.");
+    }
+}
+
+internal sealed class Library(string work)
+{
+    private const string SETTINGS_DIRECTORY = "launcher", TEMPORARY_EXTENSION = ".tmp";
+    private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play";
+    private const string TITLE_FILE = "launcher-title.bmp", GENERATED_DIRECTORY = "gen";
+    private const string BINARY_DIRECTORY = "bin", BUILD_TYPE = "Release", FRAMEWORK = "net11.0";
+    private const string EXE_EXTENSION = ".exe", READY_DIRECTORY = "ready", COMPLETION_FILE = "complete.txt";
+    private const string ASSEMBLY_EXTENSION = ".dll", STAMP_SEPARATOR = "/", SYMBOLS_EXTENSION = ".pdb";
+    private const string ALL_FILES = "*", CODE_DIRECTORY = "code", RPX_FILE = "WiiULauncher.rpx";
+    private const string CODE_FILE = "code.bin", HEADER_FILE = "exheader.bin", RPX_OPTION = "--rpx";
+    private const string WUX_OPTION = "--wux", DISC_OPTION = "--disc-key", COMMON_OPTION = "--common-key";
+    private const string CCI_OPTION = "--cci", MENU_OPTION = "--main-menu";
+    private const string RESOLUTION_OPTION = "--resolution-scale", PREVIEW_OPTION = "--title-preview";
+    private const string LOG_OPTION = "--log", LOG_FILE = "play.log", BINDING_EXTENSION = ".json";
+    private const string LAYOUT_EXTENSION = ".layout", SCALE_EXTENSION = ".scale";
+    private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
+
+    private string _Binding(Game game) => Path.Combine(work, SETTINGS_DIRECTORY, game.Id + BINDING_EXTENSION);
+    private string? _ReadSetting(Game game, string extension)
+    {
+        try { return File.ReadAllText(Path.Combine(work, SETTINGS_DIRECTORY, game.Id + extension)).Trim(); }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    public ScreenMode Layout(Game game) => ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
+    public int Resolution(Game game) =>
+        int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DEFAULT_SCALE;
+    public void SaveLayout(Game game, ScreenMode mode) => _SaveSetting(game, LAYOUT_EXTENSION, mode.ToString());
+    public void SaveResolution(Game game, int scale) => _SaveSetting(game, SCALE_EXTENSION, scale.ToString());
+    private void _SaveSetting(Game game, string extension, string value)
+    {
+        var path = Path.Combine(work, SETTINGS_DIRECTORY, game.Id + extension);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path + TEMPORARY_EXTENSION, value);
+        File.Move(path + TEMPORARY_EXTENSION, path, true);
+    }
+    private string _RunDirectory(Game game) => Path.Combine(work, game.Id, game.WiiU ? WII_RUN_DIRECTORY : CTR_RUN_DIRECTORY);
+    public string Preview(Game game) => Path.Combine(_RunDirectory(game), TITLE_FILE);
+
+    public GameFiles? Load(Game game)
+    {
+        try
+        {
+            if (!File.Exists(_Binding(game))) return null;
+
+            var files = JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
+            files?.Validate(game);
+            return files;
+        }
+        catch (Exception) { return null; }
+    }
+
+    public void Bind(Game game, GameFiles files)
+    {
+        files.Validate(game);
+        var path = _Binding(game);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path + TEMPORARY_EXTENSION, JsonSerializer.Serialize(files));
+        File.Move(path + TEMPORARY_EXTENSION, path, true);
+    }
+
+    private static string _GameExecutable(string dir, string assembly)
+    {
+        var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
+        var exe = Path.Combine(bin, assembly + EXE_EXTENSION);
+        var ready = Path.Combine(dir, READY_DIRECTORY);
+        var stamp = Path.Combine(ready, COMPLETION_FILE);
+        if (!File.Exists(exe) || !File.Exists(stamp)) return exe;
+
+        try
+        {
+            var source = new FileInfo(Path.Combine(bin, assembly + ASSEMBLY_EXTENSION));
+            var compiled = new FileInfo(Path.Combine(ready, source.Name));
+            if (File.ReadAllText(stamp).Trim() != string.Join(STAMP_SEPARATOR, source.LastWriteTimeUtc.Ticks, source.Length, compiled.Length))
+                return exe;
+
+            bool Matches(FileInfo file)
+            {
+                if (file.FullName == source.FullName || file.Extension == SYMBOLS_EXTENSION) return true;
+
+                var copy = new FileInfo(Path.Combine(ready, Path.GetRelativePath(bin, file.FullName)));
+                return copy.Exists && copy.Length == file.Length && copy.LastWriteTimeUtc == file.LastWriteTimeUtc;
+            }
+
+            if (!new DirectoryInfo(bin).EnumerateFiles(ALL_FILES, SearchOption.AllDirectories).All(Matches))
+                return exe;
+
+            return Path.Combine(ready, assembly + EXE_EXTENSION);
+        }
+        catch (IOException) { return exe; }
+        catch (UnauthorizedAccessException) { return exe; }
+    }
+
+    public ProcessStartInfo Start(Game game, GameFiles files)
+    {
+        var dir = Path.Combine(work, game.Id);
+        var exe = _GameExecutable(dir, game.Assembly);
+        var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
+        if (!File.Exists(exe) || !(game.WiiU ? File.Exists(rpx) :
+            File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE))))
+            throw new InvalidOperationException($"Missing local build for {game.Name}. See README.");
+
+        var run = _RunDirectory(game);
+        Directory.CreateDirectory(run);
+        var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
+        string[] args = game.WiiU
+            ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
+            : [dir, CCI_OPTION, files.Image];
+        Array.ForEach(args, info.ArgumentList.Add);
+        info.ArgumentList.Add(MENU_OPTION);
+        info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
+        info.ArgumentList.Add(Layout(game).ToString());
+        if (!game.WiiU)
+        {
+            info.ArgumentList.Add(RESOLUTION_OPTION);
+            info.ArgumentList.Add(Resolution(game).ToString());
+        }
+
+        info.ArgumentList.Add(PREVIEW_OPTION);
+        info.ArgumentList.Add(LOG_OPTION);
+        info.ArgumentList.Add(LOG_FILE);
+        return info;
+    }
+}

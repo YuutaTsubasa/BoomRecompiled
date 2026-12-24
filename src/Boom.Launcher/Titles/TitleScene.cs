@@ -1,0 +1,177 @@
+using System.Diagnostics;
+using System.Text.Json;
+using Boom.Remake.Assets;
+using Boom.Remake.Display;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Launcher;
+
+internal sealed unsafe class TitleScene(GameFiles files) : IDisposable
+{
+    private readonly record struct Region(int X, int Y, int W, int H);
+    private readonly record struct Letter(string Atlas, Region Source, Region Target);
+    private const int HALVES = 2;
+    private const float CRYSTAL_RATIO = 1.28f, DEFAULT_RATIO = .92f, MAX_RATIO = .94f, COMPACT_RATIO = .82f;
+    private const float ICE_TOP = .18f, LYRIC_TOP = .20f, DEFAULT_INSET = .33f, LYRIC_INSET = .36f;
+    private const float CRYSTAL_TOP = .07f;
+    private const int ATLAS_WIDTH = 660;
+    private const string SECONDARY_ATLAS = "i5", LAYOUT_RESOURCE = "LyricTitleLayout.json";
+    private const string TITLE_MOVIE = "/content/Sonic_Crytek/Movies/UI/start_press_a_view_bg.bk2";
+    private const string WORLD_MAP = "/Levels/WorldMap/Frontend/All_Combined.asan.cooked";
+    private const int FIRST_FRAME = 0, BYTES_PER_PIXEL = 4;
+    private const double SECONDS = 1.0;
+    private const int HANDHELD_FPS = 15;
+
+    private static readonly Letter[] LETTERS = _ReadLayout();
+
+    private static Letter[] _ReadLayout()
+    {
+        using var stream = typeof(TitleScene).Assembly.GetManifestResourceStream(LAYOUT_RESOURCE)!;
+        return JsonSerializer.Deserialize<Letter[]>(stream, JsonSerializerOptions.Web)!;
+    }
+
+    public GameFiles Files => files;
+    public bool Ready => _background != null;
+    private readonly Stopwatch _clock = new();
+    private HandheldTitleScene? _scene;
+    private MovieStreams? _movie;
+    private SurfaceMap? _frame, _logo, _secondPage;
+    private SDL_Texture* _background, _title, _page;
+    private Task? _next;
+    private double _due;
+    public string? Error { get; private set; }
+
+    private void _Decode(double time)
+    {
+        if (_scene == null && _movie == null)
+        {
+            using var disc = GameDisc.Open(files);
+            if (files.DiscKey != null)
+            {
+                (_logo, _secondPage) = TitleArtwork.Lyric(disc, import: true);
+                _movie = new(disc.Assets.Single(a => a.Path == TITLE_MOVIE), videoOnly: true);
+            }
+            else _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP), import: true);
+        }
+
+        if (_scene != null)
+        {
+            _frame = _scene.Frame(time);
+            _logo = _scene.Logo.At(time);
+        }
+        else if (!_movie!.Frame())
+        {
+            _movie.LoopBink();
+            if (!_movie.Frame()) throw new InvalidDataException("Empty title movie.");
+        }
+    }
+
+    public void Update(SDL_Renderer* renderer, bool wait)
+    {
+        if (Error != null) return;
+
+        try
+        {
+            _next ??= Task.Run(() => _Decode(FIRST_FRAME));
+            if (!wait && (!_next.IsCompleted || _clock.Elapsed.TotalSeconds < _due)) return;
+
+            var frame = _next;
+            _next = null;
+            frame.GetAwaiter().GetResult();
+            _PrepareTextures(renderer);
+
+            if (_movie != null) MovieTexture.Update(_background, _movie);
+            else
+            {
+                fixed (byte* pixels = _frame!.Rgba)
+                    if (!SDL_UpdateTexture(_background, null, (nint)pixels, _frame.Width * BYTES_PER_PIXEL))
+                        throw new IOException(SDL_GetError());
+            }
+
+            _due = Math.Max(_clock.Elapsed.TotalSeconds, _due + (_movie?.FrameSeconds ?? SECONDS / HANDHELD_FPS));
+            var time = _due;
+            _next = Task.Run(() => _Decode(time));
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+            Console.Error.WriteLine("Title preview: " + Error);
+            Dispose();
+        }
+    }
+
+    private void _PrepareTextures(SDL_Renderer* renderer)
+    {
+        if (!_clock.IsRunning)
+        {
+            _title = FilteredLayer.Create(renderer, _logo!);
+            if (_secondPage != null) _page = FilteredLayer.Create(renderer, _secondPage);
+            _background = _movie != null ? MovieTexture.Create(renderer, _movie)
+                : SDL_CreateTexture(renderer, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888,
+                    SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, _frame!.Width, _frame.Height);
+            if (_background == null) throw new IOException(SDL_GetError());
+
+            _clock.Start();
+        }
+        else if (_scene?.Logo.Animation != null) FilteredLayer.Update(_title, _logo!);
+    }
+
+    public bool Draw(SDL_Renderer* renderer, SDL_FRect panel, bool scenery, float expansion, bool crystal)
+    {
+        if (!Ready) return false;
+
+        var scale = Math.Max(panel.w / _background->w, panel.h / _background->h);
+        var w = panel.w / scale;
+        var h = panel.h / scale;
+        var crop = new SDL_FRect { x = (_background->w - w) / HALVES, y = (_background->h - h) / HALVES, w = w, h = h };
+        SDL_RenderTexture(renderer, _background, &crop, &panel);
+
+        if (scenery) return true;
+
+        float full = crystal ? CRYSTAL_RATIO : DEFAULT_RATIO;
+        var width = Math.Min(panel.w * MAX_RATIO, panel.h * float.Lerp(COMPACT_RATIO, full, expansion));
+        var left = panel.x + (panel.w - width) / HALVES;
+        var expandedTop = _page == null ? ICE_TOP : LYRIC_TOP;
+        float top = float.Lerp(_page == null ? DEFAULT_INSET : LYRIC_INSET, crystal ? CRYSTAL_TOP : expandedTop, expansion);
+        DrawLogo(renderer, left, panel.y + panel.h * top, width);
+        return true;
+    }
+
+    public void DrawLogo(SDL_Renderer* renderer, float left, float top, float width)
+    {
+        if (_page == null)
+        {
+            var target = new SDL_FRect { x = left, y = top, w = width, h = width * _title->h / _title->w };
+            SDL_RenderTexture(renderer, _title, null, &target);
+        }
+        else
+        {
+            var unit = width / ATLAS_WIDTH;
+            Array.ForEach(LETTERS, piece =>
+            {
+                var s = piece.Source;
+                var t = piece.Target;
+                var src = new SDL_FRect { x = s.X, y = s.Y, w = s.W, h = s.H };
+                var dst = new SDL_FRect { x = left + unit * t.X, y = top + unit * t.Y, w = unit * t.W, h = unit * t.H };
+                SDL_RenderTexture(renderer, piece.Atlas == SECONDARY_ATLAS ? _page : _title, &src, &dst);
+            });
+        }
+    }
+
+    public void Dispose()
+    {
+        try { _next?.GetAwaiter().GetResult(); }
+        catch (Exception ex) { Console.Error.WriteLine(ex.Message); }
+
+        _next = null;
+        _movie?.Dispose();
+        _movie = null;
+        _scene = null;
+        _frame = _logo = _secondPage = null;
+        if (_background != null) SDL_DestroyTexture(_background);
+        if (_title != null) SDL_DestroyTexture(_title);
+        if (_page != null) SDL_DestroyTexture(_page);
+        _background = _title = _page = null;
+    }
+}

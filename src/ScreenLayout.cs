@@ -1,0 +1,39 @@
+namespace Boom;
+
+internal enum ScreenMode { Single, Inset, SideBySide }
+
+internal static class ScreenLayout
+{
+    internal const int CANVAS_WIDTH = 1280, CANVAS_HEIGHT = 720;
+    internal const string LAYOUT_OPTION = "--layout";
+    private const string INSET_LABEL = "Picture in Picture", SIDE_LABEL = "Side by Side", SINGLE_LABEL = "Single Screen";
+    private const int FORWARD = 1;
+    private const float HALF = .5f;
+    private static readonly int MODE_COUNT = Enum.GetValues<ScreenMode>().Length;
+
+    public static ScreenMode Parse(string? value, ScreenMode fallback = ScreenMode.Single) =>
+        Enum.TryParse<ScreenMode>(value, true, out var mode) && Enum.IsDefined(mode) ? mode : fallback;
+
+    public static ScreenMode FromArguments(ScreenMode fallback)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var i = Array.IndexOf(args, LAYOUT_OPTION);
+        return i < 0 || i + 1 >= args.Length ? fallback : Parse(args[i + 1], fallback);
+    }
+
+    public static ScreenMode Next(this ScreenMode mode, int delta = FORWARD) =>
+        (ScreenMode)(((int)mode + delta + MODE_COUNT) % MODE_COUNT);
+
+    public static string Label(this ScreenMode mode) => mode switch
+    {
+        ScreenMode.Inset => INSET_LABEL,
+        ScreenMode.SideBySide => SIDE_LABEL,
+        _ => SINGLE_LABEL
+    };
+
+    public static (float X, float Y, float Scale) Fit(int width, int height)
+    {
+        var scale = Math.Min((float)width / CANVAS_WIDTH, (float)height / CANVAS_HEIGHT);
+        return ((width - CANVAS_WIDTH * scale) * HALF, (height - CANVAS_HEIGHT * scale) * HALF, scale);
+    }
+}

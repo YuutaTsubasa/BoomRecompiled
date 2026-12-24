@@ -1,0 +1,158 @@
+using static BitHelper;
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Ctr;
+
+public static unsafe partial class Display
+{
+    private const int GL_MAJOR = 4, GL_MINOR = 5, DOUBLE_BUFFER = 1, INIT_DELAY_MS = 2, TIMEOUT_MS = 30000;
+    private const int POLL_ONLY = 0, INPUT_DELAY_MS = 4, EXIT_GRAPHICS = 4, EXIT_NORMAL = 0;
+
+    private const string HEADLESS_OPTION = "--headless";
+    private const string SDL_ERROR = "[display] SDL_Init failed: {0}; running without a window";
+    private const string GL_ERROR = "[display] no OpenGL 4.5 context: {0}";
+
+    public static void Run(ManualResetEventSlim exited, string title, Thread main)
+    {
+        var headless = Environment.GetCommandLineArgs().Contains(HEADLESS_OPTION);
+        if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
+        {
+            Runtime.Log(string.Format(SDL_ERROR, SDL_GetError()));
+            _StartWithoutDisplay(exited, main);
+            return;
+        }
+
+        var waiting = MenuStartup.Waiting;
+        if (!headless && !waiting) DspMixer.OpenOutput();
+        SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, GL_MAJOR);
+        SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MINOR_VERSION, GL_MINOR);
+        SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_PROFILE_MASK, (int)SDL_GLProfile.SDL_GL_CONTEXT_PROFILE_CORE);
+        SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_DOUBLEBUFFER, DOUBLE_BUFFER);
+        var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_OPENGL);
+        if (headless || waiting) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        var window = SDL_CreateWindow(title, WIDTH, HEIGHT, flags);
+        var context = window == null ? null : SDL_GL_CreateContext(window);
+        if (context == null)
+        {
+            Runtime.Log(string.Format(GL_ERROR, SDL_GetError()));
+            _StartWithoutDisplay(exited, main);
+            return;
+        }
+
+        SDL_GL_MakeCurrent(window, null);
+        Gpu.GpuThread.Start(window, context, headless);
+        _window = window;
+        _ProcessWindow(exited, main, window, headless, waiting);
+    }
+
+    private static void _ProcessWindow(ManualResetEventSlim exited, Thread main, SDL_Window* window, bool headless, bool waiting)
+    {
+        var pads = new List<nint>();
+        var mouseDown = false;
+        using var cancel = MenuStartup.OpenCancelEvent();
+        if (!_WaitForGraphics(cancel)) { Runtime.Exit(EXIT_NORMAL); return; }
+
+        if (waiting && Gpu.GpuThread.Failed) { Runtime.Exit(EXIT_GRAPHICS); return; }
+
+        main.Start();
+        _ProcessEvents(exited, window, headless, waiting, pads, mouseDown, cancel);
+        SDL_Quit();
+    }
+
+    private static bool _WaitForGraphics(EventWaitHandle? cancel)
+    {
+        var cancelled = false;
+        EventPump.RunUntil(() =>
+        {
+            if (Gpu.GpuThread.Initialized) return true;
+
+            if (cancel?.WaitOne(POLL_ONLY) == true) return cancelled = true;
+
+            SDL_PumpEvents();
+            SDL_Delay(INIT_DELAY_MS);
+            return false;
+        });
+        return !cancelled;
+    }
+
+    private static void _ProcessEvents(ManualResetEventSlim exited, SDL_Window* window, bool headless, bool waiting,
+        List<nint> pads, bool mouseDown, EventWaitHandle? cancel)
+    {
+        var deadline = SDL_GetTicks() + TIMEOUT_MS;
+        bool Drained() => _Poll(pads, waiting, ref mouseDown);
+        Func<bool> drained = Drained;
+        EventPump.RunUntil(() =>
+        {
+            if (exited.IsSet) return true;
+
+            if (cancel?.WaitOne(POLL_ONLY) == true || !MenuStartup.FitWindow()) { Runtime.Exit(EXIT_NORMAL); return true; }
+
+            if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
+            EventPump.RunUntil(drained);
+            if (!headless && !waiting) _ReadInput(pads, mouseDown);
+            Thread.Sleep(INPUT_DELAY_MS);
+            return false;
+        });
+    }
+
+    private static void _StartWithoutDisplay(ManualResetEventSlim exited, Thread main)
+    {
+        Gpu.GpuThread.StartWithout();
+        if (MenuStartup.Waiting) Runtime.Exit(EXIT_GRAPHICS);
+        else main.Start();
+        exited.Wait();
+    }
+
+    private static bool _Poll(List<nint> pads, bool waiting, ref bool mouseDown)
+    {
+        SDL_Event e;
+        if (!SDL_PollEvent(&e)) return true;
+
+        switch ((SDL_EventType)e.type)
+        {
+            case SDL_EventType.SDL_EVENT_QUIT: Runtime.Exit(EXIT_NORMAL); break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add((nint)SDL_OpenGamepad(e.gdevice.which)); break;
+            case SDL_EventType.SDL_EVENT_KEY_DOWN when !waiting && !e.key.repeat:
+                if (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F2) ScreenComposition.Expand = !ScreenComposition.Expand;
+                if (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F3)
+                {
+                    ScreenComposition.Expand = false;
+                    ScreenComposition.Mode = ScreenComposition.Mode.Next();
+                }
+
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN when !waiting &&
+                (SDL_GamepadButton)e.gbutton.button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK:
+                ScreenComposition.Expand = !ScreenComposition.Expand;
+                break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT: mouseDown = true; break;
+            case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST: mouseDown = false; break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP: mouseDown = false; break;
+        }
+
+        return false;
+    }
+
+    private static SDL_Window* _window;
+    internal static void InitPresent() => LcdRenderer.Init();
+
+    private static ScreenComposition.Layer[] _Upload()
+    {
+        lock (GATE)
+        {
+            LcdRenderer.Upload(TOP, BOTTOM, LAST_INFO[0].Item1);
+            return ScreenComposition.Current;
+        }
+    }
+
+    internal static void Present()
+    {
+        if (Gpu.GpuThread.Headless) return;
+
+        int w, h;
+        SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
+        LcdRenderer.Draw(w, h, _Upload());
+        SDL_GL_SwapWindow(Gpu.GpuThread.Window);
+    }
+}

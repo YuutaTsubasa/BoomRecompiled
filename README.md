@@ -1,0 +1,99 @@
+# Sonic Boom Recompiled
+
+[繁體中文](README.zh-TW.md) · [Build guide](docs/building.md) · [Controls](#controls)
+
+Play the three *Sonic Boom* games in one Windows launcher. Pick a title, open
+its original menu and return to the other games in the same window. On 3DS,
+Single Screen mode brings the touch controls into the main view and widens
+supported stages to 16:9.
+
+This unofficial project uses static recompilation. It translates the Wii U's
+PowerPC code and the 3DS's ARM and Thumb code into C# on your computer. Two
+runtimes handle graphics, audio, input and system services using .NET 11,
+SDL3 and OpenGL.
+
+> [!IMPORTANT]
+> **Source only.** Bring your own legally obtained US copy of each game you
+> want to play. No ROMs, keys, game assets or translated game code are included.
+> [Build each game locally](docs/building.md) before selecting it in the launcher.
+> Choosing a file in the launcher only links it to an existing build.
+
+## What works
+
+All three games reach their menus on Windows x64. You can resize the game
+window and return to the launcher. Full playthroughs have not been verified.
+
+| Game | Your copy | First menu |
+| --- | --- | --- |
+| **Rise of Lyric** · Wii U | `.wux`, disc key and Wii U common key | Main menu on File 1, or File Select if File 2 or 3 exists |
+| **Shattered Crystal** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
+| **Fire & Ice** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
+
+On first use, *Rise of Lyric* creates File 1 if needed. The 3DS games leave
+StreetPass off. Keep a backup of your saves while testing.
+
+## Getting started
+
+1. On Windows x64, install the .NET 11 SDK and use a graphics driver with
+   OpenGL 4.5 support. Follow the [build guide](docs/building.md) for your game.
+2. Run `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`.
+   Select a gray **No File** panel and choose your image. For Wii U, select
+   your two key files if prompted. The launcher returns to the three panels.
+3. Select the game again to expand its title screen. Press **Enter** or
+   **Start** to open the game menu. The first launch can take a while.
+4. Close the game window to return to the picker. During play, **Esc** sends
+   the game's own Start or Plus button. During startup, **Esc** cancels the launch.
+
+The standalone build uses static previews. With the [optional title renderer](docs/building.md#animated-titles),
+the panels animate using your files and only the highlighted game plays music.
+The launcher can prepare games in the background. Run it with `--no-preload`
+to save memory.
+
+## Playing on one monitor
+
+Open **Settings** to choose **Single Screen**, **Picture in Picture** or
+**Side by Side** for each game. In Single Screen mode, *Rise of Lyric* shows
+the TV view. The 3DS games move touch buttons, maps and hints into the main
+view when they recognize the scene. You can set the 3DS render scale from
+1× to 4× (default 3×).
+
+Some menus still show both screens. Transitions can switch layouts briefly,
+and hints can cover part of the action. Press **F2** to inspect the touch
+screen or **F3** to switch layouts without leaving the game.
+
+## Controls
+
+Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow
+keys to move, **A / Enter** to confirm and **B / Esc** to go back.
+**X / Tab** opens Settings. **LB / RB** or **Q / E** switches tabs.
+
+| In game | 3DS keyboard | Wii U keyboard |
+| --- | --- | --- |
+| Circle Pad / left stick | Arrow keys | W A S D |
+| D-pad | I J K L | Arrow keys |
+| A / B / X / Y | X / Z / S / A | Z / X / C / V |
+| L / R | Q / W | Q / E |
+| ZL / ZR | — | 1 / 3 |
+| Start / Plus | Enter or Esc | Enter or Esc |
+| Select / Minus | Backspace | Tab |
+| Enlarge touch screen / cycle layouts | F2 / F3 | F2 / F3 |
+
+Click or drag on the visible touch screen. On 3DS, R3 toggles the enlarged
+screen. Aim with the right stick and hold L3 to touch.
+
+## Development
+
+- [Build, local files and troubleshooting](docs/building.md)
+- [ARM and Thumb](src/Boom.Arm/README.md) · [PowerPC](src/Boom.Ppc/README.md) · [3DS runtime](src/Boom.Ctr.Runtime/README.md)
+- [Architecture and open issues in Traditional Chinese](docs/PLAN.md)
+
+When reporting a problem, include the game, what you did, the display layout
+and your GPU. Remove personal paths from any log excerpts. Keep game files,
+keys, saves and generated code out of issues, commits and build artifacts.
+
+## Credits
+
+*Sonic Boom* and its characters belong to their respective owners. This is
+an independent fan project with no affiliation with SEGA or Nintendo.
+The launcher uses [Rubik](src/Boom.Launcher/Fonts/OFL.txt) under the SIL Open
+Font License. The launcher and runtimes use SDL3 through `ppy.SDL3-CS`.

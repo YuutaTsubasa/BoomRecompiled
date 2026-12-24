@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\MenuStartup.cs" />
+    <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\EventPump.cs" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+    <Compile Include="..\Boom.Wiiu.Runtime\Gpu\Gl.cs" Link="Gpu\Gl.cs" />
+    <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\BitHelper.cs" />
+    <Compile Include="..\PixelTraversal.cs" />
+    <Compile Include="..\IndexRange.cs" />
+    <Compile Include="..\BitHelper.Sdl.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,181 @@
+using SDL;
+using static SDL.SDL3;
+
+namespace Boom.Launcher;
+
+internal static unsafe partial class Program
+{
+    private sealed class Menu(SDL_Window* window, SDL_Renderer* renderer, nint parent, string root,
+        Library library, Picker view, Preloads preloads, string? shot)
+    {
+        private const int SCALE_COUNT = 4;
+        private const string SETTINGS_ERROR = "Cannot save display settings.", IMAGE_DIRECTORY = "__ROMs__";
+        private const string IMAGE_ERROR = "Cannot open the game. Check the image, keys and file permissions.";
+        private const string EMPTY_MESSAGE = "";
+        private const int FRAME_DELAY_MS = 6;
+
+        private readonly GameFiles?[] _files = Game.All.Select(library.Load).ToArray();
+        private readonly ScreenMode[] _layouts = Game.All.Select(library.Layout).ToArray();
+        private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
+        private int _selected;
+        private string _message = EMPTY_MESSAGE;
+        private bool _controller;
+        private MenuAction _action;
+
+        public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
+        {
+            if (_files[i] != null) view.LoadPreview(i, library.Preview(Game.All[i]));
+        });
+
+        public bool Frame()
+        {
+            _action = MenuAction.None;
+            EventPump.RunUntil(_EventsDrained);
+            if (_action == MenuAction.Quit) return true;
+
+            if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
+            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected]);
+            if (shot != null) return true;
+
+            if (view.Page is Page.Games or Page.Title) preloads.Update(_files, _selected);
+            SDL_Delay(FRAME_DELAY_MS);
+            return false;
+        }
+
+        private bool _EventsDrained()
+        {
+            SDL_Event e;
+            if (!SDL_PollEvent(&e)) return true;
+
+            if ((SDL_EventType)e.type == SDL_EventType.SDL_EVENT_QUIT)
+            {
+                _action = MenuAction.Quit;
+                return true;
+            }
+
+            var key = _Key(e);
+            if (key == SDL_Scancode.SDL_SCANCODE_UNKNOWN) return false;
+
+            _message = EMPTY_MESSAGE;
+            _action = view.Navigate(key, ref _selected, out int delta);
+            if (_action is MenuAction.Scale or MenuAction.Layout) _ApplySetting(_action, delta);
+
+            return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind;
+        }
+
+        private SDL_Scancode _Key(SDL_Event e)
+        {
+            var type = (SDL_EventType)e.type;
+            if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
+            var key = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
+            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat)
+            {
+                _controller = false;
+                key = e.key.scancode;
+            }
+
+            if (type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+            {
+                _controller = true;
+                key = (SDL_GamepadButton)e.gbutton.button switch
+                {
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT => SDL_Scancode.SDL_SCANCODE_LEFT,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT => SDL_Scancode.SDL_SCANCODE_RIGHT,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => SDL_Scancode.SDL_SCANCODE_UP,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => SDL_Scancode.SDL_SCANCODE_DOWN,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START => SDL_Scancode.SDL_SCANCODE_RETURN,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK => SDL_Scancode.SDL_SCANCODE_ESCAPE,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER => SDL_Scancode.SDL_SCANCODE_Q,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER => SDL_Scancode.SDL_SCANCODE_E,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST => SDL_Scancode.SDL_SCANCODE_C,
+                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH => SDL_Scancode.SDL_SCANCODE_TAB,
+                    _ => SDL_Scancode.SDL_SCANCODE_UNKNOWN
+                };
+            }
+
+            if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
+            {
+                SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                view.Hover(e.motion.x, e.motion.y, _selected);
+            }
+
+            if (type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)
+            {
+                _controller = false;
+                _message = EMPTY_MESSAGE;
+                SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                key = view.Click(e.button.x, e.button.y, _layouts[_selected], ref _selected);
+            }
+
+            return key;
+        }
+
+        private void _ApplySetting(MenuAction action, int delta)
+        {
+            var game = Game.All[_selected];
+            try
+            {
+                if (action == MenuAction.Scale)
+                {
+                    int scale = (_scales[_selected] - 1 + delta + SCALE_COUNT) % SCALE_COUNT + 1;
+                    library.SaveResolution(game, scale);
+                    _scales[_selected] = scale;
+                }
+                else
+                {
+                    var mode = _layouts[_selected].Next(delta);
+                    library.SaveLayout(game, mode);
+                    _layouts[_selected] = mode;
+                }
+
+                preloads.Reset(_selected);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _message = SETTINGS_ERROR;
+            }
+        }
+
+        private void _OpenGame(bool replace)
+        {
+            var game = Game.All[_selected];
+            try
+            {
+                var current = _files[_selected];
+                if (!replace && current != null)
+                {
+                    try { current.Validate(game); }
+                    catch { preloads.Reset(_selected); _files[_selected] = null; view.Open(Page.Games); throw; }
+                }
+
+                if (replace || current == null)
+                {
+                    view.Pause();
+                    current = _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
+                    if (current == null) return;
+
+                    library.Bind(game, current);
+                    preloads.Reset(_selected);
+                    _files[_selected] = current;
+                    view.Rebind(_selected);
+                    view.Open(Page.Games);
+                }
+                else if (view.Page == Page.Games)
+                {
+                    view.Open(Page.Title);
+                }
+                else
+                {
+                    _message = _Launch(parent, view, _selected, library.Start(game, current), preloads.Take(_selected));
+                    view.Open(Page.Games);
+                    view.LoadPreview(_selected, library.Preview(game));
+                }
+            }
+            catch (Exception ex)
+            {
+                _message = ex is InvalidDataException or InvalidOperationException ? ex.Message :
+                    IMAGE_ERROR;
+            }
+        }
+    }
+}
