@@ -206,6 +206,29 @@ clear an earlier failure. The synthetic eight-draw test writes four
 adjacent bands, then checks four full-screen draws that depend on the
 previous stencil value.
 
+### Independent PICA texture units
+
+The Vulkan synthetic suite also draws a 32 × 16 target with three
+independent samplers. The first draw combines repeating red, linearly
+magnified green and mirrored blue. The second uses only units 0 and 2,
+in reverse file order. It minifies red, shares the second coordinate
+set with unit 2 and checks a white border on the vertical axis.
+
+Two optional desktop capture modes preserve the original per-unit
+samplers. Use the same private working directory rules as above.
+
+| `BOOM_PICA_REPLAY` | Capture | Compile and run |
+| --- | --- | --- |
+| `multi` | One isolated draw with two or three enabled 2D textures | Follow the single-draw procedure and run `"$runner" replay` |
+| `samplers` | A depth sequence with one to three enabled textures per draw | Follow the numbered folder procedure and run `"$runner" sequence` |
+
+Both write PIC2 payloads with explicit unit numbers, dimensions, filters,
+wrap modes, border colors and RGBA8 texels. A sequence may use only one
+unit throughout. Scenes without a qualifying draw produce no capture in
+`multi` mode. Lighting, projected and cube textures are excluded. Border
+sampling supports transparent black, opaque black and opaque white.
+The earlier modes still write PIC1 files with clamp-to-edge sampling.
+
 ### Metal
 
 On an Apple Silicon Mac with Swift and `spirv-cross` on PATH, run

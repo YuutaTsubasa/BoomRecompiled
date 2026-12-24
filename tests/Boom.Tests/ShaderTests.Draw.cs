@@ -64,6 +64,7 @@ internal static partial class ShaderTests
         _Run(work, path, replay);
         _Pair(work, path, draw, vertices, vs, fs);
         _Depth(work, path, draw, vertices, vs, fs);
+        _MultiTexture(work, path, draw, vertices, vs, fs);
     }
 
     private static void _Pair(DirectoryInfo work, string path, Graphics.PicaReplay draw, float[] vertices, float[] vs, float[] fs)

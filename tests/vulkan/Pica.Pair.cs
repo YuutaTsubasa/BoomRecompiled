@@ -128,7 +128,7 @@ public static unsafe partial class Pica
 
     static partial void _ReplayPair(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
     {
-        if (MODE is not (PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE) || _attemptsLeft == DONE) return;
+        if (MODE is not (PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE or SAMPLER_MODE) || _attemptsLeft == DONE) return;
 
         if (_Candidate(count, width, height) is not { } candidate) { _EndRun(); return; }
 
@@ -149,16 +149,16 @@ public static unsafe partial class Pica
         var changes = Enumerable.Range(FIRST, width * height).Count(i => BitConverter.ToUInt32(seed, i * RGBA_BYTES) != BitConverter.ToUInt32(pixels, i * RGBA_BYTES));
         if (changes < MIN_CHANGE) { _EndRun(); return; }
 
-        var (texture, w, h) = _replayTexture;
+        var (_, w, h) = REPLAY_TEXTURES[UNIT_A];
         var draw = new PicaReplay(width, height, w, h, topology, count, _Filters());
         using var stream = new MemoryStream();
-        draw.Write(stream, _vertexData, indices, min, VS_DATA, FS_DATA, _Pixels(texture, w, h), pixels);
+        _WriteDraw(stream, draw, indices, min, pixels);
         _AppendDraw(new(position, state, seed, pixels, changes, stream.ToArray(), depth), previous, width, height);
     }
 
     private static void _AppendDraw(PendingDraw current, PendingDraw? previous, int width, int height)
     {
-        if (MODE == SEQUENCE_MODE || previous == null)
+        if (MODE is SEQUENCE_MODE or SAMPLER_MODE || previous == null)
         {
             PENDING.Add(current);
             if (PENDING.Count == PicaStep.MAX_COUNT || _attemptsLeft == DONE) _EndRun();

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using static BitHelper;
+using Boom.Graphics;
 using Boom.Wiiu.Gpu;
 
 namespace Boom.Ctr.Gpu;
@@ -13,26 +14,72 @@ public static unsafe partial class Pica
     private const string REPLAY_VERTEX = "draw.vert", REPLAY_FRAGMENT = "draw.frag";
     private const string REPLAY_LOG = "[replay] captured {0} vertices at {1}x{2}";
     private static readonly string? MODE = Environment.GetEnvironmentVariable(REPLAY_FLAG);
-    private static int _attemptsLeft = MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE &&
+    private const string MULTI_MODE = "multi", SAMPLER_MODE = "samplers";
+    private static readonly bool KEEP_SAMPLERS = MODE is MULTI_MODE or SAMPLER_MODE;
+    private static int _attemptsLeft = (KEEP_SAMPLERS || MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE or SEQUENCE_MODE) &&
         Environment.CurrentDirectory.Split(Path.DirectorySeparatorChar).Contains(WORK) &&
         !Directory.Exists(REPLAY_DIRECTORY) ? MAX_REPLAYS : DONE;
-    private static (uint Texture, int Width, int Height) _replayTexture;
+    private static readonly (uint Texture, int Width, int Height)[] REPLAY_TEXTURES = new (uint, int, int)[CUBE_UNIT];
+    private static readonly int[] REPLAY_UNITS = [UNIT_A, UNIT_B, UNIT_C];
 
-    static partial void _ReplayTexture(int unit, uint texture, int width, int height)
+    static partial void _ReplayTexture(int unit, uint texture, int width, int height) =>
+        REPLAY_TEXTURES[unit] = (texture, width, height);
+
+    private static bool _ActiveUnit(int unit) => Extract(REGS[TEXTURE_CONFIG], unit, FLAG) != 0;
+
+    private static bool _SupportedUnit(int index)
     {
-        if (unit != UNIT_A) return;
+        const uint opaqueBlack = 0xFF000000;
+        if (!_ActiveUnit(index)) return true;
 
-        _replayTexture = (texture, width, height);
+        var unit = UNITS[index];
+        var param = REGS[unit.Param];
+        if (index == UNIT_A && Extract(param, TYPE_SHIFT, TYPE_MASK) != 0) return false;
+
+        if (REPLAY_TEXTURES[index].Texture == _emptyTex) return false;
+
+        bool UsesBorder(int shift) => Extract(param, shift, WRAP_MASK) is BORDER_MODE or BORDER_ALT;
+        return !KEEP_SAMPLERS || !UsesBorder(WRAP_S_SHIFT) && !UsesBorder(WRAP_T_SHIFT) ||
+            REGS[unit.Border] is CLEAR_PIXEL or opaqueBlack or uint.MaxValue;
     }
 
     private static bool _CanReplay(int count, int width, int height) =>
         _attemptsLeft > 0 && !MenuStartup.Waiting && count <= MAX_VERTICES && width <= REPLAY_LIMIT && height <= REPLAY_LIMIT &&
-        Mask(REGS[TEXTURE_CONFIG], TYPE_MASK) == FLAG && Extract(REGS[UNITS[UNIT_A].Param], TYPE_SHIFT, TYPE_MASK) == 0 &&
-        _replayTexture.Texture != _emptyTex && !PicaLighting.Enabled(REGS);
+        _SupportedUnits() && !PicaLighting.Enabled(REGS);
+
+    private static bool _SupportedUnits()
+    {
+        const int single = 1, multiple = 2;
+        if (!KEEP_SAMPLERS) return Mask(REGS[TEXTURE_CONFIG], TYPE_MASK) == FLAG && _SupportedUnit(UNIT_A);
+
+        var required = MODE == MULTI_MODE ? multiple : single;
+        return REPLAY_UNITS.Count(_ActiveUnit) >= required && REPLAY_UNITS.All(_SupportedUnit);
+    }
+
+    private static ReplayTexture _CaptureUnit(int index)
+    {
+        const uint parameters = 0x7706;
+        var unit = UNITS[index];
+        var (texture, w, h) = REPLAY_TEXTURES[index];
+        return new(index, w, h, Mask(REGS[unit.Param], parameters), REGS[unit.Border], _Pixels(texture, w, h));
+    }
+
+    private static void _WriteDraw(Stream stream, PicaReplay draw, int[]? indices, int min, byte[] pixels)
+    {
+        if (KEEP_SAMPLERS)
+        {
+            var textures = REPLAY_UNITS.Where(_ActiveUnit).Select(_CaptureUnit).ToArray();
+            draw.WriteTextures(stream, _vertexData, indices, min, VS_DATA, FS_DATA, textures, pixels);
+            return;
+        }
+
+        var (texture, w, h) = REPLAY_TEXTURES[UNIT_A];
+        draw.Write(stream, _vertexData, indices, min, VS_DATA, FS_DATA, _Pixels(texture, w, h), pixels);
+    }
 
     static partial void _ReplayDraw(int[]? indices, int min, int count, uint topology, uint target, int width, int height)
     {
-        if (MODE != REPLAY_ON || !_CanReplay(count, width, height)) return;
+        if (MODE is not (REPLAY_ON or MULTI_MODE) || !_CanReplay(count, width, height)) return;
 
         _attemptsLeft--;
         var reference = _Reference(indices, min, count, topology, target, width, height);
@@ -44,9 +91,9 @@ public static unsafe partial class Pica
         Directory.CreateDirectory(REPLAY_DIRECTORY);
         File.WriteAllText(Path.Combine(REPLAY_DIRECTORY, REPLAY_VERTEX), VS_SOURCES[_lastVsKey]);
         File.WriteAllText(Path.Combine(REPLAY_DIRECTORY, REPLAY_FRAGMENT), PicaFragment.Generate(REGS));
-        var (texture, w, h) = _replayTexture;
-        var draw = new Graphics.PicaReplay(width, height, w, h, topology, count, _Filters());
-        draw.Save(REPLAY_DIRECTORY, _vertexData, indices, min, VS_DATA, FS_DATA, _Pixels(texture, w, h), reference);
+        var (_, w, h) = REPLAY_TEXTURES[UNIT_A];
+        using var file = File.Open(Path.Combine(REPLAY_DIRECTORY, PicaReplay.FILE_NAME), FileMode.CreateNew);
+        _WriteDraw(file, new(width, height, w, h, topology, count, _Filters()), indices, min, reference);
         Runtime.Log(string.Format(REPLAY_LOG, count, width, height));
     }
 
@@ -89,7 +136,7 @@ public static unsafe partial class Pica
                 Gl.NamedFramebufferTexture(fbo, Gl.DEPTH_STENCIL_ATTACHMENT, z, BASE_LEVEL);
             }
 
-            Gl.BindSampler(UNIT_A, _Sampler(_Filters(), BORDER));
+            if (!KEEP_SAMPLERS) Gl.BindSampler(UNIT_A, _Sampler(_Filters(), BORDER));
             if (initial == null)
             {
                 Gl.Viewport(ORIGIN, ORIGIN, width, height);
@@ -113,7 +160,7 @@ public static unsafe partial class Pica
         finally
         {
             var unit = UNITS[UNIT_A];
-            Gl.BindSampler(UNIT_A, _Sampler(REGS[unit.Param], REGS[unit.Border]));
+            if (!KEEP_SAMPLERS) Gl.BindSampler(UNIT_A, _Sampler(REGS[unit.Param], REGS[unit.Border]));
             Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, target);
             _ApplyState(width, height);
             Gl.DeleteFramebuffers(GL_COUNT, &fbo);
