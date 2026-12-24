@@ -1,0 +1,52 @@
+# Local game builds
+
+Build the [launcher and tools](building.md#build-the-tools) first. Run one
+command below for a game you own. Use PowerShell 7 on your Windows desktop.
+Replace the example paths with your own files. The script does not run in CI.
+
+```powershell
+./scripts/build-game.ps1 -Game sc  -Image "./__ROMs__/sc.cci"
+./scripts/build-game.ps1 -Game fi  -Image "./__ROMs__/fi.3ds"
+./scripts/build-game.ps1 -Game rol -Image "./__ROMs__/rol.wux"
+```
+
+For Rise of Lyric, put the matching `.disckey` and `wiiu-common.key` beside
+the image, or pass `-DiscKey` and `-CommonKey` with their file paths.
+Use 16-byte binary files. Keep keys private.
+
+Add `-VerifyOnly` to check just the image size and SHA-256. This reads the
+whole file, requires no keys and creates no build output. A normal run also
+checks the extracted executable, checks the extended header on 3DS, then
+generates and builds the local project under `__work__/<id>/gen/`. Keep the
+original image available and choose that same file in the launcher.
+
+## Supported versions
+
+[config/games.json](../config/games.json) records the US game IDs, target
+assembly names, image sizes and SHA-256 fingerprints. The script accepts the
+exact tested images. Another dump of the same title can differ in padding or
+container layout. If verification fails, check the title, region and format.
+The 3DS images must already be decrypted. The script stops before extraction
+if the image does not match.
+
+## Function discovery
+
+For the two 3DS builds, `entryPoints` lists additional function addresses.
+Each is an eight-digit hexadecimal guest address, including its Thumb bit.
+The entries were checked against executable text bounds, instruction
+alignment and the dispatch table from a local build. The lists contain no
+instructions, game files or code excerpts.
+
+The CLI embeds the profiles when built. `scan` checks SHA-256 for both
+`code.bin` and `exheader.bin` before adding addresses. A matching scan reports
+the profile and count. An unknown pair uses ordinary discovery without any
+profile entries. The Wii U recompiler uses the RPX symbol table.
+
+If the 3DS runtime reports **Dispatch to unknown address**, check the local
+`__work__/<id>/play/missing.txt`. Add any verified extra entries to
+`__work__/<id>/seeds.txt`, one hexadecimal address per line without a
+`0x` prefix, and repeat the local build. Preserve Thumb bits. The CLI reads
+this optional file in addition to the profile.
+
+Keep all images, keys, extracted files, local traces, generated source and
+compiled games on your machine. Never attach them to an issue or workflow.
