@@ -10,14 +10,12 @@ $targets = Join-Path $PSScriptRoot 'Yts.targets'
 $check = [guid]::NewGuid().ToString('N')
 $own = @{}
 $linked = @{}
-$external = @('BoomTriedRemake','FreeRidersRemake') | ForEach-Object {
-    [IO.Path]::GetFullPath((Join-Path $root "../$_")) + [IO.Path]::DirectorySeparatorChar
-}
-$projects = @(Get-ChildItem -Path "$root/src/$Project/*.csproj" -File)
+$external = (Join-Path $root 'third_party') + [IO.Path]::DirectorySeparatorChar
+$projects = @(Get-ChildItem -Path "$root/src/$Project/*.csproj","$root/tests/$Project/*.csproj" -File)
 if (!$projects.Count) { throw "No matching projects for $Project" }
 
-dotnet build "$AnalyzerRoot/src/Yts.Analyzers.csproj" -c Release --no-restore -m:1 -v:q
-if ($LASTEXITCODE) { throw 'Build the local analyzer first.' }
+dotnet build "$AnalyzerRoot/src/Yts.Analyzers.csproj" -c Release -m:1 -v:q
+if ($LASTEXITCODE) { throw 'Unable to build Yts.Analyzers.' }
 $dll = (Resolve-Path "$AnalyzerRoot/src/bin/Release/net11.0/Yts.Analyzers.dll").Path
 dotnet build "$root/BoomRecompiled.slnx" --no-restore -m:1 -c Release -v:q
 if ($LASTEXITCODE) { throw 'The solution must build before analysis.' }
@@ -33,6 +31,7 @@ foreach ($item in $projects) {
     $found = 0
     $before = $own.Count
     foreach ($line in $lines) {
+        if ($line -match '^\s*\d+ (Warning|Error)\(s\)\s*$') { continue }
         if ($line -notmatch '^(.+\.cs)\((\d+,\d+)\): error (YTS\d+):') {
             if ($line -match '\b(error|AD0001|CS8032|CS8034|CS9057)\b') { throw $line }
             if ($line -match '\bwarning\b') { Write-Warning $line }
@@ -41,8 +40,7 @@ foreach ($item in $projects) {
         $found++
         $path = [IO.Path]::GetFullPath($Matches[1])
         $key = "$path($($Matches[2])) $($Matches[3])"
-        if ($path.StartsWith($external[0], [StringComparison]::OrdinalIgnoreCase) -or
-            $path.StartsWith($external[1], [StringComparison]::OrdinalIgnoreCase)) {
+        if ($path.StartsWith($external, [StringComparison]::OrdinalIgnoreCase)) {
             $linked[$key] = $true
             continue
         }

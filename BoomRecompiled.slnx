@@ -8,4 +8,7 @@
     <Project Path="src/Boom.Ppc/Boom.Ppc.csproj" />
     <Project Path="src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Boom.Tests/Boom.Tests.csproj" />
+  </Folder>
 </Solution>
