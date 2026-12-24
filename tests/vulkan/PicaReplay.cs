@@ -38,6 +38,31 @@ internal readonly record struct PicaReplay(int Width, int Height, int TextureWid
     }
 }
 
+internal readonly record struct PicaDepth(uint Test, uint Stencil, uint Operations, uint Cull)
+{
+    private const string FILE_NAME = "depth.bin";
+    private static readonly byte[] MAGIC = "PDS1"u8.ToArray();
+
+    private void _Write(BinaryWriter writer)
+    {
+        writer.Write(Test);
+        writer.Write(Stencil);
+        writer.Write(Operations);
+        writer.Write(Cull);
+    }
+
+    internal void SavePair(string directory, PicaDepth next, uint[] seed, uint[] first, uint[] second)
+    {
+        using var writer = new BinaryWriter(File.Open(Path.Combine(directory, FILE_NAME), FileMode.CreateNew));
+        writer.Write(MAGIC);
+        _Write(writer);
+        next._Write(writer);
+        writer.Write(MemoryMarshal.AsBytes(seed.AsSpan()));
+        writer.Write(MemoryMarshal.AsBytes(first.AsSpan()));
+        writer.Write(MemoryMarshal.AsBytes(second.AsSpan()));
+    }
+}
+
 internal readonly record struct RasterBox(int X, int Y, int Width, int Height)
 {
     internal void Write(BinaryWriter writer)

@@ -13,7 +13,7 @@ public static unsafe partial class Pica
     private const string REPLAY_VERTEX = "draw.vert", REPLAY_FRAGMENT = "draw.frag";
     private const string REPLAY_LOG = "[replay] captured {0} vertices at {1}x{2}";
     private static readonly string? MODE = Environment.GetEnvironmentVariable(REPLAY_FLAG);
-    private static int _attemptsLeft = MODE is REPLAY_ON or PAIR_MODE &&
+    private static int _attemptsLeft = MODE is REPLAY_ON or PAIR_MODE or DEPTH_PAIR_MODE &&
         Environment.CurrentDirectory.Split(Path.DirectorySeparatorChar).Contains(WORK) &&
         !Directory.Exists(REPLAY_DIRECTORY) ? MAX_REPLAYS : DONE;
     private static (uint Texture, int Width, int Height) _replayTexture;
@@ -59,9 +59,15 @@ public static unsafe partial class Pica
         return bytes;
     }
 
-    private static byte[] _Reference(int[]? indices, int min, int count, uint topology, uint target, int width, int height, byte[]? initial = null)
+    private static void _ReadDepth(uint texture, uint[] packed)
     {
-        uint color, fbo;
+        fixed (uint* p = packed) Gl.GetTextureImage(texture, BASE_LEVEL, Gl.DEPTH_STENCIL, Gl.UNSIGNED_INT_24_8, packed.Length * WORD_BYTES, p);
+    }
+
+    private static byte[] _Reference(int[]? indices, int min, int count, uint topology, uint target, int width, int height, byte[]? initial = null, DepthPass? depth = null)
+    {
+        const uint noAttachment = 0;
+        uint color, fbo, z = noAttachment;
         Gl.CreateTextures(Gl.TEXTURE_2D, GL_COUNT, &color);
         Gl.CreateFramebuffers(GL_COUNT, &fbo);
         try
@@ -69,9 +75,20 @@ public static unsafe partial class Pica
             Gl.TextureStorage2D(color, LEVELS, Gl.RGBA8, width, height);
             Gl.NamedFramebufferTexture(fbo, Gl.COLOR_ATTACHMENT0, color, BASE_LEVEL);
             Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, fbo);
-            Gl.Disable(Gl.DEPTH_TEST);
-            Gl.Disable(Gl.STENCIL_TEST);
-            Gl.Disable(Gl.CULL_FACE);
+            if (depth == null)
+            {
+                Gl.Disable(Gl.DEPTH_TEST);
+                Gl.Disable(Gl.STENCIL_TEST);
+                Gl.Disable(Gl.CULL_FACE);
+            }
+            else
+            {
+                Gl.CreateTextures(Gl.TEXTURE_2D, GL_COUNT, &z);
+                Gl.TextureStorage2D(z, LEVELS, Gl.DEPTH24_STENCIL8, width, height);
+                fixed (uint* p = depth.Initial) Gl.TextureSubImage2D(z, BASE_LEVEL, ORIGIN, ORIGIN, width, height, Gl.DEPTH_STENCIL, Gl.UNSIGNED_INT_24_8, p);
+                Gl.NamedFramebufferTexture(fbo, Gl.DEPTH_STENCIL_ATTACHMENT, z, BASE_LEVEL);
+            }
+
             Gl.BindSampler(UNIT_A, _Sampler(_Filters(), BORDER));
             if (initial == null)
             {
@@ -89,6 +106,8 @@ public static unsafe partial class Pica
             }
 
             _Submit(indices, min, count, topology, false, out _);
+            if (depth != null) _ReadDepth(z, depth.Output);
+
             return _Pixels(color, width, height);
         }
         finally
@@ -98,6 +117,7 @@ public static unsafe partial class Pica
             Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, target);
             _ApplyState(width, height);
             Gl.DeleteFramebuffers(GL_COUNT, &fbo);
+            Gl.DeleteTextures(GL_COUNT, &z);
             Gl.DeleteTextures(GL_COUNT, &color);
         }
     }
