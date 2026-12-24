@@ -1,9 +1,12 @@
+using System.IO.Pipes;
 using SDL;
 
 namespace Boom.Launcher;
 
 internal static class BitHelper
 {
+    internal static PipeOptions Combine(PipeOptions left, PipeOptions right) => left | right;
+
     private const int RED_SHIFT = 16, GREEN_SHIFT = 8;
 
     public static byte Red(uint rgb) => (byte)(rgb >> RED_SHIFT);

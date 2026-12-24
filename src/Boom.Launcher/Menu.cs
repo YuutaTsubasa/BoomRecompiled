@@ -166,7 +166,7 @@ internal static unsafe partial class Program
                 }
                 else
                 {
-                    _message = _Launch(parent, view, _selected, library.Start(game, current), preloads.Take(_selected));
+                    _message = _Launch(window, parent, view, _selected, library.Start(game, current), preloads.Take(_selected));
                     view.Open(Page.Games);
                     view.LoadPreview(_selected, library.Preview(game));
                 }

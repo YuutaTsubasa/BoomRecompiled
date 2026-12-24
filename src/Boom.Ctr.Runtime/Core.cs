@@ -1,6 +1,5 @@
 using static BitHelper;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 
 namespace Boom.Ctr;
 
@@ -12,8 +11,6 @@ public static unsafe class M
     private const uint PAGE_MASK = 0xFFFu;
     private const int UNMAPPED = 0;
     private const string DUMP_FILE = "dump_{0:X8}.bin";
-    private const int COMMIT_FLAGS = 0x1000;
-    private const int PAGE_READ_WRITE = 0x04;
     private const int PACKING_SHIFT = 3;
     private const int WORD_BYTES = 4;
     private const int HALFWORD_BYTES = 2;
@@ -21,17 +18,11 @@ public static unsafe class M
     private const int DOUBLEWORD_BYTES = 8;
     public static byte* Base { get; private set; }
 
-    [DllImport("kernel32.dll", SetLastError = true, EntryPoint = "VirtualAlloc")]
-    private static extern void* _VirtualAlloc(void* address, nuint size, uint type, uint protect);
-
     public static void Initialize()
     {
         if (Base != null) return;
 
-        const ulong GUEST_ADDRESS_SPACE = 0x1_0000_0000UL;
-        const uint MEM_RESERVE = 0x2000;
-        Base = (byte*)_VirtualAlloc(null, nuint.CreateChecked(GUEST_ADDRESS_SPACE), MEM_RESERVE, PAGE_READ_WRITE);
-        if (Base == null) throw new OutOfMemoryException("Could not reserve 4 GiB for guest memory.");
+        Base = GuestMemory.Reserve();
     }
 
     private static readonly List<(uint Start, uint Size)> REGIONS = new();
@@ -65,8 +56,7 @@ public static unsafe class M
 
     public static void Map(uint address, uint size)
     {
-        if (_VirtualAlloc(Base + address, size, COMMIT_FLAGS, PAGE_READ_WRITE) == null)
-            throw new OutOfMemoryException($"Could not commit 0x{address:X8}+0x{size:X}.");
+        GuestMemory.Commit(Base, address, size);
 
         lock (REGIONS) REGIONS.Add((address, size));
         var firstPage = ShiftRight(address, PAGE_SHIFT);

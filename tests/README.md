@@ -23,6 +23,9 @@ a display or an audio device.
   condition register updates.
 - **Formats and display** — exercise bounded reads, overlapping BLZ copies,
   layout cycling and centering on square and ultrawide monitors.
+- **Platform integration** — check overlapping 3DS and Wii U memory mappings,
+  title and preload notifications, activation, disconnects and cancellation
+  before the game connects. These tests need a 64-bit process and local pipes.
 
 These checks cover selected translation and runtime behavior. Run actual
 gameplay and rendering checks separately on the maintainer's desktop.

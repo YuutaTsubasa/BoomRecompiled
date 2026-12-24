@@ -12,6 +12,7 @@ internal sealed class GameSession : IDisposable
     private const int SHUTDOWN_TIMEOUT_MS = 3000;
 
     private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate;
+    private readonly MenuPipe? _pipe;
     private readonly PreloadFiles? _snapshot;
     private readonly long _started = Environment.TickCount64;
     private bool _activated;
@@ -25,7 +26,8 @@ internal sealed class GameSession : IDisposable
     public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
     {
         var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
-        EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset, name + suffix);
+        EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset,
+            OperatingSystem.IsLinux() ? null : name + suffix);
         _cancel = Signal(CANCEL_SUFFIX);
         _title = Signal(TITLE_SUFFIX);
         _ready = Signal(READY_SUFFIX);
@@ -33,7 +35,8 @@ internal sealed class GameSession : IDisposable
         _activate = Signal(ACTIVATE_SUFFIX);
         try
         {
-            info.Environment[PARENT_HANDLE] = parent.ToString();
+            if (OperatingSystem.IsLinux()) _pipe = MenuPipe.Listen(name, _Receive);
+            else info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);
             if (game != null && files != null) _snapshot = new PreloadFiles(info, game, files, name);
@@ -42,27 +45,43 @@ internal sealed class GameSession : IDisposable
         catch { Dispose(); throw; }
     }
 
+    private void _Receive(MenuPipe.Notice signal)
+    {
+        switch (signal)
+        {
+            case MenuPipe.Notice.Ready: _ready.Set(); break;
+            case MenuPipe.Notice.Parked: _parked.Set(); break;
+            case MenuPipe.Notice.Title: _title.Set(); break;
+        }
+    }
+
     public bool Activate()
     {
         try
         {
             if (!Parked || Process.HasExited || !_snapshot!.Publish()) return false;
 
+            if (_pipe != null && !_pipe.Send(MenuPipe.Notice.Activate)) return false;
+
             _activated = true;
-            _activate.Set();
+            if (_pipe == null) _activate.Set();
             return true;
         }
         catch (IOException) { return false; }
         catch (UnauthorizedAccessException) { return false; }
     }
 
-    public void Cancel() => _cancel.Set();
+    public void Cancel()
+    {
+        if (_pipe == null) _cancel.Set();
+        else _pipe.Send(MenuPipe.Notice.Cancel);
+    }
 
     private void _StopProcess()
     {
         if (Process.HasExited) return;
 
-        _cancel.Set();
+        Cancel();
         if (!NeedsActivation && Process.WaitForExit(SHUTDOWN_TIMEOUT_MS)) return;
 
         try { Process.Kill(); }
@@ -79,6 +98,7 @@ internal sealed class GameSession : IDisposable
             Process.Dispose();
         }
 
+        _pipe?.Dispose();
         _snapshot?.CleanUp(_activated);
         _activate.Dispose();
         _parked.Dispose();
@@ -88,7 +108,7 @@ internal sealed class GameSession : IDisposable
     }
 }
 
-internal sealed class Preloads(nint parent, Func<Game, GameFiles, ProcessStartInfo> start) : IDisposable
+internal sealed class Preloads(nint parent, Func<Game, GameFiles, ProcessStartInfo> start, bool disabled) : IDisposable
 {
     private const int INITIAL_DELAY_MS = 400, POLL_INTERVAL_MS = 100, MISSING_SESSION = -1;
 
@@ -98,7 +118,7 @@ internal sealed class Preloads(nint parent, Func<Game, GameFiles, ProcessStartIn
 
     public void Update(GameFiles?[] files, int selected)
     {
-        if (parent == 0 || Environment.TickCount64 < _next) return;
+        if (disabled || Environment.TickCount64 < _next) return;
 
         _next = Environment.TickCount64 + POLL_INTERVAL_MS;
         if (Game.Indices.Any(_IsStarting)) return;

@@ -16,6 +16,9 @@ Action[] tests =
     CpuTests.ConditionRegister,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
+    PlatformTests.GuestMemoryMapping,
+    PlatformTests.MenuNotifications,
+    PlatformTests.CancelBeforeConnect,
     FormatTests.StreamBoundaries,
     FormatTests.BackwardCompression
 ];

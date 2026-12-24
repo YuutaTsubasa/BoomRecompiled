@@ -1,6 +1,37 @@
-# Building Sonic Boom Recompiled on Windows
+# Building Sonic Boom Recompiled
 
 [English overview](../README.md) · [繁體中文](../README.zh-TW.md)
+
+## Linux x64 preview
+
+Use a separate writable checkout on Linux x64 with the .NET 11 SDK,
+PowerShell 7 and a driver providing OpenGL 4.5 core. Run these commands
+from the project root. Replace the example with your own matching US image.
+See [local game builds](local-games.md) for the other two games.
+
+```sh
+dotnet build BoomRecompiled.slnx -c Release -m:1
+dotnet run --project tests/Boom.Tests -c Release --no-build
+pwsh -File ./scripts/build-game.ps1 -Game sc -Image "/path/to/sc.cci"
+./src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled
+```
+
+Build the game locally on the same system. Windows executables and the
+Windows ReadyToRun cache are not used. Keep the game image available.
+Choose it on the gray panel and select the panel again to play. The launcher
+hides while the game window is open. Close the game to return to the picker.
+Use `--no-preload` to disable background loading.
+
+For the optional Rise of Lyric title video, install Git, GCC, Make and the
+standard C build tools. Run `bash third_party/BoomTriedRemake/tools/bink-video/build.sh`
+from a clean Linux checkout before building the launcher. This builds the
+helper in `__work__/bink/tools/linux-x64/`. Install FFmpeg on PATH for audio
+and texture conversion. Neither tool is included.
+
+Testing used Ubuntu 22.04 under WSL, an isolated X11 display, Mesa software
+rendering and existing locally generated game assemblies. All three games
+reached their menus and returned to the picker. Native Linux GPU performance,
+audio playback and a fresh Linux game build still need verification.
 
 ## Build the tools
 

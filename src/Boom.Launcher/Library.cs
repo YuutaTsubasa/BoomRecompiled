@@ -163,6 +163,8 @@ internal sealed class Library(string work)
     private static string _GameExecutable(string dir, string assembly)
     {
         var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
+        if (OperatingSystem.IsLinux()) return Path.Combine(bin, assembly);
+
         var exe = Path.Combine(bin, assembly + EXE_EXTENSION);
         var ready = Path.Combine(dir, READY_DIRECTORY);
         var stamp = Path.Combine(ready, COMPLETION_FILE);
