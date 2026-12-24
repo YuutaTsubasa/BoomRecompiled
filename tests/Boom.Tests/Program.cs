@@ -23,6 +23,7 @@ Action[] tests =
     ShaderTests.TexturedDraws,
     ShaderTests.TextureBindings,
     ShaderTests.LightingPayload,
+    ShaderTests.ReplayContinuity,
     PlatformTests.GuestMemoryMapping,
     PlatformTests.PerGameRenderer,
     PlatformTests.MenuNotifications,

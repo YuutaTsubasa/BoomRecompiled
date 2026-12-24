@@ -63,9 +63,21 @@ internal static partial class ShaderTests
         Check.Equal(true, _LightShader(true).Ps.Contains(signedCall));
     }
 
+    internal static void ReplayContinuity()
+    {
+        const uint color = 0xFF103050, other = 0xFF103051;
+        const uint packed = 0x123456AB, depthChange = 0x123457AB, stencilChange = 0x123456AA;
+        var target = new ReplayTarget(_Bytes([color, other]), [packed, packed]);
+        Check.Equal(true, target.Matches(_Bytes([color, other]), [packed, packed]));
+        Check.Equal(false, target.Matches(_Bytes([other, color]), [packed, packed]));
+        Check.Equal(false, target.Matches(_Bytes([color, other]), [packed, depthChange]));
+        Check.Equal(false, target.Matches(_Bytes([color, other]), [stencilChange, packed]));
+        Check.Equal(false, target.Matches(_Bytes([color]), [packed]));
+    }
+
     private static void _Lighting(DirectoryInfo work, string path, PicaReplay draw, float[] vertices, float[] vs, float[] fs)
     {
-        const string sequence = "sequence", folder = "lighting";
+        const string transition = "transition", folder = "lighting";
         const int middle = 1, last = 2;
         const uint lessWrite = 0x1041, equalRead = 0x21, far = 0xFFFFFF00;
         const int first = 7, start = 0, stride = 64, viewX = 8, quaternionW = 11, unit = 0, size = 2;
@@ -112,6 +124,6 @@ internal static partial class ShaderTests
         var read = new PicaStep(raster, new(equalRead, unused, unused, unused), written);
         PicaStep.Save(directory.FullName, _Bytes(Enumerable.Repeat(black, pixels).ToArray()),
             Enumerable.Repeat(far, pixels).ToArray(), [write, read, read], lightStart: true);
-        _Run(directory, path, sequence);
+        _Run(directory, path, transition);
     }
 }

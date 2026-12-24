@@ -65,6 +65,8 @@ typedef struct {
 enum { MAX_DRAWS = 8 };
 static uint32_t step, drawCount;
 static bool sequence;
+static bool transition, sawUnlitChange;
+static unsigned char *priorColor, *priorReference;
 static Raster states[MAX_DRAWS];
 static const Raster *state;
 static Buffer initial;
@@ -377,9 +379,10 @@ static void readStates(void)
     char magic[4];
     if (!file || fread(magic, 1, 4, file) != 4) fail("Missing raster header");
     bool lightStart = sequence && !memcmp(magic, "PLS1", 4);
+    if (transition && !lightStart) fail("Expected a lighting sequence");
     if (lightStart && !lit) fail("Expected a lit first draw");
     if (!lightStart && memcmp(magic, sequence ? "PSQ1" : "PRC1", 4)) fail("Invalid raster header");
-    uint32_t minimum = lightStart ? 1u : 3u;
+    uint32_t minimum = transition ? 2u : lightStart ? 1u : 3u;
     if (sequence && (fread(&drawCount, sizeof(drawCount), 1, file) != 1 || drawCount < minimum || drawCount > MAX_DRAWS))
         fail("Invalid sequence length");
     if (fread(states, sizeof(Raster), drawCount, file) != drawCount) fail("Missing raster states");
@@ -744,6 +747,28 @@ static void draw(void)
     VK(vkQueueWaitIdle(queue));
 }
 
+static void checkTransition(const char *name, const unsigned char *actual)
+{
+    const unsigned minimumChanges = 16;
+    size_t bytes = (size_t)targetWidth * targetHeight * 4;
+    if (!step) {
+        priorColor = malloc(bytes);
+        if (!priorColor) fail("Color history allocation failed");
+    } else if (!lit) {
+        unsigned changed = 0;
+        for (size_t i = 0; i < bytes; i += 4) {
+            if (memcmp(reference + i, priorReference + i, 4) && memcmp(actual + i, priorColor + i, 4))
+                ++changed;
+        }
+        printf("%s unlit: %u pixels changed in both renders\n", name, changed);
+        if (changed >= minimumChanges) sawUnlitChange = true;
+    }
+    memcpy(priorColor, actual, bytes);
+    free(priorReference);
+    priorReference = reference;
+    reference = NULL;
+}
+
 static bool matches(const char *name)
 {
     const unsigned char clear[4] = {0};
@@ -778,6 +803,7 @@ static bool matches(const char *name)
             }
         }
     }
+    if (transition) checkTransition(name, mapped);
     vkUnmapMemory(device, readback.memory);
     if (!covered) fail("Empty reference image");
     unsigned total = targetWidth * targetHeight;
@@ -827,10 +853,12 @@ static bool runDraw(const char *name, bool pica)
 int main(int argc, char **argv)
 {
     if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") &&
-        strcmp(argv[1], "replay") && strcmp(argv[1], "pair") && strcmp(argv[1], "depth") && strcmp(argv[1], "sequence")))
-        fail("Expected pica, gx2, replay, pair, depth or sequence");
+        strcmp(argv[1], "replay") && strcmp(argv[1], "pair") && strcmp(argv[1], "depth") &&
+        strcmp(argv[1], "sequence") && strcmp(argv[1], "transition")))
+        fail("Expected pica, gx2, replay, pair, depth, sequence or transition");
     bool pica = strcmp(argv[1], "gx2") != 0;
-    sequence = !strcmp(argv[1], "sequence");
+    transition = !strcmp(argv[1], "transition");
+    sequence = transition || !strcmp(argv[1], "sequence");
     withDepth = sequence || !strcmp(argv[1], "depth");
     bool batch = withDepth || !strcmp(argv[1], "pair");
     init(withDepth);
@@ -852,6 +880,14 @@ int main(int argc, char **argv)
         }
         if (step) replay();
         if (!runDraw(name, pica)) passed = false;
+    }
+    if (transition) {
+        free(priorColor);
+        free(priorReference);
+        if (!sawUnlitChange) {
+            fprintf(stderr, "No visible unlit draw after lighting\n");
+            passed = false;
+        }
     }
     if (batch) {
         vkDestroyBuffer(device, initial.handle, NULL);

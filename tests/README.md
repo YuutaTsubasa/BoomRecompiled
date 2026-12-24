@@ -244,14 +244,30 @@ working directory at 1× scale. Both modes can sample during startup.
 | --- | --- | --- |
 | `lighting` | One isolated lit draw with at least 128 nonzero pixels and two nonzero colors, within 48 attempts | Use the single-draw procedure and `"$runner" replay` |
 | `lit-sequence` | One to eight draws starting with lighting and a depth or stencil change | Use the numbered folders and `"$runner" sequence` |
+| `lit-transition` | Two to eight draws starting with lighting and including a visible unlit draw | Use the numbered folders and `"$runner" transition` |
 
-The sequence probe spaces starting attempts at least eight frames apart
+Both sequence probes space starting attempts at least eight frames apart
 to avoid spending all 128 attempts on a small opening effect. The first
-draw must change at least 256 color pixels. Each adjacent draw must
+draw must change at least 256 color pixels and update depth or stencil.
+In `lit-sequence`, each adjacent draw must
 change at least 16 and use the same frame and attachments. A break ends
 the run, so a lone lit object can be checked with its original depth.
 The PLS1 header identifies this case. Ordinary PSQ1 sequences still
 require at least three draws.
+
+The display counter can advance while the GPU processes adjacent commands.
+`lit-transition` follows draw order across these ticks. Before each
+continuation it reads the live RGBA8 and D24S8 attachments. Every byte
+must match the preceding isolated OpenGL result. A different attachment,
+a skipped command or a mismatch ends the run. Draw numbering includes
+skipped commands and is independent of the periodic statistics reset.
+
+This mode keeps small and fully occluded draws in order. It saves a PLS1
+run only if a later unlit draw changes at least 16 color pixels. The
+`transition` runner checks that at least 16 of the same pixel positions
+change on that draw in both OpenGL and Vulkan. It also applies the usual
+color, depth and stencil checks to every draw. A lit-only capture or a
+run with no qualifying transition fails this check.
 
 Lit draws use PIC3, which appends 57 four-component lighting vectors and
 a 256 × 24 RG32F lookup texture after the PIC2 texture records and before

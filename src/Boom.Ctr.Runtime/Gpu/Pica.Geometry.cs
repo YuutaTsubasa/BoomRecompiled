@@ -34,6 +34,7 @@ public static unsafe partial class Pica
 
     private static void _Draw(bool indexed)
     {
+        _ReplayBeginDraw();
         Draws++;
         var count = (int)REGS[VERTEX_COUNT];
         if (count == 0) { _Skip(EMPTY_DRAW); return; }
@@ -66,6 +67,7 @@ public static unsafe partial class Pica
         _MarkDirty();
     }
 
+    static partial void _ReplayBeginDraw();
     static partial void _ReplayPair(int[]? indices, int min, int count, uint topology, uint target, int width, int height);
     static partial void _ReplayDraw(int[]? indices, int min, int count, uint topology, uint target, int width, int height);
 
