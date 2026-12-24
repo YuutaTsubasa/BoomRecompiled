@@ -78,7 +78,7 @@ internal sealed class MovieStreams : IDisposable
 
     public void LoopBink()
     {
-        _Stop(_video);
+        _Stop();
         _decoded = default;
         _video = MediaConvert.OpenBink(_input);
         if (_Line(_video.StandardOutput.BaseStream)?.StartsWith("YUV4MPEG2 ", StringComparison.Ordinal) != true)
@@ -104,12 +104,20 @@ internal sealed class MovieStreams : IDisposable
 
     public void Dispose()
     {
-        _Stop(_video);
-        File.Delete(_input);
+        try
+        {
+            _Stop();
+        }
+        finally
+        {
+            File.Delete(_input);
+        }
     }
 
-    private static void _Stop(Process? process)
+    private void _Stop()
     {
+        var process = _video;
+        _video = null;
         if (process == null)
             return;
         try
