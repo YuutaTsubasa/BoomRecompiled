@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../tests/vulkan/Pica.Replay.cs;../../tests/vulkan/PicaReplay.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />

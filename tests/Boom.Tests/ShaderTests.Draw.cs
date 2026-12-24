@@ -19,7 +19,7 @@ internal static partial class ShaderTests
 
     private static Action<DirectoryInfo, string>? _Readback(string[] args)
     {
-        const string vulkan = "--vulkan-readback", metal = "--metal-readback";
+        const string vulkan = "--vulkan-readback", metal = "--metal-readback", pica = "pica";
         const int single = 1;
         int index = Array.FindIndex(args, arg => arg is vulkan or metal);
         if (index < 0) return null;
@@ -35,8 +35,36 @@ internal static partial class ShaderTests
             if (args[index] == metal) _Metal(work);
 
             _Run(work, path, name);
+            if (args[index] == vulkan && name == pica) _Replay(work, path);
         };
     }
+
+    private static readonly uint[] TEXELS = [0xFF1223FA, 0xC034DE8A, 0x802FBD0A, 0x7F00FFFF];
+    private static readonly int[] STRIP_INDICES = [7, 9, 8, 10];
+    private static readonly float[][] CORNERS = [[-1,-1,0,1,0,0], [-1,1,0,1,0,1], [1,-1,0,1,1,0], [1,1,0,1,1,1]];
+
+    private static void _Replay(DirectoryInfo work, string path)
+    {
+        const int stride = 64, width = 32, height = 16, size = 2, count = 4, first = 7, start = 0;
+        const int vsSize = 408, fsSize = 36, aspect = 404, alphaRef = 28, threshold = 127;
+        const uint strip = 5, nearest = 0, clear = 0;
+        const float normal = 1;
+        const string replay = "replay";
+        float[] vertices = new float[stride * count], vs = new float[vsSize], fs = new float[fsSize];
+        vs[aspect] = normal;
+        fs[alphaRef] = threshold;
+        Array.ForEach(Enumerable.Range(start, count).ToArray(), i => CORNERS[i].CopyTo(vertices, i * stride));
+        var reference = Enumerable.Range(start, width * height).Select(i =>
+        {
+            var cell = i % width * size / width + i / width * size / height * size;
+            return cell == TEXELS.Length - 1 ? clear : TEXELS[cell];
+        }).ToArray();
+        var draw = new Graphics.PicaReplay(width, height, size, size, strip, count, nearest);
+        draw.Save(work.FullName, vertices, STRIP_INDICES, first, vs, fs, _Bytes(TEXELS), _Bytes(reference));
+        _Run(work, path, replay);
+    }
+
+    private static byte[] _Bytes(uint[] rgba) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(rgba.AsSpan()).ToArray();
 
     private static void _Metal(DirectoryInfo work)
     {

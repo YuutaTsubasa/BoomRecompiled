@@ -60,9 +60,12 @@ public static unsafe partial class Pica
         var topology = Extract(REGS[PRIMITIVE_CONFIG], PRIMITIVE_SHIFT, PAIR_MASK) switch { STRIP => Gl.TRIANGLE_STRIP, FAN => Gl.TRIANGLE_FAN, _ => Gl.TRIANGLES };
         var tracing = _TraceEnabled();
         _Submit(indices, min, count, topology, tracing, out var samples);
+        _ReplayDraw(indices, min, count, topology, target, width, height);
         if (tracing) _TraceDraw(indexed, count, min, max, topology, target, width, height, program, samples, vertexCount);
         _MarkDirty();
     }
+
+    static partial void _ReplayDraw(int[]? indices, int min, int count, uint topology, uint target, int width, int height);
 
     private static bool _TraceEnabled() => TRACE_FRAME > 0 && Frame >= TRACE_FRAME && _traceLines++ < TRACE_LIMIT;
 
