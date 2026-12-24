@@ -45,6 +45,18 @@ static VkPrimitiveTopology topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST;
 static unsigned char *reference;
 static uint32_t filters;
 
+typedef struct {
+    int32_t x, y, width, height;
+    int32_t left, top, clipWidth, clipHeight;
+    uint32_t mask, blend, factors, constant;
+} Raster;
+
+static Raster states[2];
+static const Raster *state;
+static Buffer initial;
+
+static bool second(void) { return state == &states[1]; }
+
 static void fail(const char *message)
 {
     fprintf(stderr, "%s\n", message);
@@ -214,10 +226,11 @@ static Buffer readBuffer(FILE *file, VkBufferUsageFlags usage, size_t size)
 static void replay(void)
 {
     // PIC1: little-endian dimensions, GL primitive, expanded vertex count and PICA filter bits.
-    FILE *file = fopen("draw.bin", "rb");
+    FILE *file = fopen(second() ? "second/draw.bin" : "draw.bin", "rb");
     uint32_t header[8];
     if (!file || fread(header, 1, sizeof(header), file) != sizeof(header) || memcmp(header, "PIC1", 4))
         fail("Expected a local PIC1 draw.bin");
+    if (second() && (targetWidth != header[1] || targetHeight != header[2])) fail("Pair targets differ");
     targetWidth = header[1];
     targetHeight = header[2];
     texWidth = header[3];
@@ -243,11 +256,35 @@ static void replay(void)
     fclose(file);
 }
 
+static void readPair(void)
+{
+    _Static_assert(sizeof(Raster) == 48, "Unexpected raster layout");
+    FILE *file = fopen("pair.bin", "rb");
+    char magic[4];
+    if (!file || fread(magic, 1, 4, file) != 4 || memcmp(magic, "PRC1", 4) ||
+        fread(states, sizeof(Raster), 2, file) != 2) fail("Expected two PRC1 raster states");
+    for (int i = 0; i < 2; ++i) {
+        const Raster *r = &states[i];
+        if (r->width <= 0 || r->width > 4096 || r->height <= 0 || r->height > 4096 ||
+            r->x < -1024 || r->x > 1024 || r->y < -1024 || r->y > 1024 ||
+            r->left < 0 || r->left > 2048 || r->top < 0 || r->top > 2048 ||
+            r->clipWidth < 0 || r->clipWidth > 2048 || r->clipHeight < 0 || r->clipHeight > 2048 ||
+            !r->mask || r->mask > 15 || r->blend > 1) fail("Invalid raster state");
+    }
+    initial = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, targetWidth * targetHeight * 4);
+    if (fgetc(file) != EOF || ferror(file)) fail("Unexpected data after initial image");
+    fclose(file);
+    state = &states[0];
+}
+
 static void resources(void)
 {
-    readback = buffer(VK_BUFFER_USAGE_TRANSFER_DST_BIT, targetWidth * targetHeight * 4, NULL);
+    if (!second()) {
+        readback = buffer(VK_BUFFER_USAGE_TRANSFER_DST_BIT, targetWidth * targetHeight * 4, NULL);
+        target = image(targetWidth, targetHeight, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
+            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT);
+    }
     texture = image(texWidth, texHeight, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
-    target = image(targetWidth, targetHeight, VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT);
     VkSamplerAddressMode address = reference ? VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE : VK_SAMPLER_ADDRESS_MODE_REPEAT;
     VkSamplerCreateInfo sc = {
         .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
@@ -326,9 +363,10 @@ static void renderTarget(void)
 {
     VkAttachmentDescription attachment = {
         .format = VK_FORMAT_R8G8B8A8_UNORM, .samples = VK_SAMPLE_COUNT_1_BIT,
-        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR, .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .loadOp = state ? VK_ATTACHMENT_LOAD_OP_LOAD : VK_ATTACHMENT_LOAD_OP_CLEAR, .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
         .stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE, .stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE,
-        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED, .finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
+        .initialLayout = state ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_UNDEFINED,
+        .finalLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
     };
     VkAttachmentReference ref = { 0, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL };
     VkSubpassDescription subpass = {
@@ -370,13 +408,35 @@ static VkShaderModule shader(const char *path)
     return module;
 }
 
+static VkBlendFactor factor(uint32_t value)
+{
+    static const VkBlendFactor factors[] = {
+        VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE,
+        VK_BLEND_FACTOR_SRC_COLOR, VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR,
+        VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR,
+        VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+        VK_BLEND_FACTOR_DST_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA,
+        VK_BLEND_FACTOR_CONSTANT_COLOR, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR,
+        VK_BLEND_FACTOR_CONSTANT_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA,
+        VK_BLEND_FACTOR_SRC_ALPHA_SATURATE, VK_BLEND_FACTOR_ONE
+    };
+    return factors[value & 15];
+}
+
+static VkBlendOp equation(uint32_t value)
+{
+    static const VkBlendOp ops[] = { VK_BLEND_OP_ADD, VK_BLEND_OP_SUBTRACT, VK_BLEND_OP_REVERSE_SUBTRACT,
+        VK_BLEND_OP_MIN, VK_BLEND_OP_MAX, VK_BLEND_OP_ADD, VK_BLEND_OP_ADD, VK_BLEND_OP_ADD };
+    return ops[value & 7];
+}
+
 static void buildPipeline(void)
 {
     VkPipelineShaderStageCreateInfo stages[] = {
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT,
-          .module = shader("vert.spv"), .pName = "main" },
+          .module = shader(second() ? "second/vert.spv" : "vert.spv"), .pName = "main" },
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT,
-          .module = shader("frag.spv"), .pName = "main" }
+          .module = shader(second() ? "second/frag.spv" : "frag.spv"), .pName = "main" }
     };
     VkPipelineVertexInputStateCreateInfo vi = { .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     VkPipelineInputAssemblyStateCreateInfo ia = {
@@ -385,6 +445,10 @@ static void buildPipeline(void)
     VkViewport vp = { 0, 0, (float)targetWidth, (float)targetHeight, 0, 1 };
     VkRect2D scissor = { { LEFT, TOP }, { RIGHT - LEFT, BOTTOM - TOP } };
     if (reference) scissor = (VkRect2D){ {0, 0}, {targetWidth, targetHeight} };
+    if (state) {
+        vp = (VkViewport){ (float)state->x, (float)state->y, (float)state->width, (float)state->height, 0, 1 };
+        scissor = (VkRect2D){ {state->left, state->top}, {(uint32_t)state->clipWidth, (uint32_t)state->clipHeight} };
+    }
     VkPipelineViewportStateCreateInfo viewport = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO, .viewportCount = 1, .pViewports = &vp,
         .scissorCount = 1, .pScissors = &scissor
@@ -401,6 +465,18 @@ static void buildPipeline(void)
     VkPipelineColorBlendStateCreateInfo blend = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO, .attachmentCount = 1, .pAttachments = &rgba
     };
+    if (state) {
+        uint32_t b = state->factors;
+        rgba.colorWriteMask = state->mask;
+        rgba.blendEnable = state->blend;
+        rgba.colorBlendOp = equation(b);
+        rgba.alphaBlendOp = equation(b >> 8);
+        rgba.srcColorBlendFactor = factor(b >> 16);
+        rgba.dstColorBlendFactor = factor(b >> 20);
+        rgba.srcAlphaBlendFactor = factor(b >> 24);
+        rgba.dstAlphaBlendFactor = factor(b >> 28);
+        for (int i = 0; i < 4; ++i) blend.blendConstants[i] = ((state->constant >> (8 * i)) & 255) / 255.0f;
+    }
     VkGraphicsPipelineCreateInfo gp = {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .stageCount = 2, .pStages = stages,
         .pVertexInputState = &vi, .pInputAssemblyState = &ia, .pViewportState = &viewport,
@@ -411,10 +487,41 @@ static void buildPipeline(void)
     for (int i = 0; i < 2; ++i) vkDestroyShaderModule(device, stages[i].module, NULL);
 }
 
+static void prepareTarget(void)
+{
+    VkImageMemoryBarrier barrier = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .image = target.handle, .subresourceRange = color,
+        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+        .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+        .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT
+    };
+    // The second pass loads the first Vulkan result, never the reference pixels.
+    if (!second()) {
+        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_TRANSFER_BIT,
+            0, 0, NULL, 0, NULL, 1, &barrier);
+        VkBufferImageCopy copy = {
+            .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 }, .imageExtent = {targetWidth, targetHeight, 1}
+        };
+        vkCmdCopyBufferToImage(cmd, initial.handle, target.handle, barrier.newLayout, 1, &copy);
+    }
+    barrier.oldLayout = second() ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL : VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    barrier.newLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+    VkPipelineStageFlags source = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    if (second()) {
+        source |= VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT;
+        barrier.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    }
+    barrier.dstAccessMask = VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+    vkCmdPipelineBarrier(cmd, source, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+        0, 0, NULL, 0, NULL, 1, &barrier);
+}
+
 static void draw(void)
 {
     VkCommandBufferBeginInfo begin = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
     VK(vkBeginCommandBuffer(cmd, &begin));
+    if (state) prepareTarget();
     VkImageMemoryBarrier barrier = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .image = texture.handle, .subresourceRange = color,
         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
@@ -504,46 +611,65 @@ static bool matches(const char *name)
     return errors == 0;
 }
 
-static void cleanup(void)
+static void finishDraw(void)
 {
-    vkDestroyCommandPool(device, pool, NULL);
+    VK(vkResetCommandPool(device, pool, 0));
     vkDestroyPipeline(device, pipeline, NULL);
     vkDestroyPipelineLayout(device, pipelineLayout, NULL);
     vkDestroyDescriptorPool(device, descriptors, NULL);
     for (int i = 0; i < 3; ++i) vkDestroyDescriptorSetLayout(device, layouts[i], NULL);
     vkDestroySampler(device, sampler, NULL);
-    vkDestroyFramebuffer(device, framebuffer, NULL);
-    vkDestroyRenderPass(device, pass, NULL);
-    Image images[] = { texture, target };
-    for (size_t i = 0; i < sizeof(images) / sizeof(*images); ++i) {
-        vkDestroyImageView(device, images[i].view, NULL);
-        vkDestroyImage(device, images[i].handle, NULL);
-        vkFreeMemory(device, images[i].memory, NULL);
-    }
-    Buffer buffers[] = { vertices, vsParams, psParams, upload, readback };
+    vkDestroyImageView(device, texture.view, NULL);
+    vkDestroyImage(device, texture.handle, NULL);
+    vkFreeMemory(device, texture.memory, NULL);
+    Buffer buffers[] = { vertices, vsParams, psParams, upload };
     for (size_t i = 0; i < sizeof(buffers) / sizeof(*buffers); ++i) {
         vkDestroyBuffer(device, buffers[i].handle, NULL);
         vkFreeMemory(device, buffers[i].memory, NULL);
     }
-    vkDestroyDevice(device, NULL);
-    vkDestroyInstance(instance, NULL);
+    free(reference);
+    reference = NULL;
+}
+
+static bool runDraw(const char *name, bool pica)
+{
+    resources();
+    bindings(pica);
+    if (!second()) renderTarget();
+    buildPipeline();
+    draw();
+    bool passed = matches(name);
+    finishDraw();
+    return passed;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") && strcmp(argv[1], "replay")))
-        fail("Expected pica, gx2 or replay");
+    if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") &&
+        strcmp(argv[1], "replay") && strcmp(argv[1], "pair"))) fail("Expected pica, gx2, replay or pair");
     bool pica = strcmp(argv[1], "gx2") != 0;
+    bool pair = !strcmp(argv[1], "pair");
     init();
-    if (!strcmp(argv[1], "replay")) replay();
+    if (pair || !strcmp(argv[1], "replay")) replay();
     else synthetic(pica);
-    resources();
-    bindings(pica);
-    renderTarget();
-    buildPipeline();
-    draw();
-    bool passed = matches(argv[1]);
-    cleanup();
-    free(reference);
+    if (pair) readPair();
+    bool passed = runDraw(pair ? "first" : argv[1], pica);
+    if (pair) {
+        state = &states[1];
+        replay();
+        if (!runDraw("second", true)) passed = false;
+        vkDestroyBuffer(device, initial.handle, NULL);
+        vkFreeMemory(device, initial.memory, NULL);
+    }
+    vkDestroyCommandPool(device, pool, NULL);
+    vkDestroyFramebuffer(device, framebuffer, NULL);
+    vkDestroyRenderPass(device, pass, NULL);
+    vkDestroyImageView(device, target.view, NULL);
+    vkDestroyImage(device, target.handle, NULL);
+    vkFreeMemory(device, target.memory, NULL);
+    vkDestroyBuffer(device, readback.handle, NULL);
+    vkFreeMemory(device, readback.memory, NULL);
+    vkDestroyDevice(device, NULL);
+    vkDestroyInstance(instance, NULL);
     return passed ? EXIT_SUCCESS : EXIT_FAILURE;
 }

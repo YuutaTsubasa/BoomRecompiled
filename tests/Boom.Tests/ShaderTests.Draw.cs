@@ -62,6 +62,43 @@ internal static partial class ShaderTests
         var draw = new Graphics.PicaReplay(width, height, size, size, strip, count, nearest);
         draw.Save(work.FullName, vertices, STRIP_INDICES, first, vs, fs, _Bytes(TEXELS), _Bytes(reference));
         _Run(work, path, replay);
+        _Pair(work, path, draw, vertices, vs, fs);
+    }
+
+    private static void _Pair(DirectoryInfo work, string path, Graphics.PicaReplay draw, float[] vertices, float[] vs, float[] fs)
+    {
+        const string pair = "pair";
+        const int start = 0, firstIndex = 7, offset = 3, shift = -2, left = 3, top = 2, span = 24, rows = 12;
+        const int rightLeft = 11, rightTop = 4, rightSpan = 20, rightRows = 8;
+        const uint seed = 0xE63C2814, opaque = 0xFF1050C8, translucent = 0x80F08C28, overSeed = 0x8096281E, overOpaque = 0x80805078;
+        const uint all = 15, preserveGreen = 13, sourceOver = 0x01760000, unused = 0;
+        var directory = work.CreateSubdirectory(pair);
+        var second = directory.CreateSubdirectory(Graphics.PicaRaster.SECOND);
+        var firstClip = new Graphics.RasterBox(left, top, span, rows);
+        var nextClip = new Graphics.RasterBox(rightLeft, rightTop, rightSpan, rightRows);
+        var a = new Graphics.PicaRaster(new(shift, offset, draw.Width, draw.Height), firstClip, all, false, unused, unused);
+        var b = new Graphics.PicaRaster(new(offset, start, draw.Width, draw.Height), nextClip, preserveGreen, true, sourceOver, unused);
+        var initial = Enumerable.Repeat(seed, draw.Width * draw.Height).ToArray();
+        bool Inside(int i, Graphics.RasterBox clip) => i % draw.Width >= clip.X && i % draw.Width < clip.X + clip.Width &&
+            i / draw.Width >= clip.Y && i / draw.Width < clip.Y + clip.Height;
+        var first = initial.Select((pixel, i) => Inside(i, firstClip) && Inside(i, a.Viewport) ? opaque : pixel).ToArray();
+        var result = first.Select((pixel, i) => !Inside(i, nextClip)
+            ? pixel
+            : pixel == opaque
+                ? overOpaque
+                : overSeed).ToArray();
+        void Save(DirectoryInfo folder, uint color, uint[] reference)
+        {
+            File.Copy(Path.Combine(work.FullName, VERTEX_MODULE), Path.Combine(folder.FullName, VERTEX_MODULE));
+            File.Copy(Path.Combine(work.FullName, FRAGMENT_MODULE), Path.Combine(folder.FullName, FRAGMENT_MODULE));
+            var texture = Enumerable.Repeat(color, draw.TextureWidth * draw.TextureHeight).ToArray();
+            draw.Save(folder.FullName, vertices, STRIP_INDICES, firstIndex, vs, fs, _Bytes(texture), _Bytes(reference));
+        }
+
+        Save(directory, opaque, first);
+        Save(second, translucent, result);
+        a.SavePair(directory.FullName, b, _Bytes(initial));
+        _Run(directory, path, pair);
     }
 
     private static byte[] _Bytes(uint[] rgba) => System.Runtime.InteropServices.MemoryMarshal.AsBytes(rgba.AsSpan()).ToArray();

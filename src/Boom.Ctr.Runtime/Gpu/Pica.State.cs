@@ -40,11 +40,15 @@ public static unsafe partial class Pica
         if (oy >= SIGNED_LIMIT && oy + h > height) oy -= COORD_RANGE;
         int scale = Surfaces.Current?.Scale ?? Surfaces.CurrentDepth?.Scale ?? NATIVE_SCALE;
         Gl.Viewport(ox * scale, oy * scale, w * scale, h * scale);
+        _ReplayViewport(ox, oy, w, h);
         _Scissor(scale);
         _Culling();
         _Depth();
         _ColorOutput();
     }
+
+    static partial void _ReplayViewport(int x, int y, int width, int height);
+    static partial void _ReplayScissor(int x, int y, int width, int height);
 
     private static void _Scissor(int scale)
     {
@@ -54,7 +58,9 @@ public static unsafe partial class Pica
             Gl.Enable(Gl.SCISSOR_TEST);
             int x1 = (int)Mask(REGS[SCISSOR_FROM], COORD_MASK), y1 = (int)Extract(REGS[SCISSOR_FROM], HALF_BITS, COORD_MASK);
             int x2 = (int)Mask(REGS[SCISSOR_TO], COORD_MASK), y2 = (int)Extract(REGS[SCISSOR_TO], HALF_BITS, COORD_MASK);
-            Gl.Scissor(x1 * scale, y1 * scale, Math.Max(EMPTY_SIZE, x2 - x1 + 1) * scale, Math.Max(EMPTY_SIZE, y2 - y1 + 1) * scale);
+            int width = Math.Max(EMPTY_SIZE, x2 - x1 + 1), height = Math.Max(EMPTY_SIZE, y2 - y1 + 1);
+            Gl.Scissor(x1 * scale, y1 * scale, width * scale, height * scale);
+            _ReplayScissor(x1, y1, width, height);
         }
         else
         {

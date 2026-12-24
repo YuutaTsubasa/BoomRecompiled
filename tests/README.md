@@ -69,7 +69,10 @@ dotnet run --project tests/Boom.Tests -c Release -- --vulkan-readback __work__/g
 
 The Vulkan command also writes a synthetic indexed PICA triangle strip in
 the local replay format and checks the resulting 32 × 16 image. It exercises
-index rebasing, UV orientation and alpha discard without game data.
+index rebasing, UV orientation and alpha discard without game data. A second
+case starts with a colored target, applies two overlapping draws, and checks
+both intermediate and final images. It uses different viewports and scissors,
+source-alpha blending and a masked green channel.
 
 ### Local PICA draw comparison
 
@@ -108,6 +111,42 @@ the largest byte difference. A change between zero and nonzero RGBA, an
 empty reference or a channel difference above one fails replay. The two
 original synthetic tests still require exact matches. This comparison
 covers one draw and does not switch the launcher or game renderer.
+
+### Two consecutive PICA draws
+
+Use the same desktop-only setup and privacy rules as above. Select 1× render
+scale and set `BOOM_PICA_REPLAY=pair` for the diagnostic process. In a fresh
+working directory the probe looks for two adjacent commands in the same
+frame on the same color surface. Both must use the supported single-texture
+path and each must change at least 16 pixels. If the first 48 candidates do
+not yield a pair, no complete capture is produced.
+
+The diagnostic copies the original RGBA8 destination before the first draw.
+OpenGL renders both commands in isolation using the original viewport,
+inclusive scissor, color write mask, separate RGB/alpha blend equations,
+factors and constant. It still uses clamp-to-edge and omits depth, stencil
+and culling. This covers color composition only.
+
+The capture contains two single-draw payloads in `pica-replay/` and its
+`second/` subdirectory. The additional `pair.bin` holds both raster states
+and the initial destination. After exiting the game, run from `pica-replay/`
+with the absolute path to the Vulkan test executable in `runner`.
+
+```sh
+set -e
+for dir in . second; do
+    (cd "$dir" &&
+        glslangValidator -V -l draw.vert draw.frag &&
+        spirv-val --target-env vulkan1.0 vert.spv &&
+        spirv-val --target-env vulkan1.0 frag.spv)
+done
+"$runner" pair
+```
+
+Vulkan uploads the initial destination once. The second draw loads the
+same Vulkan image after the first readback. Each stage is compared against
+its own OpenGL result with the same tolerance as single-draw replay. Both
+must pass. The test waits for each readback and does not measure frame rate.
 
 ### Metal
 
