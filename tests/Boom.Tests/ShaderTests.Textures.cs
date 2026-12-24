@@ -7,18 +7,20 @@ internal static partial class ShaderTests
 {
     private static readonly byte[] TEXTURE_MAGIC = "PIC2"u8.ToArray();
 
-    internal static void TextureBindings()
+    internal static void TextureBindings() => _CheckPayload(TEXTURE_MAGIC, null);
+
+    private static void _CheckPayload(byte[] magic, ReplayLighting? lighting)
     {
         const int floatBytes = sizeof(float);
         const int side = 1, start = 0, vertices = 3, stride = 64, uniforms = 408, fragment = 36;
         const uint triangles = 4, unused = 0, color = 0xFF204060;
         var draw = new PicaReplay(side, side, side, side, triangles, vertices, unused);
-        var textures = _Textures(true);
+        var textures = _Textures(!lighting.HasValue);
         using var stream = new MemoryStream();
-        draw.WriteTextures(stream, new float[vertices * stride], null, start, new float[uniforms], new float[fragment], textures, _Bytes([color]));
+        draw.WriteTextures(stream, new float[vertices * stride], null, start, new float[uniforms], new float[fragment], textures, _Bytes([color]), lighting);
         stream.Position = start;
         using var reader = new BinaryReader(stream);
-        Check.Equal(true, reader.ReadBytes(TEXTURE_MAGIC.Length).SequenceEqual(TEXTURE_MAGIC));
+        Check.Equal(true, reader.ReadBytes(magic.Length).SequenceEqual(magic));
         int[] header = [side, side, textures.Length, start, (int)triangles, vertices, start];
         Array.ForEach(header, value => Check.Equal(value, reader.ReadInt32()));
         stream.Position += (vertices * stride + uniforms + fragment) * floatBytes;
@@ -31,6 +33,12 @@ internal static partial class ShaderTests
             Check.Equal(texture.Border, reader.ReadUInt32());
             Check.Equal(true, texture.Pixels.SequenceEqual(reader.ReadBytes(texture.Pixels.Length)));
         });
+        if (lighting is { } light)
+        {
+            Array.ForEach(light.Uniforms, value => Check.Equal(value, reader.ReadSingle()));
+            Array.ForEach(light.Lookup, value => Check.Equal(value, reader.ReadSingle()));
+        }
+
         Check.Equal(color, reader.ReadUInt32());
         Check.Equal(stream.Length, stream.Position);
     }

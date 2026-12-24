@@ -64,6 +64,7 @@ internal static partial class ShaderTests
         _Run(work, path, replay);
         _Pair(work, path, draw, vertices, vs, fs);
         _Depth(work, path, draw, vertices, vs, fs);
+        _Lighting(work, path, draw, vertices, vs, fs);
         _MultiTexture(work, path, draw, vertices, vs, fs);
     }
 
