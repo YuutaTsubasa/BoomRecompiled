@@ -24,12 +24,12 @@
 
 ## 開始遊玩
 
-1. 在 Windows x64 安裝 .NET 11 SDK，確認顯示卡驅動程式支援 OpenGL 4.5。依照[建置指南](docs/building.md)準備想玩的遊戲。
+1. 在 Windows x64 安裝 .NET 11 SDK，確認顯示卡驅動程式支援 OpenGL 4.5。先[建置啟動器](docs/building.md#build-the-tools)，再依照[本機建置步驟](docs/local-games.md)準備想玩的遊戲。
 2. 執行 `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`。選擇灰色的 **No File** 欄位，再指定映像檔。Wii U 版可能會提示選取兩份金鑰檔。選好後會回到三款遊戲的選單。
 3. 再次選擇遊戲展開標題畫面，按 **Enter** 或 **Start** 進入原作選單。首次啟動可能需要一些時間。
 4. 關閉遊戲視窗即可回到三款遊戲的選單。遊戲中按 **Esc** 相當於按下原作的 Start 或 Plus，啟動途中則可用 **Esc** 取消。
 
-單獨建置這個專案時使用靜態預覽。搭配[額外的標題渲染器](docs/building.md#animated-titles)後，三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。啟動器會在背景預載遊戲，若想節省記憶體，可加上 `--no-preload` 啟動。
+啟動器已內建動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。Rise of Lyric 的影片和音訊另需[設定 Bink 2 與 FFmpeg](docs/building.md#animated-titles)。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
 
 ## 單螢幕遊玩
 
@@ -59,6 +59,8 @@
 ## 開發與問題回報
 
 - [建置、本機檔案位置與疑難排解](docs/building.md)
+- [支援的美版映像檔與本機建置腳本](docs/local-games.md)
+- [合成資料回歸測試](tests/README.md) · [檔案及散布原則](LEGAL.md)
 - [架構與待改善項目](docs/PLAN.md)
 - [ARM 和 Thumb](src/Boom.Arm/README.md) · [PowerPC](src/Boom.Ppc/README.md) · [3DS 執行階段](src/Boom.Ctr.Runtime/README.md)
 
@@ -67,3 +69,5 @@
 ## 致謝
 
 《Sonic Boom》與角色的權利歸各權利人所有。本專案由愛好者獨立製作，與 SEGA 和任天堂無關。啟動器使用依 SIL Open Font License 授權的 [Rubik 字型](src/Boom.Launcher/Fonts/OFL.txt)，並與執行階段一同透過 `ppy.SDL3-CS` 使用 SDL3。
+
+[專案授權狀態](LICENSE) · [第三方授權與共用程式來源](THIRD_PARTY.md)

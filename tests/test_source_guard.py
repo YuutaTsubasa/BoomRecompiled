@@ -1,0 +1,45 @@
+"""Synthetic boundary tests. No disk images or extracted data required."""
+import json
+import runpy
+import unittest
+from pathlib import Path
+
+guard = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/check-source.py"))
+
+
+class SourceGuard(unittest.TestCase):
+    def test_denied_paths(self):
+        for path in ("private/demo.cs", "__work__/sc/gen/Program.cs", "src/Functions_004.cs",
+                     "file.3DS.md", "save/slot.cs", "backup.disckey.cs", "key.bin",
+                     "game.wux", "demo.rpx", "output.zip", "movie.bk2", "test.json"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                guard["check_path"](path, "100644")
+        for mode in ("120000", "160000"):
+            with self.assertRaises(ValueError):
+                guard["check_path"]("link.cs", mode)
+
+    def test_disguised_files(self):
+        for data in (b"X\0Y", b"\xff", b"// Generated from game code. Do not commit.",
+                     b"namespace Boom.Generated;", b"1" * 32, b"A" * 200):
+            with self.subTest(length=len(data)), self.assertRaises(ValueError):
+                guard["check_blob"]("src/Test.cs", "", data)
+        with self.assertRaises(ValueError):
+            guard["check_blob"](guard["FONT"] + "UiFont.png", "changed", b"PNG")
+
+    def test_source(self):
+        guard["check_path"]("src/Example.cs", "100644")
+        guard["check_blob"]("src/Example.cs", "", b"namespace Boom.Launcher;\n")
+
+    def test_profiles_only_allow_metadata(self):
+        path = "config/games.json"
+        data = (guard["ROOT"] / path).read_bytes()
+        guard["check_blob"](path, "", data)
+        for field, value in (("entryPoints", ["00000002"]), ("key", "example"), ("entryPoints", ["payload"])):
+            obj = json.loads(data)
+            obj["sc"][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                guard["check_blob"](path, "", json.dumps(obj).encode())
+
+
+if __name__ == "__main__":
+    unittest.main()

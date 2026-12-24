@@ -12,13 +12,17 @@ dotnet build BoomRecompiled.slnx -c Release
 $cli = ".\src\Boom.Cli\bin\Release\net11.0\Boom.Cli.exe"
 ```
 
-This builds the launcher, command-line tools and runtimes. No game files
-are needed for this step. A warning about static previews is expected when
-building this repository by itself.
+This builds the launcher with animated title support, command-line tools,
+runtimes and synthetic tests. No game files or other project checkouts
+are needed. See [Animated titles](#animated-titles) for the optional Wii U
+video and audio tools.
 
 ## Prepare a local game
 
-Only follow the section for a title you own. The filenames below are examples.
+Start with the [one-command local build for your game](local-games.md).
+The manual steps below show what happens under the hood. They also let
+developers investigate different container layouts. Only follow the
+section for a title you own. The filenames below are examples.
 Use the same US image for preparation and play. Keep your images and keys in
 the ignored `__ROMs__/` folder or outside the checkout. Keep all output under
 `__work__/`. Stop if a command fails.
@@ -59,13 +63,10 @@ dotnet build "$dir\gen\Boom.Generated.csproj" -c Release
 Keep `code.bin` and `exheader.bin` in the game's directory. The runtime reads
 the remaining assets from the original card image.
 
-> [!WARNING]
-> The tested 3DS builds used additional local function addresses. A fresh
-> scan can miss indirect branches and stop at **Dispatch to unknown address**.
-> Check `__work__/<id>/play/missing.txt`. Add confirmed missing entries to
-> `__work__/<id>/seeds.txt`, one hexadecimal address per line without a
-> `0x` prefix. Preserve the Thumb bit and existing entries. Repeat the scan
-> and build for that game. Keep both files local.
+The CLI supplements discovery with verified entry points when the executable
+and extended header match a [known profile](local-games.md#function-discovery).
+If an indirect branch is still missing, see that guide for the optional
+local `seeds.txt` procedure.
 
 ### Rise of Lyric
 
@@ -115,22 +116,40 @@ The launcher falls back to the ordinary Release build if the cache is stale.
 
 ### Animated titles
 
-[Remake.targets](../src/Boom.Launcher/Titles/Remake.targets) optionally links
-the title readers and renderer from a sibling `BoomTriedRemake` checkout and
-`FreeRidersRemake/FreeRiders.Core/IO/BitHelper.cs`. Neither checkout is
-required at runtime. For Rise of Lyric, the build copies
-`private/tools/release/boom-bink-video.exe` from the former checkout if
-available. Build that helper there with `tools/setup-bink.ps1` and make FFmpeg
-available on PATH for audio. The renderer reads the player's own images.
+The 3DS titles use the [included readers and renderer](../third_party/BoomTriedRemake/src).
+For Rise of Lyric, install FFmpeg on PATH for audio and texture conversion.
+The title video needs the Bink 2 decoder. With Git, MSYS2 and
+`mingw-w64-x86_64-gcc` installed, run these steps from this repository.
+
+```powershell
+./third_party/BoomTriedRemake/tools/setup-bink.ps1
+dotnet build src/Boom.Launcher/Boom.Launcher.csproj -c Release
+```
+
+Use `-MsysRoot <path>` for a custom MSYS2 installation. Setup fetches
+the pinned decoder source and, if needed, a verified Make package. The
+build copies the local helper from `__work__/bink/tools/release/` beside the
+launcher. Without that helper the Wii U panel cannot play its movie.
+No title images, video or music are bundled. See [component credits](../THIRD_PARTY.md).
 
 ## Development checks
 
-For the full local check, restore the solution, build the local Yts.Analyzers
-project and provide the animated title dependencies. Run
-`pwsh -File tools/check-yts.ps1 -Summary`. Omit `-Summary` for individual
-diagnostics. Use `-AnalyzerRoot <directory>` if the analyzer is outside
-`../Codex/Analyzers`. The check covers seven projects, counts shared sources
-once and reports diagnostics from the two external projects separately.
+Run `dotnet run --project tests/Boom.Tests -c Release` for the
+[synthetic regression suite](../tests/README.md). Python 3.12 runs
+`python tests/test_source_guard.py` and `python tools/check-source.py`.
+Check each outgoing commit with `--ref <commit>` before pushing.
+
+After building the solution, run `pwsh -File tools/check-yts.ps1 -Summary`
+with a local Yts.Analyzers checkout. Use `-AnalyzerRoot <directory>` if it
+is outside `../Codex/Analyzers`. Omit `-Summary` for individual diagnostics.
+The check covers eight projects, counts shared sources once and reports
+the imported sources under `third_party/` separately.
+
+On the maintainer desktop, `./scripts/package-launcher.ps1 -CheckOnly`
+builds a clean export of HEAD and stages an explicit list of Windows x64
+launcher files under `__work__/packaging/`. Omitting `-CheckOnly` makes a
+local test ZIP. It contains no compiled games, Bink helper or FFmpeg.
+There is no publish step.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).
 To rebuild it on Windows, place `Rubik_600SemiBold.ttf`, `Rubik_800ExtraBold.ttf`

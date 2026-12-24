@@ -1,0 +1,154 @@
+"""Review the Git index or a commit, never the ignored working directories."""
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parents[1]
+FONT = "src/Boom.Launcher/Fonts/"
+# These are the reviewed Rubik atlas and its metrics. Review replacements by hand.
+FONT_BLOBS = {
+    FONT + "UiFont.png": "a57d9a28fc17a3509f95cfb8d519c0c6ea87b096",
+    FONT + "UiFont.json": "b5cead8c6d7fd5c66204b243f22a3f966d277e33",
+}
+TEXT = {".cs", ".csproj", ".targets", ".props", ".slnx", ".md", ".ps1", ".py", ".sh", ".c", ".h"}
+SPECIAL = {
+    ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
+    ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
+    "third_party/BoomTriedRemake/tools/bink-video/.gitattributes",
+    "third_party/BoomTriedRemake/src/Boom/Display/LyricTitleLayout.json",
+}
+FORBIDDEN = {
+    "private", "__rom__", "__roms__", "roms", "__work__", "game", "generated",
+    "extracted", "romfs", "exefs", "save", "bin", "obj", "out", "ready", "gen",
+    "boom.generated.csproj", "table.cs", "seeds.txt", "missing.txt",
+}
+BAD_SUFFIX = re.compile(
+    r"\.(?:3ds|3dz|cci|cia|cxi|cfa|ncch|ncsd|rom|iso|wux|wud|wua|wup|tik|tmd|rpx|rpl|"
+    r"bin|keys?|disckey|sav|romfs|exefs|exe|dll|zip|7z|rar|bk2|bmp|wav)(?:\.|$)", re.I
+)
+# Signatures are matched at the start of a line so emitter templates remain valid.
+BAD_CONTENT = re.compile(
+    r"(?im)^(?://\s*generated(?: from game code|\.\s*Do not commit)|"
+    r"namespace\s+Boom\.Generated\b|version https://git-lfs\.github\.com/spec/|"
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----)|"
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f]|[A-Za-z]:[\\/]Users[\\/]|"
+    r"\b(?:github_pat_|gh[pousr]_)[A-Za-z0-9_]{20,}|"
+    r"(?<![a-z0-9])(?:[a-f0-9]{32}|[a-f0-9]{48})(?![a-z0-9])|"
+    r"[A-Za-z0-9+/]{120,}|(?:\\x[0-9a-f]{2}){16,}"
+)
+LIMIT = 512 * 1024
+
+
+def check_profiles(source):
+    profiles = json.loads(source)
+    shared = {"region", "assembly", "imageSize", "imageSha256", "executableSha256"}
+    if not isinstance(profiles, dict) or set(profiles) != {"sc", "fi", "rol"}:
+        raise ValueError("unexpected game profile")
+    for game, profile in profiles.items():
+        extra = {"productCode"} if game == "rol" else {"programId", "entryPoints", "headerSha256"}
+        if not isinstance(profile, dict) or set(profile) != shared | extra:
+            raise ValueError("unexpected metadata fields")
+        if profile["region"] != "US" or type(profile["imageSize"]) is not int or not 0 < profile["imageSize"] < 2**36:
+            raise ValueError("invalid image metadata")
+        if profile["assembly"] not in ("ShatteredCrystal", "FireAndIce", "RiseOfLyric"):
+            raise ValueError("unexpected output name")
+        for key in profile:
+            if key.endswith("Sha256") and not re.fullmatch("[a-f0-9]{64}", str(profile[key])):
+                raise ValueError("invalid fingerprint")
+        if game == "rol":
+            if profile["productCode"] != "WUP-P-BSSE":
+                raise ValueError("unexpected disc identifier")
+            continue
+        if not re.fullmatch("[a-fA-F0-9]{16}", str(profile["programId"])):
+            raise ValueError("invalid 3DS identifier")
+        entries = profile["entryPoints"]
+        if not isinstance(entries, list) or not entries or not all(
+            isinstance(x, str) and re.fullmatch("[a-fA-F0-9]{8}", x) and int(x, 16) % 4 != 2
+            for x in entries
+        ) or len(set(entries)) != len(entries):
+            raise ValueError("expected unique, aligned ARM or Thumb entry addresses")
+
+
+def git(*args):
+    return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=ROOT)
+
+
+def check_path(path, mode):
+    parts = PurePosixPath(path).parts
+    if mode not in {"100644", "100755"}:
+        raise ValueError("links, submodules and unresolved entries are not allowed")
+    if not parts or any(part.lower() in FORBIDDEN for part in parts):
+        raise ValueError("local or generated path")
+    if BAD_SUFFIX.search(path) or re.fullmatch(r"Functions_\d+\.cs", parts[-1], re.I):
+        raise ValueError("game, key, generated or binary filename")
+    if path not in SPECIAL and path not in FONT_BLOBS and PurePosixPath(path).suffix not in TEXT:
+        raise ValueError("unreviewed file type")
+
+
+def check_blob(path, oid, data):
+    if path in FONT_BLOBS:
+        if oid != FONT_BLOBS[path]:
+            raise ValueError("review the font asset and update its pinned blob ID")
+        return
+    source = data.decode("utf-8-sig")
+    if BAD_CONTENT.search(source):
+        raise ValueError("unexpected binary, generated code, local path or possible secret")
+    if path == "config/games.json":
+        check_profiles(source)
+
+
+def entries(ref):
+    if ref:
+        tree = git("rev-parse", "--verify", "--end-of-options", ref + "^{tree}").decode().strip()
+        listing = git("ls-tree", "-rz", tree)
+    else:
+        listing = git("ls-files", "-s", "-z")
+    for raw in listing.split(b"\0"):
+        if not raw:
+            continue
+        fields, name = raw.decode().split("\t", 1)
+        mode, second, third = fields.split()
+        if not ref and third != "0":
+            raise ValueError("unresolved Git index")
+        yield name, mode, third if ref else second
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ref", help="Git revision to inspect (defaults to the staged index)")
+    args = parser.parse_args()
+    failed = False
+    count = 0
+    with subprocess.Popen(["git", "--no-replace-objects", "cat-file", "--batch"],
+                          cwd=ROOT, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as git_reader:
+        try:
+            for path, mode, oid in entries(args.ref):
+                count += 1
+                try:
+                    check_path(path, mode)
+                    git_reader.stdin.write((oid + "\n").encode())
+                    git_reader.stdin.flush()
+                    header = git_reader.stdout.readline().split()
+                    if len(header) != 3 or header[1] != b"blob" or int(header[2]) > LIMIT:
+                        sys.exit(f"Blocked missing or oversized blob at {path!r}")
+                    data = git_reader.stdout.read(int(header[2]))
+                    if len(data) != int(header[2]) or git_reader.stdout.read(1) != b"\n":
+                        sys.exit("Incomplete Git object stream")
+                    check_blob(path, oid, data)
+                except ValueError as error:
+                    print(f"Blocked {path!r} ({error})", file=sys.stderr)
+                    failed = True
+        finally:
+            git_reader.stdin.close()
+            if failed or sys.exc_info()[0]:
+                git_reader.kill()
+    if failed or git_reader.returncode or count == 0:
+        sys.exit(1)
+    print(f"Checked {count} tracked files. Review the diff before pushing.")
+
+
+if __name__ == "__main__":
+    main()

@@ -108,6 +108,7 @@ internal static partial class Commands
             && (BitHelper.Thumb(value) || BitHelper.Aligned(value))));
         _TextPools(image, ex, seeds);
         _RelativeTables(image, dataWords, seeds);
+        ArmProfiles.AddEntries(image, ex, seeds);
 
         var extra = Path.Combine(dir, seedFile);
         if (File.Exists(extra))

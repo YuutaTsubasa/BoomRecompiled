@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Boom.Arm/Boom.Arm.csproj" />
+    <ProjectReference Include="../../src/Boom.Ppc/Boom.Ppc.csproj" />
+    <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
+    <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
+    <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
+    <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
+  </ItemGroup>
+</Project>

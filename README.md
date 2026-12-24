@@ -35,7 +35,8 @@ StreetPass off. Keep a backup of your saves while testing.
 ## Getting started
 
 1. On Windows x64, install the .NET 11 SDK and use a graphics driver with
-   OpenGL 4.5 support. Follow the [build guide](docs/building.md) for your game.
+   OpenGL 4.5 support. [Build the launcher](docs/building.md#build-the-tools)
+   and follow the [local build steps](docs/local-games.md) for your game.
 2. Run `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`.
    Select a gray **No File** panel and choose your image. For Wii U, select
    your two key files if prompted. The launcher returns to the three panels.
@@ -44,8 +45,9 @@ StreetPass off. Keep a backup of your saves while testing.
 4. Close the game window to return to the picker. During play, **Esc** sends
    the game's own Start or Plus button. During startup, **Esc** cancels the launch.
 
-The standalone build uses static previews. With the [optional title renderer](docs/building.md#animated-titles),
-the panels animate using your files and only the highlighted game plays music.
+The launcher includes the animated title renderer. It reads your images and
+plays music only for the highlighted game. For *Rise of Lyric*, follow the
+[Bink 2 and FFmpeg setup](docs/building.md#animated-titles) for video and audio.
 The launcher can prepare games in the background. Run it with `--no-preload`
 to save memory.
 
@@ -84,6 +86,8 @@ screen. Aim with the right stick and hold L3 to touch.
 ## Development
 
 - [Build, local files and troubleshooting](docs/building.md)
+- [Supported US versions and local game builds](docs/local-games.md)
+- [Synthetic regression tests](tests/README.md) · [File and distribution rules](LEGAL.md)
 - [ARM and Thumb](src/Boom.Arm/README.md) · [PowerPC](src/Boom.Ppc/README.md) · [3DS runtime](src/Boom.Ctr.Runtime/README.md)
 - [Architecture and open issues in Traditional Chinese](docs/PLAN.md)
 
@@ -97,3 +101,5 @@ keys, saves and generated code out of issues, commits and build artifacts.
 an independent fan project with no affiliation with SEGA or Nintendo.
 The launcher uses [Rubik](src/Boom.Launcher/Fonts/OFL.txt) under the SIL Open
 Font License. The launcher and runtimes use SDL3 through `ppy.SDL3-CS`.
+
+[Project license status](LICENSE) · [Third-party notices and shared sources](THIRD_PARTY.md)

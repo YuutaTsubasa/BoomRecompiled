@@ -1,25 +1,8 @@
 using System.Numerics;
-using System.Text.Json;
 using Boom.Remake.Assets;
 
 namespace Boom.Remake.Assets
 {
-    internal static class InstalledBundles
-    {
-        public static string InstallDirectory => AppContext.BaseDirectory;
-    }
-
-    internal static class RuntimeAssets
-    {
-        public static byte[]? Read(string id, string format) => null;
-        public static Dictionary<string, string> TitleTextures(string game, string source) => [];
-    }
-
-    internal static class AssetLink
-    {
-        public static JsonSerializerOptions JSON => JsonSerializerOptions.Web;
-    }
-
     public readonly record struct Bone(uint Id, string Name, int Parent, Matrix4x4 LocalBind, Matrix4x4 InverseBind);
 }
 
