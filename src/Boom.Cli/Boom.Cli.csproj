@@ -1,6 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <EmbeddedResource Include="../../config/games.json" LogicalName="Boom.Cli.games.json" />
     <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />
     <ProjectReference Include="..\Boom.Arm\Boom.Arm.csproj" />
     <ProjectReference Include="..\Boom.Ppc\Boom.Ppc.csproj" />
