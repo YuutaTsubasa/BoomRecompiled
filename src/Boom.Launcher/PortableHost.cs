@@ -15,10 +15,16 @@ internal static class PortableHost
     {
         try
         {
+            if (args.Length == GAME_ARGUMENTS && args[0] == MobileJob.PERSONALIZE)
+            {
+                Console.WriteLine(Personalize(args[GAME_ID]));
+                return SUCCESS;
+            }
+
             if (args.Length <= GAME_ARGUMENTS) return FAILURE;
 
             var game = Game.All.Single(g => g.Id == args[GAME_ID]);
-            if (args[0] == LocalBuild.PREPARE) return _Prepare(library, game, args[GAME_ARGUMENTS..]);
+            if (args[0] != LocalBuild.RUN) return _Prepare(library, game, args[GAME_ARGUMENTS..], args[0]);
 
             var path = library.GameAssembly(game);
             var entry = Assembly.LoadFrom(path).EntryPoint ?? throw new InvalidDataException(INVALID);
@@ -31,7 +37,45 @@ internal static class PortableHost
         }
     }
 
-    private static int _Prepare(Library library, Game game, string[] args)
+    private const string WORK = "__work__", TRUST = "ios-trust", PIN = ".sha256";
+    private const string ANDROID_DIR = "android-export", IOS_DIR = "ios-import/Boom", DLL = ".dll";
+    private const string RPX = "code/WiiULauncher.rpx", CODE = "code.bin", HEADER = "exheader.bin";
+    private const string NEED_IMPORT = "Export at least one game for iOS first.";
+    private static string Work => Path.Combine(AppContext.BaseDirectory, WORK);
+
+    internal static string Personalize(string ipa)
+    {
+        var ids = Game.All.Select(game => game.Id).Where(id => File.Exists(Path.Combine(Work, TRUST, id + PIN))).ToArray();
+        if (ids.Length == 0) throw new InvalidOperationException(NEED_IMPORT);
+
+        IosTransfer.Personalize(Work, ipa, ids);
+        return MobileJob.DONE + Path.Combine(Work, IosTransfer.OUTPUT);
+    }
+
+    private static int _Export(Game game, string scratch, string target, GameFiles files)
+    {
+        var dll = Path.Combine(scratch, BIN, game.Assembly + DLL);
+        string[] paths = game.WiiU
+            ? [files.Image, files.DiscKey!, files.CommonKey!, Path.Combine(scratch, RPX), dll]
+            : [files.Image, Path.Combine(scratch, CODE), Path.Combine(scratch, HEADER), dll];
+        Console.WriteLine(MobileJob.SAVING);
+        if (target == MobileJob.ANDROID)
+        {
+            var dir = Directory.CreateDirectory(Path.Combine(Work, ANDROID_DIR));
+            var path = Path.Combine(dir.FullName, game.Id + AndroidExport.SUFFIX);
+            var code = AndroidExport.Save(path, game, paths);
+            Console.WriteLine($"{MobileJob.DONE}{path}   Verification code   {code}");
+        }
+        else
+        {
+            IosTransfer.Prepare(Work, game.Id, paths);
+            Console.WriteLine(MobileJob.DONE + Path.Combine(Work, IOS_DIR, game.Id));
+        }
+
+        return SUCCESS;
+    }
+
+    private static int _Prepare(Library library, Game game, string[] args, string target)
     {
         const int discArgs = 4, cardArgs = 2, image = 1, disc = 2, common = 3;
         if (args.Length != (game.WiiU ? discArgs : cardArgs) || !Guid.TryParse(args[0], out var job)) return FAILURE;
@@ -44,14 +88,17 @@ internal static class PortableHost
 
         try
         {
-            var name = GamePreparation.Emit(game.Id, args[image], game.WiiU ? args[disc] : null,
-                game.WiiU ? args[common] : null, scratch);
+            var mobile = target is MobileJob.ANDROID or MobileJob.IOS;
+            var files = new GameFiles(args[image], game.WiiU ? args[disc] : null, game.WiiU ? args[common] : null);
+            var name = GamePreparation.Emit(game.Id, files.Image, files.DiscKey, files.CommonKey, scratch, mobile);
             if (name != game.Assembly) throw new InvalidDataException(INVALID);
 
             var source = Path.Combine(scratch, GENERATED);
             GameCompiler.Compile(source, Path.Combine(scratch, BIN), name,
-                (index, total) => Console.WriteLine($"{LocalBuild.PART}{index}/{total}"));
+                (index, total) => Console.WriteLine($"{LocalBuild.PART}{index}/{total}"), mobile);
             Directory.Delete(source, recursive: true);
+            if (mobile) return _Export(game, scratch, target, files);
+
             if (library.HasBuild(game)) return SUCCESS;
 
             if (Directory.Exists(cache)) Directory.Move(cache, cache + INCOMPLETE + job);

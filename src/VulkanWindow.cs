@@ -10,11 +10,21 @@ internal static unsafe class VulkanWindow
 
     private const string FRAMEWORKS = "Frameworks", SUFFIX = ".framework", METAL = "boomMetal";
     private const string BUNDLE = "Vulkan", SHADERC = "shaderc_shared.dll";
+    private const string MOLTEN = "libMoltenVK.dylib";
     private static nint _metalView;
+
+    private static string _MacLibrary(string name, string fallback)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, BUNDLE, name);
+        return File.Exists(path) ? path : fallback;
+    }
 
     internal static nint Load(string module, string framework)
     {
         if (OperatingSystem.IsAndroid()) return NativeLibrary.Load(module);
+
+        if (OperatingSystem.IsMacOS())
+            return NativeLibrary.Load(_MacLibrary(module, Path.Combine(AppContext.BaseDirectory, module)));
 
         if (OperatingSystem.IsWindows())
         {
@@ -66,7 +76,7 @@ internal static unsafe class VulkanWindow
 
         if (!OperatingSystem.IsMacOS()) return SDL_CreateWindow(title, width, height, flags);
 
-        if (!SDL_Vulkan_LoadLibrary(MOLTEN_VK_LIBRARY)) return null;
+        if (!SDL_Vulkan_LoadLibrary(_MacLibrary(MOLTEN, MOLTEN_VK_LIBRARY))) return null;
 
         try { return SDL_CreateWindow(title, width, height, flags); }
         finally { SDL_Vulkan_UnloadLibrary(); }

@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "Payload/BoomRecompiled.app/"
 TRUST = PREFIX + "BoomTrust.plist"
 GAMES = {"sc": "ShatteredCrystal", "fi": "FireAndIce", "rol": "RiseOfLyric"}
-NAME = "BoomRecompiled-0.1.1-ios-arm64.ipa"
+NAME = "BoomRecompiled-0.1.2-ios-arm64.ipa"
 
 
 def local_only():
@@ -59,7 +59,7 @@ def personalize(ipa, expected, work, games, output):
                 raise ValueError("Expected an unmodified, unsigned preview")
             info = plistlib.loads(source.read(PREFIX + "Info.plist"))
             if (info["CFBundleIdentifier"] != "org.boomrecompiled.preview" or
-                    info["CFBundleShortVersionString"] != "0.1.1" or
+                    info["CFBundleShortVersionString"] != "0.1.2" or
                     info["CFBundleSupportedPlatforms"] != ["iPhoneOS"]):
                 raise ValueError("Wrong app, version or platform")
             with zipfile.ZipFile(output, "x") as target:

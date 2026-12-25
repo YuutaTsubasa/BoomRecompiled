@@ -27,13 +27,13 @@ LICENSES = ("LICENSE", "LEGAL.md", "THIRD_PARTY.md")
 NOTICES = (*LICENSES, "README.md", "README.zh-TW.md")
 WINDOWS_VULKAN = ("Vulkan/boom_gx2.dll", "Vulkan/boom_vulkan.dll", "Vulkan/shaderc_shared.dll")
 DOTNET_NOTICES = ("notices/dotnet/LICENSE.TXT", "notices/dotnet/THIRD-PARTY-NOTICES.TXT")
-WINDOWS_BUNDLE = {*MANAGED, "SDL3.dll", "Boom.Compiler.dll", "Boom.Cli.dll", "Boom.Ppc.dll",
-                  "Boom.Arm.dll", "Boom.Ctr.Runtime.dll", "Microsoft.CodeAnalysis.dll",
-                  "Microsoft.CodeAnalysis.CSharp.dll"}
+MAC_VULKAN = ("Vulkan/libboom_gx2.dylib", "Vulkan/libboom_vulkan.dylib",
+              "Vulkan/libglslang.dylib", "Vulkan/libMoltenVK.dylib")
+BUNDLE = {*MANAGED, "Boom.Compiler.dll", "Boom.Cli.dll", "Boom.Ppc.dll",
+          "Boom.Arm.dll", "Boom.Ctr.Runtime.dll", "Microsoft.CodeAnalysis.dll",
+          "Microsoft.CodeAnalysis.CSharp.dll"}
 # .NET apphost marker. The eight preceding bytes point at the single-file manifest.
 BUNDLE_MARKER = bytes.fromhex("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae")
-BUILD_PROJECTS = ("Boom.Arm", "Boom.Ppc", "Boom.Cli", "Boom.Formats", "Boom.Ctr.Runtime", "Boom.Wiiu.Runtime")
-BUILD_KIT = "scripts/build.zip"
 MAX_FILE = 32 * 1024 * 1024
 
 
@@ -44,16 +44,16 @@ def require(ok, message):
 
 def inventory(rid, preview=False):
     host, sdl = TARGETS[rid]
-    if preview and rid == "win-x64":
-        files = (*WINDOWS_VULKAN, "Vulkan/NOTICES.txt", *DOTNET_NOTICES)
-    else:
-        files = (sdl, *MANAGED) if preview else (sdl, *MANAGED, *NOTICES)
+    native = {"win-x64": WINDOWS_VULKAN, "osx-arm64": MAC_VULKAN, "linux-x64": ()}[rid]
+    files = (*native, *DOTNET_NOTICES) if preview else (sdl, *MANAGED, *NOTICES)
+    if preview and native:
+        files += ("Vulkan/NOTICES.txt",)
     return {name: stat.S_IFREG | (0o755 if name == host else 0o644)
             for name in (host, *FONTS, *files)}
 
 
 def size_limit(name, preview):
-    return 192 * 1024 * 1024 if preview and name == "BoomRecompiled.exe" else MAX_FILE
+    return 192 * 1024 * 1024 if preview and name in ("BoomRecompiled.exe", "BoomRecompiled") else MAX_FILE
 
 
 def native_matches(rid, data):
@@ -65,8 +65,30 @@ def native_matches(rid, data):
     return data.startswith(b"\xcf\xfa\xed\xfe\x0c\0\0\x01")
 
 
-def inspect_bundle(data):
-    """Check the .NET 11 Windows bundle without running it or extracting its contents."""
+def check_macos_signature(data, end):
+    # The arm64 apphost has an aligned ad hoc signature after the .NET manifest.
+    require(len(data) >= 32, "Truncated Mach-O")
+    count, size = struct.unpack_from("<II", data, 16)
+    cursor = 32
+    signature = None
+    for _ in range(count):
+        require(cursor + 8 <= 32 + size <= end, "Truncated Mach-O commands")
+        command, length = struct.unpack_from("<II", data, cursor)
+        require(8 <= length <= 32 + size - cursor, "Invalid Mach-O command size")
+        if command == 0x1D:  # LC_CODE_SIGNATURE
+            require(length == 16 and not signature, "Invalid code signature command")
+            signature = struct.unpack_from("<II", data, cursor + 8)
+        cursor += length
+    require(cursor == 32 + size and signature, "Missing Mach-O signature")
+    offset, length = signature
+    require(offset == (end + 15) & ~15 and not any(data[end:offset])
+            and length >= 12 and offset + length == len(data), "Invalid signature extent")
+    require(struct.unpack_from(">II", data, offset) == (0xFADE0CC0, length), "Invalid signature container")
+
+
+def inspect_bundle(rid, data):
+    """Check a .NET 11 desktop bundle without running or extracting its contents."""
+    sdl = TARGETS[rid][1]
     marker = data.find(BUNDLE_MARKER)
     require(marker >= 8, "Missing .NET single-file marker")
     header = int.from_bytes(data[marker-8:marker], "little")
@@ -76,7 +98,7 @@ def inspect_bundle(data):
     # The v6 header ends with two offset/size pairs and a flags field.
     cursor = header + 13 + id_length + 40
     entries = {}
-    kinds = {"SDL3.dll": 2, "BoomRecompiled.deps.json": 3, "BoomRecompiled.runtimeconfig.json": 4}
+    kinds = {sdl: 2, "BoomRecompiled.deps.json": 3, "BoomRecompiled.runtimeconfig.json": 4}
     for _ in range(count):
         require(cursor + 26 <= len(data), "Truncated bundle manifest")
         offset, size, compressed, kind, length = struct.unpack_from("<QQQBB", data, cursor)
@@ -88,14 +110,18 @@ def inspect_bundle(data):
         require(name not in entries and kind == kinds.get(name, 1) and not compressed and 0 < size <= MAX_FILE
                 and marker < offset <= header - size, f"Invalid bundle entry: {name}")
         entries[name] = memoryview(data)[offset:offset+size]
-    require(cursor == len(data) and WINDOWS_BUNDLE <= entries.keys(), "Incomplete or invalid Windows bundle")
-    require(native_matches("win-x64", entries["SDL3.dll"].tobytes()), "Wrong native architecture for SDL3.dll")
+    if rid == "osx-arm64":
+        check_macos_signature(data, cursor)
+    else:
+        require(cursor == len(data), "Unexpected trailing data")
+    require(BUNDLE | {sdl} <= entries.keys(), "Incomplete desktop bundle")
+    require(native_matches(rid, entries[sdl].tobytes()), f"Wrong native architecture for {sdl}")
     deps = json.loads(entries["BoomRecompiled.deps.json"].tobytes())
     target = deps["runtimeTarget"]["name"]
-    require(target.endswith("/win-x64"), "Wrong bundled dependency target")
+    require(target.endswith("/" + rid), "Wrong bundled dependency target")
     libraries = deps["targets"][target]
     packs = [lib["runtime"] for key, lib in libraries.items()
-             if key.startswith("runtimepack.Microsoft.NETCore.App.Runtime.win-x64/11.")]
+             if key.startswith(f"runtimepack.Microsoft.NETCore.App.Runtime.{rid}/11.")]
     require(len(packs) == 1 and "System.Private.CoreLib.dll" in packs[0], "Missing .NET 11 runtime")
     runtime = set(packs[0])
     require(all(re.fullmatch(r"(?:(?:Microsoft|System)(?:\.[\w.]+)?|WindowsBase|mscorlib|netstandard)\.dll", name)
@@ -105,14 +131,14 @@ def inspect_bundle(data):
                  for file in lib.get("resources", {})}
     require(all(re.fullmatch(r"[a-z]{2}(?:-[A-Za-z]+)?/Microsoft\.CodeAnalysis(?:\.CSharp)?\.resources\.dll", name)
                 for name in resources), "Unexpected Roslyn resource")
-    require(entries.keys() == WINDOWS_BUNDLE | runtime | resources, "Unexpected or missing bundle files")
+    require(entries.keys() == BUNDLE | {sdl} | runtime | resources, "Unexpected or missing bundle files")
 
 
 def inspect_file(rid, name, data, preview=False):
-    if name in TARGETS[rid] or name in WINDOWS_VULKAN:
+    if name in TARGETS[rid] or name in WINDOWS_VULKAN + MAC_VULKAN:
         require(native_matches(rid, data), f"Wrong native architecture for {name}")
-    if preview and name == "BoomRecompiled.exe":
-        inspect_bundle(data)
+    if preview and name == TARGETS[rid][0]:
+        inspect_bundle(rid, data)
     if name == "BoomRecompiled.deps.json":
         target = json.loads(data)["runtimeTarget"]["name"]
         require(target.endswith("/" + rid), f"Wrong dependency target: {target}")
@@ -131,35 +157,13 @@ def package_name(rid, version):
     return f"BoomRecompiled-{version}-{rid}.zip"
 
 
-def build_kit(tree):
-    """The local CLI and emitted projects reference just these six projects."""
-    names = {"Directory.Build.props", "config/games.json"}
-    for project in BUILD_PROJECTS:
-        names.add(f"src/{project}/{project}.csproj")
-    require(names <= tree.keys(), "Missing game build input")
-    for name in tree:
-        if name.startswith("src/") and name.endswith(".cs"):
-            if name.count("/") == 1 or name.split("/")[1] in BUILD_PROJECTS:
-                names.add(name)
-    # Only the outer ZIP needs compression. Fixed metadata and stored bytes
-    # allow the verifier to reproduce every byte independently of zlib.
-    result = io.BytesIO()
-    with zipfile.ZipFile(result, "w") as archive:
-        for name in sorted(names):
-            item = zipfile.ZipInfo(name)
-            item.create_system = 3
-            item.external_attr = (stat.S_IFREG | 0o644) << 16
-            archive.writestr(item, tree[name])
-    return result.getvalue()
-
-
 def preview_sources(revision, rid, modes):
     # Work in the maintainer checkout, never in an extracted package or a player's install.
     subprocess.run([sys.executable, "tools/check-source.py", "--ref", revision], check=True)
     raw = subprocess.check_output(["git", "--no-replace-objects", "-c", "core.autocrlf=false",
                                    "archive", "--format=tar", revision])
     tree = {}
-    seen = {name.casefold() for name in modes} | {"start-here.txt", BUILD_KIT}
+    seen = {name.casefold() for name in modes} | {"start-here.txt", "scripts/build.zip", *(name.casefold() for name in MANAGED)}
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
         for member in archive:
             if member.isdir() or member.name.startswith(".github/"):
@@ -176,16 +180,8 @@ def preview_sources(revision, rid, modes):
     # (mobile platforms, tests, packaging tools or duplicate launcher sources).
     sources = {"notices/" + name: tree[name] for name in LICENSES}
     sources["START-HERE.txt"] = tree["docs/start-here.md"]
-    if rid != "win-x64":
-        sources["scripts/build-game.ps1"] = tree["scripts/build-game.ps1"]
-        sources[BUILD_KIT] = build_kit(tree)
-    if rid == "osx-arm64":
-        sources["tools/build-macos.sh"] = tree["tools/build-macos.sh"]
-        sources["src/Boom.Vulkan/runtime.c"] = tree["src/Boom.Vulkan/runtime.c"]
-        sources.update((name, data) for name, data in tree.items()
-                       if name.startswith("src/Boom.Vulkan/") and name.endswith(".h"))
     for name in sources:
-        modes[name] = stat.S_IFREG | (0o755 if name.endswith(".sh") else 0o644)
+        modes[name] = stat.S_IFREG | 0o644
     for name in FONTS:
         sources[name] = tree["src/Boom.Launcher/" + name]
     return sources
