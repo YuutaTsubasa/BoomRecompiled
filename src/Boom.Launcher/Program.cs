@@ -60,6 +60,7 @@ internal static unsafe partial class Program
     {
         var root = _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
         var library = new Library(Path.Combine(root, WORK_DIRECTORY));
+        if (args.FirstOrDefault() == TitleWorker.Option) return TitleWorker.Run(library, args);
         var shot = args.SkipWhile(a => a != SCREENSHOT_OPTION).Skip(ARGUMENT_SKIP).FirstOrDefault();
         if (!SDL_Init(BitHelper.PickerDevices())) return FAILURE;
 

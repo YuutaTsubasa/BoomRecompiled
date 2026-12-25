@@ -22,11 +22,8 @@ Choose it on the gray panel and select the panel again to play. The launcher
 hides while the game window is open. Close the game to return to the picker.
 Use `--no-preload` to disable background loading.
 
-For the optional Rise of Lyric title video, install Git, GCC, Make and the
-standard C build tools. Run `bash tools/bink-video/build.sh`
-from a clean Linux checkout before building the launcher. This builds the
-helper in `__work__/bink/tools/linux-x64/`. Install FFmpeg on PATH for audio
-and texture conversion. Neither tool is included.
+The [Rise of Lyric title](#animated-titles) uses your local game build.
+The new decoder path has been tested on Windows x64 only.
 
 Testing used Ubuntu 22.04 under WSL, an isolated X11 display, Mesa software
 rendering and existing locally generated game assemblies. All three games
@@ -92,8 +89,8 @@ try {
 Look for `[gpu] Vulkan 1.3` in the log. Remove `--vulkan-3ds` to use OpenGL.
 The option is specific to the generated 3DS executable. A failed Vulkan
 request exits with graphics error 4. Even with `--headless`, this path uses
-a hidden SDL window and requires a desktop session. The launcher settings,
-Wii U renderer and release packages are unchanged.
+a hidden SDL window and requires a desktop session. The launcher settings
+and release packages are unchanged.
 
 The backend compiles PICA shaders on demand and renders both LCDs through
 Vulkan. It shares the existing layout and guest memory code with OpenGL.
@@ -101,6 +98,49 @@ Readbacks and presentation wait for the queue, so frame pacing and first
 use of shaders can be slow. Sampler border colors are limited to transparent
 black, opaque black and opaque white. Keep local captures, logs, generated
 files and SDK binaries out of source control.
+
+### Native Vulkan for Wii U
+
+On Windows x64, use the same Visual Studio C++ tools, Vulkan SDK with
+Shaderc and Vulkan 1.3 features as the 3DS backend. The Wii U path also
+requires BC texture compression, anisotropic filtering, mirror clamp,
+depth clamp and independent blending with eight color attachments.
+
+Run `./tools/build-gx2-vulkan.ps1 -Test` from the repository root to build
+the local module and [check its output](../tests/README.md#native-wii-u-runtime)
+without a game. After [building Rise of Lyric](#rise-of-lyric), run the
+following from the repository root. Adjust the three input paths to match
+your own files. This example isolates saves and logs in `vulkan-play`.
+
+```powershell
+$dir = Resolve-Path ./__work__/rol
+$bin = Resolve-Path "$dir/gen/bin/Release/net11.0"
+$card = Resolve-Path ./__ROMs__/rol.wux
+$disc = Resolve-Path ./__ROMs__/rol.disckey
+$common = Resolve-Path ./__ROMs__/wiiu-common.key
+Copy-Item ./__work__/gx2-vulkan/boom_gx2.dll, ./__work__/gx2-vulkan/shaderc_shared.dll $bin -Force
+$play = New-Item -ItemType Directory -Force "$dir/vulkan-play"
+Push-Location $play
+try {
+    $files = @('--rpx', "$dir/code/WiiULauncher.rpx", '--wux', "$card", '--disc-key', "$disc", '--common-key', "$common")
+    & "$bin/RiseOfLyric.exe" @files --vulkan-wiiu --main-menu --layout Single --log play.log
+} finally {
+    Pop-Location
+}
+```
+
+Check `play.log` for `[gpu] Vulkan 1.3`. The switch applies to the game
+executable only. Omit it to use OpenGL. An explicit request fails with
+graphics error 4 if initialization fails. A desktop session is required
+even for hidden-window tests. This module is separate from launcher
+rendering, Zink and the release package.
+
+The backend translates GX2 draws, samples textures, renders into multiple
+targets and blits the TV and GamePad surfaces into one window. Its shader
+layouts use the resource lists emitted by the existing translator. Integer
+surface aliases use normalized or floating-point views. Missing or conflicting
+texture bindings use placeholder images. Synchronous readbacks and shader
+compilation can stall. Only the opening portion of the game has been tested.
 
 ## Build the tools
 
@@ -222,19 +262,17 @@ It includes the 3DS readers and software renderer, and shares the texture
 decoder with the 3DS runtime. This build needs no other checkout, game
 image or media helper.
 
-For Rise of Lyric, install FFmpeg on PATH for audio and texture conversion.
-The title video needs the Bink 2 decoder. With Git, MSYS2 and
-`mingw-w64-x86_64-gcc` installed, run these steps from this repository.
+Rise of Lyric plays its movie and music with the original Bink and HCA
+routines from your local game build. No separate media tools are required.
+Keep the game DLL, RPX and linked image available. The launcher runs the
+decoders in a background process and reads both logo pages directly as DDS.
 
-```powershell
-./tools/setup-bink.ps1
-dotnet build src/Boom.Launcher/Boom.Launcher.csproj -c Release
-```
+The PowerPC build writes a local cache beside `WiiULauncher.rpx` (about
+21 MiB). Existing builds create it on first use, so the first preview can
+take a few seconds. If the local build is missing, the panel keeps its
+static preview. See [local game builds](local-games.md) to build the game.
+Keep the cache private with the rest of `__work__`.
 
-Use `-MsysRoot <path>` for a custom MSYS2 installation. Setup fetches
-the pinned decoder source and, if needed, a verified Make package. The
-build copies the local helper from `__work__/bink/tools/release/` beside the
-launcher. Without that helper the Wii U panel cannot play its movie.
 No title images, video or music are bundled. See [component credits](../THIRD_PARTY.md).
 
 ## Development checks
@@ -276,7 +314,7 @@ The check includes the title library and counts shared sources once.
 On the maintainer desktop, `./scripts/package-launcher.ps1 -CheckOnly`
 builds a clean export of HEAD and stages an explicit list of Windows x64
 launcher files under `__work__/packaging/`. Omitting `-CheckOnly` makes a
-local test ZIP. It contains no compiled games, Bink helper or FFmpeg.
+local test ZIP. It contains no compiled games or game-derived caches.
 There is no publish step.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).

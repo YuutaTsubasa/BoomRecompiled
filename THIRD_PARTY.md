@@ -12,8 +12,8 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
-The optional native 3DS backend uses the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
-from a locally installed Vulkan SDK. Its build script copies the SDK's
+The optional native 3DS and Wii U backends use the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
+from a locally installed Vulkan SDK. Their build scripts copy the SDK's
 shared Shaderc library into the local output directory. The repository
 and launcher packages do not include these SDK files.
 
@@ -21,25 +21,14 @@ and launcher packages do not include these SDK files.
 
 [Boom.Titles](src/Boom.Titles) adapts the title readers, software renderer,
 camera, layout and audio code from [BoomTrilogyRemake](https://github.com/YuutaTsubasa/BoomTrilogyRemake)
-(local revision `42eadfd`). The Bink helper scripts share that origin.
+(local revision `42eadfd`).
 The library now uses this project's bit helpers and PICA texture decoder.
 The previous bit helper from [FreeRidersRemake](https://github.com/YuutaTsubasa/FreeRidersRemake)
 (revision `d037c79`) is no longer included.
 
-## External media tools
-
-- For Rise of Lyric, [FFmpeg](https://ffmpeg.org/legal.html) runs as a
-  separate local program for audio and some texture formats. Its licensing
-  depends on the selected build. No FFmpeg binary is tracked here.
-- The [Bink helper](tools/bink-video) uses a
-  pinned [mobipeg revision](https://github.com/quatric/mobipeg/tree/9be301440827cbb297bc99a5cebdfa1011df648a).
-  Its [Bink 2 decoder](https://github.com/quatric/mobipeg/blob/9be301440827cbb297bc99a5cebdfa1011df648a/libavcodec/bink2dec.c)
-  credits quatric and Kostya Shishkov (NihAV) and declares AGPL-3.0-or-later.
-  The decoder tables also credit Simon Berda and contributors.
-  [Setup](tools/setup-bink.ps1) downloads
-  source into the ignored work directory and builds a separate local
-  executable. It can fetch a checksum-verified MSYS2 Make package when needed.
-  The launcher-only packaging script excludes the decoder and FFmpeg.
+Rise of Lyric title playback uses the original Bink and HCA routines in
+the player's local build. No game code, game-derived cache or media files
+are distributed with the launcher.
 
 ## Included notices
 

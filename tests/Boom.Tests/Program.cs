@@ -21,6 +21,8 @@ Action[] tests =
     MenuTests.SeparateSticks,
     MenuTests.MenuNavigation,
     MenuTests.MenuExit,
+    TitleTests.LyricPlayback,
+    TitleTests.InvalidLyricStream,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     DisplayTests.StageHints,

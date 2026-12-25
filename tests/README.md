@@ -26,7 +26,8 @@ a display or an audio device.
   arithmetic, then check shifts, floating-point register aliases and
   condition register updates.
 - **Animated titles** — load the embedded layout and create a scene without
-  opening a game image or initializing a display.
+  opening a game image or initializing a display. Check RoL frame timing,
+  PCM samples and loop bounds, silent playback and malformed stream rejection.
 - **Formats and display** — exercise bounded reads, overlapping BLZ copies,
   layout cycling, centering on square and ultrawide monitors, 3DS stage
   hints and separate 1920×1080 and 1240×1080 displays. Verify that only
@@ -66,6 +67,15 @@ in a test executable. It resizes the target, round-trips packed D24S8,
 draws an indexed triangle with a negative base vertex and samples it in
 a second pass using LCD push constants. The test checks every output pixel
 and tears down the device without requiring a surface or any game files.
+
+### Native Wii U runtime
+
+On Windows x64 with the [GX2 prerequisites](../docs/building.md#native-vulkan-for-wii-u),
+run `./tools/build-gx2-vulkan.ps1 -Test`. This uses the same implementation
+as the game DLL. It verifies a BC1 texture round trip, channel swizzle,
+D24S8 clear and readback, per-stage resource bindings, an instanced indexed
+triangle strip with restart, two simultaneous color outputs including an
+array slice, the final framebuffer blit and isolated clears of 3D texture slices. No ROM or window is needed.
 
 ### Vulkan
 

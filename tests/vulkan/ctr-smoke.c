@@ -1,5 +1,5 @@
 // Exercise the runtime backend offscreen without a window, ROM or game shaders.
-#include "../../src/Boom.Vulkan/ctr.c"
+#include "../../src/Boom.Vulkan/runtime.c"
 
 static U stage(U type,const char *text)
 {

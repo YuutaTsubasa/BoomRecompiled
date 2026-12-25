@@ -19,7 +19,6 @@ SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
     "tests/metal/Readback.swift",
-    "tools/bink-video/.gitattributes",
     LAYOUT,
 }
 FORBIDDEN = {

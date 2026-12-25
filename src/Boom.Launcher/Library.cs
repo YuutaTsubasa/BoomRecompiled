@@ -212,6 +212,18 @@ internal sealed class Library(string work)
         catch (UnauthorizedAccessException) { return exe; }
     }
 
+    public (string Assembly, string Rpx) TitleBuild()
+    {
+        var game = Game.All.Single(g => g.WiiU);
+        var dir = Path.Combine(work, game.Id);
+        var assembly = Path.ChangeExtension(_GameExecutable(dir, game.Assembly), ASSEMBLY_EXTENSION);
+        var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
+        if (!File.Exists(assembly) || !File.Exists(rpx))
+            throw new InvalidOperationException("Build Rise of Lyric locally to enable the animated title.");
+
+        return (assembly, rpx);
+    }
+
     public ProcessStartInfo Start(Game game, GameFiles files)
     {
         var dir = Path.Combine(work, game.Id);

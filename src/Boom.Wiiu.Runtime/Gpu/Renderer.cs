@@ -59,6 +59,7 @@ internal static unsafe partial class Renderer
     private const int GL_VERSION = 0x1F02;
     private const int GL_RENDERER = 0x1F01;
     private const int GL_VENDOR = 0x1F00;
+    private const string VULKAN_INFO = "[gpu] {0} on {1}";
     private const string GL_INFO = "[gpu] OpenGL {0} on {1} ({2})";
     private const int DEBUG_ERROR = 0x824C;
     private const int HIGH_SEVERITY = 0x9146;
@@ -199,7 +200,7 @@ internal static unsafe partial class Renderer
 
     public static void Init()
     {
-        Log.Write(string.Format(GL_INFO, Gl.Str(GL_VERSION), Gl.Str(GL_RENDERER), Gl.Str(GL_VENDOR)));
+        Log.Write(string.Format(Vulkan.Requested ? VULKAN_INFO : GL_INFO, Gl.Str(GL_VERSION), Gl.Str(GL_RENDERER), Gl.Str(GL_VENDOR)));
         uint v;
         Gl.CreateVertexArrays(ENABLED, &v);
         _vao = v;
@@ -212,6 +213,8 @@ internal static unsafe partial class Renderer
         Gl.CreateFramebuffers(ENABLED, &v); _drawFbo = v;
         Gl.ClipControl(Gl.UPPER_LEFT, Gl.NEGATIVE_ONE_TO_ONE);
         Gl.Enable(Gl.SCISSOR_TEST);
+        if (Vulkan.Requested) return;
+
         Gl.Enable(Gl.PROGRAM_POINT_SIZE);
         Gl.Enable(Gl.DEBUG_OUTPUT);
         Gl.DebugMessageCallback(&_OnDebug, null);

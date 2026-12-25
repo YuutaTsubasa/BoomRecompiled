@@ -12,8 +12,9 @@ PowerPC code and the 3DS's ARM and Thumb code into C# on your computer. Two
 runtimes handle graphics, audio, input and system services using .NET 11,
 SDL3 and OpenGL.
 
-Windows x64 developers can also [try native Vulkan for the two 3DS games](docs/building.md#native-vulkan-for-3ds).
-This experimental backend requires a local build and a direct game launch.
+Windows x64 developers can try native Vulkan for [3DS](docs/building.md#native-vulkan-for-3ds)
+and [Wii U](docs/building.md#native-vulkan-for-wii-u). Both experimental
+backends require a local build and a direct game launch.
 
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
@@ -53,8 +54,8 @@ StreetPass off. Keep a backup of your saves while testing.
    the game's own Start or Plus button. During startup, **Esc** cancels the launch.
 
 The launcher includes the [Boom.Titles](src/Boom.Titles) animated title renderer. It reads your images and
-plays music only for the highlighted game. For *Rise of Lyric*, follow the
-[Bink 2 and FFmpeg setup](docs/building.md#animated-titles) for video and audio.
+plays music only for the highlighted game. The [Rise of Lyric title](docs/building.md#animated-titles)
+uses the original decoders from your local game build. No extra media tools are required.
 The launcher can prepare games in the background. Run it with `--no-preload`
 to save memory.
 

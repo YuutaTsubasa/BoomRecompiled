@@ -16,7 +16,7 @@ public sealed class RuntimeOptions
     public string? ShaderDumpDir { get; init; }
 }
 
-public static unsafe class Runtime
+public static unsafe partial class Runtime
 {
     private const string IMPORT_NAME = "{0}.{1}";
     private const string BOOT_MESSAGE = "[boot] code 0x{0:X8}-0x{1:X8} data 0x{2:X8}-0x{3:X8} SDA 0x{4:X8} SDA2 0x{5:X8} entry 0x{6:X8}";
@@ -45,6 +45,16 @@ public static unsafe class Runtime
     public const uint SYSTEM_AREA_START = 0x4C000000;
     public const uint SYSTEM_AREA_END = 0x50000000;
 
+    private static void _BindImports(IEnumerable<RpxImport> imports)
+    {
+        foreach (var import in imports)
+        {
+            var name = string.Format(IMPORT_NAME, import.Library, import.Name);
+            if (import.IsData) M.W32(import.Address, Hle.ThunkAddress(name));
+            else Hle.RegisterImportAddress(import.Address, name);
+        }
+    }
+
     public static int Run(RuntimeOptions options, uint[] addresses, delegate*<Cpu, void>[] entries, string[] importNames)
     {
         Options = options;
@@ -64,13 +74,7 @@ public static unsafe class Runtime
 
         Guest.SetFunctions(addresses, entries);
         Hle.Bind(importNames);
-        Image.Imports.ToList().ForEach(pair =>
-        {
-            var (address, import) = pair;
-            var name = string.Format(IMPORT_NAME, import.Library, import.Name);
-            if (import.IsData) M.W32(address, Hle.ThunkAddress(name));
-            else Hle.RegisterImportAddress(address, name);
-        });
+        _BindImports(Image.Imports.Values);
 
         Image.Rpl.Symbols().ToList().ForEach(sym =>
         {

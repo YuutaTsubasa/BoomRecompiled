@@ -112,6 +112,7 @@ internal static partial class ShaderDecompiler
             if (_usesGrad) sb.Append(GRADIENT_INIT);
             _Inputs(sb);
             sb.Append(_body);
+            if (isVertex) sb.Append(VULKAN_DEPTH);
 
             sb.Append(MAIN_END);
             return sb.ToString();

@@ -7,7 +7,7 @@ using static SDL.SDL3;
 
 namespace Boom.Titles;
 
-public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
+public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, ProcessStartInfo>? startWorker = null) : IDisposable
 {
     private readonly record struct Region(int X, int Y, int W, int H);
     private readonly record struct Letter(string Atlas, Region Source, Region Target);
@@ -17,7 +17,6 @@ public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
     private const float CRYSTAL_TOP = .07f;
     private const int ATLAS_WIDTH = 660;
     private const string SECONDARY_ATLAS = "i5", LAYOUT_RESOURCE = "LyricTitleLayout.json";
-    private const string TITLE_MOVIE = "/content/Sonic_Crytek/Movies/UI/start_press_a_view_bg.bk2";
     private const string WORLD_MAP = "/Levels/WorldMap/Frontend/All_Combined.asan.cooked";
     private const int FIRST_FRAME = 0, BYTES_PER_PIXEL = 4;
     private const double SECONDS = 1.0;
@@ -33,6 +32,8 @@ public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
 
     public ITitleSource Files => files;
     public bool Ready => _background != null;
+    public TitleTheme? Music => Ready ? _movie?.Music : null;
+    private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = new();
     private HandheldTitleScene? _scene;
     private MovieStreams? _movie;
@@ -50,7 +51,9 @@ public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
             if (files.DiscKey != null)
             {
                 (_logo, _secondPage) = TitleArtwork.Lyric(disc);
-                _movie = new(disc.Assets.Single(a => a.Path == TITLE_MOVIE));
+                if (startWorker == null) throw new InvalidOperationException("Missing RoL title worker.");
+                _stop.CancelAfter(TimeSpan.FromSeconds(30));
+                _movie = new(startWorker(files), _stop.Token);
             }
             else _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP));
         }
@@ -60,16 +63,17 @@ public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
             _frame = _scene.Frame(time);
             _logo = _scene.Logo.At(time);
         }
-        else if (!_movie!.Frame())
+        else
         {
-            _movie.LoopBink();
-            if (!_movie.Frame()) throw new InvalidDataException("Empty title movie.");
+            _stop.CancelAfter(TimeSpan.FromSeconds(30));
+            _movie!.Frame();
+            _stop.CancelAfter(Timeout.Infinite);
         }
     }
 
     public void Update(SDL_Renderer* renderer, bool wait)
     {
-        if (Error != null) return;
+        if (_disposed) return;
 
         try
         {
@@ -89,7 +93,11 @@ public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
                         throw new IOException(SDL_GetError());
             }
 
-            _due = Math.Max(_clock.Elapsed.TotalSeconds, _due + (_movie?.FrameSeconds ?? SECONDS / HANDHELD_FPS));
+            // Keep the movie on its original timeline across short scheduling
+            // delays, but do not replay a long backlog after a paused picker.
+            var now = _clock.Elapsed.TotalSeconds;
+            _due = _movie != null ? Math.Max(now - .25, _due + _movie.FrameSeconds)
+                : Math.Max(now, _due + SECONDS / HANDHELD_FPS);
             var time = _due;
             _next = Task.Run(() => _Decode(time));
         }
@@ -159,13 +167,21 @@ public sealed unsafe class TitleScene(ITitleSource files) : IDisposable
         }
     }
 
+    private bool _disposed;
+
     public void Dispose()
     {
+        if (_disposed) return;
+        _disposed = true;
+        _stop.Cancel();
         try { _next?.GetAwaiter().GetResult(); }
+        catch (OperationCanceledException) { }
+        catch (IOException) when (_stop.IsCancellationRequested) { }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); }
 
         _next = null;
         _movie?.Dispose();
+        _stop.Dispose();
         _movie = null;
         _scene = null;
         _frame = _logo = _secondPage = null;

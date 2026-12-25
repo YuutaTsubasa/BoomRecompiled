@@ -6,7 +6,7 @@
 
 這是非官方的靜態重編譯移植專案。重編譯器在你的電腦上將 Wii U 的 PowerPC 與 3DS 的 ARM、Thumb 指令轉成 C#。兩套執行階段透過 .NET 11、SDL3 和 OpenGL 處理繪圖、音效、輸入和系統服務。
 
-Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/building.md#native-vulkan-for-3ds)，直接啟動 SC 或 FI 測試。這個實驗選項尚未整合到啟動器，預設仍使用 OpenGL。
+Windows x64 開發者可以在本機建置 [3DS](docs/building.md#native-vulkan-for-3ds) 和 [Wii U](docs/building.md#native-vulkan-for-wii-u) 的原生 Vulkan 後端，直接啟動遊戲測試。這兩個實驗選項尚未整合到啟動器，預設仍使用 OpenGL。
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
@@ -33,7 +33,7 @@ Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/build
 3. 再次選擇遊戲展開標題畫面，按 **Enter** 或 **Start** 進入原作選單。首次啟動可能需要一些時間。
 4. 關閉遊戲視窗即可回到三款遊戲的選單。遊戲中按 **Esc** 相當於按下原作的 Start 或 Plus，啟動途中則可用 **Esc** 取消。
 
-啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。Rise of Lyric 的影片和音訊另需[設定 Bink 2 與 FFmpeg](docs/building.md#animated-titles)。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
+啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。[Rise of Lyric 的標題畫面](docs/building.md#animated-titles)會直接使用本機遊戲建置中的原版影音解碼器，無需另裝套件。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
 
 ## 雙視窗與雙螢幕全螢幕
 
