@@ -88,6 +88,7 @@ internal static partial class ShaderTests
     {
         var pica = _Pica();
         var gx2 = ShaderDecompiler.Translate(_Gx2());
+        _Compile(Ctr.LcdShaders.VERTEX, Ctr.LcdShaders.FRAGMENT);
         _Compile(pica.Vs, pica.Ps);
         _Compile(gx2.Vs, gx2.Ps);
         Array.ForEach(_Draws(), pair => _Compile(pair.Vs, pair.Ps));

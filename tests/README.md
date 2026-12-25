@@ -76,6 +76,44 @@ case starts with a colored target, applies two overlapping draws, and checks
 both intermediate and final images. It uses different viewports and scissors,
 source-alpha blending and a masked green channel.
 
+The Vulkan suite also composites a 1280 × 720 display twice using the
+[3DS display shaders](../src/Boom.Ctr.Runtime/LcdShaders.cs). The inputs
+include a regular top image, a rotated 2× top image and a cropped touch
+overlay with rounded corners. A narrow subtitle strip places two samples
+on opposite sides of the green outline threshold. A CPU calculation checks the position,
+orientation, overlap and black margins independently of the shaders.
+
+### Local LCD comparison
+
+Use only a local diagnostic build on the maintainer desktop. Keep the game,
+the separate save directory and all output under ignored local paths.
+Never upload screenshots, textures, binaries or translated shaders to a PR,
+CI, a release or cloud storage.
+
+1. Build the isolated runtime as described in [step 1 below](#local-pica-draw-comparison).
+2. In a fresh working directory under `__work__/`, set `BOOM_PICA_REPLAY=lcd`
+   for the isolated game process. Pass `--capture-layout --screenshot 1200`
+   and choose `--layout Single`, `Inset` or `SideBySide`. Choose a frame number
+   that shows content. The frame number is a display tick and can land during loading.
+3. Exit the game. Alongside the usual BMPs, `layout_1200/` contains
+   `lcd.bin`, `lcd.vert` and `lcd.frag`. Capture skips an existing directory
+   or a frame with the expanded touch pointer visible. With `runner` set to the
+   absolute path of the Vulkan executable, run the following commands inside that directory.
+
+```sh
+glslangValidator -V -l lcd.vert lcd.frag &&
+spirv-val --target-env vulkan1.0 vert.spv &&
+spirv-val --target-env vulkan1.0 frag.spv &&
+"$runner" lcd
+```
+
+The Vulkan pass uploads both actual LCD textures, binds the source for each
+layer and applies its crop, viewport, rotation and style in order. OpenGL's
+composited image is used only for comparison. The check rejects a uniform
+reference, requires opaque output and allows at most one level of RGB
+rounding per channel. It covers final composition only. The game still
+renders the two source images using OpenGL.
+
 ### Local PICA draw comparison
 
 This optional diagnostic is for the maintainer's desktop only. Keep the

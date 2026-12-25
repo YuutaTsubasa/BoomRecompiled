@@ -35,7 +35,11 @@ internal static partial class ShaderTests
             if (args[index] == metal) _Metal(work);
 
             _Run(work, path, name);
-            if (args[index] == vulkan && name == pica) _Replay(work, path);
+            if (args[index] == vulkan && name == pica)
+            {
+                _Replay(work, path);
+                _LcdReadback(path);
+            }
         };
     }
 

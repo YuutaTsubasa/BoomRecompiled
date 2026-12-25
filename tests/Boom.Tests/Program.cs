@@ -21,6 +21,7 @@ Action[] tests =
     DisplayTests.Letterboxing,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
+    ShaderTests.LcdComposition,
     ShaderTests.TexturedDraws,
     ShaderTests.TextureBindings,
     ShaderTests.LightingPayload,

@@ -64,7 +64,7 @@ typedef struct {
 
 enum { MAX_DRAWS = 8 };
 static uint32_t step, drawCount;
-static bool sequence;
+static bool sequence, lcd;
 static bool transition, sawUnlitChange;
 static unsigned char *priorColor, *priorReference;
 static Raster states[MAX_DRAWS];
@@ -588,6 +588,8 @@ static VkBlendOp equation(uint32_t value)
     return ops[value & 7];
 }
 
+#include "lcd.h"
+
 static void buildPipeline(void)
 {
     VkPipelineShaderStageCreateInfo stages[] = {
@@ -642,7 +644,13 @@ static void buildPipeline(void)
     if (lastVertex) raster.pNext = &convention;
     VkPipelineDepthStencilStateCreateInfo zState;
     if (withDepth) zState = depthPipeline(&raster);
+    VkDynamicState dynamicState = VK_DYNAMIC_STATE_VIEWPORT;
+    VkPipelineDynamicStateCreateInfo dynamic = {
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
+        .dynamicStateCount = 1, .pDynamicStates = &dynamicState
+    };
     VkGraphicsPipelineCreateInfo gp = {
+        .pDynamicState = lcd ? &dynamic : NULL,
         .pDepthStencilState = withDepth ? &zState : NULL,
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .stageCount = 2, .pStages = stages,
         .pVertexInputState = &vi, .pInputAssemblyState = &ia, .pViewportState = &viewport,
@@ -718,14 +726,18 @@ static void draw(void)
     for (uint32_t i = 0; i < textureCount; ++i) uploadTexture(&textures[i]);
 
     VkClearValue clear = {0};
+    if (lcd) clear.color.float32[3] = 1.0f;
     VkRenderPassBeginInfo render = {
         .sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO, .renderPass = pass, .framebuffer = framebuffer,
         .renderArea = { {0, 0}, {targetWidth, targetHeight} }, .clearValueCount = 1, .pClearValues = &clear
     };
     vkCmdBeginRenderPass(cmd, &render, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipeline);
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 3, sets, 0, NULL);
-    vkCmdDraw(cmd, vertexCount, 1, 0, 0);
+    if (lcd) drawLcd();
+    else {
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, pipelineLayout, 0, 3, sets, 0, NULL);
+        vkCmdDraw(cmd, vertexCount, 1, 0, 0);
+    }
     vkCmdEndRenderPass(cmd);
 
     VkBufferImageCopy copy = {
@@ -795,7 +807,7 @@ static bool matches(const char *name)
             }
             if (delta > maxDelta) maxDelta = delta;
             if (!memcmp(expected, clear, 4) || !memcmp(actual, clear, 4)) coverageErrors++;
-            else if (reference && delta <= 1) continue;
+            else if (reference && delta <= 1 && (!lcd || actual[3] == 255)) continue;
             if (errors++ == 0) {
                 fprintf(stderr, "%s (%u,%u): expected %d %d %d %d, got %d %d %d %d\n",
                     name, x, y, expected[0], expected[1], expected[2], expected[3],
@@ -818,7 +830,7 @@ static void finishDraw(void)
     vkDestroyPipeline(device, pipeline, NULL);
     vkDestroyPipelineLayout(device, pipelineLayout, NULL);
     vkDestroyDescriptorPool(device, descriptors, NULL);
-    for (int i = 0; i < 3; ++i) vkDestroyDescriptorSetLayout(device, layouts[i], NULL);
+    for (int i = 0; i < (lcd ? 1 : 3); ++i) vkDestroyDescriptorSetLayout(device, layouts[i], NULL);
     for (uint32_t i = 0; i < textureCount; ++i) {
         const Texture *t = &textures[i];
         vkDestroySampler(device, t->sampler, NULL);
@@ -829,7 +841,7 @@ static void finishDraw(void)
         vkFreeMemory(device, t->upload.memory, NULL);
     }
     Buffer buffers[] = { vertices, vsParams, psParams, lights };
-    for (size_t i = 0; i < 3u + lit; ++i) {
+    for (size_t i = 0; !lcd && i < 3u + lit; ++i) {
         vkDestroyBuffer(device, buffers[i].handle, NULL);
         vkFreeMemory(device, buffers[i].memory, NULL);
     }
@@ -840,7 +852,8 @@ static void finishDraw(void)
 static bool runDraw(const char *name, bool pica)
 {
     resources();
-    bindings(pica);
+    if (lcd) bindLcd();
+    else bindings(pica);
     if (!step) renderTarget();
     buildPipeline();
     draw();
@@ -854,15 +867,17 @@ int main(int argc, char **argv)
 {
     if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") &&
         strcmp(argv[1], "replay") && strcmp(argv[1], "pair") && strcmp(argv[1], "depth") &&
-        strcmp(argv[1], "sequence") && strcmp(argv[1], "transition")))
-        fail("Expected pica, gx2, replay, pair, depth, sequence or transition");
+        strcmp(argv[1], "sequence") && strcmp(argv[1], "transition") && strcmp(argv[1], "lcd")))
+        fail("Expected pica, gx2, replay, pair, depth, sequence, transition or lcd");
     bool pica = strcmp(argv[1], "gx2") != 0;
     transition = !strcmp(argv[1], "transition");
     sequence = transition || !strcmp(argv[1], "sequence");
     withDepth = sequence || !strcmp(argv[1], "depth");
     bool batch = withDepth || !strcmp(argv[1], "pair");
     init(withDepth);
-    if (batch || !strcmp(argv[1], "replay")) replay();
+    lcd = !strcmp(argv[1], "lcd");
+    if (lcd) readLcd();
+    else if (batch || !strcmp(argv[1], "replay")) replay();
     else synthetic(pica);
     drawCount = batch ? 2 : 1;
     if (batch) readStates();
