@@ -142,7 +142,7 @@ internal sealed unsafe partial class Picker
         if (action == MenuAction.Renderer) return _RendererNote(selected, mode, renderer);
 
         if (action == MenuAction.Layout && Game.All[selected].WiiU && renderer == GameRenderer.Vulkan)
-            return SINGLE_WINDOW_NOTE;
+            return Library.RequiresVulkan ? MAC_WINDOW_NOTE : SINGLE_WINDOW_NOTE;
 
         if (action == MenuAction.Layout && mode == ScreenMode.Windows) return WINDOWS_NOTE;
 

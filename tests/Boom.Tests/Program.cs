@@ -37,6 +37,8 @@ Action[] tests =
     ShaderTests.LightingPayload,
     ShaderTests.ReplayContinuity,
     PlatformTests.GuestMemoryMapping,
+    HostTests.SharedHostPage,
+    HostTests.LauncherDisconnect,
     PlatformTests.PerGameRenderer,
     PlatformTests.NativeRenderer,
     PlatformTests.VulkanLayouts,

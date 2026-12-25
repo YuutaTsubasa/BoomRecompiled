@@ -2,7 +2,9 @@
 
 Build the [launcher and tools](building.md#build-the-tools) first. Run one
 command below for a game you own. Use PowerShell 7 on Windows or follow
-the [Linux x64 preview instructions](building.md#linux-x64-preview).
+the [Linux x64](building.md#linux-x64-preview) or
+[Apple Silicon](building.md#macos-on-apple-silicon) instructions.
+On macOS, run `./tools/build-macos.sh install` after building your games.
 Replace the example paths with your own files. The script does not run in CI.
 
 ```powershell

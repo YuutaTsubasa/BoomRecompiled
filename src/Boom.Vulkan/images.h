@@ -32,7 +32,7 @@ static void closeImages(void)
 static void createImage(Image *t, VkFormat format, U w, U h)
 {
     REQUIRE(w && h && !t->image);
-    bool depth = format == VK_FORMAT_D24_UNORM_S8_UINT;
+    bool depth = format == packedDepth;
     t->aspect = depth ? VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT : VK_IMAGE_ASPECT_COLOR_BIT;
     t->width = w; t->height = h; t->format = format;
     VkImageUsageFlags usage = VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
@@ -96,7 +96,7 @@ API void boomTextureStorage2D(U id, int levels, U format, int w, int h)
 {
     REQUIRE(id && id < MAX_IMAGES && levels == 1 && w > 0 && h > 0);
     REQUIRE(format == 0x88F0 || format == 0x8230 || format == 0x8058);
-    createImage(&images[id], format == 0x88F0 ? VK_FORMAT_D24_UNORM_S8_UINT :
+    createImage(&images[id], format == 0x88F0 ? packedDepth :
         format == 0x8230 ? VK_FORMAT_R32G32_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM, w, h);
 }
 API void boomBindTextureUnit(U unit, U id) { if (unit < 5) units[unit] = id; }
@@ -173,7 +173,7 @@ static void pixels(Image *t, U x, U y, U w, U h, U format, void *data, bool read
         if (depth) {
             for (U i = 0; i < n; ++i) {
                 U v = ((U*)data)[i];
-                ((U*)p)[i] = v >> 8;
+                ((U*)p)[i] = uploadDepth(v >> 8);
                 p[4*n+i] = (B)v;
             }
         } else if (format == 0x80E1) {
@@ -194,7 +194,7 @@ static void pixels(Image *t, U x, U y, U w, U h, U format, void *data, bool read
     flush();
     READY();
     if (depth) {
-        for (U i = 0; i < n; i++) ((U*)data)[i] = (((U*)p)[i] << 8) | p[4*n+i];
+        for (U i = 0; i < n; i++) ((U*)data)[i] = (downloadDepth(((U*)p)[i]) << 8) | p[4*n+i];
     } else if (format == 0x80E0 || format == 0x80E1) {
         U stride = format == 0x80E0 ? 3 : 4;
         for (U i = 0; i < n; ++i) {

@@ -13,6 +13,9 @@ static VkPipelineLayout layouts[2];
 // Gl.Compile is synchronous. A temporary shader references a cached module,
 // whose lifetime covers every pipeline using the same stage and source.
 static VkShaderModule pending[2];
+#ifdef __APPLE__
+#include "mac_shader.h"
+#endif
 API U boomCreateShader(U stage)
 {
     return stage == 0x8B31 ? 1 : 2;
@@ -37,6 +40,9 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
     REQUIRE(m->source);
     memcpy(m->source,*source,n);
     m->source[n] = 0;
+#ifdef __APPLE__
+    compileMacShader(m,id);
+#else
     shaderc_compilation_result_t result = shaderc_compile_into_spv(compiler,*source,n,
         id == 1 ? shaderc_vertex_shader : shaderc_fragment_shader,"ctr","main",NULL);
     REQUIRE(result);
@@ -45,9 +51,10 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
             .codeSize = shaderc_result_get_length(result), .pCode = (const U*)shaderc_result_get_bytes(result) };
         VkResult status = vkCreateShaderModule(device,&info,NULL,&m->module);
         if (status) fault("vkCreateShaderModule",status);
-        pending[id-1] = m->module;
     } else fault(shaderc_result_get_error_message(result),id);
     shaderc_result_release(result);
+#endif
+    if (!error[0]) pending[id-1] = m->module;
 }
 API void boomCompileShader(U id) { REQUIRE(id && id <= 2 && pending[id-1]); }
 API void boomDeleteShader(U id) { (void)id; }

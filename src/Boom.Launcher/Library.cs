@@ -20,7 +20,14 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
     private const string WII_RUNTIME = "Boom.Wiiu.Runtime.dll", CTR_RUNTIME = "Boom.Ctr.Runtime.dll";
     private const string WII_MODULE = "boom_gx2.dll", CTR_MODULE = "boom_vulkan.dll";
     private const string WII_OPTION = "--vulkan-wiiu", CTR_OPTION = "--vulkan-3ds";
-    internal string VulkanModule => WiiU ? WII_MODULE : CTR_MODULE;
+    private const string WII_DYLIB = "libboom_gx2.dylib", CTR_DYLIB = "libboom_vulkan.dylib";
+    internal string VulkanModule => OperatingSystem.IsMacOS()
+        ? WiiU
+            ? WII_DYLIB
+            : CTR_DYLIB
+        : WiiU
+            ? WII_MODULE
+            : CTR_MODULE;
     internal string VulkanOption => WiiU ? WII_OPTION : CTR_OPTION;
 
     internal bool RuntimeSupports(string exe, string typeName, string method)
@@ -147,6 +154,8 @@ internal sealed class Library(string work)
     private const string NATIVE = "vulkan", SHADERC = "shaderc_shared.dll";
     private const string VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
     private const string INSTALL_NATIVE = "Run tools/install-vulkan.ps1 for this game, or choose OpenGL.";
+    private const string INSTALL_MAC = "Run ./tools/build-macos.sh install to install the MoltenVK renderer.";
+    private const string REBUILD_MAC = "Rebuild the game runtime for MoltenVK.";
     private const string REBUILD_NATIVE = "Rebuild the game runtime for Vulkan, or choose OpenGL.";
     internal const string SINGLE_WINDOW = "Wii U Vulkan needs one window. Use OpenGL for separate displays.";
     private const string MESA_DRIVER = "MESA_LOADER_DRIVER_OVERRIDE";
@@ -164,11 +173,17 @@ internal sealed class Library(string work)
     public DisplayPair Displays(Game game) => DisplayPair.Load(_DisplaysPath(game));
     public void SaveDisplays(Game game, DisplayPair pair) => pair.Save(_DisplaysPath(game));
 
-    public ScreenMode Layout(Game game) => ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
+    public ScreenMode Layout(Game game)
+    {
+        var mode = ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
+        return RequiresVulkan && game.WiiU && mode.Separate() ? ScreenMode.Single : mode;
+    }
+
     public int Resolution(Game game) =>
         int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DEFAULT_SCALE;
     public void SaveLayout(Game game, ScreenMode mode) => _SaveSetting(game, LAYOUT_EXTENSION, mode.ToString());
     public void SaveResolution(Game game, int scale) => _SaveSetting(game, SCALE_EXTENSION, scale.ToString());
+    internal static bool RequiresVulkan => OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
     internal static bool NativePlatform => OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
     internal static bool RendererSetting => NativePlatform || OperatingSystem.IsLinux();
     internal static GameRenderer Alternative => NativePlatform ? GameRenderer.Vulkan : GameRenderer.Zink;
@@ -179,7 +194,7 @@ internal sealed class Library(string work)
         return modes[((int)current + delta + modes.Length) % modes.Length];
     }
 
-    public GameRenderer Renderer(Game game) => _ReadSetting(game, RENDERER_EXTENSION) switch
+    public GameRenderer Renderer(Game game) => RequiresVulkan ? GameRenderer.Vulkan : _ReadSetting(game, RENDERER_EXTENSION) switch
     {
         NATIVE when NativePlatform => GameRenderer.Vulkan,
         ZINK when OperatingSystem.IsLinux() => GameRenderer.Zink,
@@ -207,14 +222,16 @@ internal sealed class Library(string work)
         if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
         var bin = Path.GetDirectoryName(exe)!;
-        if (!File.Exists(Path.Combine(bin, game.VulkanModule)) || !File.Exists(Path.Combine(bin, SHADERC)))
-            throw new InvalidOperationException(INSTALL_NATIVE);
+        if (!File.Exists(Path.Combine(bin, game.VulkanModule)) || (!RequiresVulkan && !File.Exists(Path.Combine(bin, SHADERC))))
+            throw new InvalidOperationException(RequiresVulkan ? INSTALL_MAC : INSTALL_NATIVE);
+
+        var rebuild = RequiresVulkan ? REBUILD_MAC : REBUILD_NATIVE;
 
         try
         {
-            if (!game.RuntimeSupports(exe, VULKAN_TYPE, OPEN_METHOD)) throw new InvalidOperationException(REBUILD_NATIVE);
+            if (!game.RuntimeSupports(exe, VULKAN_TYPE, OPEN_METHOD)) throw new InvalidOperationException(rebuild);
         }
-        catch (BadImageFormatException ex) { throw new InvalidOperationException(REBUILD_NATIVE, ex); }
+        catch (BadImageFormatException ex) { throw new InvalidOperationException(rebuild, ex); }
     }
 
     internal static bool RequestsVulkan(ProcessStartInfo info) =>
@@ -267,7 +284,7 @@ internal sealed class Library(string work)
     private static string _GameExecutable(string dir, string assembly)
     {
         var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
-        if (OperatingSystem.IsLinux()) return Path.Combine(bin, assembly);
+        if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) return Path.Combine(bin, assembly);
 
         var exe = Path.Combine(bin, assembly + EXE_EXTENSION);
         var ready = Path.Combine(dir, READY_DIRECTORY);

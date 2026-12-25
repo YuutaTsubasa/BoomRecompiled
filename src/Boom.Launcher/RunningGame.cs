@@ -13,6 +13,7 @@ internal static unsafe partial class Program
         private const string SUCCESS_MESSAGE = "", TIMEOUT_MESSAGE = "Game startup timed out. Check play.log.";
         private const int LOADING_DELAY_MS = 100, GRAPHICS_FAILURE = 4;
         private const string GRAPHICS_MESSAGE = "Cannot open an OpenGL 4.5 window. Check play.log.";
+        private const string MAC_MESSAGE = "MoltenVK failed. Check Homebrew dependencies and play.log.";
         private const string VULKAN_MESSAGE = "Vulkan failed. Check play.log or select OpenGL in Settings.";
         private const string ZINK_MESSAGE = "Zink failed. Set Renderer to Default in Settings.";
         private const string MESA_MESSAGE = "Zink failed. Check MESA_LOADER_DRIVER_OVERRIDE.";
@@ -41,7 +42,7 @@ internal static unsafe partial class Program
             {
                 _playing = true;
                 view.Pause(release: true);
-                if (OperatingSystem.IsLinux()) Hidden = SDL_HideWindow(window);
+                if (MenuPipe.UseForLauncher) Hidden = SDL_HideWindow(window);
             }
 
             EventPump.RunUntil(_EventsDrained);
@@ -150,6 +151,7 @@ internal static unsafe partial class Program
             return process.ExitCode switch
             {
                 0 => SUCCESS_MESSAGE,
+                GRAPHICS_FAILURE when Library.RequiresVulkan => MAC_MESSAGE,
                 GRAPHICS_FAILURE when Library.RequestsVulkan(process.StartInfo) => VULKAN_MESSAGE,
                 GRAPHICS_FAILURE when Library.RequestsZink(process.StartInfo) => Library.InheritsZink ? MESA_MESSAGE : ZINK_MESSAGE,
                 GRAPHICS_FAILURE => GRAPHICS_MESSAGE,

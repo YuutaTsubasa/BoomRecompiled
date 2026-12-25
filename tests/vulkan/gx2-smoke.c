@@ -83,8 +83,12 @@ static void check(void)
     boomNamedFramebufferTextureLayer(target,0x8CE1,second,0,1);
     boomNamedFramebufferTexture(target,0x821A,depth,0);
     boomBindFramebuffer(0x8CA9,target);
-    boomClearNamedFramebufferfi(target,0x84F9,0,1,39);
     U read[4] = {0};
+    U packed[] = {0xff,0x12345607,0x80000100,0xffffff48};
+    boomTextureSubImage2D(depth,0,0,0,2,2,0x84F9,0x84FA,packed);
+    boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
+    REQUIRE(!memcmp(read,packed,sizeof read));
+    boomClearNamedFramebufferfi(target,0x84F9,0,1,39);
     boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xffffff27);
     boomCreateTextures(0x0DE1,1,&tex);
