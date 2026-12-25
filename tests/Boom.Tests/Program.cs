@@ -18,6 +18,8 @@ Action[] tests =
     CpuTests.ConditionRegister,
     TitleTests.PickerResizing,
     TitleTests.StandaloneTitles,
+    TitleTests.BootArtwork,
+    TitleTests.LocalGameImport,
     MenuTests.PickerShortcut,
     MenuTests.NativeMenuInput,
     MenuTests.StickChords,

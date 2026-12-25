@@ -323,6 +323,16 @@ internal sealed class Library(string work)
         catch (UnauthorizedAccessException) { return exe; }
     }
 
+    public bool HasBuild(Game game)
+    {
+        try
+        {
+            var build = _CheckBuild(game);
+            return File.Exists(Path.ChangeExtension(build.Executable, ASSEMBLY_EXTENSION));
+        }
+        catch (InvalidOperationException) { return false; }
+    }
+
     public (string Assembly, string Rpx) TitleBuild()
     {
         var game = Game.All.Single(g => g.WiiU);

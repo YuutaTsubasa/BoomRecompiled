@@ -50,6 +50,53 @@ internal static class TitleTests
         Equal(null, scene.Error);
     }
 
+    internal static void BootArtwork()
+    {
+        const int width = 1280, height = 720, header = 18, footer = 26, bgr = 3;
+        var bytes = new byte[header + width * height * bgr + footer];
+        byte[] tga = [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 208, 2, 24, 0];
+        tga.CopyTo(bytes, 0);
+        byte[] color = [10, 20, 30];
+        color.CopyTo(bytes, header + (height - 1) * width * bgr);
+        var asset = new DiscAsset("boot", bytes.Length, output => output.Write(bytes));
+        var frame = TitleArtwork.BootImage(asset);
+        Equal(width, frame.Width);
+        Equal(height, frame.Height);
+        Equal(true, frame.Rgba.AsSpan().StartsWith(new byte[] { 30, 20, 10, 255 }));
+        bytes[2] = 10; // RLE is not a valid input for this fixed-format reader.
+        try { TitleArtwork.BootImage(asset); }
+        catch (InvalidDataException) { return; }
+        throw new InvalidOperationException("Invalid boot image was accepted.");
+    }
+
+    internal static void LocalGameImport()
+    {
+        const string shell = "pwsh.exe", script = "build-game.ps1", scripts = "scripts";
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var builder = Path.Combine(root.CreateSubdirectory(scripts).FullName, script);
+            File.WriteAllText(builder, string.Empty);
+            Equal(false, LocalBuild.Package(root.FullName));
+            File.WriteAllText(Path.Combine(root.FullName, "START-HERE.txt"), string.Empty);
+            Equal(true, LocalBuild.Package(root.FullName));
+            var library = new Library(root.FullName);
+            var files = new GameFiles("US [one] & two.wux", "disc key", "common key");
+            foreach (var game in Game.All)
+            {
+                Equal(false, library.HasBuild(game));
+                var info = LocalBuild.Command(root.FullName, shell, game, files);
+                Equal(false, info.UseShellExecute);
+                Equal(true, info.CreateNoWindow);
+                Equal(root.FullName, info.WorkingDirectory);
+                string[] args = ["-NoProfile", "-NonInteractive", "-File", builder, "-Game", game.Id, "-Image", files.Image];
+                if (game.WiiU) args = [..args, "-DiscKey", files.DiscKey!, "-CommonKey", files.CommonKey!];
+                Equal(true, args.SequenceEqual(info.ArgumentList));
+            }
+        }
+        finally { root.Delete(true); }
+    }
+
     internal static void LyricPlayback()
     {
         using var stream = new MemoryStream();

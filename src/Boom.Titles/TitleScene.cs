@@ -33,6 +33,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
     public ITitleSource Files => files;
     public bool Ready => _background != null;
+    public bool Still => files.DiscKey != null && startWorker == null;
     public TitleTheme? Music => Ready ? _movie?.Music : null;
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = new();
@@ -52,7 +53,12 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
             if (files.DiscKey != null)
             {
                 (_logo, _secondPage) = TitleArtwork.Lyric(disc);
-                if (startWorker == null) throw new InvalidOperationException("Missing RoL title worker.");
+                if (startWorker == null)
+                {
+                    const string image = "/meta/bootTvTex.tga";
+                    _frame = TitleArtwork.BootImage(disc.Assets.Single(asset => asset.Path == image));
+                    return;
+                }
                 _stop.CancelAfter(TimeSpan.FromSeconds(30));
                 _movie = new(startWorker(files), _stop.Token);
             }
@@ -74,7 +80,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
     public void Update(SDL_Renderer* renderer, bool wait)
     {
-        if (_disposed) return;
+        if (_disposed || Still && Ready) return;
 
         try
         {
@@ -93,6 +99,8 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
                     if (!SDL_UpdateTexture(_background, null, (nint)pixels, _frame.Width * BYTES_PER_PIXEL))
                         throw new IOException(SDL_GetError());
             }
+
+            if (Still) return;
 
             // Keep the movie on its original timeline across short scheduling
             // delays, but do not replay a long backlog after a paused picker.
@@ -129,6 +137,23 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
     public bool Draw(SDL_Renderer* renderer, SDL_FRect panel, bool scenery, float expansion, bool crystal)
     {
         if (!Ready) return false;
+
+        if (Still && !scenery && panel.w < panel.h)
+        {
+            // Keep the group portrait above the logo in a narrow picker tile.
+            const float fraction = .70f, top = .07f, logoTop = .47f, logoWidth = .55f;
+            var imageWidth = panel.w / fraction;
+            var imageHeight = imageWidth * _background->h / _background->w;
+            var source = new SDL_FRect { x = _background->w * (1 - fraction) / HALVES,
+                w = _background->w * fraction, h = _background->h };
+            var destination = new SDL_FRect { x = panel.x, y = panel.y + top * panel.h, w = panel.w, h = imageHeight };
+            SDL_SetRenderDrawColor(renderer, 0, 0, 0, byte.MaxValue);
+            SDL_RenderFillRect(renderer, &panel);
+            SDL_RenderTexture(renderer, _background, &source, &destination);
+            var size = Math.Min(panel.w * MAX_RATIO, panel.h * logoWidth);
+            DrawLogo(renderer, panel.x + (panel.w - size) / HALVES, panel.y + panel.h * logoTop, size);
+            return true;
+        }
 
         var scale = Math.Max(panel.w / _background->w, panel.h / _background->h);
         var w = panel.w / scale;

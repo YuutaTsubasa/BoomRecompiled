@@ -34,7 +34,7 @@ internal static unsafe partial class Program
     {
         if (d == null) return null;
 
-        if (File.Exists(Path.Combine(d.FullName, SOLUTION_FILE)) ||
+        if (LocalBuild.Package(d.FullName) || File.Exists(Path.Combine(d.FullName, SOLUTION_FILE)) ||
             Directory.Exists(Path.Combine(d.FullName, WORK_DIRECTORY))) return d.FullName;
 
         return _FindProject(d.Parent);
@@ -118,7 +118,7 @@ internal static unsafe partial class Program
         var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
         var disabled = MobileHost.Active || noPreload || parent == NO_PARENT && !MenuPipe.UseForLauncher;
         using var preloads = new Preloads(parent, library.Start, disabled);
-        var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot, message);
+        using var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot, message);
         menu.LoadPreviews();
         EventPump.RunUntil(menu.Frame);
         return SUCCESS;

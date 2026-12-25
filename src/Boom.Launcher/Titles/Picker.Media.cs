@@ -76,10 +76,15 @@ internal sealed unsafe partial class Picker
             if (_scenes[i]?.Files != files[i])
             {
                 _scenes[i]?.Dispose();
-                _scenes[i] = files[i] is { } source ? new TitleScene(source, TitleWorker.Start) : null;
+                _scenes[i] = files[i] is { } source ? new TitleScene(source, NeedsBuild[i] ? null : TitleWorker.Start) : null;
             }
 
             _scenes[i]?.Update(_r, shot);
+            if (Game.All[i].WiiU && _scenes[i] is { Error: not null, Still: false } failed)
+            {
+                _scenes[i] = new TitleScene(failed.Files);
+                _scenes[i]!.Update(_r, shot);
+            }
         });
         if (shot || InGame) return;
 
