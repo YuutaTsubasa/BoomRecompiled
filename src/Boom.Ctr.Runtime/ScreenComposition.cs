@@ -137,7 +137,9 @@ internal static class ScreenComposition
         new(false, new(252, 119, 88, 103), new(1038, 530, 138, 161), Style.Tile)];
     private static readonly Layer[] LOADING = [BACKDROP, new(true, BOTTOM, new(200, 30, 880, 660))];
     private static readonly Layer[] STAGE_ONLY = [WIDE];
-    private static readonly Layer[] HINT = [WIDE, new(true, BOTTOM, new(808, 80, 448, 336))];
+    // Both games animate the speaker on the left of the text. Keep the full touch
+    // surface at native size in the portrait corner, including Exit / Next.
+    private static readonly Layer[] HINT = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240))];
     private static readonly Layer[] MOVIE = [
         new(false, TOP, new(40, 0, 1200, 720)), new(true, new(0, 0, 320, 96), new(256, 470, 768, 230), Style.Subtitle)];
     private static readonly Layer[] CRYSTAL = [
