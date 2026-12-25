@@ -20,6 +20,13 @@
     <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />
     <ProjectReference Include="../Boom.Titles/Boom.Titles.csproj" />
     <ProjectReference Include="../Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
-    <Content Include="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Fonts\*" ExcludeFromSingleFile="true" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(BoomPortable)' == 'true'">
+    <DefineConstants>$(DefineConstants);BOOM_PORTABLE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(BoomPortable)' == 'true'">
+    <ProjectReference Include="../Boom.Cli/Boom.Cli.csproj" />
+    <ProjectReference Include="../Boom.Compiler/Boom.Compiler.csproj" />
   </ItemGroup>
 </Project>

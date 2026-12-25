@@ -97,8 +97,14 @@ internal static partial class Commands
     public static int Scan(string dir)
     {
         const string seedFile = "seeds.txt";
-        const string thumbPrefix = "T ", armPrefix = "A ";
         const string emitVariable = "BOOM_EMIT", assemblyVariable = "BOOM_ASSEMBLY", defaultAssembly = "ShatteredCrystal";
+        return Scan(dir, Environment.GetEnvironmentVariable(emitVariable),
+            Environment.GetEnvironmentVariable(assemblyVariable) ?? defaultAssembly, Path.Combine(dir, seedFile));
+    }
+
+    public static int Scan(string dir, string? outDir, string assemblyName, string? extra = null)
+    {
+        const string thumbPrefix = "T ", armPrefix = "A ";
         const string runtimeProject = "../../../../Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj";
         const int maxUndefined = 30, bytesPerMiB = 1048576;
         var (image, ex) = _LoadCode(dir);
@@ -108,9 +114,8 @@ internal static partial class Commands
             && (BitHelper.Thumb(value) || BitHelper.Aligned(value))));
         _TextPools(image, ex, seeds);
         _RelativeTables(image, dataWords, seeds);
-        ArmProfiles.AddEntries(image, ex, seeds);
+        GameProfiles.AddEntries(image, ex, seeds);
 
-        var extra = Path.Combine(dir, seedFile);
         if (File.Exists(extra))
         {
             Array.ForEach(File.ReadAllLines(extra), line =>
@@ -131,11 +136,11 @@ internal static partial class Commands
             .GroupBy(l => (l.Thumb ? thumbPrefix : armPrefix) + l.Note)
             .OrderByDescending(g => g.Count()).Take(maxUndefined).ToList()
             .ForEach(g => Console.WriteLine($"  {g.Count(),COUNT_WIDTH} {g.Key}  e.g. {g.First().Address:X8}"));
-        if (Environment.GetEnvironmentVariable(emitVariable) is { } outDir)
+        if (outDir is not null)
         {
             var (bytes, files) = new ArmEmitter(d).EmitAll(outDir);
             var runtime = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, runtimeProject));
-            ArmEmitter.EmitProject(outDir, runtime, Environment.GetEnvironmentVariable(assemblyVariable) ?? defaultAssembly);
+            ArmEmitter.EmitProject(outDir, runtime, assemblyName);
             Console.WriteLine($"emitted {files} files, {bytes / bytesPerMiB} MiB");
         }
 

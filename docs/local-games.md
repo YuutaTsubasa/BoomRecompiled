@@ -1,10 +1,24 @@
 # Local game builds
 
-Windows previews that include `scripts/build.zip` run these steps when you
-choose an image. Install PowerShell 7 and the .NET 11 SDK first. Let the
-launcher finish verifying and building. For an already linked game, select
-**Prepare**. To troubleshoot, close the launcher and run the matching command
-below in the extracted folder. Keep the local output private.
+## Portable Windows x64 preview
+
+Extract the complete ZIP to a writable folder and open `BoomRecompiled.exe`.
+Choose **No File** and select your US image. For Wii U, also supply your
+two key files. Keep the launcher open while it verifies the image and
+compiles the game offline. This first step can take several minutes.
+Select **Prepare** if you previously linked an image. Select a prepared
+game to see its title screen and press **Start** or **Enter** to play.
+
+Keep the image and keys available. Each title gets a private cache under
+`__work__/<id>/portable-v1/`. Keep all of `__work__` private, including
+the settings, saves and generated game code. Back up saves before upgrading.
+Portable builds keep the same save paths and prepare their own cache once.
+No installation of PowerShell, a .NET SDK or a .NET runtime is needed.
+
+## Source builds and older previews
+
+For older Windows previews containing `scripts/build.zip`, install PowerShell 7
+and the .NET 11 SDK. For v0.1.1, follow the source build instructions below.
 
 For source checkouts, build the [launcher and tools](building.md#build-the-tools) first. Run one
 command below for a game you own. Use PowerShell 7 on Windows or follow

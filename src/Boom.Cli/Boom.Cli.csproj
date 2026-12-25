@@ -8,10 +8,14 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
+    <OutputType Condition="'$(BoomPortable)' != 'true'">Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(BoomPortable)' == 'true'">
+    <Compile Remove="Program.cs" />
+  </ItemGroup>
 
 </Project>

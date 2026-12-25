@@ -234,11 +234,10 @@ and full gameplay remain untested.
 
 If your Windows x64 download includes a `Vulkan` folder, extract it next
 to the launcher. With a compatible Vulkan 1.3 driver, you can select
-**Settings → Renderer → Vulkan** before building the game. On the next
-game launch or preload, the launcher installs the matching native backend
-and Shaderc beside the selected game executable, including ReadyToRun builds.
-Keep the folder in place for new builds or repairs. The launcher works
-offline without Visual Studio or the Vulkan SDK.
+**Settings → Renderer → Vulkan** before building the game. The portable
+launcher loads the matching backend and Shaderc directly from this folder.
+Keep it in place. The launcher works offline without Visual Studio or the
+Vulkan SDK.
 
 For a Windows x64 **source build**, build the launcher and your games from the same checkout.
 Install the C++ tools and Vulkan SDK with Shaderc described under
@@ -535,14 +534,18 @@ python tests/test_launcher_package.py
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`
 for the other targets. Without `-PreviewVersion` the picker contains only
 the version-independent list of launcher files, fonts and notices. The
-versioned preview adds a bilingual `START-HERE.txt`, the game build script
-and `scripts/build.zip`. The script reads game profiles from that ZIP and
-unpacks the local CLI, recompilers and runtimes under `__work__/build/`
-after validating the player's input. Games and saves keep their normal
-paths. The kit excludes mobile platforms, tests and maintainer tools.
+versioned preview adds a bilingual `START-HERE.txt`.
 
-Windows previews include the precompile script and native rendering
-libraries with their notices under `Vulkan/`. Only the Mac preview needs
+For Windows x64 the packaging script sets `BoomPortable=true` and publishes a
+self-contained single executable. The launcher runs a private child process
+to verify the image against embedded profiles, translate it and compile it
+with the bundled Roslyn compiler. It reads metadata from the bundled runtime.
+Game sessions use the same executable to host the locally generated assembly.
+The package includes native Vulkan libraries and their notices.
+
+Linux and macOS previews include the game build script and `scripts/build.zip`.
+The script unpacks the local CLI, recompilers and runtimes under
+`__work__/build/` after validating the player's input. Only the Mac preview needs
 the native source and `tools/build-macos.sh` for the install step.
 The build uses a fresh export of HEAD under `__work__/packaging/`.
 Never package an existing installation or a player's build directory.

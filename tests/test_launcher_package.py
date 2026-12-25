@@ -6,6 +6,7 @@ import os
 import runpy
 import shutil
 import stat
+import struct
 import subprocess
 import tarfile
 import tempfile
@@ -139,7 +140,8 @@ class PackageChecks(unittest.TestCase):
     def test_platform_specific_files(self):
         for rid in HEADERS:
             modes, _ = self.sources(rid=rid)
-            for name in (*tool["WINDOWS_VULKAN"], "Vulkan/NOTICES.txt", "precompile.ps1"):
+            self.assertNotIn("precompile.ps1", modes)
+            for name in (*tool["WINDOWS_VULKAN"], "Vulkan/NOTICES.txt", *tool["DOTNET_NOTICES"]):
                 self.assertEqual(name in modes, rid == "win-x64", name)
             for name in ("tools/build-macos.sh", "src/Boom.Vulkan/runtime.c", "src/Boom.Vulkan/mac_shader.h"):
                 self.assertEqual(name in modes, rid == "osx-arm64", name)
@@ -151,8 +153,8 @@ class PackageChecks(unittest.TestCase):
                   "src/Boom.Android/Host.cs", "src/Boom.Launcher/Program.cs", "src/Boom.Titles/Title.cs",
                   "platforms/ios/Info.plist")
         needed = ("src/BitHelper.cs", "src/Boom.Cli/Program.cs", "src/Boom.Wiiu.Runtime/Gpu/Gl.cs")
-        modes, sources = self.sources(*unused, *needed, rid="win-x64")
-        self.assertTrue(modes.keys().isdisjoint((*unused, "README.md", "docs/start-here.md", "src/Boom.Vulkan/runtime.c")))
+        modes, sources = self.sources(*unused, *needed, rid="osx-arm64")
+        self.assertTrue(modes.keys().isdisjoint((*unused, "README.md", "docs/start-here.md")))
         self.assertTrue(modes.keys().isdisjoint(needed))
         kit = sources["scripts/build.zip"]
         self.assertEqual(kit, self.sources(*needed, rid="linux-x64")[1]["scripts/build.zip"])
@@ -162,6 +164,56 @@ class PackageChecks(unittest.TestCase):
             self.assertEqual(archive.namelist(), sorted(expected))
             for name in expected:
                 self.assertEqual(archive.read(name), name.encode())
+
+    def test_portable_inventory(self):
+        modes, _ = self.sources(rid="win-x64")
+        self.assertEqual(set(modes), {
+            "BoomRecompiled.exe", "START-HERE.txt", *tool["FONTS"], *tool["WINDOWS_VULKAN"],
+            "Vulkan/NOTICES.txt", *tool["DOTNET_NOTICES"], *("notices/" + f for f in tool["LICENSES"]),
+        })
+        limit = tool["size_limit"]
+        self.assertGreater(limit("BoomRecompiled.exe", True), 128 * 1024 * 1024)
+        self.assertEqual(limit("BoomRecompiled.exe", False), tool["MAX_FILE"])
+        self.assertEqual(limit("Vulkan/shaderc_shared.dll", True), tool["MAX_FILE"])
+
+    def bundle(self, *, missing=None, extra=None, sdl="win-x64"):
+        target = "test/win-x64"
+        satellite = "zh-Hant/Microsoft.CodeAnalysis.resources.dll"
+        deps = {"runtimeTarget": {"name": target}, "targets": {target: {
+            "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/11.0.0": {"runtime": {"System.Private.CoreLib.dll": {}}},
+            "Microsoft.CodeAnalysis/5.0": {"resources": {satellite: {}}},
+        }}}
+        files = {name: (1, b"dummy") for name in tool["WINDOWS_BUNDLE"] | {satellite, "System.Private.CoreLib.dll"}}
+        files["SDL3.dll"] = (2, HEADERS[sdl])
+        files["BoomRecompiled.deps.json"] = (3, json.dumps(deps).encode())
+        files["BoomRecompiled.runtimeconfig.json"] = (4, b"{}")
+        if missing:
+            del files[missing]
+        if extra:
+            files[extra] = (1, b"extra")
+        data = bytearray(HEADERS["win-x64"] + bytes(8) + tool["BUNDLE_MARKER"])
+        header = bytearray(struct.pack("<IIiB", 6, 0, len(files), 0) + bytes(40))
+        for name, (kind, content) in files.items():
+            header.extend(struct.pack("<QQQBB", len(data), len(content), 0, kind, len(name)) + name.encode())
+            data.extend(content)
+        struct.pack_into("<Q", data, len(HEADERS["win-x64"]), len(data))
+        return bytes(data + header)
+
+    def test_portable_bundle(self):
+        inspect = tool["inspect_file"]
+        host = ("win-x64", "BoomRecompiled.exe")
+        data = self.bundle()
+        inspect(*host, data, preview=True)
+        for bad in (HEADERS["win-x64"], data[:-1], data + b"extra", self.bundle(sdl="linux-x64")):
+            with self.assertRaises(ValueError):
+                inspect(*host, bad, preview=True)
+        for name in ("SDL3.dll", "Boom.Compiler.dll", "Microsoft.CodeAnalysis.CSharp.dll",
+                     "Boom.Ctr.Runtime.dll", "System.Private.CoreLib.dll"):
+            with self.subTest(missing=name), self.assertRaises(ValueError):
+                inspect(*host, self.bundle(missing=name), preview=True)
+        for name in ("image.cci", "disc.key", "Game.dll", "gen/Game.dll", "../other"):
+            with self.subTest(extra=name), self.assertRaises(ValueError):
+                inspect(*host, self.bundle(extra=name), preview=True)
 
     def test_missing_build_input(self):
         with self.assertRaisesRegex(ValueError, "game build input"):

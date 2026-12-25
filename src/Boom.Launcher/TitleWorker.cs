@@ -17,8 +17,10 @@ internal static class TitleWorker
             UseShellExecute = false,
             RedirectStandardOutput = true
         };
+#if !BOOM_PORTABLE
         if (Path.GetFileNameWithoutExtension(exe).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             info.ArgumentList.Add(typeof(TitleWorker).Assembly.Location);
+#endif
 
         info.ArgumentList.Add(Option);
         info.ArgumentList.Add(files.Image);

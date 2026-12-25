@@ -478,6 +478,13 @@ for this one check and run the root executable with `--no-preload --screenshot`
 followed by a path for a temporary BMP. Check for a 1280×720 picker with
 three unbound panels. Clear the dummy video driver before GPU tests.
 
+For the Windows x64 portable preview, also test with only the Windows system
+directory on the player's PATH, an empty DOTNET_ROOT and a fresh bundle cache.
+With your own US copies on the local test PC, prepare each title, restart the
+launcher and check that each title still opens. Check both OpenGL and Vulkan.
+Interrupt a preparation and check that it can be retried. Keep the local
+outputs private. Only the synthetic compiler test may run in source checks.
+
 These checks do not establish game compatibility. Before a release, test
 real saves and input on authorized hardware, including Esc, F1, L3 + R3,
 resume, confirmed exit and return to the picker. Check maps and hints on

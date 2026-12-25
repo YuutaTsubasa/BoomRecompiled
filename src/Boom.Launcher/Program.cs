@@ -59,9 +59,15 @@ internal static unsafe partial class Program
     internal static int Main(string[] args)
     {
         var message = BeginSession();
-        var root = MobileHost.Active ? Directory.GetCurrentDirectory() :
-            _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
+        var root = LocalBuild.Available
+            ? AppContext.BaseDirectory
+            : MobileHost.Active
+                ? Directory.GetCurrentDirectory()
+                : _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
         var library = new Library(Path.Combine(root, WORK_DIRECTORY));
+#if BOOM_PORTABLE
+        if (args.FirstOrDefault() is LocalBuild.PREPARE or LocalBuild.RUN) return PortableHost.Run(library, args);
+#endif
         if (args.FirstOrDefault() == TitleWorker.Option) return TitleWorker.Run(library, args);
 
         var shot = args.SkipWhile(a => a != SCREENSHOT_OPTION).Skip(ARGUMENT_SKIP).FirstOrDefault();

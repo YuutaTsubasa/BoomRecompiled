@@ -5,18 +5,24 @@ using Boom.Formats.Ctr;
 
 namespace Boom.Cli;
 
-internal static class ArmProfiles
+internal static class GameProfiles
 {
     private const string RESOURCE = "Boom.Cli.games.json";
-    private const string ENTRY_POINTS = "entryPoints", EXECUTABLE_HASH = "executableSha256", HEADER_HASH = "headerSha256";
+    public const string EXECUTABLE_HASH = "executableSha256", HEADER_HASH = "headerSha256";
+    private const string ENTRY_POINTS = "entryPoints";
     private const string INVALID_ENTRY = "Invalid ARM entry point in the build profile.";
     private const int HEX_RADIX = 16;
 
+    public static JsonDocument Load()
+    {
+        using var source = typeof(GameProfiles).Assembly.GetManifestResourceStream(RESOURCE)
+            ?? throw new InvalidDataException(RESOURCE);
+        return JsonDocument.Parse(source);
+    }
+
     public static void AddEntries(CodeImage image, ExHeader header, List<uint> seeds)
     {
-        using var source = typeof(ArmProfiles).Assembly.GetManifestResourceStream(RESOURCE)
-            ?? throw new InvalidDataException(RESOURCE);
-        using var profiles = JsonDocument.Parse(source);
+        using var profiles = Load();
         var executableHash = Convert.ToHexStringLower(SHA256.HashData(image.Bytes));
         var headerHash = Convert.ToHexStringLower(SHA256.HashData(header.Raw));
         var match = profiles.RootElement.EnumerateObject().SingleOrDefault(profile =>

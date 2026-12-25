@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Boom.Arm/Boom.Arm.csproj" />
+    <ProjectReference Include="../../src/Boom.Compiler/Boom.Compiler.csproj" />
     <ProjectReference Include="../../src/Boom.Ppc/Boom.Ppc.csproj" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
     <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
@@ -33,6 +34,7 @@
     <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
     <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
     <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
+    <Compile Include="../../src/Boom.Launcher/Game.cs" Link="Game.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
     <Compile Include="../../src/Boom.Launcher/LocalBuild.cs" Link="LocalBuild.cs" />
     <Compile Include="../../src/Boom.Launcher/WindowsVulkan.cs" Link="WindowsVulkan.cs" />

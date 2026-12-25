@@ -9,7 +9,7 @@ internal static partial class Commands
     private const int SUCCESS = 0, USAGE_ERROR = 1, DISC_KEY_ERROR = 2;
     private const int EXE_NAME_WIDTH = 8, FILE_SIZE_WIDTH = 12, PARTITION_WIDTH = 24;
     private const int GAME_PARTITION = 0;
-    private const string EX_HEADER = "exheader.bin", EXECUTABLE = "code.bin";
+    public const string EX_HEADER = "exheader.bin", EXECUTABLE = "code.bin";
     private const char LIST_SEPARATOR = ' ', PATH_SEPARATOR = '/';
     private const string TITLE_ID_FORMAT = "X16";
 
@@ -50,7 +50,7 @@ internal static partial class Commands
         return SUCCESS;
     }
 
-    public static int Extract(string path, string dir, bool romfs)
+    public static int Extract(string path, string dir, bool romfs, bool listFiles = true)
     {
         const string codeName = ".code", manifest = "romfs.txt", assets = "romfs";
         const string listEntry = "{0,12} {1}";
@@ -67,6 +67,8 @@ internal static partial class Commands
         Console.WriteLine($"code.bin {code.Length} bytes sha256 {Convert.ToHexStringLower(SHA256.HashData(code))}");
         var expected = ex.Text.Pages * pageBytes + ex.ReadOnly.Pages * pageBytes + ex.Data.Size;
         Console.WriteLine($"expected text+ro pages+data = {expected}");
+
+        if (!romfs && !listFiles) return SUCCESS;
 
         var fs = ncch.OpenRomFs();
         var files = fs.Files.ToList();
