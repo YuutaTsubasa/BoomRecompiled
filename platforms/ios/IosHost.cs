@@ -8,12 +8,15 @@ using static SDL.SDL3;
 
 namespace Boom.Launcher;
 
+#if !BOOM_IOS_PREVIEW
 [AttributeUsage(AttributeTargets.Assembly, AllowMultiple = true)]
 internal sealed class GameFingerprintAttribute(string name, string digest) : Attribute
 {
     internal string Name => name;
     internal string Digest => digest;
 }
+
+#endif
 
 internal static partial class IosHost
 {
@@ -23,7 +26,11 @@ internal static partial class IosHost
     private const string LIBRARY = "Library", SUPPORT = "Application Support", FOLDER = "Boom";
     private const string START_FAILED = "Game failed to start. Check your local import.";
     private const string STOPPED = "Game stopped with an error.";
+#if BOOM_IOS_PREVIEW
+    private const string UNTRUSTED = "Personalize the IPA with your local build and sign it again.";
+#else
     private const string UNTRUSTED = "Rebuild the app with your local game fingerprint.";
+#endif
     private static readonly byte[] EXECUTABLE = "BoomRecompiled\0"u8.ToArray();
 
     internal static unsafe int Main()
@@ -98,8 +105,13 @@ internal static partial class IosHost
     private static void _Play(ProcessStartInfo game)
     {
         var name = Path.GetFileNameWithoutExtension(game.FileName);
+#if BOOM_IOS_PREVIEW
+        var id = Game.All.SingleOrDefault(title => title.Assembly == name)?.Id;
+        var digest = id == null ? null : PreviewTrust.Digest(id);
+#else
         var digest = typeof(IosHost).Assembly.GetCustomAttributes<GameFingerprintAttribute>()
             .SingleOrDefault(attribute => attribute.Name == name)?.Digest;
+#endif
         if (!string.IsNullOrEmpty(digest) && _Invoke(game, digest)) return;
 
         Program.SessionMessage = UNTRUSTED;

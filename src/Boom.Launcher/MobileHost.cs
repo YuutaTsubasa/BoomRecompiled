@@ -13,13 +13,16 @@ internal static class MobileHost
     internal static bool Ios => IosDocuments != null;
     internal static bool Active => Android || Ios;
 
-    internal static string GameDirectory(string work, Game game) => IosDocuments is { } documents
-        ? Path.Combine(documents, FOLDER, game.Id)
-        : Path.Combine(work, game.Id);
+    internal static string GameDirectory(string work, Game game)
+    {
+        if (IosDocuments is { } documents) return Path.Combine(documents, FOLDER, game.Id);
+
+        return Android ? AndroidHost.GameDirectory(work, game.Id) : Path.Combine(work, game.Id);
+    }
 
     internal static string ImportMessage(Game game) => Ios
         ? string.Format(IOS_IMPORT, FOLDER, game.Id)
-        : AndroidHost.IMPORT;
+        : AndroidHost.ImportMessage;
 
     internal static GameFiles Imported(string directory, Game game)
     {

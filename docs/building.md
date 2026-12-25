@@ -79,6 +79,10 @@ This is a development build without an app bundle or distribution signing.
 
 ## Android arm64
 
+Downloaded the preview APK? Follow the [mobile guide](mobile-preview.md).
+Its USB importer takes `-Preview`. The steps below are for the separate
+developer app and its private debug storage.
+
 This is a local developer build for Android 13 or later with Vulkan 1.3.
 It uses SDL3, .NET 11 CoreCLR and a separate Android process for each game
 session. The launcher and both runtimes share a single APK. No game images,
@@ -140,6 +144,9 @@ return from both synthetic game processes. Real game imports, gameplay,
 audio, controllers and other Android GPUs are unverified.
 
 ## iOS arm64
+
+Downloaded the unsigned IPA? Follow the [mobile guide](mobile-preview.md).
+The developer build below uses fingerprints supplied at compile time.
 
 This experimental development app targets iPhone and iPad in landscape on
 iOS 16 or later. Use Apple Silicon, Xcode with an installed simulator runtime,
@@ -535,8 +542,38 @@ files byte for byte. A checksum detects changes. It does not authenticate
 the publisher.
 
 Use the [regression checklist](../tests/README.md#desktop-and-mobile-previews)
-before considering distribution. The mobile projects remain local developer
-builds. Do not include APKs, IPAs, signing material or game data.
+before considering distribution. Keep the desktop archives separate from
+mobile packages. Never include signing material, personal fingerprints or
+game data.
+
+### Mobile preview packages
+
+Work from a clean, source-checked checkout. Use the maintainer desktop and
+the shared build locks. Never package in CI. Record the exact source revision
+for supplementary mobile artifacts without moving the desktop release tag.
+
+1. Use `python tools/build-android.py --preview` with the Android dependencies
+   above. Inspect the manifest for `org.boomrecompiled.preview`, verify the
+   signing certificate, APK and v4 sidecar, and audit the ZIP entries against
+   the shared assemblies, native modules, runtime pack, fonts and notices.
+2. On the build Mac run `bash tools/build-ios.sh preview-device` for
+   `ios-arm64` in a clean source tree. For unsigned output pass
+   `-p:EnableCodeSigning=false -p:CodesignRequireProvisioningProfile=false
+   -p:BuildIpa=false -p:DebugType=None -p:DebugSymbols=false`. Do not supply
+   game fingerprints. Check `tests/ios/smoke.sh DEVICE_TYPE RUNTIME --preview`
+   separately. Transfer only the verified app and dependency notices to
+   the maintainer desktop.
+3. In an ignored staging folder place `BoomRecompiled.app` and a `notices`
+   directory. Include the .NET iOS runtime license and third-party notices
+   as `dotnet.txt` and `dotnet-third-party.txt`, the Microsoft.iOS runtime
+   license as `dotnet-ios.txt` and the two checked archive licenses as
+   `MoltenVK.txt` and `glslang.txt`. Run `python tools/package_ios.py STAGE`.
+   Review any change to the strict inventory before accepting a new SDK.
+4. Place the verified APK and .apk.idsig next to the IPA in STAGE. Run
+   `python tools/package_mobile_tools.py STAGE` for the separate tools ZIP.
+   It reads only the Git tree, the quick start and the digests of the three
+   device files. Verify the revision, checksums and imports with synthetic
+   data. Distribute only the unpersonalized IPA, APK, sidecar and tools ZIP.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).
 To rebuild it on Windows, place `Rubik_600SemiBold.ttf`, `Rubik_800ExtraBold.ttf`

@@ -35,13 +35,12 @@ hides when the game opens and reappears when you close the game window.
 experimental source build using MoltenVK. The launcher and synthetic graphics
 tests have run on M1. Gameplay on macOS is unverified.
 
-An [Android arm64 development build](docs/building.md#android-arm64) runs
-the picker on Android 13 with Vulkan 1.3. Build the APK locally and import
-each game separately from a PC. Only synthetic game sessions have been tested.
-
-An [iOS arm64 developer build](docs/building.md#ios-arm64) uses the same
-picker on iPhone and iPad. It requires a local Mac build. Real devices and
-gameplay remain unverified.
+For the **Android APK** or **unsigned iOS IPA**, use the matching
+[mobile tools and setup instructions](docs/mobile-preview.md). Android
+requires arm64, Android 13 and Vulkan 1.3. On iOS, personalize and sign
+the app locally. Gameplay and physical iOS devices remain unverified.
+The [Android](docs/building.md#android-arm64) and
+[iOS](docs/building.md#ios-arm64) developer builds are separate.
 
 The v0.1.0 download only supports Windows.
 

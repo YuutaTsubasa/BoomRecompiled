@@ -483,3 +483,21 @@ real saves and input on authorized hardware, including Esc, F1, L3 + R3,
 resume, confirmed exit and return to the picker. Check maps and hints on
 3DS, plus the Wii U GamePad layout. Record any missing device, signing,
 audio or gameplay coverage in the release notes.
+
+### Mobile import checks
+
+Run `python tests/test_ios_preview.py` with Python 3.12 to check local
+personalization, archive permissions, device metadata and rejection of
+untrusted inputs. Use `bash tests/ios/smoke.sh DEVICE_TYPE RUNTIME --preview`
+on the Mac to exercise the XML trust list and signed-bundle lookup.
+
+The Android stream parser can be checked with JDK 17 without a device.
+Use a fresh output directory for each run.
+
+~~~sh
+javac -d __work__/checks src/Boom.Android/ImportFiles.java tests/android/ImportTests.java
+java -cp __work__/checks org.boomrecompiled.dev.ImportTests __work__/test-inputs
+~~~
+
+This checks the per-game file order, hashes and interrupted updates. Test
+the USB transport separately on an idle, authorized Android device.

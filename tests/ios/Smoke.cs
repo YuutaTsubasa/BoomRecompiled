@@ -27,10 +27,46 @@ internal static partial class IosHost
         var info = new ProcessStartInfo(path) { WorkingDirectory = Directory.GetCurrentDirectory() };
         if (_Invoke(info, invalid) || Program.GameUsed) throw new InvalidOperationException("Untrusted import.");
 
+#if BOOM_IOS_PREVIEW
+        _CheckTrust(info);
+#endif
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(nameof(ScreenMode.SideBySide));
         Program.QueueGame(info);
     }
+
+#if BOOM_IOS_PREVIEW
+    private static void _CheckTrust(ProcessStartInfo info)
+    {
+        const string missing = "FireAndIce.dll", key = "sc";
+        const string prefix = "<plist version=\"1.0\"><dict>", suffix = "</dict></plist>";
+        const string entry = "<key>sc</key><string>{0}</string>";
+        const int digestLength = 64;
+        var hash = new string('A', digestLength);
+        var known = string.Format(entry, hash);
+        string? Parse(string xml)
+        {
+            using var input = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(xml));
+            return PreviewTrust.Read(input, key);
+        }
+
+        if (Parse(prefix + known + suffix) != hash || Parse(prefix + known + known + suffix) != null ||
+            Parse(prefix + known.ToLowerInvariant() + suffix) != null || Parse(prefix + known) != null ||
+            Parse(prefix + known + "<key>x</key><string>ignored</string>" + suffix) != null)
+            throw new InvalidOperationException("Invalid trust validation.");
+
+        _Play(new ProcessStartInfo(missing));
+        if (Program.GameUsed || Program.SessionMessage != UNTRUSTED)
+            throw new InvalidOperationException("Missing fingerprint accepted.");
+
+        Program.SessionMessage = null;
+        var other = Path.GetFileNameWithoutExtension(info.FileName) == "ShatteredCrystal" ? "rol" : "sc";
+        var wrong = PreviewTrust.Digest(other) ?? throw new InvalidOperationException("Missing test digest.");
+        if (_Invoke(info, wrong) || Program.GameUsed) throw new InvalidOperationException("Wrong digest accepted.");
+
+        Console.WriteLine("PASS malformed, duplicate, missing and mismatched fingerprints rejected");
+    }
+#endif
 
     private static unsafe void _Memory()
     {

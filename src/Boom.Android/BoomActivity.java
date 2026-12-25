@@ -5,6 +5,8 @@ import android.os.Process;
 import android.util.Log;
 import java.io.File;
 import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.channels.FileLock;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -12,6 +14,19 @@ import org.libsdl.app.SDLActivity;
 
 public class BoomActivity extends SDLActivity {
     public static final class Game extends BoomActivity {}
+    private static FileLock session;
+
+    private static synchronized void beginSession(File root) throws IOException {
+        if (session != null) return;
+        // The picker and the game hold shared locks until their respective processes exit.
+        RandomAccessFile file = new RandomAccessFile(new File(root, "session.lock"), "rw");
+        session = file.getChannel().tryLock(0, Long.MAX_VALUE, true);
+        if (session == null) {
+            file.close();
+            throw new IOException("Finish importing before starting the launcher");
+        }
+        Files.createDirectories(new File(root, "__work__/imports").toPath());
+    }
 
     @Override protected String[] getLibraries() {
         return new String[]{"SDL3", "System.Security.Cryptography.Native.Android", "main"};
@@ -55,6 +70,8 @@ public class BoomActivity extends SDLActivity {
         String directory = root.getPath();
         String args = "";
         try {
+            boolean preview = getPackageName().equals("org.boomrecompiled.preview");
+            if (preview) beginSession(root);
             if (this instanceof Game) {
                 Intent intent = getIntent();
                 String id = intent.getStringExtra("id");
@@ -65,7 +82,13 @@ public class BoomActivity extends SDLActivity {
                     case "fi": name = "FireAndIce"; break;
                     default: throw new IllegalArgumentException("Unknown game");
                 }
-                assembly = new File(root, "__work__/" + id + "/gen/bin/Release/net11.0/" + name + ".dll").getPath();
+                File folder = new File(root, "__work__/" + id);
+                if (preview) {
+                    File imports = new File(root, "__work__/imports/" + id);
+                    byte[] marker = Files.readAllBytes(new File(imports, "active").toPath());
+                    folder = new File(imports, marker[0] == 'a' ? "a" : "b");
+                }
+                assembly = new File(folder, "gen/bin/Release/net11.0/" + name + ".dll").getPath();
                 directory = intent.getStringExtra("directory");
                 args = intent.getStringExtra("args");
             } else {
