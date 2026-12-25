@@ -17,13 +17,16 @@ import plistlib, sys
 with open(sys.argv[1], "wb") as output:
     plistlib.dump({"sc": sys.argv[2].upper(), "rol": sys.argv[3].upper()}, output)
 PY
-    bash tools/build-ios.sh preview-simulator -p:BoomIosSmoke=true "$@"
+    bash tools/build-ios.sh preview-simulator -p:BoomIosSmoke=true -p:OptimizePropertyLists=false "$@"
 else
     bundle=org.boomrecompiled.dev
     bash tools/build-ios.sh simulator -p:BoomIosSmoke=true \
         -p:TrustSC="$(digest Ctr)" -p:TrustROL="$(digest Wiiu)" "$@"
 fi
 app=platforms/ios/bin/Release/net11.0-ios/iossimulator-arm64/BoomRecompiled.app
+if [[ "$bundle" == org.boomrecompiled.preview ]]; then
+    cmp "$out/BoomTrust.plist" "$app/BoomTrust.plist"
+fi
 id=$(xcrun simctl create 'Boom smoke' "$device" "$runtime")
 cleanup() {
     xcrun simctl terminate "$id" "$bundle" 2>/dev/null || true
