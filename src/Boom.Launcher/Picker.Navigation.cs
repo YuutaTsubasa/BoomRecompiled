@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Extras, Title }
-internal enum MenuAction { None, Play, Bind, Layout, Scale, Renderer, Quit }
+internal enum MenuAction { None, Play, Bind, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Quit }
 
 internal sealed unsafe partial class Picker
 {
@@ -29,8 +29,18 @@ internal sealed unsafe partial class Picker
         ? [MenuAction.Layout, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
         : [MenuAction.Layout, MenuAction.Scale, MenuAction.Bind];
 
-    private static MenuAction[] _Rows(int selected) => Game.All[selected].WiiU ? TV_OPTIONS : HANDHELD_OPTIONS;
-    private static int _RowCount(int selected) => _Rows(selected).Length;
+    private static MenuAction[] _DualRows(MenuAction[] rows) =>
+        [MenuAction.Layout, MenuAction.MainDisplay, MenuAction.TouchDisplay, MenuAction.Swap, .. rows[STEP..]];
+    private static readonly MenuAction[] TV_DUAL = _DualRows(TV_OPTIONS), HANDHELD_DUAL = _DualRows(HANDHELD_OPTIONS);
+
+    private MenuAction[] _Rows(int selected)
+    {
+        if (Game.All[selected].WiiU) return Dual ? TV_DUAL : TV_OPTIONS;
+
+        return Dual ? HANDHELD_DUAL : HANDHELD_OPTIONS;
+    }
+
+    private int _RowCount(int selected) => _Rows(selected).Length;
     private static int _Wrap(int value, int delta, int count) => (value + delta + count) % count;
 
     public MenuAction Navigate(SDL_Scancode key, ref int selected, out int delta)
@@ -39,6 +49,8 @@ internal sealed unsafe partial class Picker
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
         var vertical = key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
         var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
+        if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
+
         if (key == SDL_SCANCODE_ESCAPE)
             return _Back();
 
@@ -80,15 +92,18 @@ internal sealed unsafe partial class Picker
         return action == MenuAction.Bind && !confirm ? MenuAction.None : action;
     }
 
-    private static int _RowAt(float x, float y, int selected)
+    private const int DUAL_STEP = 45, DUAL_HEIGHT = 38;
+    private int _RowStep => Dual ? DUAL_STEP : ROW_STEP;
+    private int _RowHeight => Dual ? DUAL_HEIGHT : ROW_HEIGHT;
+    private int _RowAt(float x, float y, int selected)
     {
-        var row = (int)((y - ROW_TOP) / ROW_STEP);
+        var row = (int)((y - ROW_TOP) / _RowStep);
         float left = _RowLeft(row, y);
-        return y >= ROW_TOP && row < _RowCount(selected) && y < ROW_TOP + row * ROW_STEP + ROW_HEIGHT
+        return y >= ROW_TOP && row < _RowCount(selected) && y < ROW_TOP + row * _RowStep + _RowHeight
             && x >= left && x < left + ROW_WIDTH ? row : MISSING_ROW;
     }
 
-    private static float _RowLeft(int row, float y) => ROW_ORIGIN - row * ROW_INDENT - (y - ROW_TOP - row * ROW_STEP) * ROW_SLOPE;
+    private float _RowLeft(int row, float y) => ROW_ORIGIN - row * ROW_INDENT - (y - ROW_TOP - row * _RowStep) * ROW_SLOPE;
 
     public void Hover(float x, float y, int selected)
     {

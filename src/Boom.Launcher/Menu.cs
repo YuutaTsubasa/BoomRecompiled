@@ -16,6 +16,7 @@ internal static unsafe partial class Program
 
         private readonly GameFiles?[] _files = Game.All.Select(library.Load).ToArray();
         private readonly ScreenMode[] _layouts = Game.All.Select(library.Layout).ToArray();
+        private readonly DisplayPair[] _displays = Game.All.Select(library.Displays).ToArray();
         private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
         private readonly bool[] _zink = Game.All.Select(library.UseZink).ToArray();
         private int _selected;
@@ -35,6 +36,8 @@ internal static unsafe partial class Program
             if (_action == MenuAction.Quit) return true;
 
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
+            view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
+            view.Displays = _displays[_selected];
             view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _zink[_selected]);
             if (shot != null) return true;
 
@@ -54,25 +57,32 @@ internal static unsafe partial class Program
                 return true;
             }
 
+            view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             var key = _Key(e);
             if (key == SDL_Scancode.SDL_SCANCODE_UNKNOWN) return false;
 
             _message = EMPTY_MESSAGE;
             _action = view.Navigate(key, ref _selected, out int delta);
-            if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer) _ApplySetting(_action, delta);
+            if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or
+                MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
 
             return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind;
         }
 
+        private static bool _AltF4(SDL_KeyboardEvent key) => key.scancode == SDL_Scancode.SDL_SCANCODE_F4 &&
+            (key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LALT) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RALT));
+
         private SDL_Scancode _Key(SDL_Event e)
         {
             var type = (SDL_EventType)e.type;
+            if (type is SDL_EventType.SDL_EVENT_DISPLAY_ADDED or SDL_EventType.SDL_EVENT_DISPLAY_REMOVED or
+                SDL_EventType.SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) view.RefreshDisplays();
             if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
             var key = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
             if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat)
             {
                 _controller = false;
-                key = e.key.scancode;
+                if (!_AltF4(e.key)) key = e.key.scancode;
             }
 
             if (type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN)
@@ -119,12 +129,25 @@ internal static unsafe partial class Program
             return SDL_Scancode.SDL_SCANCODE_UNKNOWN;
         }
 
+        private void _AssignDisplay(Game game, MenuAction action, int delta)
+        {
+            var ids = DisplayList.Read();
+            var current = _displays[_selected];
+            var next = action == MenuAction.Swap
+                ? current.Swap(ids.Length, DisplayList.Number(ids, SDL_GetDisplayForWindow(window)))
+                : current.Adjust(action == MenuAction.TouchDisplay, delta, ids.Length);
+            library.SaveDisplays(game, next);
+            _displays[_selected] = next;
+        }
+
         private void _ApplySetting(MenuAction action, int delta)
         {
             var game = Game.All[_selected];
             try
             {
-                if (action == MenuAction.Renderer)
+                if (action is MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap)
+                    _AssignDisplay(game, action, delta);
+                else if (action == MenuAction.Renderer)
                 {
                     bool enabled = !_zink[_selected];
                     library.SaveZink(game, enabled);
@@ -182,6 +205,8 @@ internal static unsafe partial class Program
                 else
                 {
                     _message = _Launch(window, parent, view, _selected, library.Start(game, current), preloads.Take(_selected));
+                    _displays[_selected] = library.Displays(game);
+                    view.RefreshDisplays();
                     view.Open(Page.Games);
                     view.LoadPreview(_selected, library.Preview(game));
                 }
