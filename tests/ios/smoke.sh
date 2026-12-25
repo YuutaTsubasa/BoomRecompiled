@@ -9,10 +9,21 @@ for backend in Ctr Wiiu; do
     dotnet build tests/vulkan/Presentation.csproj -c Release -p:Backend="$backend" -o "$out/$backend"
 done
 digest() { shasum -a 256 "$out/$1/Presentation.dll" | cut -d' ' -f1; }
-bash tools/build-ios.sh simulator -p:BoomIosSmoke=true \
-    -p:TrustSC="$(digest Ctr)" -p:TrustROL="$(digest Wiiu)" "$@"
+if [[ ${1:-} == --preview ]]; then
+    shift
+    bundle=org.boomrecompiled.preview
+    python3 - "$out/BoomTrust.plist" "$(digest Ctr)" "$(digest Wiiu)" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "wb") as output:
+    plistlib.dump({"sc": sys.argv[2].upper(), "rol": sys.argv[3].upper()}, output)
+PY
+    bash tools/build-ios.sh preview-simulator -p:BoomIosSmoke=true "$@"
+else
+    bundle=org.boomrecompiled.dev
+    bash tools/build-ios.sh simulator -p:BoomIosSmoke=true \
+        -p:TrustSC="$(digest Ctr)" -p:TrustROL="$(digest Wiiu)" "$@"
+fi
 app=platforms/ios/bin/Release/net11.0-ios/iossimulator-arm64/BoomRecompiled.app
-bundle=org.boomrecompiled.dev
 id=$(xcrun simctl create 'Boom smoke' "$device" "$runtime")
 cleanup() {
     xcrun simctl terminate "$id" "$bundle" 2>/dev/null || true

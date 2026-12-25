@@ -1,10 +1,11 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-case "${1:-simulator}" in
+mode=${1:-simulator}
+case "${mode#preview-}" in
     simulator) sdk=iphonesimulator; rid=iossimulator-arm64 ;;
     device) sdk=iphoneos; rid=ios-arm64 ;;
-    *) echo "Usage: $0 [simulator|device] [dotnet build options]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [simulator|device|preview-simulator|preview-device] [dotnet build options]" >&2; exit 2 ;;
 esac
 if [[ $# -gt 0 ]]; then shift; fi
 if [[ -n "${CI:-}${GITHUB_ACTIONS:-}${TF_BUILD:-}${JENKINS_URL:-}" ]]; then
@@ -23,9 +24,14 @@ fingerprint() {
     fi
     printf '%s' "$hash"
 }
-sc=$(fingerprint sc)
-fi_hash=$(fingerprint fi)
-rol=$(fingerprint rol)
+if [[ "$mode" = preview-* ]]; then
+    options=(-p:BoomIosPreview=true)
+else
+    sc=$(fingerprint sc)
+    fi_hash=$(fingerprint fi)
+    rol=$(fingerprint rol)
+    options=(-p:TrustSC="$sc" -p:TrustFI="$fi_hash" -p:TrustROL="$rol")
+fi
 bash tools/build-ios-vulkan.sh "$sdk"
 dotnet build platforms/ios/Boom.iOS.csproj -c Release -r "$rid" \
-    -p:TrustSC="$sc" -p:TrustFI="$fi_hash" -p:TrustROL="$rol" "$@"
+    "${options[@]}" "$@"

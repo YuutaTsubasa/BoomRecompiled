@@ -18,7 +18,19 @@
     <Launcher>../../src/Boom.Launcher</Launcher>
     <NativeDir>../../__work__/ios/$(AppleSdk)</NativeDir>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(BoomIosPreview)' == 'true'">
+    <ApplicationId>org.boomrecompiled.preview</ApplicationId>
+    <ApplicationTitle>Boom Recompiled</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1.1</ApplicationDisplayVersion>
+    <ApplicationVersion>101</ApplicationVersion>
+    <DefineConstants>$(DefineConstants);BOOM_IOS_PREVIEW</DefineConstants>
+  </PropertyGroup>
+  <Target Name="ValidatePreview" BeforeTargets="PrepareForBuild" Condition="'$(BoomIosPreview)' == 'true'">
+    <Error Condition="'$(TrustSC)$(TrustFI)$(TrustROL)' != ''" Text="Do not embed local game fingerprints in a preview." />
+    <Error Condition="'$(BoomIosSmoke)' == 'true' and '$(RuntimeIdentifier)' != 'iossimulator-arm64'" Text="Smoke fixtures are simulator-only." />
+  </Target>
   <ItemGroup Condition="'$(BoomIosSmoke)' == 'true' and '$(RuntimeIdentifier)' == 'iossimulator-arm64'">
+    <BundleResource Condition="'$(BoomIosPreview)' == 'true'" Include="../../__work__/ios/smoke/BoomTrust.plist" LogicalName="BoomTrust.plist" />
     <Compile Include="../../tests/ios/Smoke.cs;../../src/GuestMemory.cs" />
   </ItemGroup>
   <ItemGroup>
@@ -34,6 +46,8 @@
       <SmartLink>false</SmartLink>
     </NativeReference>
     <BundleResource Include="$(Launcher)/Fonts/UiFont.json;$(Launcher)/Fonts/UiFont.png;$(Launcher)/Fonts/OFL.txt" LogicalName="Fonts/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(BoomIosPreview)' != 'true'">
     <AssemblyAttribute Include="Boom.Launcher.GameFingerprintAttribute">
       <_Parameter1>ShatteredCrystal</_Parameter1>
       <_Parameter2>$(TrustSC)</_Parameter2>
