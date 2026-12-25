@@ -138,13 +138,13 @@ internal static class WiiuCommands
         return SUCCESS;
     }
 
-    public static int PpcEmit(string path, string dir, bool splitBuild)
+    public static int PpcEmit(string path, string dir, bool splitBuild, bool mobile = false)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var rpx = File.ReadAllBytes(path);
         var image = new RpxImage(new Rpl(rpx));
         var program = new Boom.Ppc.PpcProgram(image);
-        var emitter = new Boom.Ppc.PpcEmitter(program, splitBuild);
+        var emitter = new Boom.Ppc.PpcEmitter(program, splitBuild, mobile);
         var (bytes, files) = emitter.EmitAll(dir);
         const int bytesPerMiB = 1048576;
         const string runtimeProject = "../../../../Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj";
