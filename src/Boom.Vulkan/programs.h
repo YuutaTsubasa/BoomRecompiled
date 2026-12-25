@@ -1,0 +1,105 @@
+enum { MAX_PROGRAMS = 8192, MAX_MODULES = MAX_PROGRAMS * 2 };
+typedef struct { char *source; U stage; VkShaderModule module; } Module;
+typedef struct { VkShaderModule vs, fs; } Program;
+static Module modules[MAX_MODULES];
+static Program programs[MAX_PROGRAMS];
+static U moduleCount, programCount, lcdProgram;
+static VkDescriptorSetLayout sets[3];
+static VkPipelineLayout layouts[2];
+
+// Gl.Compile is synchronous. A temporary shader references a cached module,
+// whose lifetime covers every pipeline using the same stage and source.
+static VkShaderModule pending[2];
+API U boomCreateShader(U stage)
+{
+    return stage == 0x8B31 ? 1 : 2;
+}
+API void boomShaderSource(U id,int count,const char **source,int *length)
+{
+    REQUIRE(count == 1 && *length > 0 && (id == 1 || id == 2));
+    U pendingStage = id;
+    size_t n = *length;
+    for (U i = 0; i < moduleCount; ++i) {
+        Module *m = modules+i;
+        if (m->stage == pendingStage && strlen(m->source) == n && !memcmp(m->source,*source,n)) {
+            pending[id-1] = m->module;
+            return;
+        }
+    }
+    REQUIRE(moduleCount < MAX_MODULES);
+    Module *m = modules+moduleCount++;
+    m->stage = pendingStage;
+    m->source = malloc(n+1);
+    REQUIRE(m->source);
+    memcpy(m->source,*source,n);
+    m->source[n] = 0;
+    shaderc_compilation_result_t result = shaderc_compile_into_spv(compiler,*source,n,
+        id == 1 ? shaderc_vertex_shader : shaderc_fragment_shader,"ctr","main",NULL);
+    REQUIRE(result);
+    if (shaderc_result_get_compilation_status(result) == shaderc_compilation_status_success) {
+        VkShaderModuleCreateInfo info = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+            .codeSize = shaderc_result_get_length(result), .pCode = (const U*)shaderc_result_get_bytes(result) };
+        VkResult status = vkCreateShaderModule(device,&info,NULL,&m->module);
+        if (status) fault("vkCreateShaderModule",status);
+        pending[id-1] = m->module;
+    } else fault(shaderc_result_get_error_message(result),id);
+    shaderc_result_release(result);
+}
+API void boomCompileShader(U id) { REQUIRE(id && id <= 2 && pending[id-1]); }
+API void boomDeleteShader(U id) { (void)id; }
+API U boomCreateProgram(void)
+{
+    if (programCount+1 == MAX_PROGRAMS) { fault("Program limit",programCount); return 0; }
+    return ++programCount;
+}
+API void boomAttachShader(U p,U id)
+{
+    REQUIRE(p && p <= programCount && (id == 1 || id == 2));
+    if (id == 1) programs[p].vs = pending[0];
+    else programs[p].fs = pending[1];
+}
+API void boomLinkProgram(U p) { REQUIRE(p && p <= programCount && programs[p].vs && programs[p].fs); }
+API void boomUseProgram(U p) { REQUIRE(p && p <= programCount); key.program = p; }
+API void boomLcd(U p) { REQUIRE(p && p <= programCount); lcdProgram = p; }
+API void boomGetShaderiv(U id,U name,int *out)
+{
+    (void)id;
+    *out = name == 0x8B84 ? (int)strlen(error)+1 : !error[0];
+}
+API void boomGetProgramiv(U id,U name,int *out) { boomGetShaderiv(id,name,out); }
+API void boomGetShaderInfoLog(U id,int n,int *len,char *out)
+{
+    (void)id;
+    if (n > 0) snprintf(out,n,"%s",error);
+    if (len) *len = n > 0 ? (int)strlen(out) : 0;
+}
+API void boomGetProgramInfoLog(U id,int n,int *len,char *out) { boomGetShaderInfoLog(id,n,len,out); }
+
+static void initLayouts(void)
+{
+    VkDescriptorPoolSize sizes[] = {
+        {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,DRAW_LIMIT},
+        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,DRAW_LIMIT*3},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,DRAW_LIMIT*5}
+    };
+    VkDescriptorPoolCreateInfo poolInfo = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .poolSizeCount = 3, .pPoolSizes = sizes, .maxSets = DRAW_LIMIT*2 };
+    VK(vkCreateDescriptorPool(device,&poolInfo,NULL,&descriptors));
+    for (U i = 0; i < 3; ++i) {
+        VkDescriptorSetLayoutBinding bindings[5];
+        U count = i == 0 ? 4 : i == 1 ? 5 : 1;
+        for (U j = 0; j < count; ++j)
+            bindings[j] = (VkDescriptorSetLayoutBinding){ .binding = j, .descriptorCount = 1,
+                .descriptorType = sizes[i ? 2 : j ? 1 : 0].type,
+                .stageFlags = !i && j < 2 ? VK_SHADER_STAGE_VERTEX_BIT : VK_SHADER_STAGE_FRAGMENT_BIT };
+        VkDescriptorSetLayoutCreateInfo info = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
+            .bindingCount = count, .pBindings = bindings };
+        VK(vkCreateDescriptorSetLayout(device,&info,NULL,&sets[i]));
+    }
+    VkPushConstantRange range = {VK_SHADER_STAGE_FRAGMENT_BIT,0,sizeof push};
+    for (U i = 0; i < 2; ++i) {
+        VkPipelineLayoutCreateInfo info = { .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
+            .setLayoutCount = i ? 1 : 2, .pSetLayouts = sets+2*i, .pushConstantRangeCount = i, .pPushConstantRanges = &range };
+        VK(vkCreatePipelineLayout(device,&info,NULL,&layouts[i]));
+    }
+}

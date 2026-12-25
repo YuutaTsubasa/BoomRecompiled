@@ -19,7 +19,7 @@ public static unsafe partial class Pica
     private const int MAX_COMMAND_BYTES = 0x1000000, WORD_BYTES = 4;
 
     private const string WARNING_FORMAT = "[pica] {0}";
-    private const string DRIVER_INFO = "[gpu] OpenGL {0} on {1}";
+    private const string DRIVER_INFO = "[gpu] {0}{1} on {2}", OPENGL = "OpenGL ";
     private const string COMMAND_ERROR = "command list at 0x{0:X8} unmapped";
     private const string PRESENT_ERROR = "[gpu] present: {0}";
 
@@ -86,7 +86,7 @@ public static unsafe partial class Pica
         Gl.ClipControl(Gl.LOWER_LEFT, Gl.ZERO_TO_ONE);
         Gl.BindVertexArray(_vao);
         Display.InitPresent();
-        Runtime.Log(string.Format(DRIVER_INFO, Gl.Str(GL_VERSION), Gl.Str(GL_RENDERER)));
+        Runtime.Log(string.Format(DRIVER_INFO, Vulkan.Requested ? string.Empty : OPENGL, Gl.Str(GL_VERSION), Gl.Str(GL_RENDERER)));
     }
 
     public static void ProcessCommandList(uint address, uint size)
@@ -103,6 +103,10 @@ public static unsafe partial class Pica
     internal static void PresentNow()
     {
         try { Display.Present(); }
-        catch (Exception e) { Runtime.Log(string.Format(PRESENT_ERROR, e.Message)); }
+        catch (Exception e)
+        {
+            Runtime.Log(string.Format(PRESENT_ERROR, e.Message));
+            if (Vulkan.Requested) Runtime.Exit(Display.EXIT_GRAPHICS);
+        }
     }
 }

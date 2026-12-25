@@ -4,7 +4,7 @@ using static SDL.SDL3;
 
 namespace Boom.Wiiu.Gpu;
 
-internal static unsafe class Gl
+internal static unsafe partial class Gl
 {
     public const uint DEPTH_BUFFER_BIT = 0x100, STENCIL_BUFFER_BIT = 0x400, COLOR_BUFFER_BIT = 0x4000;
     public const uint POINTS = 0, LINES = 1, LINE_LOOP = 2, LINE_STRIP = 3, TRIANGLES = 4, TRIANGLE_STRIP = 5, TRIANGLE_FAN = 6;

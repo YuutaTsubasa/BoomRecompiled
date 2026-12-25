@@ -47,7 +47,7 @@ discards any existing preload for that game. It sets
 **Default** preserves your environment.
 
 [Mesa Zink](https://docs.mesa3d.org/drivers/zink.html) translates the games'
-OpenGL calls to Vulkan. The 3DS and Wii U runtimes still need an OpenGL
+OpenGL calls to Vulkan. The 3DS and Wii U runtimes using Zink need an OpenGL
 4.5 core context. Install Mesa with Zink and a compatible Vulkan driver.
 Check the OpenGL renderer in `__work__/<game>/play/play.log` (or
 `__work__/rol/run/play.log` for Rise of Lyric) for `zink`. If the game
@@ -59,10 +59,53 @@ All three games reached their menus and returned to the launcher on Ubuntu
 22.04 under WSL using Mesa's software Vulkan driver. Hardware performance
 and full gameplay remain untested.
 
+### Native Vulkan for 3DS
+
+On Windows x64, install the Visual Studio C++ build tools and a Vulkan SDK
+with Shaderc. Use a Vulkan 1.3 driver supporting dynamic rendering, D24S8
+attachments and blits, and an RGBA8 or BGRA8 UNORM presentation surface.
+Run the [synthetic test](../tests/README.md#native-3ds-runtime) first.
+
+```powershell
+./tools/build-ctr-vulkan.ps1 -Test
+```
+
+After [building a 3DS game](#shattered-crystal-or-fire--ice), use the
+same `$id`, `$dir` and `$image` variables from that step. Run from the repository
+root. The game uses the working directory for saves and logs.
+
+```powershell
+$bin = Resolve-Path "$dir/gen/bin/Release/net11.0"
+$exe = @{ sc = "ShatteredCrystal"; fi = "FireAndIce" }[$id]
+$game = Resolve-Path $dir
+$card = Resolve-Path $image
+Copy-Item ./__work__/ctr-vulkan/boom_vulkan.dll, ./__work__/ctr-vulkan/shaderc_shared.dll $bin -Force
+$play = New-Item -ItemType Directory -Force "$dir/vulkan-play"
+Push-Location $play
+try {
+    & "$bin/$exe.exe" "$game" --cci "$card" --vulkan-3ds --layout Single --resolution-scale 1 --log play.log
+} finally {
+    Pop-Location
+}
+```
+
+Look for `[gpu] Vulkan 1.3` in the log. Remove `--vulkan-3ds` to use OpenGL.
+The option is specific to the generated 3DS executable. A failed Vulkan
+request exits with graphics error 4. Even with `--headless`, this path uses
+a hidden SDL window and requires a desktop session. The launcher settings,
+Wii U renderer and release packages are unchanged.
+
+The backend compiles PICA shaders on demand and renders both LCDs through
+Vulkan. It shares the existing layout and guest memory code with OpenGL.
+Readbacks and presentation wait for the queue, so frame pacing and first
+use of shaders can be slow. Sampler border colors are limited to transparent
+black, opaque black and opaque white. Keep local captures, logs, generated
+files and SDK binaries out of source control.
+
 ## Build the tools
 
 Use Windows x64, PowerShell 7 and the .NET 11 SDK. Both graphics runtimes
-request an OpenGL 4.5 core context. Run the commands from the repository root.
+request an OpenGL 4.5 core context by default. Run the commands from the repository root.
 
 ```powershell
 dotnet build BoomRecompiled.slnx -c Release
@@ -205,7 +248,7 @@ SPIR-V modules against Vulkan 1.0 without game files or a graphics device.
 The [offscreen tests](../tests/README.md#offscreen-draws) also check the
 pixels returned by Vulkan or Metal on a local device.
 
-The game runtimes still submit draws through OpenGL. The shared GLSL
+The default game runtimes submit draws through OpenGL. The shared GLSL
 prelude selects Vulkan indices and descriptor sets when the compiler
 defines `VULKAN`. Set 0 retains existing buffer bindings. Set 1 holds
 combined image samplers at their texture unit indices. GX2 uses set 2
@@ -217,8 +260,8 @@ pipeline layout with a sampler at set 0, binding 0 and 32 bytes of fragment
 push constants. It combines two screen textures offscreen. The optional
 [display transfer test](../tests/README.md#local-display-transfer-comparison)
 first converts two native render targets into those textures on a Vulkan
-queue with graphics and compute support. The game still produces the
-original render targets through OpenGL.
+queue with graphics and compute support. For a reference capture, produce
+the original render targets through OpenGL.
 
 Run `dotnet run --project tests/Boom.Tests -c Release` for the
 [synthetic regression suite](../tests/README.md). Python 3.12 runs

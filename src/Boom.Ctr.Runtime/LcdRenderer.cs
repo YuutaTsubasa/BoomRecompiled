@@ -66,6 +66,10 @@ internal static unsafe partial class LcdRenderer
 
         _program = Gl.Link(vs, fs, out var log);
         if (_program == 0) throw new InvalidOperationException(log);
+
+        if (!Gpu.Vulkan.Requested) return;
+
+        Gpu.Vulkan.Lcd(_program);
     }
 
     internal static void Snapshot(uint source, int start, uint destination, int scale)
