@@ -314,21 +314,43 @@ internal sealed unsafe partial class Picker : IDisposable
         }
 
         SDL_SetRenderViewport(_r, null);
+        var captureCanvas = scaled && MobileHost.Android && shot != null;
+        if (captureCanvas) _SaveScreenshot(shot!, true);
         if (scaled)
         {
             SDL_SetRenderTarget(_r, null);
             SDL_RenderTexture(_r, _canvas, null, null);
         }
 
-        if (shot != null)
-        {
-            var surface = SDL_RenderReadPixels(_r, null);
-            if (surface == null || !SDL_SaveBMP(surface, shot)) throw new IOException(SDL_GetError());
-
-            SDL_DestroySurface(surface);
-        }
+        if (shot != null && !captureCanvas) _SaveScreenshot(shot, false);
 
         SDL_RenderPresent(_r);
+    }
+
+    private void _SaveScreenshot(string path, bool fromCanvas)
+    {
+        var pixels = SDL_RenderReadPixels(_r, null);
+        if (pixels == null) throw new IOException(SDL_GetError());
+
+        SDL_Surface* scaled = null;
+        try
+        {
+            if (fromCanvas)
+            {
+                int w, h;
+                if (!SDL_GetRenderOutputSize(_r, &w, &h)) throw new IOException(SDL_GetError());
+
+                scaled = SDL_ScaleSurface(pixels, w, h, SDL_ScaleMode.SDL_SCALEMODE_LINEAR);
+                if (scaled == null) throw new IOException(SDL_GetError());
+            }
+
+            if (!SDL_SaveBMP(fromCanvas ? scaled : pixels, path)) throw new IOException(SDL_GetError());
+        }
+        finally
+        {
+            if (scaled != null) SDL_DestroySurface(scaled);
+            SDL_DestroySurface(pixels);
+        }
     }
 
     private float _DrawTile(GameFiles?[] files, int selected, float blend, float left, int i)
