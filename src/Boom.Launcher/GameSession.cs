@@ -28,7 +28,7 @@ internal sealed class GameSession : IDisposable
     {
         var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
         EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset,
-            OperatingSystem.IsLinux() ? null : name + suffix);
+            MenuPipe.UseForLauncher ? null : name + suffix);
         _cancel = Signal(CANCEL_SUFFIX);
         _title = Signal(TITLE_SUFFIX);
         _ready = Signal(READY_SUFFIX);
@@ -37,7 +37,7 @@ internal sealed class GameSession : IDisposable
         _fullscreen = Signal(ScreenLayout.FULLSCREEN_SUFFIX);
         try
         {
-            if (OperatingSystem.IsLinux()) _pipe = MenuPipe.Listen(name, _Receive);
+            if (MenuPipe.UseForLauncher) _pipe = MenuPipe.Listen(name, _Receive);
             else info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);

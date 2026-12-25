@@ -41,7 +41,7 @@ internal static unsafe partial class Program
             {
                 _playing = true;
                 view.Pause(release: true);
-                if (OperatingSystem.IsLinux()) Hidden = SDL_HideWindow(window);
+                if (MenuPipe.UseForLauncher) Hidden = SDL_HideWindow(window);
             }
 
             EventPump.RunUntil(_EventsDrained);

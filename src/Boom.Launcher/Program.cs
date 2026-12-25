@@ -78,7 +78,7 @@ internal static unsafe partial class Program
                 SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX);
             using var view = new Picker(renderer);
             var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
-            var disabled = args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !OperatingSystem.IsLinux();
+            var disabled = args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !MenuPipe.UseForLauncher;
             using var preloads = new Preloads(parent, library.Start, disabled);
             var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot);
             menu.LoadPreviews();
@@ -158,7 +158,7 @@ internal static unsafe partial class Program
 
     private static string _Launch(SDL_Window* window, nint parent, Picker view, int selected, ProcessStartInfo info, GameSession? preload)
     {
-        if (parent == 0 && !OperatingSystem.IsLinux()) throw new InvalidOperationException("Cannot find the launcher window.");
+        if (parent == 0 && !MenuPipe.UseForLauncher) throw new InvalidOperationException("Cannot find the launcher window.");
 
         if (preload != null)
         {

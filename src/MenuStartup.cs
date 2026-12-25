@@ -27,7 +27,7 @@ internal static unsafe class MenuStartup
     private static nint _child;
     private static int _width, _height;
     private static string? _session;
-    private static readonly bool LAUNCHED = PARENT != 0 || OperatingSystem.IsLinux() && Waiting &&
+    private static readonly bool LAUNCHED = PARENT != 0 || MenuPipe.UseForLauncher && Waiting &&
         Environment.GetCommandLineArgs().Contains(CANCEL_OPTION);
     private static readonly bool PRELOADING = LAUNCHED &&
         Environment.GetCommandLineArgs().Contains("--preload");
@@ -87,7 +87,7 @@ internal static unsafe class MenuStartup
 
         var args = Environment.GetCommandLineArgs();
         var i = Array.IndexOf(args, CANCEL_OPTION);
-        if (OperatingSystem.IsLinux()) return i >= 0 && i + 1 < args.Length ? _Connect(args[i + 1]) : null;
+        if (MenuPipe.UseForLauncher) return i >= 0 && i + 1 < args.Length ? _Connect(args[i + 1]) : null;
 
         if (!OperatingSystem.IsWindows()) return null;
 
@@ -247,10 +247,11 @@ internal static unsafe class MenuStartup
         {
             if (PARENT != 0 && !_Attach(window)) { exit(ATTACH_ERROR); return false; }
 
-            _Notify(READY_SUFFIX);
-            SDL_ShowWindow(window);
+            if (!SDL_ShowWindow(window)) { exit(ATTACH_ERROR); return false; }
+
             if (PARENT == 0) SDL_RaiseWindow(window);
             else FitWindow();
+            _Notify(READY_SUFFIX);
             audio();
         }
 
