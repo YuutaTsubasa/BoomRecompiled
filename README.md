@@ -21,10 +21,12 @@ or dual fullscreen.
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
 > want to play. No ROMs, keys, game assets or translated game code are included.
-> In Windows previews containing `scripts/build.zip`, install PowerShell 7 and
-> the .NET 11 SDK. Select the image and leave the launcher open while it verifies
-> and prepares the game. For an existing link, select **Prepare**. Other desktop
-> builds, including v0.1.1, require [manual preparation](docs/local-games.md).
+> For the portable Windows x64 preview, extract the entire ZIP to a writable
+> folder and run `BoomRecompiled.exe`. It includes .NET and the compiler.
+> You can play without installing PowerShell, the .NET SDK or a separate runtime.
+> Select your image and leave the launcher open during **Verifying** and
+> **Building**. If the game is already linked, select **Prepare**.
+> See [local preparation](docs/local-games.md) for older builds such as v0.1.1.
 
 ## What works
 

@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Boom.Arm/Boom.Arm.csproj" />
     <Project Path="src/Boom.Cli/Boom.Cli.csproj" />
+    <Project Path="src/Boom.Compiler/Boom.Compiler.csproj" />
     <Project Path="src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
     <Project Path="src/Boom.Formats/Boom.Formats.csproj" />
     <Project Path="src/Boom.Launcher/Boom.Launcher.csproj" />

@@ -19,7 +19,7 @@ public static class GameCompiler
     private const string ERROR = "{0} in {1} at line {2}";
     private const int ERROR_LIMIT = 5;
 
-    public static void Compile(string sourceDir, string outputDir, string assemblyName)
+    public static void Compile(string sourceDir, string outputDir, string assemblyName, Action<int, int>? progress = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(assemblyName);
         if (assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -37,6 +37,7 @@ public static class GameCompiler
         {
             Array.ForEach(parts, part =>
             {
+                progress?.Invoke(libraries.Count + 1, parts.Length);
                 var path = Path.Combine(outputDir, Path.GetFileName(part) + DLL_SUFFIX);
                 _Emit(path, OutputKind.DynamicallyLinkedLibrary, _PartFiles(sourceDir, part), references);
                 libraries.Add(AssemblyMetadata.CreateFromFile(path));

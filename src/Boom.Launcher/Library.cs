@@ -8,58 +8,6 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal enum GameRenderer { Default, Vulkan, Zink }
-
-internal sealed class Game(string id, string name, string assembly, ulong programId = 0)
-{
-    public string Id => id;
-    public string Name => name;
-    public string Assembly => assembly;
-    public ulong ProgramId => programId;
-    public bool WiiU => ProgramId == 0;
-    private const string WII_RUNTIME = "Boom.Wiiu.Runtime.dll", CTR_RUNTIME = "Boom.Ctr.Runtime.dll";
-    private const string WII_MODULE = "boom_gx2.dll", CTR_MODULE = "boom_vulkan.dll";
-    private const string WII_OPTION = "--vulkan-wiiu", CTR_OPTION = "--vulkan-3ds";
-    private const string WII_DYLIB = "libboom_gx2.dylib", CTR_DYLIB = "libboom_vulkan.dylib";
-    internal string VulkanModule => OperatingSystem.IsMacOS()
-        ? WiiU
-            ? WII_DYLIB
-            : CTR_DYLIB
-        : WiiU
-            ? WII_MODULE
-            : CTR_MODULE;
-    internal string VulkanOption => WiiU ? WII_OPTION : CTR_OPTION;
-
-    internal bool RuntimeSupports(string exe, string typeName, string method)
-    {
-        var path = Path.Combine(Path.GetDirectoryName(exe)!, WiiU ? WII_RUNTIME : CTR_RUNTIME);
-        if (!File.Exists(path)) return false;
-
-        using var stream = File.OpenRead(path);
-        using var pe = new PEReader(stream);
-        var reader = pe.GetMetadataReader();
-        return reader.TypeDefinitions.Select(reader.GetTypeDefinition)
-            .Where(type => reader.StringComparer.Equals(type.Name, typeName))
-            .Any(type => type.GetMethods().Any(m =>
-                reader.StringComparer.Equals(reader.GetMethodDefinition(m).Name, method)));
-    }
-
-    public static readonly Game[] GAMES =
-    [
-        new("rol", "Rise of Lyric", "RiseOfLyric"),
-        new("sc", "Shattered Crystal", "ShatteredCrystal", 0x0004000000127500),
-        new("fi", "Fire & Ice", "FireAndIce", 0x0004000000161300),
-    ];
-
-    private static readonly ScreenMode[] MODES = Enum.GetValues<ScreenMode>();
-    private static readonly ScreenMode[] COMBINED = MODES.Where(mode => !mode.Separate()).ToArray();
-    public ScreenMode[] Layouts(GameRenderer renderer) =>
-        MobileHost.Active || WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
-
-    public static Game[] All => GAMES;
-    public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();
-}
-
 internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null) : Titles.ITitleSource
 {
     private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
@@ -207,7 +155,7 @@ internal sealed class Library(string work, string? appDirectory = null)
     {
         if (renderer == GameRenderer.Vulkan)
         {
-            var exe = _GameExecutable(Path.Combine(work, game.Id), game.Assembly);
+            var exe = _GameExecutable(BuildDirectory(game), game.Assembly);
             _CheckVulkan(game, exe, Layout(game), launching: false);
         }
 
@@ -226,6 +174,18 @@ internal sealed class Library(string work, string? appDirectory = null)
         if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
         var bundle = WindowsVulkan.Bundle(appDirectory ?? AppContext.BaseDirectory, game);
+        if (LocalBuild.Available)
+        {
+            if (bundle == null) throw new InvalidOperationException(INSTALL_NATIVE);
+
+            return;
+        }
+
+        _CheckExternalRuntime(game, exe, launching, bundle);
+    }
+
+    private static void _CheckExternalRuntime(Game game, string exe, bool launching, string? bundle)
+    {
         if (bundle != null && !launching && !File.Exists(exe)) return;
 
         var bin = Path.GetDirectoryName(exe)!;
@@ -294,8 +254,13 @@ internal sealed class Library(string work, string? appDirectory = null)
         File.Move(path + TEMPORARY_EXTENSION, path, true);
     }
 
+    internal string BuildDirectory(Game game) => LocalBuild.Available
+        ? Path.Combine(work, game.Id, LocalBuild.CACHE) : MobileHost.GameDirectory(work, game);
+
     private static string _GameExecutable(string dir, string assembly)
     {
+        if (LocalBuild.Available) return Path.Combine(dir, BINARY_DIRECTORY, assembly + ASSEMBLY_EXTENSION);
+
         var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
         if (MobileHost.Active) return Path.Combine(bin, assembly + ASSEMBLY_EXTENSION);
 
@@ -330,6 +295,26 @@ internal sealed class Library(string work, string? appDirectory = null)
         catch (UnauthorizedAccessException) { return exe; }
     }
 
+    internal static bool PortableAssembly(string path, string assembly)
+    {
+        const string part = "Boom.Part";
+        try
+        {
+            using var input = File.OpenRead(path);
+            using var pe = new PEReader(input);
+            if (!pe.HasMetadata || pe.PEHeaders.CorHeader?.EntryPointTokenOrRelativeVirtualAddress is null or 0) return false;
+
+            var reader = pe.GetMetadataReader();
+            if (!reader.IsAssembly || !reader.StringComparer.Equals(reader.GetAssemblyDefinition().Name, assembly)) return false;
+
+            return reader.AssemblyReferences.Select(handle => reader.GetString(reader.GetAssemblyReference(handle).Name))
+                .Where(name => name.StartsWith(part, StringComparison.Ordinal))
+                .All(name => Path.GetFileName(name) == name &&
+                    new FileInfo(Path.Combine(Path.GetDirectoryName(path)!, name + ASSEMBLY_EXTENSION)) is { Exists: true, Length: > 0 });
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException) { return false; }
+    }
+
     public bool HasBuild(Game game)
     {
         try
@@ -343,7 +328,7 @@ internal sealed class Library(string work, string? appDirectory = null)
     public (string Assembly, string Rpx) TitleBuild()
     {
         var game = Game.All.Single(g => g.WiiU);
-        var dir = MobileHost.GameDirectory(work, game);
+        var dir = BuildDirectory(game);
         var assembly = Path.ChangeExtension(_GameExecutable(dir, game.Assembly), ASSEMBLY_EXTENSION);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
         if (!File.Exists(assembly) || !File.Exists(rpx))
@@ -352,12 +337,14 @@ internal sealed class Library(string work, string? appDirectory = null)
         return (assembly, rpx);
     }
 
+    internal string GameAssembly(Game game) => _CheckBuild(game).Executable;
+
     private (string Directory, string Executable, string Rpx) _CheckBuild(Game game)
     {
-        var dir = MobileHost.GameDirectory(work, game);
+        var dir = BuildDirectory(game);
         var exe = _GameExecutable(dir, game.Assembly);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
-        if (!File.Exists(exe) || !(game.WiiU ? File.Exists(rpx) :
+        if (!File.Exists(exe) || LocalBuild.Available && !PortableAssembly(exe, game.Assembly) || !(game.WiiU ? File.Exists(rpx) :
             File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE))))
             throw new InvalidOperationException(MobileHost.Active ? MobileHost.ImportMessage(game) : $"Missing local build for {game.Name}. See README.");
 
@@ -370,6 +357,13 @@ internal sealed class Library(string work, string? appDirectory = null)
         var run = _RunDirectory(game);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
+        if (LocalBuild.Available)
+        {
+            info.FileName = LocalBuild.Host;
+            info.ArgumentList.Add(LocalBuild.RUN);
+            info.ArgumentList.Add(game.Id);
+        }
+
         if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]

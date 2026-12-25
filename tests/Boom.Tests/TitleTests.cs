@@ -78,10 +78,10 @@ internal static class TitleTests
 
     internal static void LocalGameImport()
     {
-        const string shell = "pwsh.exe", script = "build-game.ps1", scripts = "scripts";
+        const string host = "Boom Recompiled.exe", script = "build-game.ps1", scripts = "scripts";
         const string guide = "START-HERE.txt", image = "US [one] & two.wux", disc = "disc key", common = "common key";
-        const string profile = "-NoProfile", batch = "-NonInteractive", file = "-File", id = "-Game";
-        const string path = "-Image", discKey = "-DiscKey", commonKey = "-CommonKey";
+        const string prepare = "--prepare-local";
+        var job = Guid.NewGuid();
         var root = Directory.CreateTempSubdirectory();
         try
         {
@@ -95,14 +95,50 @@ internal static class TitleTests
             Array.ForEach(Game.All, game =>
             {
                 Equal(false, library.HasBuild(game));
-                var info = LocalBuild.Command(root.FullName, shell, game, files);
+                var info = LocalBuild.Command(root.FullName, host, game, files, job);
+                Equal(host, info.FileName);
+                Equal(true, info.RedirectStandardOutput);
+                Equal(true, info.RedirectStandardError);
                 Equal(false, info.UseShellExecute);
                 Equal(true, info.CreateNoWindow);
                 Equal(root.FullName, info.WorkingDirectory);
-                string[] args = [profile, batch, file, builder, id, game.Id, path, files.Image];
-                if (game.WiiU) args = [..args, discKey, files.DiscKey!, commonKey, files.CommonKey!];
+                string[] args = [prepare, game.Id, job.ToString(), files.Image];
+                if (game.WiiU) args = [..args, files.DiscKey!, files.CommonKey!];
                 Equal(true, args.SequenceEqual(info.ArgumentList));
             });
+        }
+        finally { root.Delete(true); }
+    }
+
+    internal static void PortableCompiler()
+    {
+        const string entry = "Program.cs", table = "Table.cs", functions = "Functions_000.cs";
+        const string name = "Sample", part = "Boom.Part000", extension = ".dll", project = ".csproj", bin = "bin";
+        const string call = "return SampleFunctions.Value();";
+        const string body = "public static class SampleFunctions { public static int Value() => 42; }";
+        const string items = """<Project><ItemGroup><Compile Include="../Functions_000.cs"/></ItemGroup></Project>""";
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            void Write(string file, string content) => File.WriteAllText(Path.Combine(root.FullName, file), content);
+            Write(entry, call);
+            Write(table, string.Empty);
+            Write(functions, body);
+            var output = Path.Combine(root.FullName, bin);
+            Compiler.GameCompiler.Compile(root.FullName, output, name);
+            var main = Path.Combine(output, name + extension);
+            Equal(true, Library.PortableAssembly(main, name));
+            Equal(false, Library.PortableAssembly(main, part));
+            File.Delete(main);
+            root.CreateSubdirectory(part);
+            Write(Path.Combine(part, part + project), items);
+            const int empty = 0, single = 1;
+            var progress = (empty, empty);
+            Compiler.GameCompiler.Compile(root.FullName, output, name, (index, count) => progress = (index, count));
+            Equal((single, single), progress);
+            Equal(true, Library.PortableAssembly(main, name));
+            File.Delete(Path.Combine(output, part + extension));
+            Equal(false, Library.PortableAssembly(main, name));
         }
         finally { root.Delete(true); }
     }

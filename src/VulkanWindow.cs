@@ -9,11 +9,24 @@ internal static unsafe class VulkanWindow
     private const string MOLTEN_VK_LIBRARY = "/opt/homebrew/opt/molten-vk/lib/libMoltenVK.dylib";
 
     private const string FRAMEWORKS = "Frameworks", SUFFIX = ".framework", METAL = "boomMetal";
+    private const string BUNDLE = "Vulkan", SHADERC = "shaderc_shared.dll";
     private static nint _metalView;
 
     internal static nint Load(string module, string framework)
     {
         if (OperatingSystem.IsAndroid()) return NativeLibrary.Load(module);
+
+        if (OperatingSystem.IsWindows())
+        {
+            var dir = Path.Combine(AppContext.BaseDirectory, BUNDLE);
+            var path = Path.Combine(dir, module);
+            if (File.Exists(path))
+            {
+                var dependency = NativeLibrary.Load(Path.Combine(dir, SHADERC));
+                try { return NativeLibrary.Load(path); }
+                finally { NativeLibrary.Free(dependency); }
+            }
+        }
 
         if (OperatingSystem.IsIOS()) module = Path.Combine(FRAMEWORKS, framework + SUFFIX, framework);
 

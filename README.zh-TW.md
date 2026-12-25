@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> 含 `scripts/build.zip` 的 Windows 預覽版需要 PowerShell 7 和 .NET 11 SDK。選取映像檔後，請讓啟動器保持開啟，等候驗證和建置完成。已選過檔案時可按 **Prepare**。v0.1.1 等其他桌面版請依照[本機建置步驟](docs/local-games.md)手動準備遊戲。
+> Windows x64 免安裝預覽版已內建 .NET 和編譯器。將整份 ZIP 解壓縮到可寫入的資料夾後，直接執行 `BoomRecompiled.exe`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 ## 目前進度
 

@@ -50,7 +50,7 @@ internal static partial class Commands
         return SUCCESS;
     }
 
-    public static int Extract(string path, string dir, bool romfs)
+    public static int Extract(string path, string dir, bool romfs, bool listFiles = true)
     {
         const string codeName = ".code", manifest = "romfs.txt", assets = "romfs";
         const string listEntry = "{0,12} {1}";
@@ -67,6 +67,8 @@ internal static partial class Commands
         Console.WriteLine($"code.bin {code.Length} bytes sha256 {Convert.ToHexStringLower(SHA256.HashData(code))}");
         var expected = ex.Text.Pages * pageBytes + ex.ReadOnly.Pages * pageBytes + ex.Data.Size;
         Console.WriteLine($"expected text+ro pages+data = {expected}");
+
+        if (!romfs && !listFiles) return SUCCESS;
 
         var fs = ncch.OpenRomFs();
         var files = fs.Files.ToList();

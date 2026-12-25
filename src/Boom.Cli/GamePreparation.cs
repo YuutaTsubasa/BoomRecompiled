@@ -48,7 +48,7 @@ public static class GamePreparation
     private static void _EmitCard(string path, string dir, string gen, JsonElement profile, string assembly)
     {
         const string executable = "3DS executable", extendedHeader = "3DS extended header";
-        Commands.Extract(path, dir, romfs: false);
+        Commands.Extract(path, dir, romfs: false, listFiles: false);
         using var code = File.OpenRead(Path.Combine(dir, Commands.EXECUTABLE));
         using var header = File.OpenRead(Path.Combine(dir, Commands.EX_HEADER));
         _Verify(code, profile, GameProfiles.EXECUTABLE_HASH, executable);
