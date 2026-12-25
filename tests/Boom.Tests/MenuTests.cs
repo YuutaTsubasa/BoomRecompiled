@@ -1,3 +1,6 @@
+using SDL;
+using static SDL.SDL_EventType;
+using static SDL.SDL_GamepadButton;
 using static Boom.Tests.Check;
 
 namespace Boom.Tests;
@@ -5,7 +8,34 @@ namespace Boom.Tests;
 internal static class MenuTests
 {
     private const ulong DOWN = 1000, SECOND = 1050, HELD = 1250, UP = 1300, RELEASED = 1500;
-    private const int VOLUME = 95, ZONE = 20, FULL = 100, MINIMUM = 0, MAX_ZONE = 50, MANY = 40;
+    internal static void PickerShortcut()
+    {
+        var input = new SettingsShortcut();
+        var e = new SDL_Event { type = (uint)SDL_EVENT_KEY_DOWN };
+        e.key.scancode = SDL_Scancode.SDL_SCANCODE_F1;
+        Equal(true, input.Handle(e, false, out _));
+        e.key.repeat = true;
+        Equal(false, input.Handle(e, true, out _));
+        e.key.repeat = false;
+        e.key.scancode = SDL_Scancode.SDL_SCANCODE_ESCAPE;
+        Equal(false, input.Handle(e, false, out _));
+
+        bool Button(uint pad, SDL_GamepadButton button, bool inMenu)
+        {
+            var press = new SDL_Event { type = (uint)SDL_EVENT_GAMEPAD_BUTTON_DOWN };
+            press.gbutton.which = (SDL_JoystickID)pad;
+            press.gbutton.button = (byte)button;
+            return input.Handle(press, inMenu, out _);
+        }
+
+        const uint one = 1, two = 2;
+        Equal(false, Button(one, SDL_GAMEPAD_BUTTON_LEFT_STICK, false));
+        Equal(false, Button(two, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false));
+        Equal(true, Button(one, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false));
+        input.Reset();
+        Equal(false, Button(one, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true));
+        Equal(true, Button(one, SDL_GAMEPAD_BUTTON_LEFT_STICK, true));
+    }
 
     internal static void StickChords()
     {
@@ -46,78 +76,5 @@ internal static class MenuTests
         Equal(false, pad.Change(true, false, UP, false, out _));
         Equal(true, pad.Pressed(true, UP));
         Equal(false, pad.Pressed(true, RELEASED));
-    }
-
-    internal static void MenuNavigation()
-    {
-        var menu = new GameMenu { Expanded = true };
-        menu.Key(MenuKey.Accept);
-        Equal(false, menu.Open);
-        menu.Key(MenuKey.Toggle);
-        menu.Key(MenuKey.Right);
-        Equal(ScreenMode.Inset, menu.Mode);
-        Equal(false, menu.Expanded);
-        menu.Key(MenuKey.Down);
-        menu.Key(MenuKey.Accept);
-        Equal(true, menu.Expanded);
-        menu.Key(MenuKey.Down);
-        menu.Key(MenuKey.Left);
-        Equal(VOLUME, menu.Volume);
-        Array.ForEach(new int[MANY], _ => menu.Key(MenuKey.Right));
-        Equal(FULL, menu.Volume);
-        menu.Key(MenuKey.Down);
-        menu.Key(MenuKey.Right);
-        Equal(ZONE, menu.Zone);
-        Array.ForEach(new int[MANY], _ => menu.Key(MenuKey.Right));
-        Equal(MAX_ZONE, menu.Zone);
-        Array.ForEach(new int[MANY], _ => menu.Key(MenuKey.Left));
-        Equal(MINIMUM, menu.Zone);
-        menu.Key(MenuKey.Back);
-        Equal(false, menu.Open);
-        menu.Key(MenuKey.Toggle);
-        Equal(MenuRow.Layout, menu.Row);
-        menu.Key(MenuKey.Back);
-        Equal(false, menu.Open);
-    }
-
-    internal static void SettingsClicks()
-    {
-        const int left = 646, right = 946, back = 104, badge = 640, volume = 375, gap = 416, quit = 535;
-        var menu = new GameMenu();
-        menu.Key(MenuKey.Toggle);
-        menu.ClickTv(left, volume);
-        Equal(MenuRow.Volume, menu.Row);
-        Equal(VOLUME, menu.Volume);
-        menu.ClickTv(right, gap);
-        Equal(VOLUME, menu.Volume);
-        menu.ClickTv(right, volume);
-        Equal(FULL, menu.Volume);
-        menu.ClickTv(right, quit);
-        Equal(true, menu.Confirm);
-        menu.ClickTv(back, badge);
-        Equal(false, menu.Confirm);
-        Equal(true, menu.Open);
-        menu.ClickTv(back, badge);
-        Equal(false, menu.Open);
-    }
-
-    internal static void MenuExit()
-    {
-        var menu = new GameMenu();
-        menu.Key(MenuKey.Toggle);
-        menu.Key(MenuKey.Up);
-        Equal(MenuRow.Leave, menu.Row);
-        menu.Key(MenuKey.Accept);
-        Equal(true, menu.Confirm);
-        Equal(false, menu.Exit);
-        menu.Key(MenuKey.Back);
-        Equal(true, menu.Open);
-        Equal(false, menu.Confirm);
-        menu.Click(MenuRow.Layout, false);
-        Equal(false, menu.Confirm);
-        menu.Click(MenuRow.Leave, false);
-        Equal(true, menu.Confirm);
-        menu.Click(MenuRow.Leave, false);
-        Equal(true, menu.Exit);
     }
 }

@@ -4,6 +4,8 @@ namespace Boom;
 
 internal static unsafe partial class MenuPanel
 {
+    private const int W = 320, H = 31;
+
     internal static uint[] Caption(int width, int height, bool fire)
     {
         const uint clear = 0x010101, outline = 0x000000, white = 0xffffff;

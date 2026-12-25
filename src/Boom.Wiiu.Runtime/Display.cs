@@ -43,7 +43,7 @@ internal static unsafe partial class Display
     private const string WINDOW_LOG = "[display] window open", CLOSE_LOG = "[display] window closed";
     private const string MINUS_KEY = "-", PLUS_KEY = "+", STICK_RIGHT = "LSTICK_RIGHT";
     private const string STICK_LEFT = "LSTICK_LEFT", STICK_DOWN = "LSTICK_DOWN", STICK_UP = "LSTICK_UP";
-    private const float AXIS_MAX = 32767f;
+    private const float DEADZONE = 0.15f, AXIS_MAX = 32767f;
 
     public const int WIDTH = 1280, HEIGHT = 720;
 

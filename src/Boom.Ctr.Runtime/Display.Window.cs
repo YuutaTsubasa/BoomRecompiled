@@ -145,9 +145,13 @@ public static unsafe partial class Display
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
-        GameOverlay.NativePause = ScreenComposition.PauseRow >= FIRST_ITEM;
+        GameOverlay.NativePause = GameOverlay.Available && ScreenComposition.PauseRow >= FIRST_ITEM;
         if (GameOverlay.NativePause && !GameOverlay.Open) PauseRows.Prepare();
-        if (GameOverlay.Capture(pads, Gpu.GpuThread.PostPresent, ScreenComposition.Mode, ScreenComposition.Expand))
+        if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static mode =>
+        {
+            ScreenComposition.Mode = mode;
+            ScreenComposition.Expand = false;
+        }))
         {
             mouseDown = false;
             Hid.Keys = NO_INPUT;
@@ -173,12 +177,9 @@ public static unsafe partial class Display
 
         if (!waiting)
         {
-            var mode = ScreenComposition.Mode;
-            var expanded = ScreenComposition.Expand;
-            var handled = GameOverlay.Handle(e, _window, ref mode, ref expanded, DspMixer.SetVolume, Runtime.Exit, handheld: true);
-            ScreenComposition.Mode = mode;
-            ScreenComposition.Expand = expanded;
-            if (handled) return false;
+            if (GameOverlay.Handle(e, out var expand)) return false;
+
+            if (expand) ScreenComposition.Expand = !ScreenComposition.Expand;
         }
 
         switch ((SDL_EventType)e.type)
@@ -237,33 +238,7 @@ public static unsafe partial class Display
     private static SDL_Window* _window;
     internal static void InitPresent() => LcdRenderer.Init();
 
-    private static uint[]? _pauseBackground;
-    private static int _backgroundRow;
-
-    internal static void DrawSettings(GameMenu menu)
-    {
-        lock (GATE)
-        {
-            var active = ScreenComposition.PauseRow;
-            if (active >= FIRST_ITEM && ScreenComposition.Settings == null)
-            {
-                _pauseBackground = (uint[])BOTTOM.Clone();
-                _backgroundRow = active;
-            }
-
-            var fire = ScreenComposition.FireAndIce;
-            if (_pauseBackground == null && ScreenComposition.FileFrame is { } files)
-            {
-                _pauseBackground = MenuPanel.FileBackground(files, fire);
-                _backgroundRow = FIRST_ITEM;
-            }
-
-            var row = _pauseBackground == null ? active : _backgroundRow;
-            ScreenComposition.Settings = MenuPanel.Page(menu, _pauseBackground ?? BOTTOM, row, fire);
-        }
-    }
-
-    private static uint[] _TouchPixels() => ScreenComposition.Settings ?? PauseRows.Compose(BOTTOM, ScreenComposition.PauseRow,
+    private static uint[] _TouchPixels() => PauseRows.Compose(BOTTOM, ScreenComposition.PauseRow,
         ScreenComposition.FireAndIce, GameOverlay.NAVIGATION.Focused);
 
     private static ScreenComposition.Layer[] _Upload()

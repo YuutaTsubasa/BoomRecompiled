@@ -109,18 +109,16 @@ Some menus still show both screens, and transitions can switch layouts briefly.
   pause screen. Press **Up** to return to the tabs. You can also click
   the settings button.
 
-In all three games, press **F1** or click **L3 + R3** together on one
-controller to open the same page directly. It replaces the contents of the
-3DS touch screen or the Wii U TV screen. Shortcuts reuse the game's menu
-background when available. Otherwise they use the current screen's colors.
-Repeat the shortcut or press **Esc / B** to return to the screen you came from. Use the arrow keys
-or D-pad to move and adjust, **Enter / A** to select, or click a row
-or its arrows.
+Launch the game from **Boom Recompiled**. Press **F1** or click **L3 + R3**
+together on the same controller to pause and open the launcher's **Settings**
+tab for the current game. Use the D-pad, arrow keys or mouse. **B / Esc**,
+**Resume** or the shortcut takes you back to the same session. Outside Settings,
+**Esc** still sends Start or Plus. The standalone game executable has no picker.
 
-Change the screen layout, enlarge the touch screen, adjust the volume or
-set the stick dead zone for this session. **Return to launcher** asks for
-confirmation and does not save your progress. A standalone game shows
-**Exit game** instead. On 3DS, a solo R3 toggles zoom on release.
+Layout and monitor changes take effect when you resume. The launcher saves
+your choices per game. Render scale and renderer changes apply on the next
+launch. **Return to Games** asks for confirmation before closing the game.
+Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
 ## Controls
 

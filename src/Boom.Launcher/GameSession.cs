@@ -12,7 +12,15 @@ internal sealed class GameSession : IDisposable
     private const int SHUTDOWN_TIMEOUT_MS = 3000;
 
     private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate, _fullscreen;
-    private readonly MenuPipe? _pipe;
+    private readonly MenuPipe _pipe;
+    private volatile MenuPipe.Notice _request;
+    internal bool SettingsRequested(out ScreenMode mode) => MenuPipe.TryLayout(_request, out mode);
+    internal void Resume(ScreenMode mode)
+    {
+        _request = MenuPipe.Notice.Cancel;
+        if (!_pipe.Send(MenuPipe.Layout(mode))) Cancel();
+    }
+
     private readonly PreloadFiles? _snapshot;
     private readonly long _started = Environment.TickCount64;
     private bool _activated;
@@ -37,8 +45,9 @@ internal sealed class GameSession : IDisposable
         _fullscreen = Signal(ScreenLayout.FULLSCREEN_SUFFIX);
         try
         {
-            if (OperatingSystem.IsLinux()) _pipe = MenuPipe.Listen(name, _Receive);
-            else info.Environment[PARENT_HANDLE] = parent.ToString();
+            _pipe = MenuPipe.Listen(name, _Receive);
+            info.Environment[MenuPipe.SETTINGS] = name;
+            if (!OperatingSystem.IsLinux()) info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);
             if (game != null && files != null) _snapshot = new PreloadFiles(info, game, files, name);
@@ -49,6 +58,7 @@ internal sealed class GameSession : IDisposable
 
     private void _Receive(MenuPipe.Notice signal)
     {
+        if (MenuPipe.TryLayout(signal, out _)) _request = signal;
         switch (signal)
         {
             case MenuPipe.Notice.Ready: _ready.Set(); break;
@@ -63,10 +73,10 @@ internal sealed class GameSession : IDisposable
         {
             if (!Parked || Process.HasExited || !_snapshot!.Publish()) return false;
 
-            if (_pipe != null && !_pipe.Send(MenuPipe.Notice.Activate)) return false;
+            if (OperatingSystem.IsLinux() && !_pipe.Send(MenuPipe.Notice.Activate)) return false;
 
             _activated = true;
-            if (_pipe == null) _activate.Set();
+            if (!OperatingSystem.IsLinux()) _activate.Set();
             return true;
         }
         catch (IOException) { return false; }
@@ -75,7 +85,7 @@ internal sealed class GameSession : IDisposable
 
     public void Cancel()
     {
-        if (_pipe == null) _cancel.Set();
+        if (!OperatingSystem.IsLinux()) _cancel.Set();
         else _pipe.Send(MenuPipe.Notice.Cancel);
     }
 

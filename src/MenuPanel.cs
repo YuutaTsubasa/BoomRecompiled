@@ -40,25 +40,6 @@ internal static unsafe partial class MenuPanel
         SDL_SetTextureScaleMode(_font, SDL_ScaleMode.SDL_SCALEMODE_LINEAR);
     }
 
-    private static void _Soften(uint[] pixels, int width, int height)
-    {
-        const int samples = 32;
-        IndexRange.Apply(height, y =>
-        {
-            int start = y * width;
-            uint red = ORIGIN, green = ORIGIN, blue = ORIGIN;
-            IndexRange.Apply(samples, x =>
-            {
-                var color = pixels[start + x * width / samples];
-                red += _Red(color);
-                green += _Green(color);
-                blue += (byte)color;
-            });
-            var average = BitHelper.ShiftLeft(red / samples, RED) + BitHelper.ShiftLeft(green / samples, GREEN) + blue / samples;
-            Array.Fill(pixels, average, start, width);
-        });
-    }
-
     private static byte _Red(uint c) => (byte)BitHelper.Extract(c, RED, BYTE_MASK);
     private static byte _Green(uint c) => (byte)BitHelper.Extract(c, GREEN, BYTE_MASK);
 

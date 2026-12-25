@@ -70,7 +70,6 @@ internal static unsafe class GpuThread
             return;
         }
 
-        MENU.Done.Set();
         READY.Set();
         QUEUE.GetConsumingEnumerable().All(w =>
         {
@@ -83,15 +82,6 @@ internal static unsafe class GpuThread
             w.Done.Set();
             return true;
         });
-    }
-
-    private static readonly Work MENU = new() { Action = Renderer.Redraw };
-    internal static void PostMenu()
-    {
-        if (!READY.IsSet || Failed || !MENU.Done.IsSet) return;
-
-        MENU.Done.Reset();
-        _QueueWork(MENU);
     }
 
     private static void _CheckVulkan()

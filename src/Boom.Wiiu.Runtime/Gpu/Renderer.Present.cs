@@ -201,38 +201,23 @@ internal static unsafe partial class Renderer
     private static void _DrawPad(int width, int height) =>
         _DrawScreens(width, height, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
 
-    internal static void ReadSettingsBackground(uint[] pixels)
-    {
-        if (_tv == null) return;
-
-        fixed (uint* p = pixels)
-            Gl.GetTextureImage(_tv.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, pixels.Length * WORD_BYTES, p);
-    }
-
-    internal static void Redraw()
-    {
-        if (MenuStartup.Waiting) return;
-
-        if (Vulkan.Requested) { _PresentVulkan(); return; }
-
-        if (GpuThread.Headless) return;
-
-        int ww, wh;
-        SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
-        var swapped = TouchWindow.Swapped;
-        var (tv, pad) = Display.Screens();
-        if (swapped) _DrawScreens(ww, wh, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
-        else _DrawScreens(ww, wh, tv, pad);
-        SDL_GL_SwapWindow(GpuThread.Window);
-        TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
-    }
-
     public static void Present()
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
-        NativePause.Observe(_tv?.Tex ?? EMPTY);
-        Redraw();
+        if (GameOverlay.Available) NativePause.Observe(_tv?.Tex ?? EMPTY);
+        if (Vulkan.Requested && !MenuStartup.Waiting) _PresentVulkan();
+        else if (!GpuThread.Headless && !MenuStartup.Waiting)
+        {
+            int ww, wh;
+            SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
+            var swapped = TouchWindow.Swapped;
+            if (swapped) _DrawPad(ww, wh);
+            else _DrawMain(ww, wh);
+            SDL_GL_SwapWindow(GpuThread.Window);
+            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
+        }
+
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
         Display.FrameShown(drc =>
         {

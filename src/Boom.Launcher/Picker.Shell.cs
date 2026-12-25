@@ -38,7 +38,7 @@ internal sealed unsafe partial class Picker
         {
             int cx = TAB_LEFT + TAB_WIDTH*i + TAB_WIDTH/HALVES;
             bool on = i == (int)Page;
-            string label = i switch { 0 => GAMES_TAB, SETTINGS_INDEX => SETTINGS_TAB, _ => EXTRAS_TAB };
+            string label = i switch { 0 => InGame ? RESUME : GAMES_TAB, SETTINGS_INDEX => SETTINGS_TAB, _ => EXTRAS_TAB };
             _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, TAB_LIMIT, Face.BlackItalic);
             if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
         });
@@ -113,6 +113,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
+                MenuAction.Bind when InGame => (ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME, string.Empty),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
             _Option(selected, row++, action, label, value);
@@ -139,6 +140,10 @@ internal sealed unsafe partial class Picker
 
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
+
+        if (InGame && action is MenuAction.Scale or MenuAction.Renderer) return NEXT_START;
+
         if (action == MenuAction.Renderer) return _RendererNote(selected, mode, renderer);
 
         if (action == MenuAction.Layout && Game.All[selected].WiiU && renderer == GameRenderer.Vulkan)
@@ -390,8 +395,8 @@ internal sealed unsafe partial class Picker
         Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAV_LABEL, Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
         if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, SETTINGS_BUTTON, FOOTER_BAR_TAB_KEY), TAB_LABEL, SETTINGS_LABEL);
         if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
-        if (Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
+        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
         if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(ready), true);
-        Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games ? QUIT_LABEL : BACK_LABEL);
+        Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games ? QUIT_LABEL : InGame ? RESUME_LABEL : BACK_LABEL);
     }
 }

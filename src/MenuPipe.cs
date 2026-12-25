@@ -4,7 +4,16 @@ namespace Boom.Launcher;
 
 internal sealed class MenuPipe : IDisposable
 {
-    internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready }
+    internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
+    internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen }
+
+    // The runtime requests Settings with its current layout. The picker replies with the chosen layout.
+    internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;
+    internal static bool TryLayout(Notice notice, out ScreenMode mode)
+    {
+        mode = (ScreenMode)(notice - Notice.Single);
+        return Enum.IsDefined(mode);
+    }
     private const int SINGLE_CLIENT = 1, NOTICE_BYTES = 1, SIGNAL_INDEX = 0, CONNECT_MS = 5000;
     private const string LOCAL = ".";
     private static readonly PipeOptions OPTIONS = BitHelper.Combine(PipeOptions.Asynchronous, PipeOptions.CurrentUserOnly);
@@ -48,7 +57,13 @@ internal sealed class MenuPipe : IDisposable
                 if (_cancelPending) _pipe.WriteByte((byte)Notice.Cancel);
             }
 
-            await _Next(buffer, receive, Enum.GetValues<Notice>().Length).ConfigureAwait(false);
+            while (await _pipe.ReadAsync(buffer, _stop.Token).ConfigureAwait(false) == NOTICE_BYTES)
+            {
+                var notice = (Notice)buffer[SIGNAL_INDEX];
+                if (notice == Notice.Cancel) return;
+
+                receive(notice);
+            }
         }
         catch (OperationCanceledException) { }
         catch (IOException) { }
@@ -57,20 +72,6 @@ internal sealed class MenuPipe : IDisposable
         {
             if (!_stop.IsCancellationRequested) receive(Notice.Cancel);
         }
-    }
-
-    private async Task _Next(byte[] buffer, Action<Notice> receive, int remaining)
-    {
-        const int END = 0, CURRENT_NOTICE = 1;
-        if (remaining <= END) return;
-
-        if (await _pipe.ReadAsync(buffer, _stop.Token).ConfigureAwait(false) != NOTICE_BYTES) return;
-
-        var notice = (Notice)buffer[SIGNAL_INDEX];
-        if (notice == Notice.Cancel) return;
-
-        receive(notice);
-        await _Next(buffer, receive, remaining - CURRENT_NOTICE).ConfigureAwait(false);
     }
 
     public bool Send(Notice notice)

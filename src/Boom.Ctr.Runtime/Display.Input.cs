@@ -20,8 +20,8 @@ public static unsafe partial class Display
             if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER_MIN) Buttons = Combine(Buttons, ZR);
             var ax = SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX) / AXIS_MAX;
             var ay = -SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY) / AXIS_MAX;
-            if (MathF.Abs(ax) > GameOverlay.DeadZone) CircleX = ax;
-            if (MathF.Abs(ay) > GameOverlay.DeadZone) CircleY = ay;
+            if (MathF.Abs(ax) > DEAD_ZONE) CircleX = ax;
+            if (MathF.Abs(ay) > DEAD_ZONE) CircleY = ay;
             if (!ScreenComposition.Expand) return;
 
             DeltaX += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX) / AXIS_MAX;
@@ -31,7 +31,7 @@ public static unsafe partial class Display
     }
 
     private const int TRIGGER_MIN = 16000;
-    private const float AXIS_MAX = 32767f;
+    private const float DEAD_ZONE = 0.15f, AXIS_MAX = 32767f;
     private const int START_X = 640, START_Y = 360;
     private const ulong MAX_STEP_MS = 32UL;
     private const float STYLUS_SPEED = .85f;
@@ -90,7 +90,7 @@ public static unsafe partial class Display
         PixelTraversal.Apply(ref input, FIRST_ITEM, pads.Count);
         Hid.Touching = _Touch(input.DeltaX, input.DeltaY, input.Tap, mouseDown, out var click);
         bool Pressed(uint mask) => HasAny(input.Buttons, mask);
-        if (GameOverlay.RoutePause(ScreenComposition.PauseRow, true, Pressed(UP), Pressed(DOWN),
+        if (GameOverlay.RoutePause(GameOverlay.NativePause ? ScreenComposition.PauseRow : -1, true, Pressed(UP), Pressed(DOWN),
             input.CircleY, Pressed(A), Pressed(Combine(B, START)), click))
         {
             Hid.Keys = NO_INPUT;

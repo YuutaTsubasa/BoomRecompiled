@@ -36,7 +36,15 @@ internal static unsafe class MenuStartup
     private static volatile bool _parked;
     private static bool _notified;
     private static long _parkedAt, _pausedTicks;
-    internal static bool Launched => LAUNCHED;
+    internal static MenuPipe? Settings { get; private set; }
+    private static volatile MenuPipe.Notice _reply;
+    internal static bool Request(ScreenMode mode)
+    {
+        _reply = MenuPipe.Notice.Cancel;
+        return Settings?.Send(MenuPipe.Layout(mode)) == true;
+    }
+
+    internal static bool Resumed(out ScreenMode mode) => MenuPipe.TryLayout(_reply, out mode);
     private static readonly ManualResetEventSlim PLAYING = new(true);
     private static long _pauseOffset;
 
@@ -125,6 +133,15 @@ internal static unsafe class MenuStartup
         _session = args[i + 1];
         if (PRELOADING && !EventWaitHandle.TryOpenExisting(_session + ACTIVATION_SUFFIX, out _activate))
             Environment.Exit(LOST_LAUNCHER);
+        if (Environment.GetEnvironmentVariable(MenuPipe.SETTINGS) == _session)
+        {
+            _pipe = Settings = MenuPipe.Connect(_session, notice =>
+            {
+                if (notice == MenuPipe.Notice.Cancel) handle.Set();
+                else _reply = notice;
+            });
+        }
+
         return handle;
     }
 
@@ -136,7 +153,9 @@ internal static unsafe class MenuStartup
         {
             if (notice == MenuPipe.Notice.Cancel) cancel.Set();
             if (notice == MenuPipe.Notice.Activate) _activate?.Set();
+            if (MenuPipe.TryLayout(notice, out _)) _reply = notice;
         });
+        if (Environment.GetEnvironmentVariable(MenuPipe.SETTINGS) == name) Settings = _pipe;
         return cancel;
     }
 
@@ -144,7 +163,7 @@ internal static unsafe class MenuStartup
 
     private static void _Notify(string suffix)
     {
-        if (_pipe != null)
+        if (OperatingSystem.IsLinux() && _pipe != null)
         {
             _pipe.Send(suffix switch
             {
@@ -223,7 +242,7 @@ internal static unsafe class MenuStartup
             _height = rect.Bottom;
         }
 
-        if (_GetFocus() == PARENT) _SetFocus(_child);
+        if (PLAYING.IsSet && _GetFocus() == PARENT) _SetFocus(_child);
         return true;
     }
 

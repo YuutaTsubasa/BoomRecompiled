@@ -1,7 +1,36 @@
+using SDL;
+using static SDL.SDL_EventType;
+using static SDL.SDL_GamepadButton;
+
 namespace Boom;
 
-internal enum MenuKey { None, Toggle, Up, Down, Left, Right, Accept, Back }
-internal enum MenuRow { Layout, Enlarge, Volume, DeadZone, Leave }
+internal sealed class SettingsShortcut
+{
+    private readonly Dictionary<SDL_JoystickID, StickPress> _sticks = new();
+    internal void Reset() => _sticks.Clear();
+    internal bool Pressed(SDL_JoystickID id, bool left, ulong now) =>
+        _sticks.TryGetValue(id, out var state) && state.Pressed(left, now);
+
+    internal bool Handle(SDL_Event e, bool inMenu, out bool expand)
+    {
+        expand = false;
+        var type = (SDL_EventType)e.type;
+        if (type == SDL_EVENT_KEY_DOWN) return !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F1;
+
+        if (type == SDL_EVENT_GAMEPAD_REMOVED) _sticks.Remove(e.gdevice.which);
+        if (type is not (SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EVENT_GAMEPAD_BUTTON_UP)) return false;
+
+        var button = (SDL_GamepadButton)e.gbutton.button;
+        if (button is not (SDL_GAMEPAD_BUTTON_LEFT_STICK or SDL_GAMEPAD_BUTTON_RIGHT_STICK)) return false;
+
+        var id = e.gbutton.which;
+        if (!_sticks.TryGetValue(id, out var state)) _sticks[id] = state = new();
+        return state.Change(button == SDL_GAMEPAD_BUTTON_LEFT_STICK, type == SDL_EVENT_GAMEPAD_BUTTON_DOWN,
+            e.gbutton.timestamp / NANOS_PER_MS, inMenu, out expand);
+    }
+
+    private const ulong NANOS_PER_MS = 1000000;
+}
 
 internal sealed class StickPress
 {
@@ -36,7 +65,7 @@ internal sealed class StickPress
         return false;
     }
 
-    internal void Consume()
+    private void Consume()
     {
         _consumed = _left || _right;
         _leftTap = _rightTap = NO_TAP;
@@ -45,80 +74,4 @@ internal sealed class StickPress
     internal bool Pressed(bool left, ulong now) => !_consumed && (left
         ? _left && now - _leftAt >= GRACE_MS || now < _leftTap
         : _right && now - _rightAt >= GRACE_MS || now < _rightTap);
-}
-
-internal sealed class GameMenu
-{
-    internal const int PERCENT = 100;
-    private const int MINIMUM = 0, NEXT = 1, INCREMENT = 5, MAX_ZONE = 50, DEFAULT_ZONE = 15;
-    private const int COUNT = (int)MenuRow.Leave + 1;
-    internal bool Open { get; private set; }
-    internal bool Confirm { get; private set; }
-    internal bool Exit { get; private set; }
-    internal MenuRow Row { get; private set; }
-    internal ScreenMode Mode;
-    internal bool Expanded;
-    internal int Volume { get; private set; } = PERCENT;
-    internal int Zone { get; private set; } = DEFAULT_ZONE;
-    internal float DeadZone => (float)Zone / PERCENT;
-
-    internal void ClickTv(int x, int y)
-    {
-        const int backLeft = 40, backRight = 160, backTop = 560, backBottom = 687;
-        const int left = 300, right = 980, first = 179, step = 80, height = 72, center = 796;
-        if (x is >= backLeft and < backRight && y is >= backTop and < backBottom) { Key(MenuKey.Back); return; }
-
-        if (x is < left or >= right || y < first || y >= first + step * COUNT || (y - first) % step >= height) return;
-
-        Click((MenuRow)((y - first) / step), x < center);
-    }
-
-    internal void Click(MenuRow target, bool decrease)
-    {
-        if (!Open) return;
-
-        if (Confirm && target != MenuRow.Leave) { Key(MenuKey.Back); return; }
-
-        Row = target;
-        var direction = decrease ? MenuKey.Left : MenuKey.Right;
-        Key(target == MenuRow.Leave ? MenuKey.Accept : direction);
-    }
-
-    internal void Key(MenuKey key)
-    {
-        if (key == MenuKey.Toggle)
-        {
-            Open = !Open;
-            Row = MenuRow.Layout;
-            Confirm = false;
-            return;
-        }
-
-        if (!Open || key == MenuKey.None) return;
-
-        if (Confirm)
-        {
-            Exit = key == MenuKey.Accept;
-            Confirm = false;
-            return;
-        }
-
-        if (key == MenuKey.Back) { Open = false; return; }
-
-        var delta = key is MenuKey.Up or MenuKey.Left ? -NEXT : NEXT;
-        if (key is MenuKey.Up or MenuKey.Down)
-        {
-            Row = (MenuRow)(((int)Row + delta + COUNT) % COUNT);
-            return;
-        }
-
-        switch (Row)
-        {
-            case MenuRow.Layout: Mode = Mode.Next(delta); Expanded = false; break;
-            case MenuRow.Enlarge: Expanded = !Expanded; break;
-            case MenuRow.Volume: Volume = Math.Clamp(Volume + delta * INCREMENT, MINIMUM, PERCENT); break;
-            case MenuRow.DeadZone: Zone = Math.Clamp(Zone + delta * INCREMENT, MINIMUM, MAX_ZONE); break;
-            case MenuRow.Leave: Confirm = key == MenuKey.Accept; break;
-        }
-    }
 }

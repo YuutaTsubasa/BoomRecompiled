@@ -175,7 +175,6 @@ internal static partial class ScreenComposition
         return i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var scale) && scale is >= MIN_SCALE and <= MAX_SCALE
             ? scale : DEFAULT_SCALE;
     }
-    internal static volatile uint[]? Settings;
     internal static volatile bool Expand;
     internal static bool FireAndIce;
     private static volatile Layer[] _scene = ADVENTURE;
@@ -189,7 +188,7 @@ internal static partial class ScreenComposition
         ScreenMode.Inset => INSET,
         ScreenMode.SideBySide => SIDE,
         ScreenMode.Windows or ScreenMode.DualFullscreen => UPPER,
-        _ => Settings == null || _scene == PAUSE ? _scene : MENU
+        _ => _scene
     };
 
     private static int _Samples(int length, int step) => (length + step - 1) / step;

@@ -10,20 +10,17 @@ public static unsafe partial class Display
     private static SDL_Texture* _secondaryTexture;
     private static int _secondaryWidth;
     private static long _secondaryFrame;
-    private static uint[]? _lastPage;
 
     private static bool _DrawSecondary()
     {
         var upper = TouchWindow.Swapped && !ScreenComposition.Expand;
         var width = upper ? TOP_WIDTH : BOTTOM_WIDTH;
         var frame = Interlocked.Read(ref _frame);
-        var page = ScreenComposition.Settings;
-        if (_secondaryWidth == width && _secondaryFrame == frame && _lastPage == page) return true;
+        if (_secondaryWidth == width && _secondaryFrame == frame) return true;
 
         if (_secondaryWidth != width && !_PrepareSecondary(width)) return false;
 
         _secondaryFrame = frame;
-        _lastPage = page;
         lock (GATE)
         {
             fixed (uint* pixels = upper ? TOP : _TouchPixels())

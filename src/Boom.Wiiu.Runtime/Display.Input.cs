@@ -98,7 +98,7 @@ internal static unsafe partial class Display
         using var cancel = MenuStartup.OpenCancelEvent();
         using var connection = MenuStartup.Connection;
         var deadline = SDL_GetTicks() + WINDOW_TIMEOUT;
-        bool Drained() => _PollEvent(window, waiting, pads);
+        bool Drained() => _PollEvent(waiting, pads);
 
         bool Pump()
         {
@@ -130,24 +130,12 @@ internal static unsafe partial class Display
         EventPump.RunUntil(Pump);
     }
 
-    private static bool _PollEvent(SDL_Window* window, bool waiting, List<nint> pads)
+    private static bool _PollEvent(bool waiting, List<nint> pads)
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
 
-        if (!waiting)
-        {
-            var mode = _mode;
-            var expanded = _expand;
-            var handled = GameOverlay.Handle(e, window, ref mode, ref expanded, Audio.Ax.SetVolume, Threads.Exit, handheld: false);
-            _mode = Vulkan.Requested && mode.Separate()
-                ? _mode == ScreenMode.Single
-                    ? ScreenMode.SideBySide
-                    : ScreenMode.Single
-                : mode;
-            _expand = expanded;
-            if (handled) return false;
-        }
+        if (!waiting && GameOverlay.Handle(e, out _)) return false;
 
         switch ((SDL_EventType)e.type)
         {
@@ -189,7 +177,11 @@ internal static unsafe partial class Display
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
         GameOverlay.NativePause = NativePause.Visible;
-        if (GameOverlay.Capture(pads, GpuThread.PostMenu, _mode, _expand))
+        if (GameOverlay.Capture(window, pads, _mode, static mode =>
+        {
+            if (!Vulkan.Requested || !mode.Separate()) _mode = mode;
+            _expand = false;
+        }))
         {
             _ClearInput();
             return;
@@ -290,7 +282,7 @@ internal static unsafe partial class Display
         float Axis(SDL_GamepadAxis a)
         {
             var v = SDL_GetGamepadAxis(pad, a) / AXIS_MAX;
-            return MathF.Abs(v) < GameOverlay.DeadZone ? NO_INPUT : Math.Clamp(v, -FULL_AXIS, FULL_AXIS);
+            return MathF.Abs(v) < DEADZONE ? NO_INPUT : Math.Clamp(v, -FULL_AXIS, FULL_AXIS);
         }
 
         lx = lx != 0 ? lx : Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX);

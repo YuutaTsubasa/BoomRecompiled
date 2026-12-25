@@ -130,12 +130,6 @@ public static unsafe partial class DspMixer
         }
     }
 
-    internal static void SetVolume(float volume)
-    {
-        lock (OUTPUT_GATE)
-            if (_stream != null) SDL_SetAudioStreamGain(_stream, volume);
-    }
-
     public static void OpenOutput()
     {
         lock (OUTPUT_GATE) _OpenOutput();

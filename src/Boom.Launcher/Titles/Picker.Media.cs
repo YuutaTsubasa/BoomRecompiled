@@ -78,7 +78,7 @@ internal sealed unsafe partial class Picker
 
             _scenes[i]?.Update(_r, shot);
         });
-        if (!shot) _Music(selected, files[selected]);
+        if (!shot && !InGame) _Music(selected, files[selected]);
     }
 
     partial void _DrawMedia(int index, SDL_FRect panel, ref bool rendered, bool scenery, float expansion)

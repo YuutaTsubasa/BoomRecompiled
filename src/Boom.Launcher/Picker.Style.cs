@@ -199,6 +199,10 @@ internal sealed unsafe partial class Picker
     private const int STRIP_WIDTH = 170, STRIP_HEIGHT = 27, WORD_X = 134, WORD_SIZE = 21;
     private const string PORT_NAME = "RECOMPILED";
     private const int WORD_LIMIT = 154;
+    private const string RESUME = "RESUME", RESUME_LABEL = "Resume", EXIT_GAME = "Return to Games";
+    private const string CONFIRM_EXIT = "Leave without saving?", EXIT_NOTE = "Confirm to leave. Press Back to cancel.";
+    private const string NEXT_START = "Takes effect next time you launch the game.";
+    private const string RETURN_NOTE = "Close the current game and return to the picker.";
     private const string GAMES_TAB = "GAMES";
     private const int SETTINGS_INDEX = 1;
     private const string SETTINGS_TAB = "SETTINGS", EXTRAS_TAB = "EXTRAS";

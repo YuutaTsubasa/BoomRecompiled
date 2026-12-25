@@ -4,11 +4,13 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Extras, Title }
-internal enum MenuAction { None, Play, Bind, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Quit }
+internal enum MenuAction { None, Play, Bind, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
 
 internal sealed unsafe partial class Picker
 {
     public Page Page { get; private set; }
+    internal bool InGame { get; set; }
+    internal bool ConfirmLeave { get; set; }
     private int _row;
     private bool _TitleReady(int selected) => _widths[selected] >= WIDTH - TITLE_TOLERANCE;
     private const int ROW_TOP = 294, ROW_STEP = 78, ROW_HEIGHT = 63;
@@ -49,6 +51,10 @@ internal sealed unsafe partial class Picker
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
         var vertical = key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
         var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
+        if (ConfirmLeave) return confirm ? MenuAction.Bind : MenuAction.None;
+
+        if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
+
         if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
 
         if (key == SDL_SCANCODE_ESCAPE)
@@ -64,7 +70,7 @@ internal sealed unsafe partial class Picker
     {
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
         else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E) Open((Page)_Wrap((int)Page, delta, TAB_COUNT));
-        else if (key == SDL_SCANCODE_C || Page != Page.Settings && (vertical || horizontal))
+        else if (key == SDL_SCANCODE_C || !InGame && Page != Page.Settings && (vertical || horizontal))
         {
             selected = _Wrap(selected, delta, Game.All.Length);
             _row = FIRST_ROW;
@@ -107,7 +113,7 @@ internal sealed unsafe partial class Picker
 
     public void Hover(float x, float y, int selected)
     {
-        if (Page != Page.Settings) return;
+        if (Page != Page.Settings || ConfirmLeave) return;
 
         int row = _RowAt(x, y, selected);
         if (row < 0) return;
@@ -126,6 +132,10 @@ internal sealed unsafe partial class Picker
         _row = FIRST_ROW;
         return layouts[(int)(x - left) / LAYOUT_STEP];
     }
+
+    internal SDL_Scancode ConfirmClick(float x, float y, int selected) =>
+        _RowAt(x, y, selected) == _row || y >= FOOTER && x is >= CONFIRM_LEFT and < CONFIRM_RIGHT
+            ? SDL_SCANCODE_RETURN : SDL_SCANCODE_ESCAPE;
 
     public SDL_Scancode Click(float x, float y, ref int selected)
     {
@@ -189,6 +199,8 @@ internal sealed unsafe partial class Picker
     {
         if (y >= SIDE_TOP && y < SIDE_TOP + SIDE_STEP * Game.All.Length && x is >= SIDE_LEFT and < SIDE_RIGHT)
         {
+            if (InGame) return SDL_SCANCODE_UNKNOWN;
+
             int slot = (int)(y - SIDE_TOP) / SIDE_STEP;
             if ((y - SIDE_TOP) % SIDE_STEP < SIDE_HEIGHT)
             {

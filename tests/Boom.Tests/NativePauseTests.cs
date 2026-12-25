@@ -17,26 +17,6 @@ internal static class NativePauseTests
 
     private static readonly ushort[] DISPLAY_Y = [65, 127, 158, 189], ORIGINAL_Y = [69, 108, 147, 186];
 
-    internal static void TouchPage()
-    {
-        const int x = 640, y = 360, inside = 160, top = 120, layout = 65, leave = 204;
-        Screens.Mode = ScreenMode.Single;
-        Screens.Expand = false;
-        Screens.Settings = new uint[WIDTH * HEIGHT];
-        Equal(true, Screens.Map(x, y, out var tx, out var ty));
-        Equal(inside, (int)tx);
-        Equal(top, (int)ty);
-        Equal(true, Ctr.PauseRows.Hit(false, inside, layout, out var row));
-        Equal(MenuRow.Layout, (MenuRow)row);
-        Equal(true, Ctr.PauseRows.Hit(true, inside, leave, out row));
-        Equal(MenuRow.Leave, (MenuRow)row);
-        Screens.Mode = ScreenMode.Windows;
-        Equal(false, Screens.Map(x, y, out _, out _));
-        Equal(true, Screens.Map(inside, top, out _, out _, lower: true));
-        Screens.Settings = null;
-        Screens.Mode = ScreenMode.Single;
-    }
-
     internal static void TouchRows()
     {
         const int middle = 160, left = 24, right = 298;
