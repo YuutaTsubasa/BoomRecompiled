@@ -4,7 +4,8 @@ param(
     [Parameter(Mandatory)][ValidateSet('sc','fi','rol')][string]$Game,
     [Parameter(Mandatory)][string]$Image,
     [string]$DiscKey,
-    [string]$CommonKey
+    [string]$CommonKey,
+    [switch]$Preview
 )
 $ErrorActionPreference = 'Stop'
 if ($env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD -or $env:JENKINS_URL) {
@@ -47,5 +48,10 @@ foreach ($file in $files.GetEnumerator()) {
 $digest = (Get-FileHash -LiteralPath (Join-Path $stage $assembly) -Algorithm SHA256).Hash
 [IO.Directory]::CreateDirectory($trust) | Out-Null
 [IO.File]::WriteAllText((Join-Path $trust "$Game.sha256"), $digest)
+if ($Preview) {
+    Write-Host "Prepared $Game. Run tools/ios_preview.py with all your prepared game IDs before signing."
+    Write-Host "For your device, copy $stage into On My iPhone or iPad > Boom Recompiled > Boom."
+    return
+}
 Write-Host "For your local app build, copy only $Game.sha256 from $trust."
 Write-Host "For your device, copy $stage into On My iPhone or iPad > Boom Recompiled Dev > Boom."
