@@ -32,7 +32,7 @@ public static class Hle
     private static readonly HashSet<string> WARNED = new();
     public static bool TraceImports;
     public static readonly string? TRACE_THREAD = _TraceThreadArg();
-    private static string? _TraceThreadArg() { var a = Environment.GetCommandLineArgs(); var i = Array.IndexOf(a, TRACE_OPTION); return i >= 0 ? a[i + 1] : null; }
+    private static string? _TraceThreadArg() { var a = GameLaunch.Arguments; var i = Array.IndexOf(a, TRACE_OPTION); return i >= 0 ? a[i + 1] : null; }
 
     public static void Bind(string[] importNames)
     {
@@ -77,6 +77,7 @@ public static class Hle
 
     public static void Import(Cpu c, int id)
     {
+        Threads.CheckExit();
         MenuStartup.WaitIfParked();
         if (TraceImports || (TRACE_THREAD is not null && Threads.TryCurrent?.Name?.Contains(TRACE_THREAD) == true)) Log.Write(string.Format(TRACE_CALL, _names[id], c.r3, c.r4, c.r5, c.r6, c.lr, Threads.TryCurrent?.Name));
         if (Threads.TryCurrent is { } t)

@@ -6,7 +6,7 @@ namespace Boom.Launcher;
 internal static unsafe partial class Program
 {
     private sealed partial class Menu(SDL_Window* window, SDL_Renderer* renderer, nint parent, string root,
-        Library library, Picker view, Preloads preloads, string? shot)
+        Library library, Picker view, Preloads preloads, string? shot, string message)
     {
         private const int SCALE_COUNT = 4;
         private const string SETTINGS_ERROR = "Cannot save display settings.", IMAGE_DIRECTORY = "__ROMs__";
@@ -20,8 +20,9 @@ internal static unsafe partial class Program
         private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
         private readonly GameRenderer[] _renderers = Game.All.Select(library.Renderer).ToArray();
         private int _selected;
-        private string _message = EMPTY_MESSAGE;
+        private string _message = message;
         private bool _controller;
+        private bool _suspended;
         private MenuAction _action;
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
@@ -36,6 +37,14 @@ internal static unsafe partial class Program
             if (_action == MenuAction.Quit) return true;
 
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
+            if (PendingGame != null) return true;
+
+            if (_suspended)
+            {
+                SDL_Delay(FRAME_DELAY_MS);
+                return false;
+            }
+
             _Draw();
             if (shot != null) return true;
 
@@ -62,6 +71,8 @@ internal static unsafe partial class Program
                 return true;
             }
 
+            if (MobileHost.Active && _Suspended((SDL_EventType)e.type)) return false;
+
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             if (view.InGame && _shortcut.Handle(e, true, out _))
             {
@@ -71,6 +82,7 @@ internal static unsafe partial class Program
 
             var key = _Key(e);
             if (view.InGame && view.Page == Page.Games) return true;
+
             if (key == SDL_Scancode.SDL_SCANCODE_UNKNOWN) return false;
 
             _message = EMPTY_MESSAGE;
@@ -81,6 +93,23 @@ internal static unsafe partial class Program
                 MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
 
             return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind;
+        }
+
+        private bool _Suspended(SDL_EventType type)
+        {
+            if (type == SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND)
+            {
+                if (!_suspended) view.Pause(release: true);
+                _suspended = true;
+            }
+            else if (_suspended && (type is SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND or SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED))
+            {
+                _suspended = false;
+                view.RefreshDisplays();
+                LoadPreviews();
+            }
+
+            return _suspended;
         }
 
         private static bool _AltF4(SDL_KeyboardEvent key) => key.scancode == SDL_Scancode.SDL_SCANCODE_F4 &&
@@ -121,7 +150,8 @@ internal static unsafe partial class Program
             if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
             {
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                view.Hover(e.motion.x, e.motion.y, _selected);
+                var (x, y) = view.Pointer(e.motion.x, e.motion.y);
+                view.Hover(x, y, _selected);
             }
 
             if (type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)
@@ -129,6 +159,7 @@ internal static unsafe partial class Program
                 _controller = false;
                 _message = EMPTY_MESSAGE;
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                (e.button.x, e.button.y) = view.Pointer(e.button.x, e.button.y);
                 key = _Click(e.button.x, e.button.y);
             }
 
@@ -205,36 +236,52 @@ internal static unsafe partial class Program
                     catch { preloads.Reset(_selected); _files[_selected] = null; view.Open(Page.Games); throw; }
                 }
 
-                if (replace || current == null)
-                {
-                    view.Pause();
-                    current = _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
-                    if (current == null) return;
-
-                    library.Bind(game, current);
-                    preloads.Reset(_selected);
-                    _files[_selected] = current;
-                    view.Rebind(_selected);
-                    view.Open(Page.Games);
-                }
-                else if (view.Page == Page.Games)
-                {
-                    view.Open(Page.Title);
-                }
-                else
-                {
-                    _message = _Launch(this, window, parent, view, _selected, library.Start(game, current), preloads.Take(_selected));
-                    _displays[_selected] = library.Displays(game);
-                    view.RefreshDisplays();
-                    view.Open(Page.Games);
-                    view.LoadPreview(_selected, library.Preview(game));
-                }
+                if (replace || current == null) _BindGame(game);
+                else if (view.Page == Page.Games) view.Open(Page.Title);
+                else _StartGame(game, current);
             }
             catch (Exception ex)
             {
                 _message = ex is InvalidDataException or InvalidOperationException ? ex.Message :
                     IMAGE_ERROR;
             }
+        }
+
+        private void _BindGame(Game game)
+        {
+            view.Pause();
+            var current = MobileHost.Active ? library.Import(game) : _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
+            if (current == null) return;
+
+            library.Bind(game, current);
+            preloads.Reset(_selected);
+            _files[_selected] = current;
+            view.Rebind(_selected);
+            if (MobileHost.Active) view.LoadPreview(_selected, library.Preview(game));
+            view.Open(Page.Games);
+        }
+
+        private void _StartGame(Game game, GameFiles current)
+        {
+            var info = library.Start(game, current);
+            if (MobileHost.Active)
+            {
+                if (MobileHost.Ios) QueueGame(info);
+                view.Loading(_selected, false);
+                view.Pause(release: true);
+                if (MobileHost.Ios) return;
+
+                _suspended = AndroidHost.Launch(game, info);
+                if (!_suspended) _message = STARTUP_ERROR;
+                view.Open(Page.Games);
+                return;
+            }
+
+            _message = _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected));
+            _displays[_selected] = library.Displays(game);
+            view.RefreshDisplays();
+            view.Open(Page.Games);
+            view.LoadPreview(_selected, library.Preview(game));
         }
     }
 }

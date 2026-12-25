@@ -59,7 +59,8 @@ static VkSamplerAddressMode wrap(U mode)
     case 0x2901: return VK_SAMPLER_ADDRESS_MODE_REPEAT;
     case 0x8370: return VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT;
     case 0x812D: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER;
-    case 0x8743: return VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE;
+    case 0x8743: return mirrorClamp ? VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE :
+                                      VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     default: return VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
     }
 }

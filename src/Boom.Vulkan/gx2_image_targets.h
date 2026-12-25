@@ -121,6 +121,8 @@ API void boomClearNamedFramebufferfi(U id,U buffer,int slot,float depth,int sten
     REQUIRE(buffer == 0x84F9);
     clearDepth(id,slot,VK_IMAGE_ASPECT_DEPTH_BIT | VK_IMAGE_ASPECT_STENCIL_BIT,depth,(U)stencil);
 }
+#include "depth_copy.h"
+
 API void boomBlitNamedFramebuffer(U src,U dst,int x,int y,int x1,int y1,
                                   int dx,int dy,int dx1,int dy1,U mask,U filter)
 {
@@ -133,7 +135,8 @@ API void boomBlitNamedFramebuffer(U src,U dst,int x,int y,int x1,int y1,
     U z = depth ? fb[src].depthSlice : fb[src].slice[0];
     U dz = depth ? fb[dst].depthSlice : fb[dst].slice[0];
     REQUIRE(a->image && b->image && (a->aspect & b->aspect & aspect) && (!depth || a->format == b->format));
-    REQUIRE((a->features & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (b->features & VK_FORMAT_FEATURE_BLIT_DST_BIT));
+    bool blit = (a->features & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (b->features & VK_FORMAT_FEATURE_BLIT_DST_BIT);
+    REQUIRE(depth || blit);
     REQUIRE((U)x <= a->width && (U)x1 <= a->width && (U)y <= a->height && (U)y1 <= a->height);
     REQUIRE((U)dx <= b->width && (U)dx1 <= b->width && (U)dy <= b->height && (U)dy1 <= b->height);
     if (a == b && z == dz) return;
@@ -147,6 +150,10 @@ API void boomBlitNamedFramebuffer(U src,U dst,int x,int y,int x1,int y1,
     int az = sliceZ(a,z), bz = sliceZ(b,dz);
     VkImageBlit region = {imageSlice(a,aspect,z), {{x,y,az},{x1,y1,az+1}},
                           imageSlice(b,aspect,dz), {{dx,dy,bz},{dx1,dy1,bz+1}}};
+    if (depth && (!blit || (a->format == packedDepth && !packedBlit))) {
+        copyDepth(a,b,region);
+        return;
+    }
     bool linear = !depth && filter == 0x2601 && (a->features & VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT);
     vkCmdBlitImage(cmd,a->image,a->layout,b->image,b->layout,1,&region,linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 }

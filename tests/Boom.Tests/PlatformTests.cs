@@ -67,6 +67,8 @@ internal static class PlatformTests
         finally { work.Delete(true); }
     }
 
+    private static GameRenderer DefaultRenderer => Library.RequiresVulkan ? GameRenderer.Vulkan : GameRenderer.Default;
+
     internal static void PerGameRenderer()
     {
         const string driver = "MESA_LOADER_DRIVER_OVERRIDE", inherited = "existing", zink = "zink";
@@ -78,9 +80,16 @@ internal static class PlatformTests
             var other = Game.All.Last();
             var info = new ProcessStartInfo();
             info.Environment[driver] = inherited;
-            Equal(GameRenderer.Default, library.Renderer(game));
+            Equal(DefaultRenderer, library.Renderer(game));
             library.SaveRenderer(game, GameRenderer.Zink);
             var reopened = new Library(work.FullName);
+            if (Library.RequiresVulkan)
+            {
+                Equal(false, Library.RendererSetting);
+                Equal(GameRenderer.Vulkan, reopened.Renderer(game));
+                return;
+            }
+
             reopened.ConfigureRenderer(other, info);
             Equal(inherited, info.Environment[driver]!);
             Equal(false, Library.RequestsZink(info));
@@ -88,7 +97,7 @@ internal static class PlatformTests
             Equal(OperatingSystem.IsLinux() ? zink : inherited, info.Environment[driver]!);
             Equal(OperatingSystem.IsLinux(), Library.RequestsZink(info));
             reopened.SaveRenderer(game, GameRenderer.Default);
-            Equal(GameRenderer.Default, library.Renderer(game));
+            Equal(DefaultRenderer, library.Renderer(game));
         }
         finally { work.Delete(true); }
     }
@@ -127,7 +136,7 @@ internal static class PlatformTests
         var library = new Library(root);
         var dir = Path.Combine(root, game.Id);
         var bin = Directory.CreateDirectory(Path.Combine(dir, generated, binaries, configuration, framework)).FullName;
-        var exe = Path.Combine(bin, game.Assembly + (OperatingSystem.IsLinux() ? string.Empty : extension));
+        var exe = Path.Combine(bin, game.Assembly + (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? string.Empty : extension));
         File.WriteAllBytes(exe, []);
         File.WriteAllBytes(Path.Combine(dir, code), []);
         File.WriteAllBytes(Path.Combine(dir, header), []);
@@ -144,16 +153,18 @@ internal static class PlatformTests
 
         void Select() => library.SaveRenderer(game, GameRenderer.Vulkan);
         Reject(Select);
-        Equal(GameRenderer.Default, library.Renderer(game));
+        Equal(DefaultRenderer, library.Renderer(game));
         File.WriteAllBytes(Path.Combine(bin, game.VulkanModule), []);
         Reject(Select);
-        File.WriteAllBytes(Path.Combine(bin, shaderc), []);
+        if (!Library.RequiresVulkan) File.WriteAllBytes(Path.Combine(bin, shaderc), []);
+
         var runtime = game.WiiU ? wii : ctr;
         var target = Path.Combine(bin, runtime);
         File.Copy(typeof(PlatformTests).Assembly.Location, target);
         Reject(Select);
         File.Copy(Path.Combine(AppContext.BaseDirectory, runtime), target, true);
-        if (game.WiiU)
+        if (Library.RequiresVulkan) _CheckMacLayout(game, library);
+        else if (game.WiiU)
         {
             library.SaveLayout(game, ScreenMode.Windows);
             Reject(Select);
@@ -163,18 +174,34 @@ internal static class PlatformTests
         Select();
         var reopened = new Library(root);
         var info = reopened.Start(game, files);
-        var native = Library.NativePlatform;
+        var native = Library.NativePlatform || Library.RequiresVulkan;
         Equal(native, Library.RequestsVulkan(info));
         Equal(native, info.ArgumentList.Contains(game.WiiU ? wiiOption : ctrOption));
         Equal(false, info.ArgumentList.Contains(game.WiiU ? ctrOption : wiiOption));
         if (!game.WiiU) Equal(dir, info.ArgumentList.First());
 
-        Equal(GameRenderer.Default, reopened.Renderer(Game.All.First(other => other != game)));
+        Equal(DefaultRenderer, reopened.Renderer(Game.All.First(other => other != game)));
         File.Delete(Path.Combine(bin, shaderc));
-        if (native) Reject(() => reopened.Start(game, files));
+        if (Library.NativePlatform) Reject(() => reopened.Start(game, files));
 
         reopened.SaveRenderer(game, GameRenderer.Default);
-        Equal(false, Library.RequestsVulkan(library.Start(game, files)));
+        Equal(Library.RequiresVulkan, Library.RequestsVulkan(library.Start(game, files)));
+        if (!Library.RequiresVulkan) return;
+
+        File.Delete(Path.Combine(bin, game.VulkanModule));
+        Reject(() => reopened.Start(game, files));
+    }
+
+    private static void _CheckMacLayout(Game game, Library library)
+    {
+        const string wii = "libboom_gx2.dylib", ctr = "libboom_vulkan.dylib";
+        Equal(game.WiiU ? wii : ctr, game.VulkanModule);
+        library.SaveLayout(game, ScreenMode.SideBySide);
+        Equal(ScreenMode.SideBySide, library.Layout(game));
+        library.SaveLayout(game, ScreenMode.Windows);
+        Equal(game.WiiU ? ScreenMode.Single : ScreenMode.Windows, library.Layout(game));
+        library.SaveLayout(game, ScreenMode.DualFullscreen);
+        Equal(game.WiiU ? ScreenMode.Single : ScreenMode.DualFullscreen, library.Layout(game));
     }
 
     internal static void GuestMemoryMapping()

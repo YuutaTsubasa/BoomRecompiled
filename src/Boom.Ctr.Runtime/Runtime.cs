@@ -36,9 +36,10 @@ public static unsafe class Runtime
 
     public static TextWriter? LogFile;
     public static string Title = DEFAULT_TITLE;
-    public static readonly bool TRACE_SVC = Environment.GetCommandLineArgs().Contains("--trace-svc");
+    public static readonly bool TRACE_SVC = GameLaunch.Arguments.Contains("--trace-svc");
     private static readonly ManualResetEventSlim EXITED = new(false);
     private static int _exitCode;
+    internal static bool Exiting => OperatingSystem.IsIOS() && EXITED.IsSet;
 
     public static void Log(string line)
     {
@@ -60,7 +61,7 @@ public static unsafe class Runtime
     public static int Run(byte[] code, byte[] exheader, uint[] addresses, delegate*<Cpu, void>[] entries)
     {
         Guest.Tracing = Environment.GetEnvironmentVariable(TRACE_OPTION) == ENABLED;
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         var logIndex = Array.IndexOf(args, LOG_OPTION);
         if (logIndex >= 0) LogFile = new StreamWriter(args[logIndex + 1]);
 

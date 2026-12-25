@@ -42,7 +42,7 @@ public static unsafe class M
         MAPPED.AsSpan(first, last - first + 1).Fill(true);
     }
 
-    public static readonly bool CHECKED = Environment.GetCommandLineArgs().Contains("--checked-memory");
+    public static readonly bool CHECKED = GameLaunch.Arguments.Contains("--checked-memory");
     private static readonly bool[] MAPPED = new bool[0x10000];
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -56,7 +56,7 @@ public static unsafe class M
     public static uint Watch = _WatchArg();
     private static uint _WatchArg()
     {
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         var i = Array.IndexOf(args, WATCH_OPTION);
         return i >= 0 ? Without(Convert.ToUInt32(args[i + 1], HEX_BASE), WORD_ALIGNMENT) : uint.MaxValue;
     }

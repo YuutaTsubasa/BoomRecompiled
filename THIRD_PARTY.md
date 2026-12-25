@@ -12,10 +12,24 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
-The optional native 3DS and Wii U backends use the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
+On Windows the optional native 3DS and Wii U backends use the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
 from a locally installed Vulkan SDK. Their build scripts copy the SDK's
 shared Shaderc library into the local output directory. The repository
 and launcher packages do not include these SDK files.
+
+On Apple Silicon, both game renderers dynamically link the local Homebrew
+installations of [MoltenVK](https://github.com/KhronosGroup/MoltenVK)
+and [glslang](https://github.com/KhronosGroup/glslang). The build also uses
+[Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers).
+These dependencies are installed separately.
+
+The local Android developer build uses the Android native library and Java
+classes from the same ppy.SDL3-CS package, plus Microsoft's
+[.NET 11 Android arm64 runtime](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.android-arm64/11.0.0).
+Its license and notices are copied to `assets/notices/dotnet` in the local APK.
+The native host uses the [.NET 11 hosting contract](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/corehost/host_runtime_contract.h).
+The Android NDK supplies Shaderc, glslang, SPIRV-Tools and the static C++
+runtime for the local Vulkan modules. No NDK sources or binaries are checked in.
 
 ## Title library
 

@@ -30,6 +30,19 @@ window and return to the launcher. Full playthroughs have not been verified.
 
 [Linux x64 is experimental](docs/building.md#linux-x64-preview). The picker
 hides when the game opens and reappears when you close the game window.
+
+[Apple Silicon Macs](docs/building.md#macos-on-apple-silicon) have an
+experimental source build using MoltenVK. The launcher and synthetic graphics
+tests have run on M1. Gameplay on macOS is unverified.
+
+An [Android arm64 development build](docs/building.md#android-arm64) runs
+the picker on Android 13 with Vulkan 1.3. Build the APK locally and import
+each game separately from a PC. Only synthetic game sessions have been tested.
+
+An [iOS arm64 developer build](docs/building.md#ios-arm64) uses the same
+picker on iPhone and iPad. It requires a local Mac build. Real devices and
+gameplay remain unverified.
+
 The v0.1.0 download only supports Windows.
 
 | Game | Your copy | First menu |
@@ -85,7 +98,7 @@ desktop blocks placement, both views stay windowed.
 
 Close the second window to return to **Side by Side**. Close the main window
 to return to the launcher. These desktop modes require the updated launcher
-and game runtimes. There is no Android build yet.
+and game runtimes. Mobile builds use one window.
 
 ## Playing on one monitor
 
@@ -103,7 +116,7 @@ Some menus still show both screens, and transitions can switch layouts briefly.
 
 ## Recompiled Settings
 
-Launch the game from **Boom Recompiled**. Press **F1** or click **L3 + R3**
+On desktop, launch the game from **Boom Recompiled**. Press **F1** or click **L3 + R3**
 together on the same controller to pause and open the launcher's **Settings**
 tab for the current game. Use the D-pad, arrow keys or mouse. **B / Esc**,
 **Resume** or the shortcut takes you back to the same session. Outside Settings,

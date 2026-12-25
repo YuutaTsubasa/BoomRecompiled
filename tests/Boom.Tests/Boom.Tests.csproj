@@ -30,6 +30,10 @@
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
+    <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
+    <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
+    <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
+    <Compile Include="../../src/Boom.Launcher/PickerLayout.cs" Link="PickerLayout.cs" />
   </ItemGroup>
 </Project>

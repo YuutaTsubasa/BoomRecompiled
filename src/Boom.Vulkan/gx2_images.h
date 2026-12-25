@@ -44,7 +44,7 @@ static Storage storage(U format)
     case 0x8C3A: return (Storage){VK_FORMAT_B10G11R11_UFLOAT_PACK32,4,1};
     case 0x81A5: return (Storage){VK_FORMAT_D16_UNORM,2,1};
     case 0x8CAC: return (Storage){VK_FORMAT_D32_SFLOAT,4,1};
-    case 0x88F0: return (Storage){VK_FORMAT_D24_UNORM_S8_UINT,4,1};
+    case 0x88F0: return (Storage){packedDepth,4,1};
     case 0x8CAD: return (Storage){VK_FORMAT_D32_SFLOAT_S8_UINT,8,1};
     case 0x83F1: return (Storage){VK_FORMAT_BC1_RGBA_UNORM_BLOCK,8,4};
     case 0x8C4D: return (Storage){VK_FORMAT_BC1_RGBA_SRGB_BLOCK,8,4};
@@ -59,6 +59,8 @@ static Storage storage(U format)
     default: return (Storage){0};
     }
 }
+
+#include "gx2_bc.h"
 
 typedef struct View {
     VkImageView handle;
@@ -77,6 +79,7 @@ typedef struct {
     VkImageLayout layout;
     VkFormatFeatureFlags features;
     U target, width, height, layers, bytes, block, internal;
+    B *blocks;
     View *views;
 } Image;
 typedef struct { U color[8], slice[8], depth, depthSlice; } Framebuffer;
@@ -98,6 +101,11 @@ static VkImageViewType imageType(const Image *t)
     case 0x8513: return VK_IMAGE_VIEW_TYPE_CUBE;
     default: return VK_IMAGE_VIEW_TYPE_2D;
     }
+}
+
+static size_t bcSliceBytes(const Image *t)
+{
+    return (size_t)((t->width+3)/4)*((t->height+3)/4)*t->bytes;
 }
 
 static U arraySize(Image *t) { return t->target == 0x806F ? 1 : t->layers; }
@@ -161,6 +169,7 @@ static void destroy(Image *t)
     }
     vkDestroyImage(device,t->image,NULL);
     vkFreeMemory(device,t->memory,NULL);
+    free(t->blocks);
     memset(t,0,sizeof *t);
 }
 static void closeImages(void)
@@ -269,7 +278,14 @@ API void boomTextureStorage3D(U id,int levels,U format,int w,int h,int layers)
     t->block = desc.block;
     t->internal = format;
     t->layers = layers;
-    createImage(t,desc.format,w,h);
+    bool decode = !nativeBC && desc.block == 4;
+    createImage(t,decode ? bcDecodedFormat(desc.format) : desc.format,w,h);
+    READY();
+    if (decode) {
+        // A compressed readback must preserve the exact guest representation.
+        t->blocks = calloc(t->layers,bcSliceBytes(t));
+        REQUIRE(t->blocks);
+    }
 }
 API void boomTextureStorage2D(U id,int levels,U format,int w,int h)
 {

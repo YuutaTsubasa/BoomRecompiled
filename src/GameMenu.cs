@@ -50,11 +50,11 @@ internal sealed class StickPress
         if (down) start = now;
         if (_left && _right && !_consumed)
         {
-            Consume();
+            _Consume();
             return true;
         }
 
-        if (inMenu && !down) Consume();
+        if (inMenu && !down) _Consume();
         if (!inMenu && !down && !_consumed)
         {
             expand = !left;
@@ -65,7 +65,7 @@ internal sealed class StickPress
         return false;
     }
 
-    private void Consume()
+    private void _Consume()
     {
         _consumed = _left || _right;
         _leftTap = _rightTap = NO_TAP;

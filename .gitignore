@@ -91,6 +91,28 @@ trace_*.txt
 dump_*.bin
 shaders_failed/
 
+# Local Android packages and signing material
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+*.aar
+*.jar
+*.keystore
+*.jks
+*.so
+
+# Local iOS builds and provisioning
+*.ipa
+*.xcarchive/
+*.framework/
+*.xcframework/
+*.mobileprovision
+*.p12
+*.pfx
+*.sha256
+
 # Build output
 bin/
 obj/

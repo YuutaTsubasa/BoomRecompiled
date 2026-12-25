@@ -18,7 +18,9 @@ internal sealed class GameSession : IDisposable
     internal void Resume(ScreenMode mode)
     {
         _request = MenuPipe.Notice.Cancel;
-        if (!_pipe.Send(MenuPipe.Layout(mode))) Cancel();
+        if (_pipe.Send(MenuPipe.Layout(mode))) return;
+
+        Cancel();
     }
 
     private readonly PreloadFiles? _snapshot;
@@ -34,9 +36,11 @@ internal sealed class GameSession : IDisposable
 
     public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
     {
+        if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
+
         var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
         EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset,
-            OperatingSystem.IsLinux() ? null : name + suffix);
+            MenuPipe.UseForLauncher ? null : name + suffix);
         _cancel = Signal(CANCEL_SUFFIX);
         _title = Signal(TITLE_SUFFIX);
         _ready = Signal(READY_SUFFIX);
@@ -47,7 +51,7 @@ internal sealed class GameSession : IDisposable
         {
             _pipe = MenuPipe.Listen(name, _Receive);
             info.Environment[MenuPipe.SETTINGS] = name;
-            if (!OperatingSystem.IsLinux()) info.Environment[PARENT_HANDLE] = parent.ToString();
+            if (!MenuPipe.UseForLauncher) info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);
             if (game != null && files != null) _snapshot = new PreloadFiles(info, game, files, name);
@@ -73,10 +77,10 @@ internal sealed class GameSession : IDisposable
         {
             if (!Parked || Process.HasExited || !_snapshot!.Publish()) return false;
 
-            if (OperatingSystem.IsLinux() && !_pipe.Send(MenuPipe.Notice.Activate)) return false;
+            if (MenuPipe.UseForLauncher && !_pipe.Send(MenuPipe.Notice.Activate)) return false;
 
             _activated = true;
-            if (!OperatingSystem.IsLinux()) _activate.Set();
+            if (!MenuPipe.UseForLauncher) _activate.Set();
             return true;
         }
         catch (IOException) { return false; }
@@ -85,13 +89,21 @@ internal sealed class GameSession : IDisposable
 
     public void Cancel()
     {
-        if (!OperatingSystem.IsLinux()) _cancel.Set();
+        if (!MenuPipe.UseForLauncher) _cancel.Set();
         else _pipe.Send(MenuPipe.Notice.Cancel);
+    }
+
+    internal void Terminate()
+    {
+        if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
+
+        Process.Kill();
+        Process.WaitForExit();
     }
 
     private void _StopProcess()
     {
-        if (Process.HasExited) return;
+        if (OperatingSystem.IsIOS() || Process.HasExited) return;
 
         Cancel();
         if (!NeedsActivation && Process.WaitForExit(SHUTDOWN_TIMEOUT_MS)) return;

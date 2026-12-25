@@ -4,10 +4,10 @@ namespace Boom.Launcher;
 
 internal sealed class MenuPipe : IDisposable
 {
-    internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
     internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen }
 
-    // The runtime requests Settings with its current layout. The picker replies with the chosen layout.
+    internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
+
     internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;
     internal static bool TryLayout(Notice notice, out ScreenMode mode)
     {
@@ -15,7 +15,8 @@ internal sealed class MenuPipe : IDisposable
         return Enum.IsDefined(mode);
     }
     private const int SINGLE_CLIENT = 1, NOTICE_BYTES = 1, SIGNAL_INDEX = 0, CONNECT_MS = 5000;
-    private const string LOCAL = ".";
+    private const string LOCAL = ".", MAC_SOCKET_PREFIX = "/tmp/CoreFxPipe_";
+    internal static bool UseForLauncher => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
     private static readonly PipeOptions OPTIONS = BitHelper.Combine(PipeOptions.Asynchronous, PipeOptions.CurrentUserOnly);
     private readonly PipeStream _pipe;
     private readonly Task _connection;
@@ -32,12 +33,21 @@ internal sealed class MenuPipe : IDisposable
         _reader = _Read(receive);
     }
 
+    private static string _PipeName(string name)
+    {
+        if (!OperatingSystem.IsMacOS()) return name;
+
+        if (string.IsNullOrWhiteSpace(name) || Path.GetFileName(name) != name) throw new ArgumentException(nameof(name));
+
+        return MAC_SOCKET_PREFIX + name;
+    }
+
     public static MenuPipe Listen(string name, Action<Notice> receive) =>
-        new(new NamedPipeServerStream(name, PipeDirection.InOut, SINGLE_CLIENT, PipeTransmissionMode.Byte, OPTIONS), receive);
+        new(new NamedPipeServerStream(_PipeName(name), PipeDirection.InOut, SINGLE_CLIENT, PipeTransmissionMode.Byte, OPTIONS), receive);
 
     public static MenuPipe Connect(string name, Action<Notice> receive)
     {
-        var client = new NamedPipeClientStream(LOCAL, name, PipeDirection.InOut, OPTIONS);
+        var client = new NamedPipeClientStream(LOCAL, _PipeName(name), PipeDirection.InOut, OPTIONS);
         try
         {
             client.Connect(CONNECT_MS);
@@ -57,13 +67,17 @@ internal sealed class MenuPipe : IDisposable
                 if (_cancelPending) _pipe.WriteByte((byte)Notice.Cancel);
             }
 
-            while (await _pipe.ReadAsync(buffer, _stop.Token).ConfigureAwait(false) == NOTICE_BYTES)
+            const long next = 1, stride = 1;
+            await Enumerable.InfiniteSequence(next, stride).ToAsyncEnumerable().FirstAsync(async (_, token) =>
             {
+                if (await _pipe.ReadAsync(buffer, token).ConfigureAwait(false) != NOTICE_BYTES) return true;
+
                 var notice = (Notice)buffer[SIGNAL_INDEX];
-                if (notice == Notice.Cancel) return;
+                if (notice == Notice.Cancel) return true;
 
                 receive(notice);
-            }
+                return false;
+            }, _stop.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }
         catch (IOException) { }

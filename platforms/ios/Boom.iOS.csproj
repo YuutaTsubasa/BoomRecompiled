@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0-ios</TargetFramework>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">iossimulator-arm64</RuntimeIdentifier>
+    <AppleSdk Condition="'$(RuntimeIdentifier)' == 'iossimulator-arm64'">iphonesimulator</AppleSdk>
+    <AppleSdk Condition="'$(RuntimeIdentifier)' == 'ios-arm64'">iphoneos</AppleSdk>
+    <SupportedOSPlatformVersion>16.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>BoomRecompiled</AssemblyName>
+    <StartupObject>Boom.Launcher.IosHost</StartupObject>
+    <ApplicationId>org.boomrecompiled.dev</ApplicationId>
+    <ApplicationTitle>Boom Recompiled Dev</ApplicationTitle>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <!-- Local imports are managed assemblies unknown to the linker at build time. -->
+    <TrimMode>copy</TrimMode>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <Launcher>../../src/Boom.Launcher</Launcher>
+    <NativeDir>../../__work__/ios/$(AppleSdk)</NativeDir>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(BoomIosSmoke)' == 'true' and '$(RuntimeIdentifier)' == 'iossimulator-arm64'">
+    <Compile Include="../../tests/ios/Smoke.cs;../../src/GuestMemory.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="$(Launcher)/*.cs;$(Launcher)/Titles/*.cs" />
+    <Compile Include="../../src/ScreenLayout.cs;../../src/DisplayPair.cs;../../src/DisplayList.cs;../../src/EventPump.cs;../../src/MenuPipe.cs;../../src/GameMenu.cs" />
+    <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
+    <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />
+    <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
+    <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" GeneratePathProperty="true" ExcludeAssets="native" />
+    <NativeReference Include="$(Pkgppy_SDL3-CS)/runtimes/ios/native/SDL3.xcframework;$(NativeDir)/MoltenVK.framework;$(NativeDir)/BoomCtr.framework;$(NativeDir)/BoomGx2.framework">
+      <Kind>Framework</Kind>
+      <SmartLink>false</SmartLink>
+    </NativeReference>
+    <BundleResource Include="$(Launcher)/Fonts/UiFont.json;$(Launcher)/Fonts/UiFont.png;$(Launcher)/Fonts/OFL.txt" LogicalName="Fonts/%(Filename)%(Extension)" />
+    <AssemblyAttribute Include="Boom.Launcher.GameFingerprintAttribute">
+      <_Parameter1>ShatteredCrystal</_Parameter1>
+      <_Parameter2>$(TrustSC)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="Boom.Launcher.GameFingerprintAttribute">
+      <_Parameter1>FireAndIce</_Parameter1>
+      <_Parameter2>$(TrustFI)</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="Boom.Launcher.GameFingerprintAttribute">
+      <_Parameter1>RiseOfLyric</_Parameter1>
+      <_Parameter2>$(TrustROL)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

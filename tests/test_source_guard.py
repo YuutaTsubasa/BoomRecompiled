@@ -8,6 +8,23 @@ guard = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/check-so
 
 
 class SourceGuard(unittest.TestCase):
+    def test_ios_sources(self):
+        prefix = "platforms/ios/"
+        guard["check_path"](prefix + "Info.plist", "100644")
+        for path in ("Other.plist", "profile.mobileprovision.md", "sign.p12.cs", "debug.ipa.h",
+                     "key.pfx.cs", "Boom.app/Info.cs", "A.framework/a.h", "import.sha256.md"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                guard["check_path"](prefix + path, "100644")
+
+    def test_android_sources(self):
+        prefix = "src/Boom.Android/"
+        for path in ("BoomActivity.java", "AndroidManifest.xml"):
+            guard["check_path"](prefix + path, "100644")
+        for path in ("Other.java", "Other.xml", "debug.keystore.md", "signing.jks.cs", "app.apk.cs",
+                     "payload.dex.md", "game.aab.md", "lib.so.h", "bundle.aar.md"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                guard["check_path"](prefix + path, "100644")
+
     def test_title_layout(self):
         path = guard["LAYOUT"]
         guard["check_path"](path, "100644")

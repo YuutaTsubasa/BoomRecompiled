@@ -158,6 +158,8 @@ public sealed class Gsp() : Service(PORT)
             double due = EMPTY;
             EventPump.RunUntil(() =>
             {
+                if (Runtime.Exiting) return true;
+
                 var now = clock.Elapsed.TotalMilliseconds;
                 due = Math.Max(due + MILLIS_PER_SECOND / REFRESH_HZ / MenuStartup.Speed, now);
                 var wait = due - now;

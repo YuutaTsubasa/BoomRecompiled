@@ -1,6 +1,7 @@
 // Exercise the live GX2 ABI without a game executable or a display server.
 #define GX2 1
 #include "../../src/Boom.Vulkan/runtime.c"
+#include "depth-copy.h"
 
 static U stage(U type,const char *text)
 {
@@ -62,12 +63,45 @@ static void checkStorage(U id,U target,U color,const float *vertices)
     REQUIRE(cursor == size+2*perDraw+aligned(sizeof collapsed));
 }
 
+static void checkBC(void)
+{
+    B pixels[64];
+    B bc1[] = {0,0,255,255,14,0,0,0};
+    REQUIRE(bcDecodedFormat(storage(0x8C4D).format) == VK_FORMAT_R8G8B8A8_SRGB);
+    bcDecode(VK_FORMAT_R8G8B8A8_SRGB,0x8C4D,2,1,bc1,pixels);
+    REQUIRE(pixels[0] == 127 && pixels[3] == 255 && !pixels[4] && !pixels[7]);
+    B bc2[16] = {0xA1,0,0,0,0,0,0,0,0,0,255,255,11};
+    bcDecode(VK_FORMAT_R8G8B8A8_UNORM,0x83F2,2,1,bc2,pixels);
+    REQUIRE(pixels[0] == 170 && pixels[3] == 17 && pixels[4] == 85 && pixels[7] == 170);
+    B bc3[16] = {210,0,58};
+    bcDecode(VK_FORMAT_R8G8B8A8_UNORM,0x83F3,2,1,bc3,pixels);
+    REQUIRE(pixels[3] == 180 && pixels[7] == 30);
+    B bc5[16] = {128,127,62,0,0,0,0,0,70,0,58};
+    bcDecode(VK_FORMAT_R8G8_SNORM,0x8DBE,2,1,bc5,pixels);
+    REQUIRE((int8_t)pixels[0] == -127 && pixels[1] == 60 && pixels[2] == 127 && pixels[3] == 10);
+    B blocks[32] = {0};
+    for (U i = 0; i < 4; ++i) blocks[8*i] = (B)(i+1);
+    memset(pixels,255,sizeof pixels);
+    bcDecode(VK_FORMAT_R8_UNORM,0x8DBB,5,5,blocks,pixels);
+    REQUIRE(pixels[0] == 1 && pixels[4] == 2 && pixels[20] == 3 && pixels[24] == 4 && pixels[25] == 255);
+
+    U array = 0;
+    boomCreateTextures(0x8C1A,1,&array);
+    boomTextureStorage3D(array,1,0x8DBB,5,5,2);
+    boomCompressedTextureSubImage3D(array,0,0,0,1,5,5,1,0x8DBB,sizeof blocks,blocks);
+    boomCopyImageSubData(array,0x8C1A,0,0,0,1,array,0x8C1A,0,0,0,0,5,5,1);
+    boomGetCompressedTextureSubImage(array,0,0,0,0,5,5,2,sizeof pixels,pixels);
+    REQUIRE(!memcmp(pixels,blocks,sizeof blocks) && !memcmp(pixels+sizeof blocks,blocks,sizeof blocks));
+}
+
 static void check(void)
 {
     VkInstance vk;
     boomInstance(0,NULL,&vk);
     READY();
     boomDevice(VK_NULL_HANDLE);
+    READY();
+    checkBC();
     READY();
     boomResize(4,4);
     boomResize(2,2);
@@ -83,8 +117,14 @@ static void check(void)
     boomNamedFramebufferTextureLayer(target,0x8CE1,second,0,1);
     boomNamedFramebufferTexture(target,0x821A,depth,0);
     boomBindFramebuffer(0x8CA9,target);
-    boomClearNamedFramebufferfi(target,0x84F9,0,1,39);
     U read[4] = {0};
+    U packed[] = {0xff,0x12345607,0x80000100,0xffffff48};
+    boomTextureSubImage2D(depth,0,0,0,2,2,0x84F9,0x84FA,packed);
+    boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
+    REQUIRE(!memcmp(read,packed,sizeof read));
+    checkDepthCopy(target,packed);
+    READY();
+    boomClearNamedFramebufferfi(target,0x84F9,0,1,39);
     boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xffffff27);
     boomCreateTextures(0x0DE1,1,&tex);

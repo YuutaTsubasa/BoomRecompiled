@@ -32,6 +32,7 @@ internal sealed unsafe partial class Picker
             else if (_scenes[index]?.Music is { } music) theme = (files, Task.FromResult(music));
             else return;
         }
+
         if (theme.Load is not { IsCompleted: true } load) return;
 
         try
@@ -70,6 +71,8 @@ internal sealed unsafe partial class Picker
     {
         Array.ForEach(Game.Indices, i =>
         {
+            if (Game.All[i].WiiU && MobileHost.Active) return;
+
             if (_scenes[i]?.Files != files[i])
             {
                 _scenes[i]?.Dispose();
@@ -78,7 +81,9 @@ internal sealed unsafe partial class Picker
 
             _scenes[i]?.Update(_r, shot);
         });
-        if (!shot && !InGame) _Music(selected, files[selected]);
+        if (shot || InGame) return;
+
+        _Music(selected, Game.All[selected].WiiU && MobileHost.Active ? null : files[selected]);
     }
 
     partial void _DrawMedia(int index, SDL_FRect panel, ref bool rendered, bool scenery, float expansion)

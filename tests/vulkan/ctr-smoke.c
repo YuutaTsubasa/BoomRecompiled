@@ -1,5 +1,6 @@
 // Exercise the runtime backend offscreen without a window, ROM or game shaders.
 #include "../../src/Boom.Vulkan/runtime.c"
+#include "depth-copy.h"
 
 static U stage(U type,const char *text)
 {
@@ -35,6 +36,8 @@ static void check(void)
     boomTextureSubImage2D(depth,0,0,0,2,2,0x84F9,0x84FA,values);
     boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
     REQUIRE(!memcmp(values,read,sizeof read));
+    checkDepthCopy(target,values);
+    READY();
 
     const char *vs = "#version 450\n"
         "void main(){ vec2 p=vec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2); gl_Position=vec4(p*2.-1.,0.,1.); }";

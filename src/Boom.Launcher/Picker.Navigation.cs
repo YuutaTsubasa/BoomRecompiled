@@ -57,14 +57,16 @@ internal sealed unsafe partial class Picker
 
         if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
 
-        if (key == SDL_SCANCODE_ESCAPE)
+        if (key is SDL_SCANCODE_ESCAPE or SDL_SCANCODE_AC_BACK)
             return _Back();
 
-        if (Page == Page.Title)
-            return confirm && _TitleReady(selected) ? MenuAction.Play : MenuAction.None;
+        if (Page == Page.Title) return _TitleAction(confirm, selected);
 
         return _NavigateMenu(key, ref selected, delta, vertical, horizontal, confirm);
     }
+
+    private MenuAction _TitleAction(bool confirm, int selected) =>
+        confirm && _TitleReady(selected) ? MenuAction.Play : MenuAction.None;
 
     private MenuAction _NavigateMenu(SDL_Scancode key, ref int selected, int delta, bool vertical, bool horizontal, bool confirm)
     {
@@ -83,7 +85,7 @@ internal sealed unsafe partial class Picker
 
     private MenuAction _Back()
     {
-        if (Page == Page.Games) return MenuAction.Quit;
+        if (Page == Page.Games) return MobileHost.Ios ? MenuAction.None : MenuAction.Quit;
 
         Open(Page.Games);
         return MenuAction.None;

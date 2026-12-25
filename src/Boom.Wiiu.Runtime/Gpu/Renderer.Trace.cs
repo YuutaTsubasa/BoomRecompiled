@@ -23,7 +23,7 @@ internal static unsafe partial class Renderer
     private static void _Phase(int i) { var t = System.Diagnostics.Stopwatch.GetTimestamp(); PHASE_TICKS[i] += t - _phaseT; _phaseT = t; }
 
     public static readonly HashSet<long> TRACE_FRAMES = _TraceArg();
-    private static HashSet<long> _TraceArg() { var a = Environment.GetCommandLineArgs(); var i = Array.IndexOf(a, TRACE_OPTION); return i >= 0 ? a[i + 1].Split(SURFACE_DELIMITER).Select(long.Parse).ToHashSet() : new(); }
+    private static HashSet<long> _TraceArg() { var a = GameLaunch.Arguments; var i = Array.IndexOf(a, TRACE_OPTION); return i >= 0 ? a[i + 1].Split(SURFACE_DELIMITER).Select(long.Parse).ToHashSet() : new(); }
     private static bool Tracing => TRACE_FRAMES.Contains(Surfaces.Frame + 1);
 
     private static int _dumps, _tracePass;

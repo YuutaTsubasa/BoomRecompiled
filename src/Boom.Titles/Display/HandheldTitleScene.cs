@@ -28,6 +28,8 @@ internal sealed partial class HandheldTitleScene
     private const float NEAR = .1f, FAR = 2000f, DEGREES = 180f, MIN_SIZE = 1f;
     private readonly HandheldMeshBatch[] _terrain;
     private readonly CameraSequence _camera;
+    private readonly OfflineScene _canvas = new();
+    private readonly SurfaceMap _frame = SoftwareCanvas.Create(WIDTH, HEIGHT);
     public Artwork Logo { get; }
 
     public HandheldTitleScene(GameDisc disc, bool fire)
@@ -63,15 +65,15 @@ internal sealed partial class HandheldTitleScene
         }
     }
 
-    public SurfaceMap Frame(double seconds)
+    public SurfaceMap Frame(double seconds, double cameraSeconds)
     {
-        var (pose, fov) = _camera.At(seconds);
+        var (pose, fov) = _camera.At(cameraSeconds);
         if (!Matrix4x4.Invert(pose, out var view))
             throw new InvalidDataException("Singular title camera.");
 
         var projection = Matrix4x4.CreatePerspectiveFieldOfView(fov * MathF.PI / DEGREES, (float)WIDTH / HEIGHT, NEAR, FAR);
-        var canvas = new OfflineScene { MaterialSeconds = seconds };
-        canvas.Begin(WIDTH, HEIGHT, view, projection);
+        _canvas.MaterialSeconds = seconds;
+        _canvas.Begin(WIDTH, HEIGHT, view, projection);
         Array.ForEach(_terrain, b =>
         {
             var center = Vector3.Transform(b.Center, view);
@@ -79,8 +81,8 @@ internal sealed partial class HandheldTitleScene
             if (depth + b.Radius > NEAR && depth - b.Radius < FAR &&
                 Math.Abs(center.X) < Math.Max(NEAR_LIMIT, depth + b.Radius) / projection.M11 + b.Radius &&
                 Math.Abs(center.Y) < Math.Max(NEAR_LIMIT, depth + b.Radius) / projection.M22 + b.Radius)
-                b.Draw(canvas);
+                b.Draw(_canvas);
         });
-        return canvas.Finish();
+        return _canvas.Finish(_frame);
     }
 }

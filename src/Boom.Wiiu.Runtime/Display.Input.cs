@@ -9,6 +9,20 @@ internal static unsafe partial class Display
 {
     public static void Run(ManualResetEventSlim exited, bool headless)
     {
+        try { _Run(exited, headless); }
+        finally
+        {
+            if (OperatingSystem.IsIOS())
+            {
+                if (!exited.IsSet) Threads.Exit(DISPLAY_ERROR);
+                Audio.Ax.CloseOutput();
+                SDL_Quit();
+            }
+        }
+    }
+
+    private static void _Run(ManualResetEventSlim exited, bool headless)
+    {
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
             if (Vulkan.Requested) { _VulkanFailure(SDL_GetError()); return; }
@@ -63,7 +77,7 @@ internal static unsafe partial class Display
         var waiting = MenuStartup.Waiting;
         var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
         if (headless || waiting) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        var window = SDL_CreateWindow(WINDOW_NAME, WIDTH, HEIGHT, flags);
+        var window = VulkanWindow.Create(WINDOW_NAME, WIDTH, HEIGHT, flags);
         if (window == null) { _VulkanFailure(SDL_GetError()); return; }
 
         try { Vulkan.Open(window); }
@@ -134,6 +148,8 @@ internal static unsafe partial class Display
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
+
+        if (MenuStartup.ReturnToLauncher(in e)) { Threads.Exit(EXIT_OK); return true; }
 
         if (!waiting && GameOverlay.Handle(e, out _)) return false;
 

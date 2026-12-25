@@ -9,8 +9,9 @@ internal sealed unsafe partial class Picker
     {
         if (Page != Page.Games)
         {
-            _Box(BLACK, BLACK, WIDTH, HEIGHT, BLACK, SHADE_ALPHA);
-            _Plate(BLACK, BLACK, WIDTH, HEADER_HEIGHT, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Box(BLACK, BLACK, _layout.Width, _layout.Height, BLACK, SHADE_ALPHA);
+            _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected);
             _Heading(selected);
             if (Page == Page.Settings)
@@ -42,6 +43,13 @@ internal sealed unsafe partial class Picker
             _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, TAB_LIMIT, Face.BlackItalic);
             if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
         });
+        if (MobileHost.Active && !controller)
+        {
+            _Chevron(PREV_X, TAB_MIDLINE, -ADVANCE, WHITE);
+            _Chevron(NEXT_X, TAB_MIDLINE, ADVANCE, WHITE);
+            return;
+        }
+
         _Keycap(PREV_X, TAB_MIDLINE, _KeyLabel(controller, PREV_BUTTON, PREV_KEY));
         _Keycap(NEXT_X, TAB_MIDLINE, _KeyLabel(controller, NEXT_BUTTON, NEXT_KEY));
     }
@@ -114,6 +122,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 MenuAction.Bind when InGame => (ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME, string.Empty),
+                _ when MobileHost.Active => (bound ? REFRESH_LABEL : IMPORT_LABEL, string.Empty),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
             _Option(selected, row++, action, label, value);
@@ -144,10 +153,22 @@ internal sealed unsafe partial class Picker
 
         if (InGame && action is MenuAction.Scale or MenuAction.Renderer) return NEXT_START;
 
+        if (MobileHost.Active) return action switch
+        {
+            MenuAction.Layout => MobileHost.Ios ? IOS_NOTE : ANDROID_NOTE,
+            MenuAction.Bind => MobileHost.ImportMessage(Game.All[selected]),
+            _ => RENDER_NOTE
+        };
+
+        return _DesktopSettingNote(selected, action, mode, renderer);
+    }
+
+    private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
+    {
         if (action == MenuAction.Renderer) return _RendererNote(selected, mode, renderer);
 
         if (action == MenuAction.Layout && Game.All[selected].WiiU && renderer == GameRenderer.Vulkan)
-            return SINGLE_WINDOW_NOTE;
+            return Library.RequiresVulkan ? MAC_WINDOW_NOTE : SINGLE_WINDOW_NOTE;
 
         if (action == MenuAction.Layout && mode == ScreenMode.Windows) return WINDOWS_NOTE;
 
@@ -202,6 +223,12 @@ internal sealed unsafe partial class Picker
         var layouts = Game.All[selected].Layouts(renderer);
         Array.ForEach(layouts, i => _LayoutIcon(mode, accent, i, layouts.Length));
         _Box(RULE_LEFT, RULE_TOP, RULE_LENGTH, RULE_HEIGHT, QUIET, RULE_ALPHA);
+        if (MobileHost.Active)
+        {
+            _Text(x + PREVIEW_WIDTH / HALVES, LABEL_TOP, SMALL_SIZE, LAYOUT_HINT);
+            return;
+        }
+
         _Keycap(TOUCH_KEY, KEY_TOP, TOUCH_SHORTCUT);
         _Text(TOUCH_X, LABEL_TOP, SMALL_SIZE, tv ? PAD_LABEL : TOUCH_LABEL);
         _Keycap(CYCLE_KEY, KEY_TOP, CYCLE_SHORTCUT);
@@ -364,39 +391,5 @@ internal sealed unsafe partial class Picker
         Line(DISPLAY_COLUMN, SHOULDER_ROW, CYCLE_SHORTCUT, CYCLE_HELP);
         Line(DISPLAY_COLUMN, START_ROW, MOUSE_LABEL, TOUCH_HELP);
         Line(DISPLAY_COLUMN, LAST_ROW, CLOSE_KEYS, CLOSE_LABEL);
-    }
-
-    private void _Keycap(float x, float y, string label, uint fill = WHITE)
-    {
-        float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Max(KEYCAP_MIN_WIDTH, PADDING + label.Length * CHAR_WIDTH);
-        float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
-        _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
-        _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);
-    }
-
-    private string _ActionCaption(bool ready)
-    {
-        if (Page == Page.Settings) return CONFIRM_LABEL;
-
-        return ready ? PLAY_LABEL : CHOOSE_ROM_LABEL;
-    }
-
-    private static string _KeyLabel(bool controller, string button, string key) => controller ? button : key;
-
-    private void _FooterBar(int selected, bool controller, bool ready)
-    {
-        _Plate(ORIGIN, HEIGHT-FOOTER_FADE, WIDTH, FOOTER_FADE, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: FOOTER_OPACITY);
-        void Prompt(int x, string key, int labelX, string label, bool primary = false)
-        {
-            _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE);
-            _Text(labelX, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE, FOOTER_BAR_LABEL_LIMIT);
-        }
-
-        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAV_LABEL, Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
-        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, SETTINGS_BUTTON, FOOTER_BAR_TAB_KEY), TAB_LABEL, SETTINGS_LABEL);
-        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
-        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
-        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(ready), true);
-        Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games ? QUIT_LABEL : InGame ? RESUME_LABEL : BACK_LABEL);
     }
 }

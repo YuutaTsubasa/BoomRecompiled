@@ -28,13 +28,13 @@ internal static class MenuTests
             return input.Handle(press, inMenu, out _);
         }
 
-        const uint one = 1, two = 2;
-        Equal(false, Button(one, SDL_GAMEPAD_BUTTON_LEFT_STICK, false));
-        Equal(false, Button(two, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false));
-        Equal(true, Button(one, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false));
+        const uint firstPad = 1, secondPad = 2;
+        Equal(false, Button(firstPad, SDL_GAMEPAD_BUTTON_LEFT_STICK, false));
+        Equal(false, Button(secondPad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false));
+        Equal(true, Button(firstPad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, false));
         input.Reset();
-        Equal(false, Button(one, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true));
-        Equal(true, Button(one, SDL_GAMEPAD_BUTTON_LEFT_STICK, true));
+        Equal(false, Button(firstPad, SDL_GAMEPAD_BUTTON_RIGHT_STICK, true));
+        Equal(true, Button(firstPad, SDL_GAMEPAD_BUTTON_LEFT_STICK, true));
     }
 
     internal static void NativeMenuInput()

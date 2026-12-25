@@ -15,9 +15,9 @@ static void transferBytes(Image *t,U n,B *staged,B *host,bool read,bool bgra)
         U *words = (U*)host, *depth = (U*)staged;
         B *stencil = staged+4*n;
         for (U i = 0; i < n; ++i) {
-            if (t->format == VK_FORMAT_D24_UNORM_S8_UINT) {
-                if (read) words[i] = (depth[i]<<8) | stencil[i];
-                else { depth[i] = words[i]>>8; stencil[i] = (B)words[i]; }
+            if (t->internal == 0x88F0) {
+                if (read) words[i] = (downloadDepth(depth[i])<<8) | stencil[i];
+                else { depth[i] = uploadDepth(words[i]>>8); stencil[i] = (B)words[i]; }
             } else if (read) {
                 words[2*i] = depth[i];
                 words[2*i+1] = stencil[i];
@@ -45,6 +45,29 @@ static void transferBytes(Image *t,U n,B *staged,B *host,bool read,bool bgra)
     } else memcpy(dst,src,(size_t)n*t->bytes);
 }
 
+static void uploadBC(Image *t,U layer,const B *blocks)
+{
+    size_t slice = bcSliceBytes(t);
+    memcpy(t->blocks+layer*slice,blocks,slice);
+    U stride = t->width*bcChannels(t->format);
+    U rows = (ARENA/stride)&~3u;
+    REQUIRE(rows);
+    for (U y = 0; y < t->height; y += rows) {
+        U h = t->height-y < rows ? t->height-y : rows;
+        VkDeviceSize size = aligned(h*stride);
+        reserve(size);
+        READY();
+        bcDecode(t->format,t->internal,t->width,h,blocks,mapped+cursor);
+        VkBufferImageCopy copy = {
+            .bufferOffset = cursor, .imageSubresource = imageSlice(t,t->aspect,layer),
+            .imageOffset = {0,(int)y,sliceZ(t,layer)}, .imageExtent = {t->width,h,1} };
+        cursor += size;
+        transition(t,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+        vkCmdCopyBufferToImage(cmd,staging,t->image,t->layout,1,&copy);
+        blocks += (size_t)((h+3)/4)*((t->width+3)/4)*t->bytes;
+    }
+}
+
 // The runtime transfers complete, tightly packed mip slices only. Stage a
 // slice at a time so large texture arrays need not fit in one command batch.
 static void transferImage(U id,int level,int x,int y,int z,int w,int h,int layers,
@@ -54,6 +77,16 @@ static void transferImage(U id,int level,int x,int y,int z,int w,int h,int layer
     Image *t = images+id;
     REQUIRE(t->image && t->width == (U)w && t->height == (U)h && (U)z+layers <= t->layers);
     REQUIRE(compressed == (t->block == 4) && t->bytes && (!bgra || t->format == VK_FORMAT_R8G8B8A8_UNORM));
+    if (t->blocks) {
+        size_t slice = bcSliceBytes(t);
+        REQUIRE(slice <= capacity/(U)layers);
+        if (read) memcpy(data,t->blocks+z*slice,slice*layers);
+        else for (int i = 0; i < layers; ++i) {
+            uploadBC(t,z+i,(B*)data+i*slice);
+            READY();
+        }
+        return;
+    }
     VkDeviceSize n = compressed ? ((t->width+3)/4)*(VkDeviceSize)((t->height+3)/4) : (VkDeviceSize)t->width*t->height;
     bool separate = (t->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
     VkDeviceSize bytes = n * (separate ? 5 : t->bytes);
@@ -123,7 +156,7 @@ API void boomGetTextureImage(U id,int level,U format,U type,int size,void *data)
     Image *t = images+id;
     // Debug dumps request RGBA8 even for non-color attachments. Skip those
     // without touching the managed array or interpreting depth bits as color.
-    if (format == 0x80E1 && t->format != VK_FORMAT_R8G8B8A8_UNORM) return;
+    if (format == 0x80E1 && (t->block == 4 || t->format != VK_FORMAT_R8G8B8A8_UNORM)) return;
     boomGetTextureSubImage(id,level,0,0,0,t->width,t->height,1,format,type,size,data);
 }
 
@@ -137,6 +170,11 @@ API void boomCopyImageSubData(U src,U srcType,int level,int x,int y,int z,
     REQUIRE((U)z < a->layers && (U)dz < b->layers && !x && !y && !dx && !dy);
     REQUIRE((U)w == a->width && (U)w == b->width && (U)h == a->height && (U)h == b->height);
     if (a == b && z == dz) return;
+    if (a->blocks) {
+        REQUIRE(b->blocks);
+        uploadBC(b,dz,a->blocks+z*bcSliceBytes(a));
+        return;
+    }
     begin();
     READY();
     if (a == b) transition(a,VK_IMAGE_LAYOUT_GENERAL);

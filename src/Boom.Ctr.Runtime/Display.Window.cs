@@ -16,7 +16,7 @@ public static unsafe partial class Display
 
     public static void Run(ManualResetEventSlim exited, string title, Thread main)
     {
-        var headless = Environment.GetCommandLineArgs().Contains(HEADLESS_OPTION);
+        var headless = GameLaunch.Arguments.Contains(HEADLESS_OPTION);
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
             if (Gpu.Vulkan.Requested) { _GraphicsFailure(SDL_GetError()); return; }
@@ -59,7 +59,7 @@ public static unsafe partial class Display
     {
         var vkFlags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
         if (headless || waiting) vkFlags = Combine(vkFlags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        _window = SDL_CreateWindow(title, WIDTH, HEIGHT, vkFlags);
+        _window = VulkanWindow.Create(title, WIDTH, HEIGHT, vkFlags);
         if (_window == null) { _GraphicsFailure(SDL_GetError()); return; }
 
         try { Gpu.Vulkan.Open(_window); }
@@ -95,6 +95,8 @@ public static unsafe partial class Display
         }
         finally
         {
+            if (OperatingSystem.IsIOS() && !exited.IsSet) Runtime.Exit(EXIT_GRAPHICS);
+            DspMixer.Stop();
             DspMixer.CloseOutput();
             Gpu.GpuThread.Stop();
             if (_secondaryRenderer != null) SDL_DestroyRenderer(_secondaryRenderer);
@@ -132,7 +134,7 @@ public static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
             EventPump.RunUntil(drained);
-            if (!headless && !waiting) _PollInput(window, pads, ref mouseDown);
+            if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads, ref mouseDown);
 
             Thread.Sleep(INPUT_DELAY_MS);
             return false;
@@ -172,6 +174,8 @@ public static unsafe partial class Display
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
+
+        if (MenuStartup.ReturnToLauncher(in e)) { Runtime.Exit(EXIT_NORMAL); return true; }
 
         if (!waiting)
         {

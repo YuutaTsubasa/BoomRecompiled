@@ -16,7 +16,15 @@ Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vul
 
 三款遊戲在 Windows x64 都已測到能進入原作選單、調整視窗大小，以及返回啟動器。尚未完整測試通關。
 
-[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。v0.1.0 下載包只支援 Windows。
+[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。
+
+[Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 可從原始碼建置實驗版，遊戲透過 MoltenVK 使用 Metal。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
+
+[Android arm64 開發版](docs/building.md#android-arm64) 需要 Android 13 以上與 Vulkan 1.3。請在電腦上自行建置 APK，再透過 USB 個別匯入遊戲。已在 AYN Thor 測試啟動器與合成畫面，尚未驗證實際遊玩。
+
+[iOS arm64 開發版](docs/building.md#ios-arm64) 共用三遊戲選單，需要在 Mac 上自行建置。每次開啟 App 只能啟動一次遊戲，尚未驗證實體裝置及遊玩。
+
+v0.1.0 下載包只支援 Windows。
 
 | 遊戲 | 需自行準備 | 啟動後的選單 |
 | --- | --- | --- |
@@ -44,7 +52,7 @@ Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vul
 
 選 **Swap Screens** 或在設定頁、雙全螢幕遊玩時按 **F4**，即可交換畫面，觸控區會跟著移動。啟動器會分別記住三款遊戲的螢幕編號。調整螢幕排列後請確認編號，找不到指定螢幕時會自動選擇。只有一台螢幕或桌面環境不允許自動定位時，會維持雙視窗。
 
-關閉副視窗會回到左右並排，關閉主視窗會回到啟動器。這兩種桌面版配置需要一起更新啟動器和遊戲執行階段，目前尚無 Android 版。
+關閉副視窗會回到左右並排，關閉主視窗會回到啟動器。這兩種桌面版配置需要一起更新啟動器和遊戲執行階段。行動版使用單一視窗。
 
 ## 單螢幕遊玩
 
@@ -56,7 +64,7 @@ Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vul
 
 ## Recompiled Settings
 
-從 **Boom Recompiled** 啟動三款遊戲後，按 **F1** 或同時按下同一支手把的 **L3 + R3**，就能暫停並開啟啟動器裡該遊戲的 **Settings** 分頁。用方向鍵、十字鍵或滑鼠調整，再按一次快捷鍵、按 **Esc / B** 或選 **Resume** 都能回到開啟前的畫面。遊戲中的 **Esc** 仍是原版的 Start 或 Plus。單獨執行遊戲檔時沒有啟動器選單。
+在桌面版從 **Boom Recompiled** 啟動遊戲後，按 **F1** 或同時按下同一支手把的 **L3 + R3**，就能暫停並開啟啟動器裡該遊戲的 **Settings** 分頁。用方向鍵、十字鍵或滑鼠調整，再按一次快捷鍵、按 **Esc / B** 或選 **Resume** 都能回到開啟前的畫面。遊戲中的 **Esc** 仍是原版的 Start 或 Plus。單獨執行遊戲檔時沒有啟動器選單。
 
 啟動器會分別儲存每款遊戲的設定。畫面配置和螢幕分配會在返回時套用，渲染倍率與渲染器會在下次啟動時生效。選擇 **Return to Games** 會再次確認，離開前請先在遊戲中存檔。兩款 3DS 遊戲單按 R3 時，放開才會切換放大狀態。
 

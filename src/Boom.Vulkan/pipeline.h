@@ -55,7 +55,7 @@ static void pipeline(VkPipelineLayout layout)
     VkDynamicState states[] = { VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR,VK_DYNAMIC_STATE_BLEND_CONSTANTS };
     VkPipelineDynamicStateCreateInfo dyn = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
         .dynamicStateCount = 3, .pDynamicStates = states };
-    VkFormat rgba = VK_FORMAT_R8G8B8A8_UNORM, ds = key.depth ? VK_FORMAT_D24_UNORM_S8_UINT : VK_FORMAT_UNDEFINED;
+    VkFormat rgba = VK_FORMAT_R8G8B8A8_UNORM, ds = key.depth ? packedDepth : VK_FORMAT_UNDEFINED;
     VkPipelineRenderingCreateInfo render = { .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
         .colorAttachmentCount = key.color, .pColorAttachmentFormats = &rgba, .depthAttachmentFormat = ds, .stencilAttachmentFormat = ds };
     VkGraphicsPipelineCreateInfo info = { .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
