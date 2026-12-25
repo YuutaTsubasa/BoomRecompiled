@@ -135,7 +135,13 @@ public static unsafe partial class Display
                 (SDL_GamepadButton)e.gbutton.button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK:
                 ScreenComposition.Expand = !ScreenComposition.Expand;
                 break;
-            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT: mouseDown = true; break;
+            case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT:
+                int width, height;
+                SDL_GetWindowSize(_window, &width, &height);
+                var (left, top, scale) = ScreenLayout.Fit(width, height);
+                lock (GATE)
+                    mouseDown = scale > 0 && !ScreenComposition.ToggleHint((e.button.x - left) / scale, (e.button.y - top) / scale);
+                break;
             case SDL_EventType.SDL_EVENT_WINDOW_FOCUS_LOST: mouseDown = false; break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_UP: mouseDown = false; break;
         }

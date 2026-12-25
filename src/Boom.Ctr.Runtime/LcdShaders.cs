@@ -61,8 +61,51 @@ internal static class LcdShaders
             return (greenOnly ? c.g : max(max(c.r,c.g),c.b))>=25.5;
         }
 
+        vec3 hintSample(vec2 p){
+            return textureLod(lcd,p/vec2(320.,240.),0.).rgb;
+        }
+
+        // The layer source bounds the gold heading. The speaker and instructions
+        // move independently in the two games' native touch-screen layouts.
+        vec3 hintStrip(vec2 p){
+            bool fire=style==8 || style==10;
+            vec3 accent=fire ? vec3(1.,.535,.373) : vec3(.46,.88,.81);
+            vec3 paper=vec3(.063,.09,.09);
+            float x=p.x+(p.y-116.)*.123;
+            if(p.y<64. || x<132. || x>=615.){
+                vec2 face=p-vec2(74.,76.);
+                float d=length(face);
+                if(d>74.) discard;
+                if(d>70.) return paper;
+                if(d>67.) return accent;
+                return hintSample(fire ? vec2(40.,104.)+face*.60 : vec2(52.,63.)+face*.74);
+            }
+
+            if(x<140.) return accent;
+            if(abs(p.y-116.)<29. && abs(x-558.)<1.) return vec3(.32,.36,.36);
+            vec2 sign=abs(p-vec2(586.,116.));
+            if((sign.x<11. && sign.y<2.) || (style<=8 && sign.x<2. && sign.y<11.)) return vec3(1.);
+
+            vec2 title=(p-vec2(207.,116.))/min(1.4,104./sw);
+            if(abs(title.x)<sw*.5 && abs(title.y)<sh*.5){
+                vec3 c=hintSample(vec2(sx,sy)+vec2(sw,sh)*.5+title);
+                return mix(paper,accent,smoothstep(.41,.77,c.r-c.b));
+            }
+
+            vec2 body=(p-vec2(411.,116.))/1.32;
+            if(abs(body.x)>105. || abs(body.y)>22.) return paper;
+            vec3 c=hintSample(body+(fire ? vec2(185.,95.) : vec2(205.,85.)));
+            if(c.b>.46 && (c.b>c.r+.16 || c.b>.9)) return c;
+            float ink=fire ? smoothstep(.18,.9,c.g) : 1.-smoothstep(.08,.54,c.r);
+            return mix(paper,vec3(1.,.98,.93),ink);
+        }
+
         void main(){
             vec2 size=vec2(width,height);
+            if(style>=7){
+                color=vec4(hintStrip(uv*size),1.);
+                return;
+            }
             vec2 span=vec2(sw,sh);
             vec2 tc=(vec2(sx,sy)+clamp(uv*span,vec2(.5),span-.5))/textureSize(lcd,0);
             if(rotated==1) tc=1.-uv.yx;

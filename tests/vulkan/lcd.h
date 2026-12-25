@@ -30,7 +30,7 @@ static void readLcd(void)
     if (fread(layers, sizeof(Layer), layerCount, file) != layerCount) fail("Truncated LCD layers");
     for (uint32_t i = 0; i < layerCount; ++i) {
         const Layer *l = &layers[i];
-        if (l->touch > 1 || l->style > 6 || l->style == 5 ||
+        if (l->touch > 1 || l->style > 10 || l->style == 5 || (l->style >= 7 && !l->touch) ||
             !fits(l->sx, l->sw, l->touch ? 320 : 400) || !fits(l->sy, l->sh, 240) ||
             !fits(l->x, l->w, LCD_WIDTH) || !fits(l->y, l->h, LCD_HEIGHT)) fail("Invalid LCD layer");
     }

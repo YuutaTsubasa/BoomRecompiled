@@ -184,7 +184,7 @@ public sealed class Y2r() : Service(PORT)
         int w = (int)_width, h = (int)_lines;
         if (w <= 0 || h <= 0 || _out.Size == 0) return;
 
-        ScreenComposition.MovieFrame();
+        ScreenComposition.MovieFrame(Gpu.Pica.Frame);
         if (TRACE && _traced++ % TRACE_LIMIT == 0)
             Runtime.Log(string.Format(TRANSFER_TRACE, w, h, _inputFormat, _outputFormat, _rotation, _blockAlignment, _y.Address, _y.Size, _y.Unit, _y.Gap, _out.Address, _out.Size, _out.Unit, _out.Gap));
         byte[] ys, us = [], vs = [];
