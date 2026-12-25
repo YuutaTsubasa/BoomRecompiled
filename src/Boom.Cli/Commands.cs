@@ -9,7 +9,7 @@ internal static partial class Commands
     private const int SUCCESS = 0, USAGE_ERROR = 1, DISC_KEY_ERROR = 2;
     private const int EXE_NAME_WIDTH = 8, FILE_SIZE_WIDTH = 12, PARTITION_WIDTH = 24;
     private const int GAME_PARTITION = 0;
-    private const string EX_HEADER = "exheader.bin", EXECUTABLE = "code.bin";
+    public const string EX_HEADER = "exheader.bin", EXECUTABLE = "code.bin";
     private const char LIST_SEPARATOR = ' ', PATH_SEPARATOR = '/';
     private const string TITLE_ID_FORMAT = "X16";
 
