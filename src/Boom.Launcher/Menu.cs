@@ -22,6 +22,7 @@ internal static unsafe partial class Program
         private int _selected;
         private string _message = EMPTY_MESSAGE;
         private bool _controller;
+        private bool _suspended;
         private MenuAction _action;
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
@@ -36,6 +37,12 @@ internal static unsafe partial class Program
             if (_action == MenuAction.Quit) return true;
 
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
+            if (_suspended)
+            {
+                SDL_Delay(FRAME_DELAY_MS);
+                return false;
+            }
+
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             view.Displays = _displays[_selected];
             view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _renderers[_selected]);
@@ -57,6 +64,8 @@ internal static unsafe partial class Program
                 return true;
             }
 
+            if (AndroidHost.Active && _Suspended((SDL_EventType)e.type)) return false;
+
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             var key = _Key(e);
             if (key == SDL_Scancode.SDL_SCANCODE_UNKNOWN) return false;
@@ -67,6 +76,23 @@ internal static unsafe partial class Program
                 MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
 
             return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind;
+        }
+
+        private bool _Suspended(SDL_EventType type)
+        {
+            if (type == SDL_EventType.SDL_EVENT_WILL_ENTER_BACKGROUND)
+            {
+                if (!_suspended) view.Pause(release: true);
+                _suspended = true;
+            }
+            else if (type == SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND)
+            {
+                _suspended = false;
+                view.RefreshDisplays();
+                LoadPreviews();
+            }
+
+            return _suspended;
         }
 
         private static bool _AltF4(SDL_KeyboardEvent key) => key.scancode == SDL_Scancode.SDL_SCANCODE_F4 &&
@@ -189,36 +215,49 @@ internal static unsafe partial class Program
                     catch { preloads.Reset(_selected); _files[_selected] = null; view.Open(Page.Games); throw; }
                 }
 
-                if (replace || current == null)
-                {
-                    view.Pause();
-                    current = _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
-                    if (current == null) return;
-
-                    library.Bind(game, current);
-                    preloads.Reset(_selected);
-                    _files[_selected] = current;
-                    view.Rebind(_selected);
-                    view.Open(Page.Games);
-                }
-                else if (view.Page == Page.Games)
-                {
-                    view.Open(Page.Title);
-                }
-                else
-                {
-                    _message = _Launch(window, parent, view, _selected, library.Start(game, current), preloads.Take(_selected));
-                    _displays[_selected] = library.Displays(game);
-                    view.RefreshDisplays();
-                    view.Open(Page.Games);
-                    view.LoadPreview(_selected, library.Preview(game));
-                }
+                if (replace || current == null) _BindGame(game);
+                else if (view.Page == Page.Games) view.Open(Page.Title);
+                else _StartGame(game, current);
             }
             catch (Exception ex)
             {
                 _message = ex is InvalidDataException or InvalidOperationException ? ex.Message :
                     IMAGE_ERROR;
             }
+        }
+
+        private void _BindGame(Game game)
+        {
+            view.Pause();
+            var current = AndroidHost.Active ? library.Import(game) : _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
+            if (current == null) return;
+
+            library.Bind(game, current);
+            preloads.Reset(_selected);
+            _files[_selected] = current;
+            view.Rebind(_selected);
+            if (AndroidHost.Active) view.LoadPreview(_selected, library.Preview(game));
+            view.Open(Page.Games);
+        }
+
+        private void _StartGame(Game game, GameFiles current)
+        {
+            var info = library.Start(game, current);
+            if (AndroidHost.Active)
+            {
+                view.Loading(_selected, false);
+                view.Pause(release: true);
+                _suspended = AndroidHost.Launch(game, info);
+                if (!_suspended) _message = STARTUP_ERROR;
+                view.Open(Page.Games);
+                return;
+            }
+
+            _message = _Launch(window, parent, view, _selected, info, preloads.Take(_selected));
+            _displays[_selected] = library.Displays(game);
+            view.RefreshDisplays();
+            view.Open(Page.Games);
+            view.LoadPreview(_selected, library.Preview(game));
         }
     }
 }

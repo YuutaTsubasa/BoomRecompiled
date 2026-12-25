@@ -38,6 +38,7 @@ Action[] tests =
     ShaderTests.ReplayContinuity,
     PlatformTests.GuestMemoryMapping,
     HostTests.SharedHostPage,
+    HostTests.AndroidLauncher,
     HostTests.LauncherDisconnect,
     PlatformTests.PerGameRenderer,
     PlatformTests.NativeRenderer,

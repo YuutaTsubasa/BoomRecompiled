@@ -54,7 +54,7 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
     private static readonly ScreenMode[] MODES = Enum.GetValues<ScreenMode>();
     private static readonly ScreenMode[] COMBINED = MODES.Where(mode => !mode.Separate()).ToArray();
     public ScreenMode[] Layouts(GameRenderer renderer) =>
-        WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
+        AndroidHost.Active || WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
 
     public static Game[] All => GAMES;
     public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();
@@ -176,16 +176,17 @@ internal sealed class Library(string work)
     public ScreenMode Layout(Game game)
     {
         var mode = ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
-        return RequiresVulkan && game.WiiU && mode.Separate() ? ScreenMode.Single : mode;
+        return mode.Separate() && (AndroidHost.Active || RequiresVulkan && game.WiiU) ? ScreenMode.Single : mode;
     }
 
+    private static int DefaultScale => AndroidHost.Active ? MIN_SCALE : DEFAULT_SCALE;
     public int Resolution(Game game) =>
-        int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DEFAULT_SCALE;
+        int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DefaultScale;
     public void SaveLayout(Game game, ScreenMode mode) => _SaveSetting(game, LAYOUT_EXTENSION, mode.ToString());
     public void SaveResolution(Game game, int scale) => _SaveSetting(game, SCALE_EXTENSION, scale.ToString());
-    internal static bool RequiresVulkan => OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+    internal static bool RequiresVulkan => AndroidHost.Active || OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
     internal static bool NativePlatform => OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
-    internal static bool RendererSetting => NativePlatform || OperatingSystem.IsLinux();
+    internal static bool RendererSetting => !AndroidHost.Active && (NativePlatform || OperatingSystem.IsLinux());
     internal static GameRenderer Alternative => NativePlatform ? GameRenderer.Vulkan : GameRenderer.Zink;
 
     internal static ScreenMode NextLayout(Game game, GameRenderer renderer, ScreenMode current, int delta)
@@ -219,6 +220,8 @@ internal sealed class Library(string work)
 
     private static void _CheckVulkan(Game game, string exe, ScreenMode layout)
     {
+        if (AndroidHost.Active) return;
+
         if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
         var bin = Path.GetDirectoryName(exe)!;
@@ -265,11 +268,17 @@ internal sealed class Library(string work)
         {
             if (!File.Exists(_Binding(game))) return null;
 
-            var files = JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
+            var files = AndroidHost.Active ? Import(game) : JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
             files?.Validate(game);
             return files;
         }
         catch (Exception) { return null; }
+    }
+
+    public GameFiles Import(Game game)
+    {
+        _CheckBuild(game);
+        return AndroidHost.Imported(work, game);
     }
 
     public void Bind(Game game, GameFiles files)
@@ -284,6 +293,8 @@ internal sealed class Library(string work)
     private static string _GameExecutable(string dir, string assembly)
     {
         var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
+        if (AndroidHost.Active) return Path.Combine(bin, assembly + ASSEMBLY_EXTENSION);
+
         if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) return Path.Combine(bin, assembly);
 
         var exe = Path.Combine(bin, assembly + EXE_EXTENSION);
@@ -327,19 +338,25 @@ internal sealed class Library(string work)
         return (assembly, rpx);
     }
 
-    public ProcessStartInfo Start(Game game, GameFiles files)
+    private (string Directory, string Executable, string Rpx) _CheckBuild(Game game)
     {
         var dir = Path.Combine(work, game.Id);
         var exe = _GameExecutable(dir, game.Assembly);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
         if (!File.Exists(exe) || !(game.WiiU ? File.Exists(rpx) :
             File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE))))
-            throw new InvalidOperationException($"Missing local build for {game.Name}. See README.");
+            throw new InvalidOperationException(AndroidHost.Active ? AndroidHost.IMPORT : $"Missing local build for {game.Name}. See README.");
 
+        return (dir, exe, rpx);
+    }
+
+    public ProcessStartInfo Start(Game game, GameFiles files)
+    {
+        var (dir, exe, rpx) = _CheckBuild(game);
         var run = _RunDirectory(game);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
-        info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
+        if (!AndroidHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
             : [dir, CCI_OPTION, files.Image];

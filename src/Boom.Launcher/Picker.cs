@@ -319,9 +319,9 @@ internal sealed unsafe partial class Picker : IDisposable
         _Text(CENTER_X, PROMPT_TEXT_TOP, PROMPT_SIZE, PRESS_START, WHITE, PROMPT_LIMIT, Face.BlackItalic);
         _Chevron(LEFT_ARROW+step, ARROW_Y, ADVANCE, _Accent(selected));
         _Chevron(RIGHT_ARROW-step, ARROW_Y, -ADVANCE, _Accent(selected));
-        _Keycap(BACK_KEY_X, KEY_Y, controller ? BACK_BUTTON : ESCAPE_KEY);
+        _Keycap(BACK_KEY_X, KEY_Y, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY));
         _Text(BACK_X, HINT_TOP, HINT_SIZE, BACK_LABEL);
-        _Keycap(START_KEY_X, KEY_Y, controller ? START_BUTTON : ENTER_KEY, _Accent(selected));
+        _Keycap(START_KEY_X, KEY_Y, _KeyLabel(controller, START_BUTTON, ENTER_KEY), _Accent(selected));
         _Text(START_X, HINT_TOP, HINT_SIZE, START_LABEL);
     }
 
@@ -334,8 +334,45 @@ internal sealed unsafe partial class Picker : IDisposable
         _Box(BAR_LEFT, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, INK);
         var offset = TRAVEL - TRAVEL * MathF.Cos(SDL_GetTicks() * SPEED);
         _Box(BAR_LEFT + offset, BAR_TOP, MARKER_WIDTH, BAR_HEIGHT, _Accent(selected));
-        _Keycap(BACK_KEY_X, KEY_Y, ESCAPE_KEY);
-        _Text(CANCEL_X, HINT_TOP, HINT_SIZE, CANCEL_LABEL);
+        if (!AndroidHost.Active)
+        {
+            _Keycap(BACK_KEY_X, KEY_Y, ESCAPE_KEY);
+            _Text(CANCEL_X, HINT_TOP, HINT_SIZE, CANCEL_LABEL);
+        }
+
         SDL_RenderPresent(_r);
+    }
+
+    private string _ActionCaption(bool ready)
+    {
+        if (Page == Page.Settings) return CONFIRM_LABEL;
+
+        if (ready) return PLAY_LABEL;
+
+        return AndroidHost.Active ? IMPORT_LABEL : CHOOSE_ROM_LABEL;
+    }
+
+    private static string _KeyLabel(bool controller, string button, string key)
+    {
+        if (controller) return button;
+
+        return AndroidHost.Active ? TAP : key;
+    }
+
+    private void _FooterBar(int selected, bool controller, bool ready)
+    {
+        _Plate(ORIGIN, HEIGHT-FOOTER_FADE, WIDTH, FOOTER_FADE, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: FOOTER_OPACITY);
+        void Prompt(int x, string key, int labelX, string label, bool primary = false)
+        {
+            _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE);
+            _Text(labelX, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE, FOOTER_BAR_LABEL_LIMIT);
+        }
+
+        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAV_LABEL, Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
+        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, SETTINGS_BUTTON, FOOTER_BAR_TAB_KEY), TAB_LABEL, SETTINGS_LABEL);
+        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
+        if (Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
+        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(ready), true);
+        Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games ? QUIT_LABEL : BACK_LABEL);
     }
 }

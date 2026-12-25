@@ -51,7 +51,7 @@ internal sealed unsafe partial class Picker
         var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
         if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
 
-        if (key == SDL_SCANCODE_ESCAPE)
+        if (key is SDL_SCANCODE_ESCAPE or SDL_SCANCODE_AC_BACK)
             return _Back();
 
         if (Page == Page.Title)
