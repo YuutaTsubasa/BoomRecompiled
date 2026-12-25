@@ -128,10 +128,15 @@ It pairs each screen with a transfer by framebuffer address, width,
 stride and format. It skips a capture when either source is missing,
 the top screen uses a scaled texture or the formats differ.
 
-| Render target | LCD format | Top | Bottom |
+| Transfer dimensions | LCD format | Top | Bottom |
 | --- | --- | --- | --- |
 | 240 × 400 | BGR8 | 400 × 240 | 320 × 240 |
 | 256 × 512 | RGB565 | 400 × 240 | 320 × 240 |
+
+The transfer starts at the top of the render target. A 240 × 320 touch
+target fills the first 320 columns of the 240 × 400 transfer, leaving the
+unused part zeroed. A 256 × 1024 target supplies its top 512 rows.
+The capture skips a target that cannot cover all visible columns.
 
 In a fresh capture directory containing `transfer.bin` and `transfer.comp`
 alongside the LCD files, run the following commands.

@@ -84,6 +84,11 @@ internal static partial class ShaderTests
         const int header = 4 * sizeof(int), screens = 2;
         const uint magic = 0x31524658;
         const uint crystal = 0xFF06226E, fire = 0xFF313031;
+        const int padding = (TOP_WIDTH - BOTTOM_WIDTH) * LCD_HEIGHT * CHANNELS;
+        const int atlas = 1024, halfAtlas = 512;
+        Equal((START_PIXEL, BOTTOM_WIDTH, padding), LcdTransfer.CRYSTAL.SourceWindow(BOTTOM_WIDTH));
+        Equal((START_PIXEL, TOP_WIDTH, START_PIXEL), LcdTransfer.CRYSTAL.SourceWindow(TOP_WIDTH));
+        Equal((halfAtlas, halfAtlas, START_PIXEL), LcdTransfer.FIRE.SourceWindow(atlas));
         Equal(BLACK, _LcdPixel(LcdTransfer.CRYSTAL, TOP_WIDTH - PIXEL, LCD_HEIGHT - PIXEL, false));
         Equal(crystal, _LcdPixel(LcdTransfer.CRYSTAL, START_PIXEL, START_PIXEL, false));
         Equal(fire, _LcdPixel(LcdTransfer.FIRE, BOTTOM_WIDTH - PIXEL, LCD_HEIGHT - PIXEL, true));

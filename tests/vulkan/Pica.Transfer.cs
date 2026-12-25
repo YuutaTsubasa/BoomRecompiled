@@ -34,14 +34,18 @@ internal static unsafe partial class Surfaces
         if (kind is not { } transfer) return;
 
         var surface = ALL.Find(s => s.Address == source && !s.Depth && !s.CpuDirty && s.Format == COLOR_RGBA &&
-            s.Scale == NATIVE_SCALE && s.Width == transfer.Width && s.Height == transfer.Height);
+            s.Scale == NATIVE_SCALE && s.Width == transfer.Width && s.Height >= columns);
         if (surface == null) return;
 
         if (TRANSFERS.Count >= SLOT_LIMIT) TRANSFERS.Clear();
 
-        var pixels = previous.Pixels?.Length == surface.Size ? previous.Pixels : new byte[surface.Size];
+        var (y, rows, offset) = transfer.SourceWindow(surface.Height);
+        var size = transfer.Width * transfer.Height * RGBA_BYTES;
+        var pixels = previous.Pixels?.Length == size ? previous.Pixels : new byte[size];
+        pixels.AsSpan(ORIGIN, offset).Clear();
         fixed (byte* p = pixels)
-            Gl.GetTextureImage(surface.Native, BASE_LEVEL, Gl.RGBA, Gl.UNSIGNED_BYTE, pixels.Length, p);
+            Gl.GetTextureSubImage(surface.Native, BASE_LEVEL, ORIGIN, y, ORIGIN, transfer.Width, rows, GL_COUNT,
+                Gl.RGBA, Gl.UNSIGNED_BYTE, size - offset, p + offset);
         TRANSFERS[destination] = new(transfer, columns, pixels);
     }
 

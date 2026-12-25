@@ -31,6 +31,12 @@ internal readonly record struct LcdTransfer(int Width, int Height, int Format)
         }
         """;
 
+    internal (int Y, int Rows, int ByteOffset) SourceWindow(int height)
+    {
+        var rows = Math.Min(height, Height);
+        return (height - rows, rows, (Height - rows) * Width * BYTES_PER_PIXEL);
+    }
+
     internal void Write(Stream output, byte[] top, byte[] bottom)
     {
         if (this != CRYSTAL && this != FIRE)
