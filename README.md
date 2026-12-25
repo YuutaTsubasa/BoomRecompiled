@@ -114,6 +114,19 @@ its touch buttons. Click **−** to collapse it. **F2** or **R3** enlarges
 the touch screen, and **F3** switches layouts without leaving the game.
 Some menus still show both screens, and transitions can switch layouts briefly.
 
+## Recompiled Settings
+
+On desktop, launch the game from **Boom Recompiled**. Press **F1** or click **L3 + R3**
+together on the same controller to pause and open the launcher's **Settings**
+tab for the current game. Use the D-pad, arrow keys or mouse. **B / Esc**,
+**Resume** or the shortcut takes you back to the same session. Outside Settings,
+**Esc** still sends Start or Plus. The standalone game executable has no picker.
+
+Layout and monitor changes take effect when you resume. The launcher saves
+your choices per game. Render scale and renderer changes apply on the next
+launch. **Return to Games** asks for confirmation before closing the game.
+Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
+
 ## Controls
 
 Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow

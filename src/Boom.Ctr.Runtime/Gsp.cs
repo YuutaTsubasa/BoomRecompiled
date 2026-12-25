@@ -164,6 +164,7 @@ public sealed class Gsp() : Service(PORT)
                 due = Math.Max(due + MILLIS_PER_SECOND / REFRESH_HZ / MenuStartup.Speed, now);
                 var wait = due - now;
                 if (wait > 0) Thread.Sleep(TimeSpan.FromMilliseconds(wait));
+                MenuStartup.WaitIfParked();
                 Hid.INSTANCE.Update();
                 Display.OnVBlank();
                 VBlank?.Invoke();

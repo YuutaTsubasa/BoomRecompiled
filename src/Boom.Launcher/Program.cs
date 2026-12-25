@@ -165,24 +165,24 @@ internal static unsafe partial class Program
             return SDL_GetPointerProperty(SDL_GetWindowProperties(window), key, NO_HANDLE);
     }
 
-    private static string _Launch(SDL_Window* window, nint parent, Picker view, int selected, ProcessStartInfo info, GameSession? preload)
+    private static string _Launch(Menu menu, SDL_Window* window, nint parent, Picker view, int selected, ProcessStartInfo info, GameSession? preload)
     {
         if (parent == 0 && !MenuPipe.UseForLauncher) throw new InvalidOperationException("Cannot find the launcher window.");
 
         if (preload != null)
         {
             using (preload)
-                if (_Run(window, preload, view, selected) is { } result) return result;
+                if (_Run(menu, window, preload, view, selected) is { } result) return result;
         }
 
         view.Loading(selected, false);
         using var session = new GameSession(parent, info);
-        return _Run(window, session, view, selected) ?? STARTUP_ERROR;
+        return _Run(menu, window, session, view, selected) ?? STARTUP_ERROR;
     }
 
-    private static string? _Run(SDL_Window* window, GameSession session, Picker view, int selected)
+    private static string? _Run(Menu menu, SDL_Window* window, GameSession session, Picker view, int selected)
     {
-        var game = new RunningGame(window, session, view, selected);
+        var game = new RunningGame(menu, window, session, view, selected);
         try
         {
             EventPump.RunUntil(game.Finished);
@@ -190,6 +190,7 @@ internal static unsafe partial class Program
         }
         finally
         {
+            menu.EndSettings();
             game.RestoreWindow();
             if (game.Hidden)
             {

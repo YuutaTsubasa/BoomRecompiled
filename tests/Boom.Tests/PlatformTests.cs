@@ -237,6 +237,34 @@ internal static class PlatformTests
         _Expect(inbox, Notice.Cancel);
     }
 
+    internal static void SettingsRoundTrips()
+    {
+        using var inbox = new Inbox();
+        using var commands = new Inbox();
+        var name = _Name();
+        using var server = Listen(name, inbox.Add);
+        using var client = Connect(name, commands.Add);
+        _Exchange(client, inbox, Notice.Ready);
+        const int repeats = 8;
+        Array.ForEach(Enumerable.Range(EMPTY, repeats).ToArray(), _ =>
+            Array.ForEach(Enum.GetValues<ScreenMode>(), current =>
+            {
+                var request = Layout(current);
+                _Exchange(client, inbox, request);
+                Equal(true, TryLayout(request, out var decoded));
+                Equal(current, decoded);
+                _Exchange(server, commands, Layout(current.Next()));
+            }));
+    }
+
+    internal static void SettingsSignals()
+    {
+        Equal(false, TryLayout(Notice.Cancel, out _));
+        Equal(false, TryLayout(Notice.Ready, out _));
+        Equal(false, TryLayout(Notice.Activate, out _));
+        Equal(false, TryLayout((Notice)byte.MaxValue, out _));
+    }
+
     internal static void CancelBeforeConnect()
     {
         using var commands = new Inbox();

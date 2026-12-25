@@ -19,6 +19,15 @@ internal static unsafe class TouchWindow
     internal static bool HasMouse => _visible && SDL_GetMouseFocus() == _window;
     internal static SDL_Window* Window => _window;
 
+    internal static void ReloadDisplays()
+    {
+        var pair = DisplayPair.Load(SETTINGS_PATH);
+        if (pair == _preference) return;
+
+        _preference = pair;
+        _changed = true;
+    }
+
     internal static void DisplaysChanged() => _changed = true;
 
     private static readonly string? SETTINGS_PATH = Environment.GetEnvironmentVariable(DisplayPair.SETTINGS);

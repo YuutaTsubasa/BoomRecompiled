@@ -151,6 +151,8 @@ internal static unsafe partial class Display
 
         if (MenuStartup.ReturnToLauncher(in e)) { Threads.Exit(EXIT_OK); return true; }
 
+        if (!waiting && GameOverlay.Handle(e, out _)) return false;
+
         switch ((SDL_EventType)e.type)
         {
             case SDL_EventType.SDL_EVENT_DISPLAY_ADDED:
@@ -190,6 +192,18 @@ internal static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
+        if (GameOverlay.Capture(window, pads, _mode, static mode =>
+        {
+            if (!Vulkan.Requested || !mode.Separate()) _mode = mode;
+            _expand = false;
+        }))
+        {
+            Misc.HostButtons = NO_INPUT;
+            Misc.SetSticks(NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT);
+            Misc.Touch = NO_INPUT;
+            return;
+        }
+
         uint buttonsDown = _ReadButtons(pads, out var lx, out var ly, out var rx, out var ry);
         Misc.HostButtons = MenuStartup.FilterInitialButtons(buttonsDown, Combine(A, PLUS));
         Misc.SetSticks(lx, ly, rx, ry);
@@ -298,9 +312,8 @@ internal static unsafe partial class Display
 
     private static uint _PadTriggers(SDL_Gamepad* pad, uint b)
     {
-        bool G(SDL_GamepadButton btn) => SDL_GetGamepadButton(pad, btn);
-        if (G(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK)) b = Combine(b, STICK_L);
-        if (G(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK)) b = Combine(b, STICK_R);
+        if (GameOverlay.Stick(pad, left: true)) b = Combine(b, STICK_L);
+        if (GameOverlay.Stick(pad, left: false)) b = Combine(b, STICK_R);
         if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TRIGGER_THRESHOLD) b = Combine(b, ZL);
         if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER_THRESHOLD) b = Combine(b, ZR);
         return b;
