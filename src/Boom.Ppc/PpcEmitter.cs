@@ -3,7 +3,7 @@ using static System.String;
 
 namespace Boom.Ppc;
 
-public sealed partial class PpcEmitter(PpcProgram program)
+public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = false)
 {
     private const string FUNCTION_NAME = "F_{0:X8}";
     private const string FUNCTION_HEADER = "    /// <summary>{0}</summary>\n    public static void {1}(Cpu c)\n    {{\n";
@@ -18,6 +18,8 @@ public sealed partial class PpcEmitter(PpcProgram program)
     private const char NEW_LINE = '\n';
     private const string GUARDED_TRANSFER = "if ({0}) {{ {1} }}";
     private const string DIRECT_CALL = "{0}(c);";
+    private const string INDEXED_CALL = "Guest.InvokeCompiled(c, {0});";
+    private const string LOCAL_CALL = "F{0:D3}.{1}(c);";
     private const string DISPATCH = "Guest.Dispatch(c, 0x{0:X}u);";
     private const string TAIL_RETURN = " return;";
     private const string JUMP = "goto L_{0:X8};";
@@ -29,6 +31,9 @@ public sealed partial class PpcEmitter(PpcProgram program)
     private const string TABLE_END = "default: Guest.Dispatch(c, c.npc); return; }";
 
     private readonly Dictionary<string, int> _importIds = new();
+    private readonly Dictionary<uint, int>? _slots = splitBuild
+        ? program.Functions.Select((f, i) => (f.Start, i)).ToDictionary(pair => pair.Start, pair => pair.i)
+        : null;
     public IReadOnlyDictionary<string, int> ImportIds => _importIds;
     public static string Name(uint address) => Format(FUNCTION_NAME, address);
 
@@ -63,7 +68,7 @@ public sealed partial class PpcEmitter(PpcProgram program)
 
         program.Instructions(f).Aggregate(sb, Emit);
 
-        if (!terminated) sb.Append(INDENT).Append(_TailCall(f.End)).Append(NEW_LINE);
+        if (!terminated) sb.Append(INDENT).Append(_TailCall(f, f.End)).Append(NEW_LINE);
         return sb.Append(FUNCTION_END).ToString();
     }
 
@@ -75,19 +80,28 @@ public sealed partial class PpcEmitter(PpcProgram program)
             PpcFlow.Jump or PpcFlow.Return or PpcFlow.IndirectJump or PpcFlow.Undefined ||
         instruction.Flow == PpcFlow.ImportCall && instruction.Note == PpcLifter.TAIL_CALL;
 
-    private string _TailCall(uint target) => _Call(target) + TAIL_RETURN;
+    private string _TailCall(PpcFunction from, uint target) => _Call(from, target) + TAIL_RETURN;
 
-    private string _Call(uint target) => program.ByStart.ContainsKey(target)
-        ? Format(DIRECT_CALL, Name(target))
-        : Format(DISPATCH, target);
+    private string _Call(PpcFunction from, uint target)
+    {
+        if (!program.ByStart.ContainsKey(target)) return Format(DISPATCH, target);
+
+        if (_slots == null) return Format(DIRECT_CALL, Name(target));
+
+        var index = _slots[target];
+        var chunk = index / DEFAULT_CHUNK_SIZE;
+        return chunk / CHUNKS_PER_PROJECT == _slots[from.Start] / DEFAULT_CHUNK_SIZE / CHUNKS_PER_PROJECT
+            ? Format(LOCAL_CALL, chunk, Name(target))
+            : Format(INDEXED_CALL, index);
+    }
 
     private string _Transfer(PpcFunction f, PpcLifted instruction, uint[] tableTargets)
     {
         var target = instruction.Target;
         var transfer = instruction.Flow switch
         {
-            PpcFlow.Jump => f.Contains(target) ? Format(JUMP, target) : _TailCall(target),
-            PpcFlow.Call => _Call(target),
+            PpcFlow.Jump => f.Contains(target) ? Format(JUMP, target) : _TailCall(f, target),
+            PpcFlow.Call => _Call(f, target),
             PpcFlow.ImportCall => _Import(instruction),
             PpcFlow.IndirectCall => INDIRECT_CALL,
             PpcFlow.Return => RETURN,

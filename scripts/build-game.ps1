@@ -91,7 +91,11 @@ if ($Game -eq 'rol') {
     $rpx = Join-Path $dir 'code/WiiULauncher.rpx'
     Invoke-LocalDotnet $cli wux-get $source.FullName $DiscKey $CommonKey '/code/WiiULauncher.rpx' $dir
     Assert-FileDigest $rpx $profile.executableSha256 'Wii U executable'
-    Invoke-LocalDotnet $cli ppc-emit $rpx $gen
+    if (Test-Path -LiteralPath $kit -PathType Leaf) {
+        Invoke-LocalDotnet $cli ppc-emit $rpx $gen --split-build
+    } else {
+        Invoke-LocalDotnet $cli ppc-emit $rpx $gen
+    }
 } else {
     Invoke-LocalDotnet $cli extract $source.FullName $dir
     Assert-FileDigest (Join-Path $dir 'code.bin') $profile.executableSha256 '3DS executable'
