@@ -153,38 +153,6 @@ internal static unsafe partial class Renderer
         _Blit(src, t.Slice, _drc, EMPTY);
     }
 
-    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad)
-    {
-        Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
-        Gl.Disable(Gl.SCISSOR_TEST);
-        Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
-        var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
-        Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
-        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
-        var windowHeight = wh;
-        void Blit(SDL_Rect r, int sourceW, int sourceH)
-        {
-            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, sourceW, sourceH,
-                (int)(x + r.x * scale), windowHeight - (int)(y + r.y * scale),
-                (int)(x + (r.x + r.w) * scale), windowHeight - (int)(y + (r.y + r.h) * scale),
-                Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
-        }
-
-        if (_tv is not null && tv.w > 0)
-        {
-            _Attach(_readFbo, _tv, EMPTY);
-            Blit(tv, Display.WIDTH, Display.HEIGHT);
-        }
-
-        if (_drc is not null && pad.w > 0)
-        {
-            _Attach(_readFbo, _drc, EMPTY);
-            Blit(pad, DRC_WIDTH, DRC_HEIGHT);
-        }
-
-        Gl.Enable(Gl.SCISSOR_TEST);
-    }
-
     public static void Present()
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -194,8 +162,35 @@ internal static unsafe partial class Renderer
         {
             int ww, wh;
             SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
+            Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
+            Gl.Disable(Gl.SCISSOR_TEST);
+            Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
+            var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
+            Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
+            var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+            var windowHeight = wh;
             var (tv, pad) = Display.Screens();
-            _DrawScreens(ww, wh, tv, pad);
+            void Blit(SDL_Rect r, int sourceW, int sourceH)
+            {
+                Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, sourceW, sourceH,
+                    (int)(x + r.x * scale), windowHeight - (int)(y + r.y * scale),
+                    (int)(x + (r.x + r.w) * scale), windowHeight - (int)(y + (r.y + r.h) * scale),
+                    Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
+            }
+
+            if (_tv is not null)
+            {
+                _Attach(_readFbo, _tv, EMPTY);
+                Blit(tv, Display.WIDTH, Display.HEIGHT);
+            }
+
+            if (_drc is not null && pad.w > 0)
+            {
+                _Attach(_readFbo, _drc, EMPTY);
+                Blit(pad, DRC_WIDTH, DRC_HEIGHT);
+            }
+
+            Gl.Enable(Gl.SCISSOR_TEST);
             SDL_GL_SwapWindow(GpuThread.Window);
         }
 
@@ -218,8 +213,25 @@ internal static unsafe partial class Renderer
         if (ww <= 0 || wh <= 0) return;
 
         Vulkan.Resize(ww, wh);
+        // Named transfers into the presentation image leave guest draw state intact.
+        var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
+        Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
+        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+        var height = wh;
         var (tv, pad) = Display.Screens();
-        _DrawScreens(ww, wh, tv, pad);
+        Blit(_tv, tv);
+        Blit(_drc, pad);
         Vulkan.Present();
+
+        void Blit(GlSurface? source, SDL_Rect rect)
+        {
+            if (source is null || rect.w <= 0 || rect.h <= 0) return;
+
+            _Attach(_readFbo, source, EMPTY);
+            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, (int)source.Width, (int)source.Height,
+                (int)(x + rect.x * scale), height - (int)(y + rect.y * scale),
+                (int)(x + (rect.x + rect.w) * scale), height - (int)(y + (rect.y + rect.h) * scale),
+                Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
+        }
     }
 }

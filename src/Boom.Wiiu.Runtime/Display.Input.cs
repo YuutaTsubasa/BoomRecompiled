@@ -154,7 +154,7 @@ internal static unsafe partial class Display
         if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
         _expand = false;
-        _mode = _mode.Next();
+        _mode = _SupportedLayout(_mode.Next());
     }
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
