@@ -30,6 +30,9 @@ internal static partial class ShaderTests
                 _WriteLcd(file, scale);
             _Run(work, path, LCD_MODE);
         });
+        using (var file = File.Create(Path.Combine(work.FullName, LcdReplay.FILE_NAME)))
+            _WriteScaledLcd(file);
+        _Run(work, path, LCD_MODE);
         _TransferReadback(work, path);
     });
 

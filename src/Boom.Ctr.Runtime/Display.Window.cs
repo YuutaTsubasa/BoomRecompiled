@@ -146,13 +146,10 @@ public static unsafe partial class Display
     private static SDL_Window* _window;
     internal static void InitPresent() => LcdRenderer.Init();
 
-    static partial void _SelectLcdSources();
-
     private static ScreenComposition.Layer[] _Upload()
     {
         lock (GATE)
         {
-            _SelectLcdSources();
             LcdRenderer.Upload(TOP, BOTTOM, LAST_INFO[0].Item1);
             return ScreenComposition.Current;
         }

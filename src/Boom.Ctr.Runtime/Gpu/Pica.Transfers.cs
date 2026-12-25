@@ -83,7 +83,8 @@ public static unsafe partial class Pica
     private static readonly int TRANSFER_LOG_LIMIT = int.TryParse(Environment.GetEnvironmentVariable("BOOM_GX_LOG"), out var n) && n > 1 ? n : 60;
     private static int _transfersLogged;
 
-    static partial void _RecordLcdTransfer(uint src, uint dst, uint inW, uint inH, uint outW, uint outH, uint flags);
+    static partial void _RecordLcdTransfer(uint src, uint dst, uint inW, uint inH, uint outW, uint outH, uint flags, ref long ticket);
+    static partial void _CompleteLcdTransfer(uint dst, int length, long ticket);
 
     public static void DisplayTransfer(uint src, uint dst, uint inDims, uint outDims, uint flags)
     {
@@ -98,8 +99,14 @@ public static unsafe partial class Pica
 
         if (M.Region(src).Size == 0 || M.Region(dst).Size == 0) { Warn(string.Format(TRANSFER_ERROR, src, dst)); return; }
 
-        _RecordLcdTransfer(src, dst, inW, inH, outW, outH, flags);
-        if (_FastCopy(src, dst, inW, inH, outW, outH, flags)) return;
+        const long noTransfer = 0;
+        long ticket = noTransfer;
+        _RecordLcdTransfer(src, dst, inW, inH, outW, outH, flags, ref ticket);
+        if (_FastCopy(src, dst, inW, inH, outW, outH, flags))
+        {
+            _CompleteLcdTransfer(dst, (int)(outW * outH * outBpp), ticket);
+            return;
+        }
 
         _FlushSource(src, dst, outW, outH, flags, inW * inH * inBpp);
         var scale = Extract(flags, PACKED_BITS, PAIR_MASK);
@@ -113,6 +120,7 @@ public static unsafe partial class Pica
         var rows = new TransferRows(src, dst, inW, inH, outW, outH, inFmt, outFmt, inBpp, outBpp, sx, sy, flip, linearIn);
         PixelTraversal.Apply(ref rows, FIRST, (int)outH);
         InvalidateRange(dst, outW * outH * outBpp);
+        _CompleteLcdTransfer(dst, (int)(outW * outH * outBpp), ticket);
     }
 
     private static bool _FastCopy(uint src, uint dst, uint inW, uint inH, uint outW, uint outH, uint flags)
