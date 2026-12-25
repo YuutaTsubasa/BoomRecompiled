@@ -1,15 +1,23 @@
 #Requires -Version 7.0
-# Local, launcher-only Windows x64 smoke package. No game builds or publication.
+# Local desktop launcher previews only. No game builds or publication.
 [CmdletBinding()]
-param([switch]$CheckOnly)
+param(
+    [switch]$CheckOnly,
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$PreviewVersion,
+    [ValidateSet('win-x64','linux-x64','osx-arm64','all')][string]$Runtime = 'win-x64'
+)
 
 $ErrorActionPreference = 'Stop'
-if ($env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD -or $env:JENKINS_URL -or $env:COMPUTERNAME -ne 'TAILSMACHINE') {
+if (!$IsWindows -or $env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD -or $env:JENKINS_URL -or $env:COMPUTERNAME -ne 'TAILSMACHINE') {
     throw 'Use the maintainer desktop for local packaging. CI must never package or publish.'
 }
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
+    git diff --quiet HEAD --
+    if ($LASTEXITCODE -ne 0) { throw 'Commit tracked changes before staging the preview.' }
+    $options = @()
+    if ($PreviewVersion) { $options = @('--preview-version', $PreviewVersion) }
     $revision = git rev-parse --verify HEAD
     if ($LASTEXITCODE -ne 0 -or !$revision) { throw 'Cannot resolve the source revision.' }
     python tools/check-source.py --ref $revision
@@ -17,33 +25,18 @@ try {
     $work = Join-Path $root ('__work__/packaging/' + [guid]::NewGuid().ToString('N'))
     $source = New-Item -ItemType Directory -Path "$work/source" -Force
     # Export the checked tree. Never pick binaries or user data from an existing install.
-    git archive --format=tar --output="$work/tree.tar" $revision
+    git --no-replace-objects -c core.autocrlf=false archive --format=tar --output="$work/tree.tar" $revision
     if ($LASTEXITCODE -ne 0) { throw 'Cannot export the checked revision.' }
     tar -xf "$work/tree.tar" -C $source.FullName
     if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the source archive.' }
-    $project = 'src/Boom.Launcher'
-    dotnet build "$source/$project/Boom.Launcher.csproj" -c Release -m:1
-    if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed.' }
-    $bin = "$source/$project/bin/Release/net11.0"
-    $files = @(
-        'BoomRecompiled.exe', 'BoomRecompiled.dll', 'BoomRecompiled.deps.json',
-        'BoomRecompiled.runtimeconfig.json', 'Boom.Formats.dll', 'Boom.Titles.dll', 'Boom.Wiiu.Runtime.dll', 'SDL3-CS.dll',
-        'runtimes/win-x64/native/SDL3.dll', 'Fonts/OFL.txt', 'Fonts/UiFont.png', 'Fonts/UiFont.json'
-    )
-    $stage = New-Item -ItemType Directory -Path "$work/launcher"
-    foreach ($file in $files) {
-        $destination = Join-Path $stage.FullName $file
-        New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
-        Copy-Item -LiteralPath "$bin/$file" -Destination $destination
-    }
-    foreach ($file in 'LICENSE','LEGAL.md','THIRD_PARTY.md','README.md','README.zh-TW.md') {
-        Copy-Item -LiteralPath "$source/$file" -Destination $stage.FullName
-    }
-    Write-Host "Local launcher staging directory $stage"
-    if (!$CheckOnly) {
-        $archive = "$work/launcher-local.zip"
-        Compress-Archive -Path "$stage/*" -DestinationPath $archive
-        Get-FileHash -Algorithm SHA256 -LiteralPath $archive
+
+    $targets = if ($Runtime -eq 'all') { 'win-x64','linux-x64','osx-arm64' } else { $Runtime.ToLowerInvariant() }
+    $action = if ($CheckOnly) { 'stage' } else { 'package' }
+    foreach ($rid in $targets) {
+        dotnet publish "$source/src/Boom.Launcher/Boom.Launcher.csproj" -c Release -m:1 -r $rid --self-contained false -p:UseAppHost=true -p:DebugType=None -p:DebugSymbols=false -o "$work/$rid/publish"
+        if ($LASTEXITCODE -ne 0) { throw "Launcher build failed for $rid." }
+        python "$source/tools/launcher-package.py" $action $work $rid $revision @options
+        if ($LASTEXITCODE -ne 0) { throw "Launcher validation failed for $rid." }
     }
 }
 finally {

@@ -506,11 +506,37 @@ with a local Yts.Analyzers checkout. Use `-AnalyzerRoot <directory>` if it
 is outside `../Codex/Analyzers`. Omit `-Summary` for individual diagnostics.
 The check includes the title library and counts shared sources once.
 
-On the maintainer desktop, `./scripts/package-launcher.ps1 -CheckOnly`
-builds a clean export of HEAD and stages an explicit list of Windows x64
-launcher files under `__work__/packaging/`. Omitting `-CheckOnly` makes a
-local test ZIP. It contains no compiled games or game-derived caches.
-There is no publish step.
+### Local desktop preview checks
+
+Run from a clean checkout on the maintainer desktop. These commands do
+not create tags, upload artifacts or publish releases. Keep packaging out
+of CI. Use the shared build lock. The version below is an example.
+
+~~~powershell
+python tests/test_launcher_package.py
+./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.1 -CheckOnly
+~~~
+
+The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`
+for the other targets. Without `-PreviewVersion` the picker contains only
+the version-independent list of launcher files, fonts and notices. The
+versioned preview also includes the checked source tree for local builds,
+excluding GitHub workflows, and a bilingual `START-HERE.txt`. The build
+uses a fresh export of HEAD under `__work__/packaging/`. Never package an
+existing installation or a player's build directory.
+
+Omit `-CheckOnly` to create and verify local ZIPs. Keep each ZIP with its
+`.manifest.json` and `.zip.sha256` files. From the trusted checkout run
+`python tools/launcher-package.py verify <path-to-zip>` to repeat verification.
+The manifest records the commit, target, lengths and hashes. Verification
+checks entries, modes, native formats, runtime target and checksums. For
+versioned previews the original commit must be available to compare source
+files byte for byte. A checksum detects changes. It does not authenticate
+the publisher.
+
+Use the [regression checklist](../tests/README.md#desktop-and-mobile-previews)
+before considering distribution. The mobile projects remain local developer
+builds. Do not include APKs, IPAs, signing material or game data.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).
 To rebuild it on Windows, place `Rubik_600SemiBold.ttf`, `Rubik_800ExtraBold.ttf`

@@ -136,6 +136,9 @@ API void boomBlitNamedFramebuffer(U src,U dst,int x,int y,int x1,int y1,
     U dz = depth ? fb[dst].depthSlice : fb[dst].slice[0];
     REQUIRE(a->image && b->image && (a->aspect & b->aspect & aspect) && (!depth || a->format == b->format));
     bool blit = (a->features & VK_FORMAT_FEATURE_BLIT_SRC_BIT) && (b->features & VK_FORMAT_FEATURE_BLIT_DST_BIT);
+#if defined(__APPLE__) || defined(BOOM_TEST_METAL_DEPTH)
+    if (depth && (a->aspect & VK_IMAGE_ASPECT_STENCIL_BIT)) blit = false;
+#endif
     REQUIRE(depth || blit);
     REQUIRE((U)x <= a->width && (U)x1 <= a->width && (U)y <= a->height && (U)y1 <= a->height);
     REQUIRE((U)dx <= b->width && (U)dx1 <= b->width && (U)dy <= b->height && (U)dy1 <= b->height);

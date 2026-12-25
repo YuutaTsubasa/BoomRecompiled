@@ -43,3 +43,8 @@ foreach ($backend in 'ctr','gx2') {
         if ($LASTEXITCODE) { throw "Failed to build $backend-smoke." }
     }
 }
+
+if ($Test) {
+    & $compiler @flags -DBOOM_TEST_SOFTWARE_BC -fPIE -pie "$PSScriptRoot/../tests/vulkan/gx2-smoke.c" @libs -o "$out/gx2-bc-smoke"
+    if ($LASTEXITCODE) { throw 'Failed to build GX2 software BC test.' }
+}

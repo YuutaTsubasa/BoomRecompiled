@@ -60,28 +60,6 @@ internal sealed unsafe partial class Picker : IDisposable
         }
     }
 
-    public (float X, float Y) Pointer(float x, float y) => _layout.Pointer(x, y, Page is Page.Games or Page.Title);
-
-    private void _Resize()
-    {
-        int w, h;
-        var layout = SDL_GetRenderOutputSize(_r, &w, &h) && w > 0 && h > 0
-            ? PickerLayout.FromOutput(w, h) : new PickerLayout(WIDTH, HEIGHT);
-        if (layout == _layout) return;
-
-        if (!SDL_SetRenderLogicalPresentation(_r, layout.Width, layout.Height,
-                SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_STRETCH))
-            throw new InvalidOperationException(SDL_GetError());
-
-        _layout = layout;
-    }
-
-    private void _Viewport(int x, int y, int width = WIDTH)
-    {
-        var rect = new SDL_Rect { x = x, y = y, w = width, h = HEIGHT };
-        SDL_SetRenderViewport(_r, &rect);
-    }
-
     public void LoadPreview(int index, string file)
     {
         if (!File.Exists(file)) return;
@@ -320,13 +298,7 @@ internal sealed unsafe partial class Picker : IDisposable
             SDL_RenderTexture(_r, _canvas, null, null);
         }
 
-        if (shot != null)
-        {
-            var surface = SDL_RenderReadPixels(_r, null);
-            if (surface == null || !SDL_SaveBMP(surface, shot)) throw new IOException(SDL_GetError());
-
-            SDL_DestroySurface(surface);
-        }
+        if (shot != null) _SaveScreenshot(shot);
 
         SDL_RenderPresent(_r);
     }

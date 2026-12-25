@@ -21,13 +21,17 @@ static void checkDepthCopy(U source,const U *values)
     for (U i = 0; i < 16; ++i) {
         U x = i%4, y = i/4;
         U expected = x && x < 3 && y && y < 3 ? values[(y-1)*2+x-1] : clear[i];
-        REQUIRE(read[i] == ((expected & ~keep) | (clear[i] & keep)));
+        U wanted = (expected & ~keep) | (clear[i] & keep);
+        if (read[i] != wanted) fprintf(stderr,"Depth/stencil pixel %u: expected %08x, got %08x\n",i,wanted,read[i]);
+        REQUIRE(read[i] == wanted);
     }
     boomBlitNamedFramebuffer(source,target,0,0,2,2,0,4,4,0,mask,0x2600);
     boomGetTextureImage(texture,0,0x84F9,0x84FA,sizeof read,read);
     packedBlit = original;
     for (U i = 0; i < 16; ++i) {
         U expected = values[(1-i/8)*2+(i%4)/2];
-        REQUIRE(read[i] == ((expected & ~keep) | (clear[i] & keep)));
+        U wanted = (expected & ~keep) | (clear[i] & keep);
+        if (read[i] != wanted) fprintf(stderr,"Depth/stencil pixel %u: expected %08x, got %08x\n",i,wanted,read[i]);
+        REQUIRE(read[i] == wanted);
     }
 }

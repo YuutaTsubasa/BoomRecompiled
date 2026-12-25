@@ -23,6 +23,33 @@ static void copyDepth(Image *a,Image *b,VkImageBlit r)
     bool flipX = (r.srcOffsets[0].x > r.srcOffsets[1].x) != (r.dstOffsets[0].x > r.dstOffsets[1].x);
     bool flipY = (r.srcOffsets[0].y > r.srcOffsets[1].y) != (r.dstOffsets[0].y > r.dstOffsets[1].y);
     if (w == dw && h == dh && !flipX && !flipY) {
+#if defined(GX2) && (defined(__APPLE__) || defined(BOOM_TEST_METAL_DEPTH))
+        // MoltenVK copies both planes of a packed image even for a depth-only
+        // vkCmdCopyImage. Route just the depth plane through GPU staging.
+        if (a->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) {
+            const U stride = 4;
+            U rows = ARENA / (w * stride);
+            REQUIRE(rows);
+            for (U y = 0; y < h; y += rows) {
+                U count = h-y < rows ? h-y : rows;
+                VkDeviceSize size = aligned((VkDeviceSize)w*count*stride);
+                reserve(size);
+                READY();
+                from.bufferOffset = to.bufferOffset = cursor;
+                from.imageExtent.height = to.imageExtent.height = count;
+                cursor += size;
+                vkCmdCopyImageToBuffer(cmd,a->image,a->layout,staging,1,&from);
+                VkMemoryBarrier barrier = { .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT, .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT };
+                vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_TRANSFER_BIT,VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                     0,1,&barrier,0,NULL,0,NULL);
+                vkCmdCopyBufferToImage(cmd,staging,b->image,b->layout,1,&to);
+                from.imageOffset.y += (int)count;
+                to.imageOffset.y += (int)count;
+            }
+            return;
+        }
+#endif
         VkImageCopy copy = {from.imageSubresource,from.imageOffset,to.imageSubresource,to.imageOffset,from.imageExtent};
         vkCmdCopyImage(cmd,a->image,a->layout,b->image,b->layout,1,&copy);
         return;

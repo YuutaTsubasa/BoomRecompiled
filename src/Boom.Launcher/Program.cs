@@ -81,20 +81,47 @@ internal static unsafe partial class Program
                 BitHelper.PickerWindow(shot != null));
             if (window == null) return FAILURE;
 
+            if (MobileHost.Android && shot != null) return _CapturePicker(window, root, library, shot, message);
+
             var renderer = _CreateRenderer(window, args.Contains(VULKAN_OPTION));
             if (renderer == null) return FAILURE;
 
             SDL_SetRenderVSync(renderer, VSYNC_INTERVAL);
-            using var view = new Picker(renderer);
-            var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
-            var disabled = MobileHost.Active || args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !MenuPipe.UseForLauncher;
-            using var preloads = new Preloads(parent, library.Start, disabled);
-            var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot, message);
-            menu.LoadPreviews();
-            EventPump.RunUntil(menu.Frame);
-            return SUCCESS;
+            return _RunPicker(window, renderer, root, library, shot, message, args.Contains(PRELOAD_OPTION));
         }
         finally { SDL_Quit(); }
+    }
+
+    private static int _CapturePicker(SDL_Window* window, string root, Library library, string shot, string message)
+    {
+        int w, h;
+        if (!SDL_GetWindowSizeInPixels(window, &w, &h)) return FAILURE;
+
+        var surface = SDL_CreateSurface(w, h, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888);
+        if (surface == null) return FAILURE;
+
+        try
+        {
+            var renderer = SDL_CreateSoftwareRenderer(surface);
+            if (renderer == null) return FAILURE;
+
+            try { return _RunPicker(window, renderer, root, library, shot, message, true); }
+            finally { SDL_DestroyRenderer(renderer); }
+        }
+        finally { SDL_DestroySurface(surface); }
+    }
+
+    private static int _RunPicker(SDL_Window* window, SDL_Renderer* renderer, string root,
+        Library library, string? shot, string message, bool noPreload)
+    {
+        using var view = new Picker(renderer);
+        var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
+        var disabled = MobileHost.Active || noPreload || parent == NO_PARENT && !MenuPipe.UseForLauncher;
+        using var preloads = new Preloads(parent, library.Start, disabled);
+        var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot, message);
+        menu.LoadPreviews();
+        EventPump.RunUntil(menu.Frame);
+        return SUCCESS;
     }
 
     private static GameFiles? _ChooseFiles(SDL_Window* window, Game game, string folder)
