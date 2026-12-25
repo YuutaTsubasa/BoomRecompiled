@@ -50,7 +50,7 @@ internal static unsafe partial class Display
         using var cancel = MenuStartup.OpenCancelEvent();
         using var connection = MenuStartup.Connection;
         var deadline = SDL_GetTicks() + WINDOW_TIMEOUT;
-        bool Drained() => _PollEvent(waiting, pads);
+        bool Drained() => _PollEvent(window, waiting, pads);
 
         bool Pump()
         {
@@ -82,10 +82,20 @@ internal static unsafe partial class Display
         EventPump.RunUntil(Pump);
     }
 
-    private static bool _PollEvent(bool waiting, List<nint> pads)
+    private static bool _PollEvent(SDL_Window* window, bool waiting, List<nint> pads)
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
+
+        if (!waiting)
+        {
+            var mode = _mode;
+            var expanded = _expand;
+            var handled = GameOverlay.Handle(e, window, ref mode, ref expanded, Audio.Ax.SetVolume, Threads.Exit, handheld: false);
+            _mode = mode;
+            _expand = expanded;
+            if (handled) return false;
+        }
 
         switch ((SDL_EventType)e.type)
         {
@@ -126,6 +136,14 @@ internal static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
+        if (GameOverlay.Capture(pads, GpuThread.PostMenu))
+        {
+            Misc.HostButtons = NO_INPUT;
+            Misc.SetSticks(NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT);
+            Misc.Touch = NO_INPUT;
+            return;
+        }
+
         uint buttonsDown = _ReadButtons(pads, out var lx, out var ly, out var rx, out var ry);
         Misc.HostButtons = MenuStartup.FilterInitialButtons(buttonsDown, Combine(A, PLUS));
         Misc.SetSticks(lx, ly, rx, ry);
@@ -204,7 +222,7 @@ internal static unsafe partial class Display
         float Axis(SDL_GamepadAxis a)
         {
             var v = SDL_GetGamepadAxis(pad, a) / AXIS_MAX;
-            return MathF.Abs(v) < DEADZONE ? NO_INPUT : Math.Clamp(v, -FULL_AXIS, FULL_AXIS);
+            return MathF.Abs(v) < GameOverlay.DeadZone ? NO_INPUT : Math.Clamp(v, -FULL_AXIS, FULL_AXIS);
         }
 
         lx = lx != 0 ? lx : Axis(SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX);
@@ -234,9 +252,8 @@ internal static unsafe partial class Display
 
     private static uint _PadTriggers(SDL_Gamepad* pad, uint b)
     {
-        bool G(SDL_GamepadButton btn) => SDL_GetGamepadButton(pad, btn);
-        if (G(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK)) b = Combine(b, STICK_L);
-        if (G(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK)) b = Combine(b, STICK_R);
+        if (GameOverlay.Stick(pad, left: true)) b = Combine(b, STICK_L);
+        if (GameOverlay.Stick(pad, left: false)) b = Combine(b, STICK_R);
         if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TRIGGER_THRESHOLD) b = Combine(b, ZL);
         if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER_THRESHOLD) b = Combine(b, ZR);
         return b;

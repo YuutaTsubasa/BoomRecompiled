@@ -36,7 +36,31 @@ internal static unsafe class MenuStartup
     private static volatile bool _parked;
     private static bool _notified;
     private static long _parkedAt, _pausedTicks;
-    public static long PausedTicks => _parked
+    internal static bool Launched => LAUNCHED;
+    private static readonly ManualResetEventSlim PLAYING = new(true);
+    private static long _pauseOffset;
+
+    internal static void PauseGame(bool pause)
+    {
+        if (pause) PLAYING.Reset();
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var offset = Volatile.Read(ref _pauseOffset);
+        Volatile.Write(ref _pauseOffset, pause ? offset - now : offset + now);
+        if (pause) return;
+
+        PLAYING.Set();
+    }
+
+    public static long PausedTicks
+    {
+        get
+        {
+            var offset = Volatile.Read(ref _pauseOffset);
+            return _PreloadTicks + (offset < 0 ? System.Diagnostics.Stopwatch.GetTimestamp() + offset : offset);
+        }
+    }
+
+    private static long _PreloadTicks => _parked
         ? System.Diagnostics.Stopwatch.GetTimestamp() - _parkedAt : Volatile.Read(ref _pausedTicks);
     private static readonly ManualResetEventSlim RESUME = new(false);
     private static EventWaitHandle? _activate;
@@ -60,9 +84,10 @@ internal static unsafe class MenuStartup
 
     public static void WaitIfParked()
     {
-        if (!_parked) return;
+        if (_parked) RESUME.Wait();
+        if (PLAYING.IsSet) return;
 
-        RESUME.Wait();
+        PLAYING.Wait();
     }
 
     public static int Speed => Waiting ? BOOT_SPEED : PLAY_SPEED;

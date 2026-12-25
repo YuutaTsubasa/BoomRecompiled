@@ -6,6 +6,12 @@
 
   <ItemGroup>
     <Compile Include="..\MenuStartup.cs" />
+    <Compile Include="..\GameMenu.cs" />
+    <Compile Include="..\GameOverlay.cs" />
+    <Compile Include="..\MenuPanel.cs" />
+    <EmbeddedResource Include="..\Boom.Launcher\Fonts\UiFont.png" LogicalName="Boom.UiFont.png" />
+    <EmbeddedResource Include="..\Boom.Launcher\Fonts\UiFont.json" LogicalName="Boom.UiFont.json" />
+    <EmbeddedResource Include="..\Boom.Launcher\Fonts\OFL.txt" LogicalName="Boom.OFL.txt" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />

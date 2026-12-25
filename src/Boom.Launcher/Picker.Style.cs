@@ -149,7 +149,7 @@ internal sealed unsafe partial class Picker
     private const int DISPLAY_X = 972;
     private const string DISPLAY_HEADING = "DISPLAY";
     private const int CONTROLS_RULE_LEFT = 736, CONTROLS_RULE_TOP = 311, RULE_THICKNESS = 1;
-    private const int CONTROLS_RULE_LENGTH = 233, RULE_OPACITY = 85, LINE_TOP = 368, LINE_STEP = 49;
+    private const int CONTROLS_RULE_LENGTH = 233, RULE_OPACITY = 85, LINE_TOP = 364, LINE_STEP = 43;
     private const int KEY_OFFSET = 107, LABEL_OFFSET = 64, LABEL_RISE = 14, LABEL_SIZE = 22;
     private const int CONTROLS_LABEL_LIMIT = 245, KEY_COLUMN = 494, MOVEMENT_ROW = 0;
     private const string MOVEMENT_KEYS = "WASD", ARROW_KEYS = "Arrows", MOVE_LABEL = "Move";
@@ -157,7 +157,9 @@ internal sealed unsafe partial class Picker
     private const int SHOULDER_ROW = 2;
     private const string TV_SHOULDERS = "Q / E", CTR_SHOULDERS = "Q / W";
     private const string SHOULDERS_LABEL = "Left / Right shoulder";
-    private const int START_ROW = 3;
+    private const int START_ROW = 3, LAST_ROW = 4;
+    private const string OVERLAY_KEYS = "F1 / L3 + R3", OVERLAY_LABEL = "Recompiled menu";
+    private const string MINUS_KEY = "Tab", SELECT_KEY = "Backspace", MINUS_ACTION = "Minus", SELECT_ACTION = "Select";
     private const string START_KEYS = "Esc / Enter", PLUS_LABEL = "Plus";
     private const int DISPLAY_COLUMN = 968;
     private const string TOGGLE_PAD = "Toggle GamePad", TOGGLE_TOUCH = "Toggle touch screen";

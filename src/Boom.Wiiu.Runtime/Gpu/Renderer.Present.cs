@@ -153,7 +153,7 @@ internal static unsafe partial class Renderer
         _Blit(src, t.Slice, _drc, EMPTY);
     }
 
-    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad)
+    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad, uint menu = EMPTY)
     {
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
         Gl.Disable(Gl.SCISSOR_TEST);
@@ -182,6 +182,13 @@ internal static unsafe partial class Renderer
             Blit(pad, DRC_WIDTH, DRC_HEIGHT);
         }
 
+        if (menu != 0)
+        {
+            Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);
+            Blit(new SDL_Rect { x = GameMenu.X, y = GameMenu.Y, w = GameMenu.WIDTH, h = GameMenu.HEIGHT },
+                GameMenu.WIDTH, GameMenu.HEIGHT);
+        }
+
         Gl.Enable(Gl.SCISSOR_TEST);
     }
 
@@ -194,21 +201,25 @@ internal static unsafe partial class Renderer
     private static void _DrawPad(int width, int height) =>
         _DrawScreens(width, height, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
 
+    internal static void Redraw()
+    {
+        if (GpuThread.Headless || MenuStartup.Waiting) return;
+
+        int ww, wh;
+        SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
+        var swapped = TouchWindow.Swapped;
+        var (tv, pad) = Display.Screens();
+        if (swapped) _DrawScreens(ww, wh, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT }, MenuPanel.Texture());
+        else _DrawScreens(ww, wh, tv, pad, MenuPanel.Texture());
+        SDL_GL_SwapWindow(GpuThread.Window);
+        TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
+    }
+
     public static void Present()
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
-        if (!GpuThread.Headless && !MenuStartup.Waiting)
-        {
-            int ww, wh;
-            SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
-            var swapped = TouchWindow.Swapped;
-            if (swapped) _DrawPad(ww, wh);
-            else _DrawMain(ww, wh);
-            SDL_GL_SwapWindow(GpuThread.Window);
-            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
-        }
-
+        Redraw();
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
         Display.FrameShown(drc =>
         {

@@ -105,6 +105,14 @@ internal static unsafe partial class Ax
         Threads.Resume(thread);
     }
 
+    private static float _baseGain = UNITY;
+    internal static void SetVolume(float volume)
+    {
+        if (_stream == null) return;
+
+        SDL_SetAudioStreamGain(_stream, _baseGain * volume);
+    }
+
     public static void OpenOutput()
     {
         var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_F32LE, channels = STEREO, freq = RATE };
@@ -112,7 +120,8 @@ internal static unsafe partial class Ax
         if (_stream == null) { Log.Write(string.Format(DEVICE_ERROR, SDL_GetError())); return; }
 
         if (float.TryParse(Environment.GetEnvironmentVariable(GAIN_OPTION), System.Globalization.CultureInfo.InvariantCulture, out var gain))
-            SDL_SetAudioStreamGain(_stream, gain);
+            _baseGain = gain;
+        SetVolume(UNITY);
         SDL_ResumeAudioStreamDevice(_stream);
         Log.Write(OUTPUT_LOG);
     }

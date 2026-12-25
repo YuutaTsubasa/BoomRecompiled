@@ -20,18 +20,18 @@ public static unsafe partial class Display
             if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER_MIN) Buttons = Combine(Buttons, ZR);
             var ax = SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX) / AXIS_MAX;
             var ay = -SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY) / AXIS_MAX;
-            if (MathF.Abs(ax) > DEAD_ZONE) CircleX = ax;
-            if (MathF.Abs(ay) > DEAD_ZONE) CircleY = ay;
+            if (MathF.Abs(ax) > GameOverlay.DeadZone) CircleX = ax;
+            if (MathF.Abs(ay) > GameOverlay.DeadZone) CircleY = ay;
             if (!ScreenComposition.Expand) return;
 
             DeltaX += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX) / AXIS_MAX;
             DeltaY += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY) / AXIS_MAX;
-            Tap = SDL_GetGamepadButton(pad, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK) || Tap;
+            Tap = GameOverlay.Stick(pad, left: true) || Tap;
         }
     }
 
     private const int TRIGGER_MIN = 16000;
-    private const float DEAD_ZONE = 0.15f, AXIS_MAX = 32767f;
+    private const float AXIS_MAX = 32767f;
     private const int START_X = 640, START_Y = 360;
     private const ulong MAX_STEP_MS = 32UL;
     private const float STYLUS_SPEED = .85f;

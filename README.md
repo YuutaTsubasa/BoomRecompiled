@@ -99,6 +99,18 @@ its touch buttons. Click **−** to collapse it. **F2** or **R3** enlarges
 the touch screen, and **F3** switches layouts without leaving the game.
 Some menus still show both screens, and transitions can switch layouts briefly.
 
+## Recompiled menu
+
+Press **F1** or click **L3 + R3** together on one controller to pause any
+of the three games. Repeat the shortcut to resume. Use the arrow keys or
+D-pad to move and adjust, **Enter / A** to select and **Esc / B** to go
+back. You can also click a row or its arrows.
+
+Change the screen layout, enlarge the touch screen, adjust the volume or
+set the stick dead zone for this session. **Return to launcher** asks for
+confirmation and does not save your progress. A standalone game shows
+**Exit game** instead. On 3DS, a solo R3 toggles zoom on release.
+
 ## Controls
 
 Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow
