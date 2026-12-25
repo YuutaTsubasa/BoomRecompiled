@@ -528,7 +528,7 @@ of CI. Use the shared build lock. The version below is an example.
 
 ~~~powershell
 python tests/test_launcher_package.py
-./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.1 -CheckOnly
+./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.2 -CheckOnly
 ~~~
 
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`
@@ -536,17 +536,16 @@ for the other targets. Without `-PreviewVersion` the picker contains only
 the version-independent list of launcher files, fonts and notices. The
 versioned preview adds a bilingual `START-HERE.txt`.
 
-For Windows x64 the packaging script sets `BoomPortable=true` and publishes a
+For all desktop previews the packaging script sets `BoomPortable=true` and publishes a
 self-contained single executable. The launcher runs a private child process
 to verify the image against embedded profiles, translate it and compile it
 with the bundled Roslyn compiler. It reads metadata from the bundled runtime.
 Game sessions use the same executable to host the locally generated assembly.
-The package includes native Vulkan libraries and their notices.
+Windows and Apple Silicon include native Vulkan libraries and their notices.
 
-Linux and macOS previews include the game build script and `scripts/build.zip`.
-The script unpacks the local CLI, recompilers and runtimes under
-`__work__/build/` after validating the player's input. Only the Mac preview needs
-the native source and `tools/build-macos.sh` for the install step.
+The Mac staging helper builds both backends on the maintainer Mac and checks
+their relocated dependencies. The Homebrew steps above apply to source builds.
+Linux uses the installed OpenGL driver.
 The build uses a fresh export of HEAD under `__work__/packaging/`.
 Never package an existing installation or a player's build directory.
 
@@ -556,7 +555,7 @@ Omit `-CheckOnly` to create and verify local ZIPs. Keep each ZIP with its
 The manifest records the commit, target, lengths and hashes. Verification
 checks entries, modes, native formats, runtime target and checksums. For
 versioned previews the original commit must be available to compare source
-files and reproduce the build kit byte for byte. When checking older
+files and the approved launcher inventory. When checking older
 previews, use the verifier from their original revision. A checksum
 detects changes. It does not authenticate the publisher.
 
@@ -588,11 +587,10 @@ for supplementary mobile artifacts without moving the desktop release tag.
    license as `dotnet-ios.txt` and the two checked archive licenses as
    `MoltenVK.txt` and `glslang.txt`. Run `python tools/package_ios.py STAGE`.
    Review any change to the strict inventory before accepting a new SDK.
-4. Place the verified APK and .apk.idsig next to the IPA in STAGE. Run
-   `python tools/package_mobile_tools.py STAGE` for the separate tools ZIP.
-   It reads only the Git tree, the quick start and the digests of the three
-   device files. Verify the revision, checksums and imports with synthetic
-   data. Distribute only the unpersonalized IPA, APK, sidecar and tools ZIP.
+4. Pass the verified original IPA's SHA-256 to the desktop packaging script
+   with `-IosPreviewSha256`. Check the three desktop archives and test
+   personalization separately. Distribute the original unsigned IPA, APK,
+   v4 sidecar and desktop ZIPs. Keep all personalized files private.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).
 To rebuild it on Windows, place `Rubik_600SemiBold.ttf`, `Rubik_800ExtraBold.ttf`
