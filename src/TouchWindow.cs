@@ -6,6 +6,7 @@ namespace Boom;
 
 internal static unsafe class TouchWindow
 {
+    private const string CLICK_THROUGH = "SDL_MOUSE_FOCUS_CLICKTHROUGH", ENABLED = "1";
     private const string TOUCH_TITLE = "Boom Recompiled - Touch Screen", PAD_TITLE = "Boom Recompiled - GamePad";
     private const int WIDTH = 640, TOUCH_HEIGHT = 480, PAD_HEIGHT = 360, NO_VSYNC = 0;
     private static SDL_Window* _window;
@@ -13,7 +14,7 @@ internal static unsafe class TouchWindow
     private static bool _fullscreen, _changed;
     private static ScreenMode? _applied;
 
-    internal static bool Owns(SDL_WindowID id) => _visible && id == SDL_GetWindowID(_window);
+    internal static bool Owns(SDL_WindowID id) => _window != null && id == SDL_GetWindowID(_window);
     internal static bool HasMouse => _visible && SDL_GetMouseFocus() == _window;
     internal static SDL_Window* Window => _window;
 
@@ -69,6 +70,7 @@ internal static unsafe class TouchWindow
             {
                 _visible = false;
                 SDL_HideWindow(_window);
+                SDL_ResetHint(CLICK_THROUGH);
             }
 
             return mode;
@@ -91,6 +93,7 @@ internal static unsafe class TouchWindow
 
         if (!_visible && !SDL_ShowWindow(_window)) return _Fallback();
 
+        SDL_SetHint(CLICK_THROUGH, ENABLED);
         _visible = true;
         if (mode != ScreenMode.DualFullscreen || other == default || primary == default) return mode;
 

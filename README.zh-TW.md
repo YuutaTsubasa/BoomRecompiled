@@ -33,6 +33,15 @@
 
 啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。Rise of Lyric 的影片和音訊另需[設定 Bink 2 與 FFmpeg](docs/building.md#animated-titles)。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
 
+## 雙視窗與雙螢幕全螢幕
+
+在 **Settings → Screen Layout** 可分別為三款遊戲選擇版面。
+
+- **Two Windows（雙視窗）** 會把 3DS 下螢幕或 Wii U GamePad 拆成獨立視窗。兩個視窗都能移動、縮放，副視窗可以直接點選或拖曳。
+- **Dual Fullscreen（雙螢幕全螢幕）** 讓上螢幕或電視畫面留在目前的螢幕，觸控畫面放到另一台，兩邊都保留原比例。只有一台螢幕，或桌面環境不允許自動移動視窗時，會維持雙視窗。也可以先選 **Two Windows**，將副視窗拖到指定螢幕再按 **F3**。
+
+關閉副視窗會回到左右並排，關閉主視窗會回到啟動器。這兩種桌面版配置需要一起更新啟動器和遊戲執行階段，目前尚無 Android 版。
+
 ## 單螢幕遊玩
 
 在 **Settings** 可分別為三款遊戲選擇單螢幕（Single Screen）、子母畫面（Picture in Picture）或左右並排（Side by Side）。

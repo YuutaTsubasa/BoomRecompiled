@@ -59,6 +59,23 @@ To try Vulkan for the launcher, pass `--vulkan-launcher`. On Linux you can
 also choose **Settings → Renderer → Vulkan (Zink)** separately for each
 game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
 
+## Playing on two displays
+
+In **Settings → Screen Layout**, choose a layout for each game.
+
+- **Two Windows** opens the 3DS touch screen or Wii U GamePad in a separate
+  window. Drag and resize either window. Click or drag inside the second
+  window to use the touch screen.
+- **Dual Fullscreen** keeps the top screen or TV on the current monitor and
+  fills another monitor with the touch screen. Both retain their aspect ratio.
+  With one monitor, or if the desktop blocks window placement, you get two
+  windows. Move the second one to another monitor in **Two Windows** and
+  press **F3** to try fullscreen there.
+
+Close the second window to return to **Side by Side**. Close the main window
+to return to the launcher. These desktop modes require the updated launcher
+and game runtimes. There is no Android build yet.
+
 ## Playing on one monitor
 
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or
