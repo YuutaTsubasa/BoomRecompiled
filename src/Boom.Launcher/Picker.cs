@@ -12,11 +12,12 @@ internal sealed unsafe partial class Picker : IDisposable
     public const int WIDTH = ScreenLayout.CANVAS_WIDTH, HEIGHT = ScreenLayout.CANVAS_HEIGHT;
     public static int Width => WIDTH;
     public static int Height => HEIGHT;
-    private const int FOOTER = 648;
+    private const int FOOTER = PickerLayout.FOOTER;
     private const uint WHITE = 0xfffaf0;
     private readonly SDL_Renderer* _r;
     private readonly SDL_Texture* _font;
     private readonly SDL_Texture* _canvas;
+    private PickerLayout _layout;
     private readonly SDL_Texture*[] _art = new SDL_Texture*[Game.All.Length];
     private readonly Metrics _metrics;
     private readonly float[] _widths = [WIDTH * ACTIVE_FRACTION, WIDTH * IDLE_FRACTION, WIDTH * IDLE_FRACTION];
@@ -41,6 +42,7 @@ internal sealed unsafe partial class Picker : IDisposable
     public Picker(SDL_Renderer* renderer)
     {
         _r = renderer;
+        _Resize();
         var dir = Path.Combine(AppContext.BaseDirectory, FONT_DIRECTORY);
         _metrics = JsonSerializer.Deserialize<Metrics>(File.ReadAllText(Path.Combine(dir, FONT_METRICS)))!;
         var surface = SDL_LoadPNG(Path.Combine(dir, FONT_IMAGE));
@@ -56,6 +58,28 @@ internal sealed unsafe partial class Picker : IDisposable
             SDL_SetTextureScaleMode(_canvas, SDL_ScaleMode.SDL_SCALEMODE_LINEAR);
             SDL_SetTextureBlendMode(_canvas, SDL_BlendMode.SDL_BLENDMODE_NONE);
         }
+    }
+
+    public (float X, float Y) Pointer(float x, float y) => _layout.Pointer(x, y, Page is Page.Games or Page.Title);
+
+    private void _Resize()
+    {
+        int w, h;
+        var layout = SDL_GetRenderOutputSize(_r, &w, &h) && w > 0 && h > 0
+            ? PickerLayout.FromOutput(w, h) : new PickerLayout(WIDTH, HEIGHT);
+        if (layout == _layout) return;
+
+        if (!SDL_SetRenderLogicalPresentation(_r, layout.Width, layout.Height,
+                SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_STRETCH))
+            throw new InvalidOperationException(SDL_GetError());
+
+        _layout = layout;
+    }
+
+    private void _Viewport(int x, int y, int width = WIDTH)
+    {
+        var rect = new SDL_Rect { x = x, y = y, w = width, h = HEIGHT };
+        SDL_SetRenderViewport(_r, &rect);
     }
 
     public void LoadPreview(int index, string file)
@@ -176,18 +200,26 @@ internal sealed unsafe partial class Picker : IDisposable
     {
         var rendered = false;
         bool scenery = Page is Page.Settings or Page.Extras;
-        if (ready) _DrawMedia(i, new SDL_FRect { x = left, w = width, h = HEIGHT }, ref rendered, scenery, expansion);
+        if (ready) _DrawMedia(i, new SDL_FRect { x = left, w = width, h = _layout.Height }, ref rendered, scenery, expansion);
         if (rendered) return;
 
         var center = left + width / HALVES;
         var bg = ready ? READY_PANEL : EMPTY_PANEL;
         var ink = ready ? _Accent(i) : EMPTY_INK;
         var shade = ready ? PAPER : EMPTY_SHADE;
-        _Box(left, ORIGIN, width, HEIGHT, bg);
-        _Plate(left, ORIGIN, width, SEAM_TOP, INK, INK, opacity: UPPER_SHADOW, bottomAlpha: ORIGIN);
-        _Plate(left, SEAM_TOP, width, HEIGHT - SEAM_TOP, INK, INK, opacity: ORIGIN, bottomAlpha: LOWER_SHADOW);
+        _Box(left, ORIGIN, width, _layout.Height, bg);
+        var seam = SEAM_TOP + _layout.Top;
+        _Plate(left, ORIGIN, width, seam, INK, INK, opacity: UPPER_SHADOW, bottomAlpha: ORIGIN);
+        _Plate(left, seam, width, _layout.Height - seam, INK, INK, opacity: ORIGIN, bottomAlpha: LOWER_SHADOW);
         if (scenery || width < MIN_PANEL_WIDTH) return;
 
+        _Viewport(ORIGIN, _layout.Top, _layout.Width);
+        _PanelArt(i, center, width, focus, ready, expansion, ink, shade);
+        SDL_SetRenderViewport(_r, null);
+    }
+
+    private void _PanelArt(int i, float center, float width, bool focus, bool ready, float expansion, uint ink, uint shade)
+    {
         if (ready && expansion > 0)
         {
             _ExpandedArt(i, center, width, ink, shade);
@@ -197,8 +229,9 @@ internal sealed unsafe partial class Picker : IDisposable
         if (ready && _art[i] != null)
         {
             var art = _art[i];
-            var h = width * art->h / art->w;
-            var dst = new SDL_FRect { x = left, y = ART_CENTER - h / HALVES, w = width, h = h };
+            var w = Math.Min(width, WIDTH * ACTIVE_FRACTION);
+            var h = w * art->h / art->w;
+            var dst = new SDL_FRect { x = center - w / HALVES, y = ART_CENTER - h / HALVES, w = w, h = h };
             SDL_RenderTexture(_r, art, null, &dst);
         }
         else _DrawEmblem(center, i, ink, shade);
@@ -251,12 +284,13 @@ internal sealed unsafe partial class Picker : IDisposable
         ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE, bool zink = false)
     {
         _UpdateMedia(files, selected, shot != null);
+        _Resize();
         bool scaled = _canvas != null && SDL_SetRenderTarget(_r, _canvas);
-        if (scaled) SDL_SetRenderScale(_r, SUPERSAMPLE, SUPERSAMPLE);
+        if (scaled) SDL_SetRenderScale(_r, (float)_canvas->w / _layout.Width, (float)_canvas->h / _layout.Height);
         var now = SDL_GetTicks();
         var blend = FULL_BLEND - MathF.Exp(-SMOOTH_RATE * (now - _last));
         _last = now;
-        _Box(ORIGIN, ORIGIN, WIDTH, HEIGHT, INK);
+        _Box(ORIGIN, ORIGIN, _layout.Width, _layout.Height, INK);
         float left = ORIGIN;
         Array.ForEach(Game.Indices, i => left = _DrawTile(files, selected, blend, left, i));
         if (Page == Page.Title)
@@ -266,10 +300,13 @@ internal sealed unsafe partial class Picker : IDisposable
         else _DrawShell(files, selected, controller, mode, scale, zink);
         if (message.Length > 0)
         {
-            _Box(ORIGIN, FOOTER - BANNER_HEIGHT, WIDTH, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);
+            SDL_SetRenderViewport(_r, null);
+            _Box(ORIGIN, FOOTER + _layout.FooterOffset - BANNER_HEIGHT, _layout.Width, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);
+            _Viewport(_layout.Left, _layout.FooterOffset);
             _Text(WIDTH / SUPERSAMPLE, FOOTER - ERROR_OFFSET, ERROR_SIZE, message, ERROR_COLOR);
         }
 
+        SDL_SetRenderViewport(_r, null);
         if (scaled)
         {
             SDL_SetRenderTarget(_r, null);
@@ -295,13 +332,13 @@ internal sealed unsafe partial class Picker : IDisposable
         _widths[i] = float.Lerp(_widths[i], target, blend);
         if (Math.Abs(_widths[i] - target) < SNAP_THRESHOLD) _widths[i] = target;
         var right = left + _widths[i];
-        var x = MathF.Round(left);
-        var width = MathF.Round(right) - x;
+        var x = _layout.PanelEdge(left);
+        var width = _layout.PanelEdge(right) - x;
         if (width < MIN_WIDTH) return right;
 
         float expansion = Math.Clamp((_widths[i] - WIDTH * ACTIVE_FRACTION) / (WIDTH * EXPANSION_RANGE), HIDDEN_WIDTH, MIN_WIDTH);
         _Panel(i, x, width, i == selected, files[i] != null, expansion);
-        if (i != selected) _Box(x, HIDDEN_WIDTH, width, HEIGHT, HIDDEN_WIDTH, INACTIVE_SHADE);
+        if (i != selected) _Box(x, HIDDEN_WIDTH, width, _layout.Height, HIDDEN_WIDTH, INACTIVE_SHADE);
         return right;
     }
 
@@ -312,7 +349,7 @@ internal sealed unsafe partial class Picker : IDisposable
 
     private void _TitlePrompt(int selected, bool controller)
     {
-        _Plate(ORIGIN, FADE_TOP, WIDTH, FADE_HEIGHT, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: FADE_ALPHA);
+        _FooterViewport(FADE_HEIGHT, FADE_ALPHA);
         float step = ARROW_TRAVEL * MathF.Sin(SDL_GetTicks() * ARROW_SPEED);
         _Plate(PROMPT_LEFT, PROMPT_TOP, PROMPT_WIDTH, PROMPT_HEIGHT, INK, INK, -PROMPT_LEAN, ORIGIN, PROMPT_ALPHA);
         _Brush(UNDERLINE_LEFT, UNDERLINE_TOP, UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
@@ -328,14 +365,16 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Loading(int selected, bool titleLoaded)
     {
         _AdvanceTitle(selected);
-        _Panel(selected, ORIGIN, WIDTH, true, true, EXPANDED);
-        _Plate(ORIGIN, FADE_TOP, WIDTH, FADE_HEIGHT, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: LOADING_FADE_ALPHA);
+        _Resize();
+        _Panel(selected, ORIGIN, _layout.Width, true, true, EXPANDED);
+        _FooterViewport(FADE_HEIGHT, LOADING_FADE_ALPHA);
         _Text(CENTER_X, LOADING_TOP, LOADING_SIZE, titleLoaded ? OPENING_LABEL : LOADING_LABEL, WHITE, LOADING_LIMIT, Face.BlackItalic);
         _Box(BAR_LEFT, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, INK);
         var offset = TRAVEL - TRAVEL * MathF.Cos(SDL_GetTicks() * SPEED);
         _Box(BAR_LEFT + offset, BAR_TOP, MARKER_WIDTH, BAR_HEIGHT, _Accent(selected));
         _Keycap(BACK_KEY_X, KEY_Y, ESCAPE_KEY);
         _Text(CANCEL_X, HINT_TOP, HINT_SIZE, CANCEL_LABEL);
+        SDL_SetRenderViewport(_r, null);
         SDL_RenderPresent(_r);
     }
 }

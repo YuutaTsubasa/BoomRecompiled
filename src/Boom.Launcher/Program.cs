@@ -73,8 +73,6 @@ internal static unsafe partial class Program
             if (renderer == null) return FAILURE;
 
             SDL_SetRenderVSync(renderer, VSYNC_INTERVAL);
-            SDL_SetRenderLogicalPresentation(renderer, Picker.Width, Picker.Height,
-                SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX);
             using var view = new Picker(renderer);
             var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
             var disabled = args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !OperatingSystem.IsLinux();

@@ -9,8 +9,9 @@ internal sealed unsafe partial class Picker
     {
         if (Page != Page.Games)
         {
-            _Box(BLACK, BLACK, WIDTH, HEIGHT, BLACK, SHADE_ALPHA);
-            _Plate(BLACK, BLACK, WIDTH, HEADER_HEIGHT, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Box(BLACK, BLACK, _layout.Width, _layout.Height, BLACK, SHADE_ALPHA);
+            _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected);
             _Heading(selected);
             if (Page == Page.Settings)
@@ -297,9 +298,16 @@ internal sealed unsafe partial class Picker
 
     private static string _KeyLabel(bool controller, string button, string key) => controller ? button : key;
 
+    private void _FooterViewport(int fade, byte alpha)
+    {
+        SDL_SetRenderViewport(_r, null);
+        _Plate(ORIGIN, _layout.Height - fade, _layout.Width, fade, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: alpha);
+        _Viewport(_layout.Left, _layout.FooterOffset);
+    }
+
     private void _FooterBar(int selected, bool controller, bool ready)
     {
-        _Plate(ORIGIN, HEIGHT-FOOTER_FADE, WIDTH, FOOTER_FADE, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: FOOTER_OPACITY);
+        _FooterViewport(FOOTER_FADE, FOOTER_OPACITY);
         void Prompt(int x, string key, int labelX, string label, bool primary = false)
         {
             _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE);

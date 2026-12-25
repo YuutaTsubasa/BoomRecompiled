@@ -17,6 +17,7 @@ Action[] tests =
     CpuTests.RegisterAliasing,
     CpuTests.ConditionRegister,
     TitleTests.StandaloneTitles,
+    TitleTests.PickerResizing,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     DisplayTests.StageHints,

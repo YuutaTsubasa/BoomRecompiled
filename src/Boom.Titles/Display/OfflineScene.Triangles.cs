@@ -5,6 +5,31 @@ namespace Boom.Titles.Display;
 
 internal sealed partial class OfflineScene
 {
+    private readonly struct TrianglePixels(OfflineScene scene, Draw draw, Vertex a, Vertex b, Vertex c,
+        Vector2 p, Vector2 q, Vector2 r, int left, int top, int width, Vector3 scale, Vector3 clipZ) : IPixelVisitor
+    {
+        public void Visit(int i)
+        {
+            var x = i % width + left;
+            var y = i / width + top;
+            var point = new Vector2(x + HALF, y + HALF);
+            var v = new Vector3(_Edge(r - q, point - q), _Edge(p - r, point - r), _Edge(q - p, point - p));
+            if (!_Inside(v.X, r - q) || !_Inside(v.Y, p - r) || !_Inside(v.Z, q - p))
+                return;
+
+            var pixel = y * scene._width + x;
+            v *= scale;
+            var z = Vector3.Dot(v, clipZ);
+            if (z > UNIT)
+                return;
+
+            if (z >= scene._z[pixel]) return;
+
+            v /= v.X + v.Y + v.Z;
+            scene._Shade(draw, a, b, c, pixel, z, v);
+        }
+    }
+
     private const int FIRST_VERTEX = 0, SECOND_VERTEX = 1, THIRD_VERTEX = 2;
     private const float NEAR_PLANE = 0, ZERO_AREA = 0, EDGE_ORIGIN = 0;
     private static float _Near(Vertex v) => v.Clip.W + v.Clip.Z;
@@ -74,26 +99,8 @@ internal sealed partial class OfflineScene
         var height = (int)MathF.Ceiling(max.Y) - top;
         var scale = Vector3.One / new Vector3(a.Clip.W, b.Clip.W, c.Clip.W) / area;
         var clipZ = new Vector3(a.Clip.Z, b.Clip.Z, c.Clip.Z);
-        Sequence.Range(width * height, i =>
-        {
-            var x = i % width + left;
-            var y = i / width + top;
-            var point = new Vector2(x + HALF, y + HALF);
-            var v = new Vector3(_Edge(r - q, point - q), _Edge(p - r, point - r), _Edge(q - p, point - p));
-            if (!_Inside(v.X, r - q) || !_Inside(v.Y, p - r) || !_Inside(v.Z, q - p))
-                return;
-
-            var pixel = y * _width + x;
-            v *= scale;
-            var z = Vector3.Dot(v, clipZ);
-            if (z > UNIT)
-                return;
-
-            if (z >= _z[pixel]) return;
-
-            v /= v.X + v.Y + v.Z;
-            _Shade(draw, a, b, c, pixel, z, v);
-        });
+        var pixels = new TrianglePixels(this, draw, a, b, c, p, q, r, left, top, width, scale, clipZ);
+        PixelTraversal.Apply(ref pixels, FIRST_PIXEL, width * height);
     }
 
     private void _Shade(Draw draw, Vertex a, Vertex b, Vertex c, int pixel, float z, Vector3 v)

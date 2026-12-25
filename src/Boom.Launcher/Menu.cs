@@ -97,7 +97,8 @@ internal static unsafe partial class Program
             if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
             {
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                view.Hover(e.motion.x, e.motion.y, _selected);
+                var (x, y) = view.Pointer(e.motion.x, e.motion.y);
+                view.Hover(x, y, _selected);
             }
 
             if (type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)
@@ -105,6 +106,7 @@ internal static unsafe partial class Program
                 _controller = false;
                 _message = EMPTY_MESSAGE;
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                (e.button.x, e.button.y) = view.Pointer(e.button.x, e.button.y);
                 key = view.Click(e.button.x, e.button.y, _layouts[_selected], ref _selected);
             }
 
