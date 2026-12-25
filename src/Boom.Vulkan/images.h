@@ -278,6 +278,8 @@ API void boomClearNamedFramebufferfv(U id, U buffer, int slot, const float *valu
     VkImageSubresourceRange range = {t->aspect,0,1,0,1};
     vkCmdClearColorImage(cmd,t->image,t->layout,&color,1,&range);
 }
+#include "depth_copy.h"
+
 API void boomBlitNamedFramebuffer(U src, U dst, int x, int y, int x1, int y1,
                                   int dx, int dy, int dx1, int dy1, U mask, U filter)
 {
@@ -285,11 +287,18 @@ API void boomBlitNamedFramebuffer(U src, U dst, int x, int y, int x1, int y1,
     bool depth = !(mask & 0x4000);
     Image *a = &images[depth ? fb[src].depth : fb[src].color], *b = &images[depth ? fb[dst].depth : fb[dst].color];
     REQUIRE(a != b && a->image && b->image && a->format == b->format);
+    if (x == x1 || y == y1 || dx == dx1 || dy == dy1) return;
+    REQUIRE((U)x <= a->width && (U)x1 <= a->width && (U)y <= a->height && (U)y1 <= a->height);
+    REQUIRE((U)dx <= b->width && (U)dx1 <= b->width && (U)dy <= b->height && (U)dy1 <= b->height);
     begin();
     READY();
     transition(a,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     transition(b,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageBlit region = { {a->aspect,0,0,1}, {{x,y,0},{x1,y1,1}}, {b->aspect,0,0,1}, {{dx,dy,0},{dx1,dy1,1}} };
+    if (depth && !packedBlit) {
+        copyDepth(a,b,region);
+        return;
+    }
     vkCmdBlitImage(cmd,a->image,a->layout,b->image,b->layout,1,&region,
         filter == 0x2601 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST);
 }
