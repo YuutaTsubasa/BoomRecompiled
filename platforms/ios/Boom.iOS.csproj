@@ -23,6 +23,8 @@
     <ApplicationTitle>Boom Recompiled</ApplicationTitle>
     <ApplicationDisplayVersion>0.1.1</ApplicationDisplayVersion>
     <ApplicationVersion>101</ApplicationVersion>
+    <OptimizePNGs>false</OptimizePNGs>
+    <OptimizePropertyLists>false</OptimizePropertyLists>
     <DefineConstants>$(DefineConstants);BOOM_IOS_PREVIEW</DefineConstants>
   </PropertyGroup>
   <Target Name="ValidatePreview" BeforeTargets="PrepareForBuild" Condition="'$(BoomIosPreview)' == 'true'">

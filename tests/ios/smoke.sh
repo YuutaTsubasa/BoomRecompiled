@@ -17,7 +17,7 @@ import plistlib, sys
 with open(sys.argv[1], "wb") as output:
     plistlib.dump({"sc": sys.argv[2].upper(), "rol": sys.argv[3].upper()}, output)
 PY
-    bash tools/build-ios.sh preview-simulator -p:BoomIosSmoke=true -p:OptimizePropertyLists=false "$@"
+    bash tools/build-ios.sh preview-simulator -p:BoomIosSmoke=true "$@"
 else
     bundle=org.boomrecompiled.dev
     bash tools/build-ios.sh simulator -p:BoomIosSmoke=true \
@@ -25,6 +25,7 @@ else
 fi
 app=platforms/ios/bin/Release/net11.0-ios/iossimulator-arm64/BoomRecompiled.app
 if [[ "$bundle" == org.boomrecompiled.preview ]]; then
+    cmp src/Boom.Launcher/Fonts/UiFont.png "$app/Fonts/UiFont.png"
     cmp "$out/BoomTrust.plist" "$app/BoomTrust.plist"
 fi
 id=$(xcrun simctl create 'Boom smoke' "$device" "$runtime")
