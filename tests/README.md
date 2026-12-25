@@ -52,6 +52,16 @@ suite so they work without guest memory support. They run the specified local ex
 once per shader pair in a fresh temporary directory. Only use the executable
 you built. No ROM, game assembly, window or audio device is needed.
 
+### Native 3DS runtime
+
+On Windows x64 with the [native backend prerequisites](../docs/building.md#native-vulkan-for-3ds),
+run `./tools/build-ctr-vulkan.ps1 -Test` from the repository root.
+This compiles the runtime DLL and runs the same C implementation offscreen
+in a test executable. It resizes the target, round-trips packed D24S8,
+draws an indexed triangle with a negative base vertex and samples it in
+a second pass using LCD push constants. The test checks every output pixel
+and tears down the device without requiring a surface or any game files.
+
 ### Vulkan
 
 Use a Vulkan 1.0 driver, Vulkan headers and loader, and a C11 compiler.

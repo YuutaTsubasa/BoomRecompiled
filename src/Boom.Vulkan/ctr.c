@@ -1,0 +1,215 @@
+// The 3DS runtime has one graphics queue and calls this module on its GPU thread.
+// Its existing draw interface uses GL enum values. No OpenGL context is involved.
+#include <vulkan/vulkan.h>
+#include <shaderc/shaderc.h>
+#include <stdint.h>
+#include <stdbool.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifdef _WIN32
+#define API __declspec(dllexport)
+#else
+#define API __attribute__((visibility("default")))
+#endif
+typedef uint32_t U;
+typedef uint8_t B;
+static char error[512];
+static void fault(const char *what, int code)
+{
+    if (!error[0]) snprintf(error, sizeof error, "%s (%d)", what, code);
+}
+#define REQUIRE(c) do { if (error[0]) return; if (!(c)) {fault(#c, __LINE__); return;} } while (0)
+#define VK(call) do { VkResult result_ = (call); if (result_ != VK_SUCCESS) {fault(#call, result_); return;} } while (0)
+#define READY() do { if (error[0]) return; } while (0)
+API const char *boomError(void) { return error[0] ? error : NULL; }
+
+static VkInstance instance;
+static VkSurfaceKHR surface;
+static VkPhysicalDevice gpu;
+static VkPhysicalDeviceProperties properties;
+static VkPhysicalDeviceMemoryProperties memory;
+static VkDevice device;
+static VkQueue queue;
+static U family;
+static VkCommandPool pool;
+static VkCommandBuffer cmd;
+static VkDescriptorPool descriptors;
+static VkQueryPool query;
+static shaderc_compiler_t compiler;
+static bool recording;
+static U draws;
+enum { DRAW_LIMIT = 2048, ARENA = 64 * 1024 * 1024 };
+static VkBuffer staging;
+static VkDeviceMemory heap;
+static B *mapped;
+static VkDeviceSize cursor, alignment;
+
+API void boomInstance(U count, const char **extensions, VkInstance *out)
+{
+    VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
+        .pApplicationName = "BoomRecompiled", .apiVersion = VK_API_VERSION_1_3 };
+    VkInstanceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+        .pApplicationInfo = &app, .enabledExtensionCount = count, .ppEnabledExtensionNames = extensions };
+    VK(vkCreateInstance(&info, NULL, &instance));
+    *out = instance;
+}
+
+static void choose(void)
+{
+    U n;
+    VK(vkEnumeratePhysicalDevices(instance, &n, NULL));
+    REQUIRE(n && n <= 64);
+    VkPhysicalDevice devices[64];
+    VK(vkEnumeratePhysicalDevices(instance, &n, devices));
+    int best = 0;
+    for (U i = 0; i < n; ++i) {
+        VkPhysicalDeviceProperties p;
+        vkGetPhysicalDeviceProperties(devices[i], &p);
+        if (p.apiVersion < VK_API_VERSION_1_3) continue;
+        VkPhysicalDeviceDynamicRenderingFeatures rendering = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES };
+        VkPhysicalDeviceFeatures2 features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &rendering };
+        vkGetPhysicalDeviceFeatures2(devices[i], &features);
+        if (!rendering.dynamicRendering || !features.features.robustBufferAccess) continue;
+        VkFormatProperties depth;
+        vkGetPhysicalDeviceFormatProperties(devices[i], VK_FORMAT_D24_UNORM_S8_UINT, &depth);
+        VkFormatFeatureFlags flags = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT |
+            VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+        if ((depth.optimalTilingFeatures & flags) != flags) continue;
+        U count = 64;
+        VkQueueFamilyProperties q[64];
+        vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &count, q);
+        int score = p.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU ? 3 :
+                    p.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU ? 1 : 2;
+        for (U j = 0; j < count && score > best; ++j) {
+            if (!(q[j].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
+            VkBool32 ok = VK_TRUE;
+            if (surface) VK(vkGetPhysicalDeviceSurfaceSupportKHR(devices[i], j, surface, &ok));
+            if (ok) { gpu = devices[i]; family = j; properties = p; best = score; }
+        }
+    }
+    if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 blits", 0);
+}
+
+static void allocate(VkMemoryRequirements req, VkMemoryPropertyFlags flags, VkDeviceMemory *out)
+{
+    U i = 0;
+    for (; i < memory.memoryTypeCount; ++i)
+        if ((req.memoryTypeBits & (1u << i)) && (memory.memoryTypes[i].propertyFlags & flags) == flags) break;
+    REQUIRE(i < memory.memoryTypeCount);
+    VkMemoryAllocateInfo info = { .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+        .allocationSize = req.size, .memoryTypeIndex = i };
+    VK(vkAllocateMemory(device, &info, NULL, out));
+}
+
+static void begin(void)
+{
+    READY();
+    if (recording) return;
+    VkCommandBufferBeginInfo start = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT };
+    VK(vkBeginCommandBuffer(cmd, &start));
+    recording = true;
+}
+
+// Wait only at guest readbacks, resource retirement, presentation or batch limits.
+// Host slices and descriptor sets remain immutable until the queue has finished.
+static void submit(VkSemaphore wait, VkSemaphore signal)
+{
+    READY();
+    if (!recording) return;
+    VK(vkEndCommandBuffer(cmd));
+    VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkSubmitInfo info = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cmd,
+        .waitSemaphoreCount = wait ? 1 : 0, .pWaitSemaphores = &wait, .pWaitDstStageMask = &stage,
+        .signalSemaphoreCount = signal ? 1 : 0, .pSignalSemaphores = &signal };
+    VK(vkQueueSubmit(queue, 1, &info, VK_NULL_HANDLE));
+    VK(vkQueueWaitIdle(queue));
+    VK(vkResetCommandPool(device, pool, 0));
+    VK(vkResetDescriptorPool(device, descriptors, 0));
+    cursor = draws = 0;
+    recording = false;
+}
+static void flush(void) { submit(VK_NULL_HANDLE, VK_NULL_HANDLE); }
+
+static VkDeviceSize aligned(VkDeviceSize bytes) { return (bytes + alignment - 1) & ~(alignment - 1); }
+static void reserve(VkDeviceSize bytes)
+{
+    REQUIRE(bytes <= ARENA);
+    if (cursor + bytes > ARENA || draws >= DRAW_LIMIT) flush();
+    READY();
+    begin();
+}
+
+#include "images.h"
+#include "pipeline.h"
+#include "present.h"
+
+API void boomDevice(VkSurfaceKHR window)
+{
+    surface = window;
+    choose();
+    READY();
+    float priority = 1;
+    VkDeviceQueueCreateInfo q = { .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, .queueFamilyIndex = family,
+        .queueCount = 1, .pQueuePriorities = &priority };
+    VkPhysicalDeviceDynamicRenderingFeatures rendering = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .dynamicRendering = VK_TRUE };
+    const char *extension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+    VkPhysicalDeviceFeatures enabled = { .robustBufferAccess = VK_TRUE };
+    VkDeviceCreateInfo create = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pEnabledFeatures = &enabled,
+        .pNext = &rendering, .queueCreateInfoCount = 1, .pQueueCreateInfos = &q,
+        .enabledExtensionCount = surface ? 1 : 0, .ppEnabledExtensionNames = &extension };
+    VK(vkCreateDevice(gpu, &create, NULL, &device));
+    vkGetDeviceQueue(device, family, 0, &queue);
+    vkGetPhysicalDeviceMemoryProperties(gpu, &memory);
+    alignment = properties.limits.minUniformBufferOffsetAlignment;
+    if (alignment < properties.limits.minStorageBufferOffsetAlignment) alignment = properties.limits.minStorageBufferOffsetAlignment;
+    if (alignment < 16) alignment = 16;
+    VkCommandPoolCreateInfo cp = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .queueFamilyIndex = family };
+    VK(vkCreateCommandPool(device, &cp, NULL, &pool));
+    VkCommandBufferAllocateInfo cb = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = pool, .commandBufferCount = 1 };
+    VK(vkAllocateCommandBuffers(device, &cb, &cmd));
+    VkBufferCreateInfo buf = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = ARENA,
+        .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                 VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT };
+    VK(vkCreateBuffer(device, &buf, NULL, &staging));
+    VkMemoryRequirements req;
+    vkGetBufferMemoryRequirements(device, staging, &req);
+    allocate(req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &heap);
+    READY();
+    VK(vkBindBufferMemory(device, staging, heap, 0));
+    VK(vkMapMemory(device, heap, 0, ARENA, 0, (void**)&mapped));
+    VkQueryPoolCreateInfo qi = { .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+        .queryType = VK_QUERY_TYPE_OCCLUSION, .queryCount = 1 };
+    VK(vkCreateQueryPool(device, &qi, NULL, &query));
+    compiler = shaderc_compiler_initialize();
+    REQUIRE(compiler);
+    initLayouts();
+}
+
+API const char *boomGetString(U name) { return name == 0x1F02 ? "Vulkan 1.3" : properties.deviceName; }
+API U boomGetError(void) { return error[0] ? 1 : 0; }
+
+API void boomClose(void)
+{
+    if (device) {
+        vkDeviceWaitIdle(device);
+        vkDestroyCommandPool(device, pool, NULL);
+        vkDestroyDescriptorPool(device, descriptors, NULL);
+        vkDestroyQueryPool(device, query, NULL);
+        closeWindow();
+        closePipelines();
+        closeImages();
+        if (mapped) vkUnmapMemory(device, heap);
+        vkDestroyBuffer(device, staging, NULL);
+        vkFreeMemory(device, heap, NULL);
+        vkDestroyDevice(device, NULL);
+    }
+    if (compiler) shaderc_compiler_release(compiler);
+    if (surface) vkDestroySurfaceKHR(instance, surface, NULL);
+    if (instance) vkDestroyInstance(instance, NULL);
+}

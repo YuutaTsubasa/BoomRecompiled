@@ -9,7 +9,7 @@ internal static unsafe class GpuThread
     private const int SWAP_IMMEDIATE = 0;
 
     private const string THREAD_NAME = "GPU";
-    private const string START_ERROR = "[gpu] could not start OpenGL: {0}";
+    private const string START_ERROR = "[gpu] could not start graphics: {0}";
     private const string TASK_ERROR = "[gpu] {0}: {1}\n{2}";
 
     private static readonly GpuQueue QUEUE = new(Pica.PresentNow, e => Runtime.Log(string.Format(TASK_ERROR, e.GetType().Name, e.Message, e.StackTrace)));
@@ -39,15 +39,21 @@ internal static unsafe class GpuThread
     {
         try
         {
-            if (!SDL_GL_MakeCurrent(Window, Context)) throw new InvalidOperationException($"SDL_GL_MakeCurrent: {SDL_GetError()}");
+            if (!Vulkan.Requested)
+            {
+                if (!SDL_GL_MakeCurrent(Window, Context)) throw new InvalidOperationException($"SDL_GL_MakeCurrent: {SDL_GetError()}");
 
-            SDL_GL_SetSwapInterval(SWAP_IMMEDIATE);
-            Gl.Load();
+                SDL_GL_SetSwapInterval(SWAP_IMMEDIATE);
+                Gl.Load();
+            }
+
             Pica.Init();
+            Vulkan.Check();
         }
         catch (Exception e)
         {
             Runtime.Log(string.Format(START_ERROR, e.Message));
+            if (!Vulkan.Requested) SDL_GL_MakeCurrent(Window, null);
             Failed = true;
             READY.Set();
             return;
@@ -55,7 +61,7 @@ internal static unsafe class GpuThread
 
         READY.Set();
         try { QUEUE.Run(); }
-        finally { SDL_GL_MakeCurrent(Window, null); }
+        finally { if (!Vulkan.Requested) SDL_GL_MakeCurrent(Window, null); }
     }
 
     public static void Stop()
@@ -72,7 +78,8 @@ internal static unsafe class GpuThread
             SDL_PumpEvents();
             return false;
         });
-        SDL_GL_DestroyContext(Context);
+        if (Vulkan.Requested) Vulkan.Close();
+        else SDL_GL_DestroyContext(Context);
     }
 
     public static void Invoke(Action action)

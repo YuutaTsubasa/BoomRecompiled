@@ -7,7 +7,8 @@ namespace Boom.Ctr;
 public static unsafe partial class Display
 {
     private const int GL_MAJOR = 4, GL_MINOR = 5, DOUBLE_BUFFER = 1, INIT_DELAY_MS = 2, TIMEOUT_MS = 30000;
-    private const int POLL_ONLY = 0, INPUT_DELAY_MS = 4, EXIT_GRAPHICS = 4, EXIT_NORMAL = 0;
+    private const int POLL_ONLY = 0, INPUT_DELAY_MS = 4, EXIT_NORMAL = 0;
+    internal const int EXIT_GRAPHICS = 4;
 
     private const string HEADLESS_OPTION = "--headless";
     private const string SDL_ERROR = "[display] SDL_Init failed: {0}; running without a window";
@@ -18,6 +19,8 @@ public static unsafe partial class Display
         var headless = Environment.GetCommandLineArgs().Contains(HEADLESS_OPTION);
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
+            if (Gpu.Vulkan.Requested) { _GraphicsFailure(SDL_GetError()); return; }
+
             Runtime.Log(string.Format(SDL_ERROR, SDL_GetError()));
             _StartWithoutDisplay(exited, main);
             return;
@@ -25,6 +28,12 @@ public static unsafe partial class Display
 
         var waiting = MenuStartup.Waiting;
         if (!headless && !waiting) DspMixer.OpenOutput();
+        if (Gpu.Vulkan.Requested)
+        {
+            _RunVulkan(exited, title, main, headless, waiting);
+            return;
+        }
+
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, GL_MAJOR);
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MINOR_VERSION, GL_MINOR);
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_PROFILE_MASK, (int)SDL_GLProfile.SDL_GL_CONTEXT_PROFILE_CORE);
@@ -46,18 +55,41 @@ public static unsafe partial class Display
         _ProcessWindow(exited, main, window, headless, waiting);
     }
 
+    private static void _RunVulkan(ManualResetEventSlim exited, string title, Thread main, bool headless, bool waiting)
+    {
+        var vkFlags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
+        if (headless || waiting) vkFlags = Combine(vkFlags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        _window = SDL_CreateWindow(title, WIDTH, HEIGHT, vkFlags);
+        if (_window == null) { _GraphicsFailure(SDL_GetError()); return; }
+
+        try { Gpu.Vulkan.Open(_window); }
+        catch (Exception e) { _GraphicsFailure(e.Message); return; }
+
+        Gpu.GpuThread.Start(_window, null, headless);
+        _ProcessWindow(exited, main, _window, headless, waiting);
+    }
+
+    private static void _GraphicsFailure(string? message)
+    {
+        const string prefix = "[display] Vulkan initialization failed: ";
+        Runtime.Log(prefix + message);
+        DspMixer.CloseOutput();
+        SDL_Quit();
+        Runtime.Exit(EXIT_GRAPHICS);
+    }
+
     private static void _ProcessWindow(ManualResetEventSlim exited, Thread main, SDL_Window* window, bool headless, bool waiting)
     {
         var pads = new List<nint>();
         var mouseDown = false;
         using var cancel = MenuStartup.OpenCancelEvent();
         using var connection = MenuStartup.Connection;
-        if (!_WaitForGraphics(cancel)) { Runtime.Exit(EXIT_NORMAL); return; }
-
-        if (waiting && Gpu.GpuThread.Failed) { Runtime.Exit(EXIT_GRAPHICS); return; }
-
         try
         {
+            if (!_WaitForGraphics(cancel)) { Runtime.Exit(EXIT_NORMAL); return; }
+
+            if ((waiting || Gpu.Vulkan.Requested) && Gpu.GpuThread.Failed) { Runtime.Exit(EXIT_GRAPHICS); return; }
+
             main.Start();
             _ProcessEvents(exited, window, headless, waiting, pads, mouseDown, cancel);
         }
@@ -185,10 +217,20 @@ public static unsafe partial class Display
 
     internal static void Present()
     {
-        if (Gpu.GpuThread.Headless) return;
+        if (Gpu.GpuThread.Headless && !Gpu.Vulkan.Requested) return;
 
         int w, h;
         SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
+        if (Gpu.Vulkan.Requested)
+        {
+            if (w <= 0 || h <= 0) return;
+
+            Gpu.Vulkan.Resize(w, h);
+            LcdRenderer.Draw(w, h, _Upload());
+            Gpu.Vulkan.Present();
+            return;
+        }
+
         LcdRenderer.Draw(w, h, _Upload());
         SDL_GL_SwapWindow(Gpu.GpuThread.Window);
         TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context,
