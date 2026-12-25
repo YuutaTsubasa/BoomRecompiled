@@ -132,12 +132,6 @@ API void boomProgramUniform1iv(U p,int loc,int n,const int *values)
 API void boomProgramUniform1i(U p,int loc,int value) { REQUIRE(p == state.program && loc == 2); alpha.func = value; }
 API void boomProgramUniform1f(U p,int loc,float value) { REQUIRE(p == state.program && loc == 3); alpha.ref = value; }
 
-typedef struct {
-    B *data;
-    size_t size, capacity;
-    uint64_t batch;
-    VkDeviceSize staged;
-} Buffer;
 typedef struct { U id; size_t offset, length; } Range;
 enum { BUFFER_LIMIT = 16384 };
 static Buffer buffers[BUFFER_LIMIT];

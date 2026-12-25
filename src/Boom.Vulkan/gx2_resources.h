@@ -58,14 +58,6 @@ static void buildLayout(Resources *r)
     VK(vkCreatePipelineLayout(device,&info,NULL,&r->layout));
 }
 
-static VkDescriptorBufferInfo upload(const void *data,size_t bytes)
-{
-    VkDescriptorBufferInfo info = {staging,cursor,bytes};
-    memcpy(mapped+cursor,data,bytes);
-    cursor += aligned(bytes);
-    return info;
-}
-
 // Large vertex buffers use whole-buffer bindings. Shaders read them through
 // readonly storage blocks, so draws can share a snapshot until a write or submit.
 // Streamed subranges keep their individual uploads and descriptor bounds.
@@ -80,13 +72,8 @@ static VkDescriptorBufferInfo storageInfo(Range span)
     static const U zero[4] = {0};
     if (!span.length) return upload(zero,sizeof zero);
     Buffer *b = &buffers[span.id];
-    if (hasStorageSnapshot(span)) return (VkDescriptorBufferInfo){staging,b->staged,span.length};
-    VkDescriptorBufferInfo info = upload(b->data+span.offset,span.length);
-    if (!span.offset && span.length == b->size) {
-        b->batch = stagingBatch;
-        b->staged = info.offset;
-    }
-    return info;
+    if (!span.offset && span.length == b->size) return uploadBuffer(b);
+    return upload(b->data+span.offset,span.length);
 }
 
 static void bindResources(Resources *r,VkDeviceSize indexBytes)

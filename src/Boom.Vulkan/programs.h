@@ -1,5 +1,5 @@
 enum { MAX_PROGRAMS = 8192, MAX_MODULES = MAX_PROGRAMS * 2 };
-typedef struct { char *source; U stage; VkShaderModule module; } Module;
+typedef struct { char *source; size_t length; U stage; VkShaderModule module; } Module;
 typedef struct { VkShaderModule vs, fs; } Program;
 static Module modules[MAX_MODULES];
 static Program programs[MAX_PROGRAMS];
@@ -24,7 +24,7 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
     size_t n = *length;
     for (U i = 0; i < moduleCount; ++i) {
         Module *m = modules+i;
-        if (m->stage == pendingStage && strlen(m->source) == n && !memcmp(m->source,*source,n)) {
+        if (m->stage == pendingStage && m->length == n && !memcmp(m->source,*source,n)) {
             pending[id-1] = m->module;
             return;
         }
@@ -32,6 +32,7 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
     REQUIRE(moduleCount < MAX_MODULES);
     Module *m = modules+moduleCount++;
     m->stage = pendingStage;
+    m->length = n;
     m->source = malloc(n+1);
     REQUIRE(m->source);
     memcpy(m->source,*source,n);

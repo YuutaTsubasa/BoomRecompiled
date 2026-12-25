@@ -12,9 +12,10 @@ PowerPC code and the 3DS's ARM and Thumb code into C# on your computer. Two
 runtimes handle graphics, audio, input and system services using .NET 11,
 SDL3 and OpenGL.
 
-Windows x64 developers can try native Vulkan for [3DS](docs/building.md#native-vulkan-for-3ds)
-and [Wii U](docs/building.md#native-vulkan-for-wii-u). Both experimental
-backends require a local build and a direct game launch.
+On Windows x64, [install the optional native Vulkan backends](docs/building.md#native-vulkan-in-the-launcher)
+locally and choose **Settings → Renderer → Vulkan** for each game.
+OpenGL remains the default. For *Rise of Lyric*, use OpenGL for two windows
+or dual fullscreen.
 
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you

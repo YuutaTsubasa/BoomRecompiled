@@ -94,7 +94,6 @@ API void boomGetQueryObjectuiv(U id,U name,U *result)
     VK(vkGetQueryPoolResults(device,query,0,1,sizeof(U),result,sizeof(U),VK_QUERY_RESULT_WAIT_BIT));
 }
 
-typedef struct { B *data; size_t size, capacity; } Buffer;
 static Buffer buffers[16];
 static U countBuffers, slots[4], indices;
 API void boomCreateBuffers(int n,U *out)
@@ -114,13 +113,17 @@ API void boomNamedBufferData(U id,intptr_t size,void *data,U usage)
         b->capacity = size;
     }
     b->size = size;
+    b->batch = 0;
     if (data) memcpy(b->data,data,size);
     else memset(b->data,0,size);
 }
 API void boomNamedBufferSubData(U id,intptr_t offset,intptr_t size,void *data)
 {
     REQUIRE(id && id <= countBuffers && offset >= 0 && size >= 0 && (size_t)offset+(size_t)size <= buffers[id].size);
-    memcpy(buffers[id].data+offset,data,size);
+    Buffer *b = buffers+id;
+    if (!size || (b->batch == stagingBatch && !memcmp(b->data+offset,data,size))) return;
+    b->batch = 0;
+    memcpy(b->data+offset,data,size);
 }
 API void boomBindBufferBase(U type,U slot,U id)
 {

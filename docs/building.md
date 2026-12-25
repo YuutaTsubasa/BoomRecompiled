@@ -56,6 +56,35 @@ All three games reached their menus and returned to the launcher on Ubuntu
 22.04 under WSL using Mesa's software Vulkan driver. Hardware performance
 and full gameplay remain untested.
 
+### Native Vulkan in the launcher
+
+On Windows x64, build the launcher and your games from the same checkout.
+Install the C++ tools and Vulkan SDK with Shaderc described under
+[3DS](#native-vulkan-for-3ds) and check the additional [Wii U requirements](#native-vulkan-for-wii-u).
+Close the launcher and games, including background preloads. From the repository root run
+
+```powershell
+./tools/install-vulkan.ps1
+```
+
+Use `-Game sc,fi` or `-Game rol` to install only selected games. The script
+skips unbuilt games, builds and tests each required backend once, then copies
+the module and Shaderc into the local game directories, including existing
+ReadyToRun copies. Run it again after cleaning game outputs or updating the
+native code. The SDK files stay out of Git and the launcher package.
+
+In **Settings**, choose a game, highlight **Renderer** and press Left or Right
+to switch between **OpenGL** and **Vulkan**. The launcher remembers the choice
+per game and discards that game's old preload. The switch applies on the next
+launch. Check for `[gpu] Vulkan 1.3` in the game's `play.log`. If the backend
+cannot start, select **OpenGL** to recover. The launcher reports missing
+modules or an older runtime before starting the game.
+
+Both 3DS games keep all five layouts. For *Rise of Lyric*, choose Single Screen,
+Picture in Picture or Side by Side before enabling Vulkan. Switch back to OpenGL
+to use Two Windows or Dual Fullscreen. The direct launch examples below are
+optional and use isolated save folders.
+
 ### Native Vulkan for 3DS
 
 On Windows x64, install the Visual Studio C++ build tools and a Vulkan SDK
@@ -89,8 +118,7 @@ try {
 Look for `[gpu] Vulkan 1.3` in the log. Remove `--vulkan-3ds` to use OpenGL.
 The option is specific to the generated 3DS executable. A failed Vulkan
 request exits with graphics error 4. Even with `--headless`, this path uses
-a hidden SDL window and requires a desktop session. The launcher settings
-and release packages are unchanged.
+a hidden SDL window and requires a desktop session.
 
 The backend compiles PICA shaders on demand and renders both LCDs through
 Vulkan. It shares the existing layout and guest memory code with OpenGL.

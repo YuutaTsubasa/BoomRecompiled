@@ -70,14 +70,6 @@ static void pipeline(VkPipelineLayout layout)
     vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,entry->pipeline);
 }
 
-static VkDescriptorBufferInfo upload(Buffer b)
-{
-    VkDescriptorBufferInfo info = {staging,cursor,b.size};
-    memcpy(mapped+cursor,b.data,b.size);
-    cursor += aligned(b.size);
-    return info;
-}
-
 static void bind(bool lcd,Image *color,Image *depth)
 {
     VkDescriptorSet bound[2];
@@ -90,7 +82,7 @@ static void bind(bool lcd,Image *color,Image *depth)
     U n = 0;
     if (!lcd) for (U i = 0; i < 4; ++i) {
         if (!slots[i]) { REQUIRE(i == 3); continue; }
-        data[i] = upload(buffers[slots[i]]);
+        data[i] = uploadBuffer(&buffers[slots[i]]);
         writes[n++] = (VkWriteDescriptorSet){ .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = bound[0],
             .dstBinding = i, .descriptorCount = 1, .pBufferInfo = data+i,
             .descriptorType = i ? VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER };
@@ -146,7 +138,7 @@ static void draw(U mode,int count,int first,bool indexed)
     READY();
     bind(lcd,color,depth);
     READY();
-    if (indexed) vkCmdBindIndexBuffer(cmd,staging,upload(buffers[indices]).offset,VK_INDEX_TYPE_UINT32);
+    if (indexed) vkCmdBindIndexBuffer(cmd,staging,uploadBuffer(&buffers[indices]).offset,VK_INDEX_TYPE_UINT32);
     VkRenderingAttachmentInfo rgba = attachment(color,VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
     VkRenderingAttachmentInfo ds = attachment(depth,VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
     VkExtent2D size = { color ? color->width : depth->width, color ? color->height : depth->height };
