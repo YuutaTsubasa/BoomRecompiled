@@ -18,7 +18,7 @@ internal static class BitHelper
     public static SDL_WindowFlags PickerWindow(bool hidden) =>
         hidden
             ? SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIDDEN
-            : AndroidHost.Active
+            : MobileHost.Active
                 ? SDL_WindowFlags.SDL_WINDOW_FULLSCREEN
                 : SDL_WindowFlags.SDL_WINDOW_RESIZABLE;
 }

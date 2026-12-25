@@ -71,7 +71,7 @@ internal sealed unsafe partial class Picker
     {
         Array.ForEach(Game.Indices, i =>
         {
-            if (Game.All[i].WiiU && AndroidHost.Active) return;
+            if (Game.All[i].WiiU && MobileHost.Active) return;
 
             if (_scenes[i]?.Files != files[i])
             {
@@ -83,7 +83,7 @@ internal sealed unsafe partial class Picker
         });
         if (shot) return;
 
-        _Music(selected, Game.All[selected].WiiU && AndroidHost.Active ? null : files[selected]);
+        _Music(selected, Game.All[selected].WiiU && MobileHost.Active ? null : files[selected]);
     }
 
     partial void _DrawMedia(int index, SDL_FRect panel, ref bool rendered, bool scenery, float expansion)

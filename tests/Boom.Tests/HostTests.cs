@@ -1,4 +1,5 @@
 using Boom.Launcher;
+using LauncherProgram = Boom.Launcher.Program;
 using static Boom.Tests.Check;
 
 namespace Boom.Tests;
@@ -20,22 +21,43 @@ internal static class HostTests
     internal static void AndroidLauncher()
     {
         const string prefix = "Boom Android ";
-        var previous = AndroidHost.Active;
+        var previous = MobileHost.Android;
         var root = Directory.CreateTempSubdirectory(prefix);
         try
         {
-            AndroidHost.Active = true;
+            MobileHost.Android = true;
             Equal(false, Library.RendererSetting);
-            Array.ForEach(Game.All, game => _CheckAndroid(root.FullName, game));
+            Array.ForEach(Game.All, game => _CheckMobile(root.FullName, root.FullName, game, AndroidHost.IMPORT));
         }
         finally
         {
-            AndroidHost.Active = previous;
+            MobileHost.Android = previous;
             root.Delete(true);
         }
     }
 
-    private static void _CheckAndroid(string root, Game game)
+    internal static void IosLauncher()
+    {
+        const string prefix = "Boom iOS ", folder = "Boom", documents = "Documents", support = "Application Support";
+        const string path = "In Files, copy the game import into Boom/{0}.";
+        var root = Directory.CreateTempSubdirectory(prefix);
+        var previous = MobileHost.IosDocuments;
+        try
+        {
+            MobileHost.IosDocuments = Path.Combine(root.FullName, documents);
+            var work = Path.Combine(root.FullName, support);
+            var imports = Path.Combine(MobileHost.IosDocuments, folder);
+            Equal(false, Library.RendererSetting);
+            Array.ForEach(Game.All, game => _CheckMobile(work, imports, game, string.Format(path, game.Id)));
+        }
+        finally
+        {
+            MobileHost.IosDocuments = previous;
+            root.Delete(true);
+        }
+    }
+
+    private static void _CheckMobile(string root, string imports, Game game, string message)
     {
         const int native = 1;
         const string generated = "gen", bin = "bin", configuration = "Release", framework = "net11.0", extension = ".dll";
@@ -54,13 +76,13 @@ internal static class HostTests
         {
             var rejected = false;
             try { library.Import(game); }
-            catch (InvalidOperationException ex) when (ex.Message == AndroidHost.IMPORT) { rejected = true; }
+            catch (InvalidOperationException ex) when (ex.Message == message) { rejected = true; }
 
             Equal(true, rejected);
         }
 
         Missing();
-        var dir = Path.Combine(root, game.Id);
+        var dir = Path.Combine(imports, game.Id);
         var build = Directory.CreateDirectory(Path.Combine(dir, generated, bin, configuration, framework));
         var dll = Path.Combine(build.FullName, game.Assembly + extension);
         File.WriteAllBytes(dll, []);
@@ -83,14 +105,40 @@ internal static class HostTests
         var files = library.Import(game);
         var info = library.Start(game, files);
         Equal(dll, info.FileName);
-        Equal(Path.Combine(dir, game.WiiU ? run : play), info.WorkingDirectory);
-        var args = AndroidHost.Arguments(info).Split(separator);
-        Equal(true, args.SequenceEqual(info.ArgumentList));
+        Equal(Path.Combine(root, game.Id, game.WiiU ? run : play), info.WorkingDirectory);
+        var args = info.ArgumentList;
+        if (MobileHost.Ios) _CheckSession(info);
+        else Equal(true, AndroidHost.Arguments(info).Split(separator).SequenceEqual(args));
+
+        Equal(true, args.Contains(game.WiiU ? Path.Combine(dir, folder, rpx) : dir));
         Equal(true, args.Contains(main));
         Equal(true, args.Contains(game.VulkanOption));
         Equal(true, args.Contains(Path.Combine(dir, game.WiiU ? disc : card)));
         File.Delete(dll);
         Missing();
+    }
+
+    private static void _CheckSession(System.Diagnostics.ProcessStartInfo info)
+    {
+        const string error = "Guest startup failed.", reopen = "reopen";
+        try
+        {
+            Equal(string.Empty, LauncherProgram.BeginSession());
+            LauncherProgram.QueueGame(info);
+            Equal(info, LauncherProgram.PendingGame);
+            LauncherProgram.SessionMessage = error;
+            LauncherProgram.GameUsed = true;
+            Equal(error, LauncherProgram.BeginSession());
+            Equal(null, LauncherProgram.PendingGame);
+            Equal(string.Empty, LauncherProgram.BeginSession());
+            var rejected = false;
+            try { LauncherProgram.QueueGame(info); }
+            catch (InvalidOperationException ex) when (ex.Message.Contains(reopen)) { rejected = true; }
+
+            Equal(true, rejected);
+            Equal(null, LauncherProgram.PendingGame);
+        }
+        finally { LauncherProgram.GameUsed = false; }
     }
 
     internal static void LauncherDisconnect()

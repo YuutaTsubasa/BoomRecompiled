@@ -39,6 +39,7 @@ Action[] tests =
     PlatformTests.GuestMemoryMapping,
     HostTests.SharedHostPage,
     HostTests.AndroidLauncher,
+    HostTests.IosLauncher,
     HostTests.LauncherDisconnect,
     PlatformTests.PerGameRenderer,
     PlatformTests.NativeRenderer,
