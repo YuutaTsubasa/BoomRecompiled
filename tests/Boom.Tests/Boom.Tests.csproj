@@ -33,5 +33,6 @@
     <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
     <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
+    <Compile Include="../../src/Boom.Launcher/PickerLayout.cs" Link="PickerLayout.cs" />
   </ItemGroup>
 </Project>

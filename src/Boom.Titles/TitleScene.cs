@@ -20,7 +20,8 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
     private const string WORLD_MAP = "/Levels/WorldMap/Frontend/All_Combined.asan.cooked";
     private const int FIRST_FRAME = 0, BYTES_PER_PIXEL = 4;
     private const double SECONDS = 1.0;
-    private const int HANDHELD_FPS = 15;
+    private const float HANDHELD_FPS = PoseClip.FRAME_RATE;
+    private const double CAMERA_SPEED = 1.5;
 
     private static readonly Letter[] LETTERS = _ReadLayout();
 
@@ -60,7 +61,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
         if (_scene != null)
         {
-            _frame = _scene.Frame(time);
+            _frame = _scene.Frame(time, time * CAMERA_SPEED);
             _logo = _scene.Logo.At(time);
         }
         else

@@ -9,8 +9,9 @@ internal sealed unsafe partial class Picker
     {
         if (Page != Page.Games)
         {
-            _Box(BLACK, BLACK, WIDTH, HEIGHT, BLACK, SHADE_ALPHA);
-            _Plate(BLACK, BLACK, WIDTH, HEADER_HEIGHT, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Box(BLACK, BLACK, _layout.Width, _layout.Height, BLACK, SHADE_ALPHA);
+            _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected);
             _Heading(selected);
             if (Page == Page.Settings)
@@ -391,5 +392,12 @@ internal sealed unsafe partial class Picker
         float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
         _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
         _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);
+    }
+
+    private void _FooterViewport(int fade, byte alpha)
+    {
+        SDL_SetRenderViewport(_r, null);
+        _Plate(ORIGIN, _layout.Height - fade, _layout.Width, fade, ORIGIN, ORIGIN, opacity: ORIGIN, bottomAlpha: alpha);
+        _Viewport(_layout.Left, _layout.FooterOffset);
     }
 }

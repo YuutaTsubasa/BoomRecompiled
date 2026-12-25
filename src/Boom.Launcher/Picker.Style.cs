@@ -34,7 +34,7 @@ internal sealed unsafe partial class Picker
     private const float SNAP_THRESHOLD = .25f;
     private const int MIN_WIDTH = 1;
     private const float EXPANSION_RANGE = .58f;
-    private const int INACTIVE_SHADE = 80, FADE_TOP = 455, FADE_HEIGHT = 265, FADE_ALPHA = 182;
+    private const int INACTIVE_SHADE = 80, FADE_HEIGHT = 265, FADE_ALPHA = 182;
     private const float ARROW_TRAVEL = 3.5f, ARROW_SPEED = .006f;
     private const int PROMPT_LEFT = 459, PROMPT_TOP = 549, PROMPT_WIDTH = 382, PROMPT_HEIGHT = 60;
     private const int PROMPT_LEAN = 20, PROMPT_ALPHA = 215, UNDERLINE_LEFT = 488, UNDERLINE_TOP = 604;

@@ -16,6 +16,7 @@ Action[] tests =
     CpuTests.ShiftBoundaries,
     CpuTests.RegisterAliasing,
     CpuTests.ConditionRegister,
+    TitleTests.PickerResizing,
     TitleTests.StandaloneTitles,
     TitleTests.LyricPlayback,
     TitleTests.InvalidLyricStream,
