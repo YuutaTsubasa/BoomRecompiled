@@ -40,6 +40,9 @@ static VkQueryPool query;
 static shaderc_compiler_t compiler;
 static bool recording;
 static U draws;
+#ifdef GX2
+static uint64_t stagingBatch = 1;
+#endif
 enum { DRAW_LIMIT = 2048, ARENA = 64 * 1024 * 1024 };
 static VkBuffer staging;
 static VkDeviceMemory heap;
@@ -143,6 +146,9 @@ static void submit(VkSemaphore wait, VkSemaphore signal)
     VK(vkResetCommandPool(device, pool, 0));
     VK(vkResetDescriptorPool(device, descriptors, 0));
     cursor = draws = 0;
+#ifdef GX2
+    ++stagingBatch;
+#endif
     recording = false;
 }
 static void flush(void) { submit(VK_NULL_HANDLE, VK_NULL_HANDLE); }

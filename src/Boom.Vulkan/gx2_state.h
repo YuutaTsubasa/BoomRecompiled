@@ -132,7 +132,12 @@ API void boomProgramUniform1iv(U p,int loc,int n,const int *values)
 API void boomProgramUniform1i(U p,int loc,int value) { REQUIRE(p == state.program && loc == 2); alpha.func = value; }
 API void boomProgramUniform1f(U p,int loc,float value) { REQUIRE(p == state.program && loc == 3); alpha.ref = value; }
 
-typedef struct { B *data; size_t size, capacity; } Buffer;
+typedef struct {
+    B *data;
+    size_t size, capacity;
+    uint64_t batch;
+    VkDeviceSize staged;
+} Buffer;
 typedef struct { U id; size_t offset, length; } Range;
 enum { BUFFER_LIMIT = 16384 };
 static Buffer buffers[BUFFER_LIMIT];
@@ -155,6 +160,7 @@ API void boomNamedBufferData(U id,intptr_t size,void *data,U usage)
         b->capacity = size;
     }
     b->size = size;
+    b->batch = 0;
     if (!size) return;
     if (data) memcpy(b->data,data,size);
     else if (usage != 0x88E0) memset(b->data,0,size);
@@ -162,7 +168,9 @@ API void boomNamedBufferData(U id,intptr_t size,void *data,U usage)
 API void boomNamedBufferSubData(U id,intptr_t offset,intptr_t size,void *data)
 {
     REQUIRE(id && id <= countBuffers && offset >= 0 && size >= 0 && (size_t)offset+(size_t)size <= buffers[id].size);
-    if (size) memcpy(buffers[id].data+offset,data,size);
+    if (!size) return;
+    buffers[id].batch = 0;
+    memcpy(buffers[id].data+offset,data,size);
 }
 API void boomBindBufferRange(U type,U slot,U id,intptr_t offset,intptr_t size)
 {
