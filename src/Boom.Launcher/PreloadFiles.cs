@@ -1,12 +1,9 @@
 using System.Diagnostics;
-using System.Reflection.Metadata;
-using System.Reflection.PortableExecutable;
 
 namespace Boom.Launcher;
 
 internal sealed class PreloadFiles
 {
-    private const string WII_RUNTIME = "Boom.Wiiu.Runtime.dll", CTR_RUNTIME = "Boom.Ctr.Runtime.dll";
     private const string STARTUP_TYPE = "MenuStartup", PARK_METHOD = "ParkAtMenu", SCRATCH_PREFIX = ".";
     private const string PRELOAD_OPTION = "--preload";
 
@@ -14,22 +11,9 @@ internal sealed class PreloadFiles
     private readonly Dictionary<string, byte[]> _original = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (long Size, DateTime Modified)> _inputs = new();
 
-    private static bool _SupportsPreload(string exe, Game game)
-    {
-        var dll = game.WiiU ? WII_RUNTIME : CTR_RUNTIME;
-        using var stream = File.OpenRead(Path.Combine(Path.GetDirectoryName(exe)!, dll));
-        using var pe = new PEReader(stream);
-        var reader = pe.GetMetadataReader();
-        return reader.TypeDefinitions.Select(reader.GetTypeDefinition)
-            .Where(type => reader.StringComparer.Equals(type.Name, STARTUP_TYPE))
-            .Select(type => type.GetMethods().Any(m =>
-                reader.StringComparer.Equals(reader.GetMethodDefinition(m).Name, PARK_METHOD)))
-            .FirstOrDefault();
-    }
-
     internal PreloadFiles(ProcessStartInfo info, Game game, GameFiles files, string name)
     {
-        if (!_SupportsPreload(info.FileName, game)) throw new InvalidOperationException("Rebuild the game runtime.");
+        if (!game.RuntimeSupports(info.FileName, STARTUP_TYPE, PARK_METHOD)) throw new InvalidOperationException("Rebuild the game runtime.");
 
         _run = info.WorkingDirectory;
         _scratch = Path.Combine(_run, SCRATCH_PREFIX + name);

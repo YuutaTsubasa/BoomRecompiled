@@ -18,7 +18,7 @@ internal static unsafe partial class Program
         private readonly ScreenMode[] _layouts = Game.All.Select(library.Layout).ToArray();
         private readonly DisplayPair[] _displays = Game.All.Select(library.Displays).ToArray();
         private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
-        private readonly bool[] _zink = Game.All.Select(library.UseZink).ToArray();
+        private readonly GameRenderer[] _renderers = Game.All.Select(library.Renderer).ToArray();
         private int _selected;
         private string _message = EMPTY_MESSAGE;
         private bool _controller;
@@ -38,7 +38,7 @@ internal static unsafe partial class Program
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             view.Displays = _displays[_selected];
-            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _zink[_selected]);
+            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _renderers[_selected]);
             if (shot != null) return true;
 
             if (view.Page is Page.Games or Page.Title) preloads.Update(_files, _selected);
@@ -123,7 +123,8 @@ internal static unsafe partial class Program
 
         private SDL_Scancode _Click(float x, float y)
         {
-            if (view.ClickLayout(x, y) is not { } layout) return view.Click(x, y, ref _selected);
+            var layouts = Game.All[_selected].Layouts(_renderers[_selected]);
+            if (view.ClickLayout(x, y, layouts) is not { } layout) return view.Click(x, y, ref _selected);
 
             if (layout != _layouts[_selected]) _ApplySetting(MenuAction.Layout, (int)layout - (int)_layouts[_selected]);
             return SDL_Scancode.SDL_SCANCODE_UNKNOWN;
@@ -149,9 +150,9 @@ internal static unsafe partial class Program
                     _AssignDisplay(game, action, delta);
                 else if (action == MenuAction.Renderer)
                 {
-                    bool enabled = !_zink[_selected];
-                    library.SaveZink(game, enabled);
-                    _zink[_selected] = enabled;
+                    var next = _renderers[_selected] == GameRenderer.Default ? Library.Alternative : GameRenderer.Default;
+                    library.SaveRenderer(game, next);
+                    _renderers[_selected] = next;
                 }
                 else if (action == MenuAction.Scale)
                 {
@@ -161,14 +162,16 @@ internal static unsafe partial class Program
                 }
                 else
                 {
-                    var mode = _layouts[_selected].Next(delta);
+                    var mode = Library.NextLayout(game, _renderers[_selected], _layouts[_selected], delta);
+
                     library.SaveLayout(game, mode);
                     _layouts[_selected] = mode;
                 }
 
                 preloads.Reset(_selected);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            catch (InvalidOperationException ex) { _message = ex.Message; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException)
             {
                 _message = SETTINGS_ERROR;
             }

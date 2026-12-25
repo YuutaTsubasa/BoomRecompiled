@@ -58,18 +58,29 @@ static void buildLayout(Resources *r)
     VK(vkCreatePipelineLayout(device,&info,NULL,&r->layout));
 }
 
-static VkDescriptorBufferInfo upload(const void *data,size_t bytes)
+// Large vertex buffers use whole-buffer bindings. Shaders read them through
+// readonly storage blocks, so draws can share a snapshot until a write or submit.
+// Streamed subranges keep their individual uploads and descriptor bounds.
+static bool hasStorageSnapshot(Range span)
 {
-    VkDescriptorBufferInfo info = {staging,cursor,bytes};
-    memcpy(mapped+cursor,data,bytes);
-    cursor += aligned(bytes);
-    return info;
+    Buffer *b = &buffers[span.id];
+    return span.length && !span.offset && span.length == b->size && b->batch == stagingBatch;
+}
+
+static VkDescriptorBufferInfo storageInfo(Range span)
+{
+    static const U zero[4] = {0};
+    if (!span.length) return upload(zero,sizeof zero);
+    Buffer *b = &buffers[span.id];
+    if (!span.offset && span.length == b->size) return uploadBuffer(b);
+    return upload(b->data+span.offset,span.length);
 }
 
 static void bindResources(Resources *r,VkDeviceSize indexBytes)
 {
     // Reserve the entire draw at once so recycling the arena cannot invalidate
     // a preceding descriptor or vertex range belonging to the same draw.
+    VkDeviceSize reused = 0;
     VkDeviceSize bytes = aligned(sizeof fetch)+aligned(sizeof alpha)+aligned(indexBytes);
     for (U i = 0; i < r->count; ++i) {
         Binding b = r->bindings[i];
@@ -77,8 +88,11 @@ static void bindResources(Resources *r,VkDeviceSize indexBytes)
         Range span = ranges[b.slot];
         REQUIRE(span.offset+span.length <= buffers[span.id].size);
         bytes += aligned(span.length ? span.length : 16);
+        if (hasStorageSnapshot(span)) reused += aligned(span.length);
     }
-    reserve(bytes);
+    // A reserve that flushes starts at offset zero with no cached snapshots.
+    REQUIRE(bytes <= ARENA);
+    reserve(bytes-reused);
     READY();
     ++draws;
     VkDescriptorSet bound[3];
@@ -88,7 +102,6 @@ static void bindResources(Resources *r,VkDeviceSize indexBytes)
     VkWriteDescriptorSet writes[SLOTS*2+2];
     VkDescriptorBufferInfo data[SLOTS+2];
     VkDescriptorImageInfo sampled[SLOTS];
-    static const U zero[4] = {0};
     // Keep this order in sync with TexKind in ShaderDecompiler.cs.
     static const VkImageViewType types[] = { VK_IMAGE_VIEW_TYPE_2D,VK_IMAGE_VIEW_TYPE_2D_ARRAY,
         VK_IMAGE_VIEW_TYPE_3D,VK_IMAGE_VIEW_TYPE_CUBE,VK_IMAGE_VIEW_TYPE_1D,
@@ -99,7 +112,7 @@ static void bindResources(Resources *r,VkDeviceSize indexBytes)
             .dstBinding = b.slot, .descriptorCount = 1 };
         if (b.kind < 0) {
             Range span = ranges[b.slot];
-            data[b.slot] = span.length ? upload(buffers[span.id].data+span.offset,span.length) : upload(zero,sizeof zero);
+            data[b.slot] = storageInfo(span);
             write.dstSet = bound[0];
             write.descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
             write.pBufferInfo = &data[b.slot];

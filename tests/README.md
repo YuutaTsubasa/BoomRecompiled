@@ -62,7 +62,8 @@ run `./tools/build-ctr-vulkan.ps1 -Test` from the repository root.
 This compiles the runtime DLL and runs the same C implementation offscreen
 in a test executable. It resizes the target, round-trips packed D24S8,
 draws an indexed triangle with a negative base vertex and samples it in
-a second pass using LCD push constants. The test checks every output pixel
+a second pass using LCD push constants. It reuses an unchanged uniform, checks the pixel after a write and
+checks a fresh upload after readback. The test checks every output pixel
 and tears down the device without requiring a surface or any game files.
 
 ### Native Wii U runtime
@@ -72,7 +73,10 @@ run `./tools/build-gx2-vulkan.ps1 -Test`. This uses the same implementation
 as the game DLL. It verifies a BC1 texture round trip, channel swizzle,
 D24S8 clear and readback, per-stage resource bindings, an instanced indexed
 triangle strip with restart, two simultaneous color outputs including an
-array slice, the final framebuffer blit and isolated clears of 3D texture slices. No ROM or window is needed.
+array slice, the final framebuffer blit and isolated clears of 3D texture slices.
+It also measures the bytes staged for 32 draws sharing one 512 KiB vertex
+buffer and checks invalidation after writes, readback and arena rollover.
+No ROM or window is needed.
 
 ### Vulkan
 
