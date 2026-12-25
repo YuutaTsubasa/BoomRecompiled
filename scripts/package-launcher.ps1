@@ -49,12 +49,12 @@ try {
             $pack = $assets.project.frameworks.'net11.0'.downloadDependencies |
                 Where-Object name -eq 'Microsoft.NETCore.App.Runtime.win-x64'
             if ($pack.version -notmatch '^\[(11\.\d+\.\d+), \1\]$') { throw 'Unexpected .NET runtime version.' }
-            $runtime = $assets.packageFolders.Keys |
+            $runtimeDirectory = $assets.packageFolders.Keys |
                 ForEach-Object { Join-Path $_ "microsoft.netcore.app.runtime.win-x64/$($Matches[1])" } |
                 Where-Object { Test-Path -LiteralPath $_ -PathType Container } | Select-Object -First 1
-            if (!$runtime) { throw 'Missing .NET runtime pack.' }
+            if (!$runtimeDirectory) { throw 'Missing .NET runtime pack.' }
             $notices = New-Item -ItemType Directory -Path "$work/$rid/publish/notices/dotnet" -Force
-            Copy-Item -LiteralPath "$runtime/LICENSE.TXT", "$runtime/THIRD-PARTY-NOTICES.TXT" -Destination $notices
+            Copy-Item -LiteralPath "$runtimeDirectory/LICENSE.TXT", "$runtimeDirectory/THIRD-PARTY-NOTICES.TXT" -Destination $notices
             & "$source/scripts/stage-windows-vulkan.ps1" -Stage "$work/$rid"
         }
         python "$source/tools/launcher-package.py" $action $work $rid $revision @options
