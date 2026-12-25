@@ -39,6 +39,10 @@ An [Android arm64 development build](docs/building.md#android-arm64) runs
 the picker on Android 13 with Vulkan 1.3. Build the APK locally and import
 each game separately from a PC. Only synthetic game sessions have been tested.
 
+An [iOS arm64 developer build](docs/building.md#ios-arm64) uses the same
+picker on iPhone and iPad. It requires a local Mac build. Real devices and
+gameplay remain unverified.
+
 The v0.1.0 download only supports Windows.
 
 | Game | Your copy | First menu |
@@ -94,7 +98,7 @@ desktop blocks placement, both views stay windowed.
 
 Close the second window to return to **Side by Side**. Close the main window
 to return to the launcher. These desktop modes require the updated launcher
-and game runtimes. There is no Android build yet.
+and game runtimes. Mobile builds use one window.
 
 ## Playing on one monitor
 

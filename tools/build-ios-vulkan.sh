@@ -29,8 +29,9 @@ fetch() {
 fetch MoltenVK-all-1.4.2.tar https://github.com/KhronosGroup/MoltenVK/releases/download/v1.4.2/MoltenVK-all.tar \
     562a15a29bc358446a56a4091c5f7e08f604184187c1d34f712148b61ef17276
 mvk=MoltenVK/MoltenVK
-lib="$mvk/static/MoltenVK.xcframework/$slice/libMoltenVK.a"
+lib="$mvk/dynamic/MoltenVK.xcframework/$slice/MoltenVK.framework"
 tar -xf "$deps/MoltenVK-all-1.4.2.tar" -C "$deps" "$mvk/include" "$lib"
+ditto "$deps/$lib" "$out/MoltenVK.framework"
 
 fetch glslang-16.1.0.tar.gz https://codeload.github.com/KhronosGroup/glslang/tar.gz/refs/tags/16.1.0 \
     32c605822ed63a0cdc2d24f318c3d912fa14e58573aff1d8eac0cf69f1a6b6d2
@@ -51,7 +52,7 @@ glslang="$deps/glslang-16.1.0"
     ' compile
 )
 
-# Restrict exports to the runtime ABI. Each backend owns its Vulkan and GLSL state.
+# Restrict exports to the runtime ABI. The two backends share one MoltenVK framework.
 echo '_boom*' > "$out/exports.txt"
 framework() {
     local name=$1 dir="$out/$1.framework"
@@ -62,7 +63,7 @@ framework() {
         "$@" -c src/Boom.Vulkan/runtime.c -o "$out/$name.o"
     clang++ -target "$target" -isysroot "$SDKROOT" -dynamiclib \
         -install_name "@rpath/$name.framework/$name" -exported_symbols_list "$out/exports.txt" \
-        "$out/$name.o" "$objects"/*.o "$deps/$lib" \
+        "$out/$name.o" "$objects"/*.o -F"$out" -framework MoltenVK \
         -framework Metal -framework Foundation -framework QuartzCore -framework UIKit \
         -framework CoreGraphics -framework IOSurface -o "$dir/$name"
     cat > "$dir/Info.plist" <<EOF

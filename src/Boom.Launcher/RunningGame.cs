@@ -65,8 +65,7 @@ internal static unsafe partial class Program
 
             if (_TimedOut())
             {
-                process.Kill();
-                process.WaitForExit();
+                session.Terminate();
                 Result = _cancelledAt >= 0 ? SUCCESS_MESSAGE : TIMEOUT_MESSAGE;
                 return true;
             }

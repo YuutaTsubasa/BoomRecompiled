@@ -251,6 +251,13 @@ internal sealed unsafe partial class Picker : IDisposable
         ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE, GameRenderer renderer = GameRenderer.Default)
     {
         _UpdateMedia(files, selected, shot != null);
+        if (OperatingSystem.IsIOS())
+        {
+            const byte black = 0;
+            SDL_SetRenderDrawColor(_r, black, black, black, OPAQUE);
+            SDL_RenderClear(_r);
+        }
+
         bool scaled = _canvas != null && SDL_SetRenderTarget(_r, _canvas);
         if (scaled) SDL_SetRenderScale(_r, SUPERSAMPLE, SUPERSAMPLE);
         var now = SDL_GetTicks();

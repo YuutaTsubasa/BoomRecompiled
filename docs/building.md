@@ -139,6 +139,64 @@ transfer with synthetic data, guest memory, GPU readback, presentation and
 return from both synthetic game processes. Real game imports, gameplay,
 audio, controllers and other Android GPUs are unverified.
 
+## iOS arm64
+
+This experimental development app targets iPhone and iPad in landscape on
+iOS 16 or later. Use Apple Silicon, Xcode with an installed simulator runtime,
+.NET 11 and its matching iOS workload. Build locally. The desktop solution
+does not require any Apple tooling.
+
+```sh
+dotnet workload install ios
+bash tools/build-ios.sh simulator
+```
+
+The build verifies pinned MoltenVK and glslang archives and builds a Metal-backed
+Vulkan framework for each runtime. Install the resulting `BoomRecompiled.app`
+from `platforms/ios/bin/Release/net11.0-ios/iossimulator-arm64/` on a simulator.
+Without imports the three panels show **No File**.
+
+For a synthetic test, pass installed identifiers from `xcrun simctl list`
+to `bash tests/ios/smoke.sh DEVICE_TYPE RUNTIME`. It creates and removes a
+dedicated simulator, checks the import fingerprint, guest memory and both
+presentation paths, and saves picker screenshots in `__work__/ios/smoke/`.
+No game files are required.
+
+### Private device setup
+
+1. On your own PC, use PowerShell 7 and the same source revision as the app.
+   Run `./tools/prepare-ios-game.ps1 -Game sc -Image "./__ROMs__/sc.cci"`
+   for a game you own. Use `fi` or `rol` with the appropriate
+   [image and local keys](local-games.md). Allow room for a second image copy.
+2. Copy **only** your own `__work__/ios-trust/<id>.sha256` into the same
+   location in your local Mac checkout. Each fingerprint authorizes execution
+   of one specific managed assembly. Never accept one from another person.
+   Rebuild the app whenever a fingerprint changes.
+3. Run `bash tools/build-ios.sh device -p:ApplicationId=YOUR_BUNDLE_ID`
+   using your own development signing identity and provisioning profile.
+   Install the development app with Xcode and open it once. Keep signing
+   material outside the checkout.
+4. Close the app. Use local USB storage and Files to copy the **game folder**
+   `__work__/ios-import/Boom/<id>` into **On My iPhone (or iPad) → Boom
+   Recompiled Dev → Boom**. Keep this data offline. Never use iCloud Drive,
+   Git, CI or a shared build server. The app excludes imports and its private
+   Application Support folder (including saves and settings) from backups.
+   Deleting the app removes local saves.
+5. Tap the matching panel to bind the import. Select it again to open the
+   title and confirm to start. During play, touch with three fingers together
+   or press L3 and R3 on one controller to return to the picker.
+
+The app runs the locally translated C# through .NET 11 CoreCLR. There is
+no game subprocess. Each launch permits one game session because static
+runtime state, background threads and the guest mapping may survive a return.
+Fully close and reopen the app to play again. Use a controller for gameplay.
+Single Screen, Picture in Picture and Side by Side share one window. As on
+Android, the picker skips preloading and the Wii U title movie and music.
+Real games, device memory limits, audio and controllers remain unverified.
+The Wii U backend requires eight color attachments. Without native BC texture
+support it decodes BC1–BC5 on the CPU, increasing memory use. Devices without
+mirror clamp use edge clamping, which can change sampling at negative coordinates.
+
 ## Trying Vulkan
 
 Pass `--vulkan-launcher` on Windows or Linux to request SDL's Vulkan renderer

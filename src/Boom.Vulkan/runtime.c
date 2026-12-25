@@ -49,6 +49,9 @@ static shaderc_compiler_t compiler;
 #endif
 static VkFormat packedDepth;
 static bool packedBlit;
+#ifdef GX2
+static bool nativeBC, mirrorClamp;
+#endif
 static bool recording;
 static U draws;
 static uint64_t stagingBatch = 1;
@@ -89,9 +92,14 @@ static void choose(void)
 #endif
         vkGetPhysicalDeviceFeatures2(devices[i], &features);
 #ifdef GX2
+#ifdef BOOM_IOS
+        fprintf(stderr, "GX2: blend=%u clamp=%u BC=%u anisotropy=%u mirror=%u attachments=%u\n",
+            features.features.independentBlend, features.features.depthClamp, features.features.textureCompressionBC,
+            features.features.samplerAnisotropy, extra.samplerMirrorClampToEdge, p.limits.maxColorAttachments);
+#endif
         if (!features.features.independentBlend || !features.features.depthClamp ||
-            !features.features.textureCompressionBC || !features.features.samplerAnisotropy ||
-            !extra.samplerMirrorClampToEdge || p.limits.maxColorAttachments < 8) continue;
+            !features.features.samplerAnisotropy ||
+            p.limits.maxColorAttachments < 8) continue;
 #endif
         if (!rendering.dynamicRendering || !features.features.robustBufferAccess) continue;
         VkFormatProperties depth;
@@ -115,13 +123,21 @@ static void choose(void)
             if (surface) VK(vkGetPhysicalDeviceSurfaceSupportKHR(devices[i], j, surface, &ok));
             if (ok) {
                 VkFormatFeatureFlags blit = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+#ifdef GX2
+#ifdef BOOM_TEST_SOFTWARE_BC
+                nativeBC = false;
+#else
+                nativeBC = features.features.textureCompressionBC != VK_FALSE;
+#endif
+                mirrorClamp = extra.samplerMirrorClampToEdge != VK_FALSE;
+#endif
                 packedBlit = (depth.optimalTilingFeatures & blit) == blit;
                 gpu = devices[i]; family = j; properties = p; packedDepth = format; best = score;
             }
         }
     }
 #ifdef GX2
-    if (!gpu) fault("Need Vulkan 1.3, dynamic rendering, D24S8 or D32S8 transfers, BC textures, independent blending, depth clamp, anisotropy and mirror clamp",0);
+    if (!gpu) fault("Need Vulkan 1.3, dynamic rendering, D24S8 or D32S8 transfers, eight attachments, independent blending, depth clamp and anisotropy",0);
 #else
     if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 or D32S8 transfers", 0);
 #endif
@@ -250,10 +266,11 @@ API void boomDevice(VkSurfaceKHR window)
     VkPhysicalDeviceFeatures enabled = { .robustBufferAccess = VK_TRUE };
 #ifdef GX2
     VkPhysicalDeviceVulkan12Features extra = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-        .samplerMirrorClampToEdge = VK_TRUE };
+        .samplerMirrorClampToEdge = mirrorClamp };
     rendering.pNext = &extra;
     enabled.independentBlend = enabled.depthClamp = VK_TRUE;
-    enabled.textureCompressionBC = enabled.samplerAnisotropy = VK_TRUE;
+    enabled.textureCompressionBC = nativeBC;
+    enabled.samplerAnisotropy = VK_TRUE;
 #endif
     VkDeviceCreateInfo create = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pEnabledFeatures = &enabled,
         .pNext = &rendering, .queueCreateInfoCount = 1, .pQueueCreateInfos = &q,
