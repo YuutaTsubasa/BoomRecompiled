@@ -29,7 +29,7 @@ if ($Test) {
     if ($LASTEXITCODE) { throw 'Vulkan smoke test failed.' }
 
     if ($Backend -eq 'gx2') {
-        cl.exe @flags /DBOOM_TEST_SOFTWARE_BC "$PSScriptRoot/../tests/vulkan/gx2-smoke.c" /Fo"$out/software-bc.obj" /Fe"$out/software-bc.exe" @libs
+        cl.exe @flags /DBOOM_TEST_SOFTWARE_BC /DBOOM_TEST_METAL_DEPTH "$PSScriptRoot/../tests/vulkan/gx2-smoke.c" /Fo"$out/software-bc.obj" /Fe"$out/software-bc.exe" @libs
         if ($LASTEXITCODE) { throw 'Software BC test build failed.' }
         & "$out/software-bc.exe"
         if ($LASTEXITCODE) { throw 'Software BC test failed.' }
