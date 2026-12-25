@@ -3,9 +3,12 @@ typedef struct { char *source; U stage; VkShaderModule module; } Module;
 typedef struct { VkShaderModule vs, fs; } Program;
 static Module modules[MAX_MODULES];
 static Program programs[MAX_PROGRAMS];
-static U moduleCount, programCount, lcdProgram;
+static U moduleCount, programCount;
+#ifndef GX2
+static U lcdProgram;
 static VkDescriptorSetLayout sets[3];
 static VkPipelineLayout layouts[2];
+#endif
 
 // Gl.Compile is synchronous. A temporary shader references a cached module,
 // whose lifetime covers every pipeline using the same stage and source.
@@ -59,8 +62,12 @@ API void boomAttachShader(U p,U id)
     else programs[p].fs = pending[1];
 }
 API void boomLinkProgram(U p) { REQUIRE(p && p <= programCount && programs[p].vs && programs[p].fs); }
+#ifdef GX2
+API void boomUseProgram(U p) { REQUIRE(p && p <= programCount); state.program = p; }
+#else
 API void boomUseProgram(U p) { REQUIRE(p && p <= programCount); key.program = p; }
 API void boomLcd(U p) { REQUIRE(p && p <= programCount); lcdProgram = p; }
+#endif
 API void boomGetShaderiv(U id,U name,int *out)
 {
     (void)id;
@@ -75,6 +82,7 @@ API void boomGetShaderInfoLog(U id,int n,int *len,char *out)
 }
 API void boomGetProgramInfoLog(U id,int n,int *len,char *out) { boomGetShaderInfoLog(id,n,len,out); }
 
+#ifndef GX2
 static void initLayouts(void)
 {
     VkDescriptorPoolSize sizes[] = {
@@ -103,3 +111,4 @@ static void initLayouts(void)
         VK(vkCreatePipelineLayout(device,&info,NULL,&layouts[i]));
     }
 }
+#endif

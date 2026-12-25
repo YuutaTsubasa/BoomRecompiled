@@ -12,8 +12,9 @@ PowerPC code and the 3DS's ARM and Thumb code into C# on your computer. Two
 runtimes handle graphics, audio, input and system services using .NET 11,
 SDL3 and OpenGL.
 
-Windows x64 developers can also [try native Vulkan for the two 3DS games](docs/building.md#native-vulkan-for-3ds).
-This experimental backend requires a local build and a direct game launch.
+Windows x64 developers can try native Vulkan for [3DS](docs/building.md#native-vulkan-for-3ds)
+and [Wii U](docs/building.md#native-vulkan-for-wii-u). Both experimental
+backends require a local build and a direct game launch.
 
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you

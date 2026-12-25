@@ -61,6 +61,15 @@ draws an indexed triangle with a negative base vertex and samples it in
 a second pass using LCD push constants. The test checks every output pixel
 and tears down the device without requiring a surface or any game files.
 
+### Native Wii U runtime
+
+On Windows x64 with the [GX2 prerequisites](../docs/building.md#native-vulkan-for-wii-u),
+run `./tools/build-gx2-vulkan.ps1 -Test`. This uses the same implementation
+as the game DLL. It verifies a BC1 texture round trip, channel swizzle,
+D24S8 clear and readback, per-stage resource bindings, an instanced indexed
+triangle strip with restart, two simultaneous color outputs including an
+array slice, and the final framebuffer blit. No ROM or window is needed.
+
 ### Vulkan
 
 Use a Vulkan 1.0 driver, Vulkan headers and loader, and a C11 compiler.

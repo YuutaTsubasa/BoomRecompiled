@@ -284,13 +284,25 @@ internal static partial class ShaderDecompiler
         private const string PREDICATE_INIT = "    bool pred = false;\n";
         private const string ADDRESS_INIT = "    ivec4 AR = ivec4(0); int AL = 0;\n";
         private const string GRADIENT_INIT = "    vec4 gradH = vec4(0.0), gradV = vec4(0.0);\n";
-        private const string VERTEX_INIT = "    R[0] = ivec4(BOOM_VERTEX, 0, 0, BOOM_INSTANCE);\n";
+        private const string VERTEX_INIT = """
+            #ifdef VULKAN
+                gl_PointSize = 1.0;
+            #endif
+                R[0] = ivec4(BOOM_VERTEX, 0, 0, BOOM_INSTANCE);
+
+            """;
         private const string VARYING_INIT = "    R[{0}] = floatBitsToInt(v{1});\n";
         private const string DEFAULT_INIT = "    R[{0}] = floatBitsToInt(vec4({1}));\n";
         private const string COORD_INIT = "    R[{0}] = floatBitsToInt(gl_FragCoord);\n";
         private const string FACE_BITS = "gl_FrontFacing ? -1 : 0";
         private const string FACE_FLOAT = "floatBitsToInt(gl_FrontFacing ? 1.0 : -1.0)";
         private const string FACE_INIT = "    R[{0}].{1} = {2};\n";
+        private const string VULKAN_DEPTH = """
+            #ifdef VULKAN
+                gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;
+            #endif
+
+            """;
         private const string MAIN_END = "}\n";
         private const string GLSL_BUILTINS = """
                 float mul_nonieee(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }

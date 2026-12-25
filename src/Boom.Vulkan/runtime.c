@@ -1,4 +1,4 @@
-// The 3DS runtime has one graphics queue and calls this module on its GPU thread.
+// Each runtime has one graphics queue and calls its module on the GPU thread.
 // Its existing draw interface uses GL enum values. No OpenGL context is involved.
 #include <vulkan/vulkan.h>
 #include <shaderc/shaderc.h>
@@ -71,7 +71,16 @@ static void choose(void)
         VkPhysicalDeviceDynamicRenderingFeatures rendering = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES };
         VkPhysicalDeviceFeatures2 features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &rendering };
+#ifdef GX2
+        VkPhysicalDeviceVulkan12Features extra = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+        rendering.pNext = &extra;
+#endif
         vkGetPhysicalDeviceFeatures2(devices[i], &features);
+#ifdef GX2
+        if (!features.features.independentBlend || !features.features.depthClamp ||
+            !features.features.textureCompressionBC || !features.features.samplerAnisotropy ||
+            !extra.samplerMirrorClampToEdge || p.limits.maxColorAttachments < 8) continue;
+#endif
         if (!rendering.dynamicRendering || !features.features.robustBufferAccess) continue;
         VkFormatProperties depth;
         vkGetPhysicalDeviceFormatProperties(devices[i], VK_FORMAT_D24_UNORM_S8_UINT, &depth);
@@ -90,7 +99,11 @@ static void choose(void)
             if (ok) { gpu = devices[i]; family = j; properties = p; best = score; }
         }
     }
+#ifdef GX2
+    if (!gpu) fault("Need Vulkan 1.3, dynamic rendering, D24S8 blits, BC textures, independent blending, depth clamp, anisotropy and mirror clamp",0);
+#else
     if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 blits", 0);
+#endif
 }
 
 static void allocate(VkMemoryRequirements req, VkMemoryPropertyFlags flags, VkDeviceMemory *out)
@@ -143,8 +156,13 @@ static void reserve(VkDeviceSize bytes)
     begin();
 }
 
+#ifdef GX2
+#include "gx2_images.h"
+#include "gx2_pipeline.h"
+#else
 #include "images.h"
 #include "pipeline.h"
+#endif
 #include "present.h"
 
 API void boomDevice(VkSurfaceKHR window)
@@ -159,6 +177,13 @@ API void boomDevice(VkSurfaceKHR window)
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .dynamicRendering = VK_TRUE };
     const char *extension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
     VkPhysicalDeviceFeatures enabled = { .robustBufferAccess = VK_TRUE };
+#ifdef GX2
+    VkPhysicalDeviceVulkan12Features extra = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .samplerMirrorClampToEdge = VK_TRUE };
+    rendering.pNext = &extra;
+    enabled.independentBlend = enabled.depthClamp = VK_TRUE;
+    enabled.textureCompressionBC = enabled.samplerAnisotropy = VK_TRUE;
+#endif
     VkDeviceCreateInfo create = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pEnabledFeatures = &enabled,
         .pNext = &rendering, .queueCreateInfoCount = 1, .pQueueCreateInfos = &q,
         .enabledExtensionCount = surface ? 1 : 0, .ppEnabledExtensionNames = &extension };

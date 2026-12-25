@@ -92,8 +92,8 @@ try {
 Look for `[gpu] Vulkan 1.3` in the log. Remove `--vulkan-3ds` to use OpenGL.
 The option is specific to the generated 3DS executable. A failed Vulkan
 request exits with graphics error 4. Even with `--headless`, this path uses
-a hidden SDL window and requires a desktop session. The launcher settings,
-Wii U renderer and release packages are unchanged.
+a hidden SDL window and requires a desktop session. The launcher settings
+and release packages are unchanged.
 
 The backend compiles PICA shaders on demand and renders both LCDs through
 Vulkan. It shares the existing layout and guest memory code with OpenGL.
@@ -101,6 +101,49 @@ Readbacks and presentation wait for the queue, so frame pacing and first
 use of shaders can be slow. Sampler border colors are limited to transparent
 black, opaque black and opaque white. Keep local captures, logs, generated
 files and SDK binaries out of source control.
+
+### Native Vulkan for Wii U
+
+On Windows x64, use the same Visual Studio C++ tools, Vulkan SDK with
+Shaderc and Vulkan 1.3 features as the 3DS backend. The Wii U path also
+requires BC texture compression, anisotropic filtering, mirror clamp,
+depth clamp and independent blending with eight color attachments.
+
+Run `./tools/build-gx2-vulkan.ps1 -Test` from the repository root to build
+the local module and [check its output](../tests/README.md#native-wii-u-runtime)
+without a game. After [building Rise of Lyric](#rise-of-lyric), run the
+following from the repository root. Adjust the three input paths to match
+your own files. This example isolates saves and logs in `vulkan-play`.
+
+```powershell
+$dir = Resolve-Path ./__work__/rol
+$bin = Resolve-Path "$dir/gen/bin/Release/net11.0"
+$card = Resolve-Path ./__ROMs__/rol.wux
+$disc = Resolve-Path ./__ROMs__/rol.disckey
+$common = Resolve-Path ./__ROMs__/wiiu-common.key
+Copy-Item ./__work__/gx2-vulkan/boom_gx2.dll, ./__work__/gx2-vulkan/shaderc_shared.dll $bin -Force
+$play = New-Item -ItemType Directory -Force "$dir/vulkan-play"
+Push-Location $play
+try {
+    $files = @('--rpx', "$dir/code/WiiULauncher.rpx", '--wux', "$card", '--disc-key', "$disc", '--common-key', "$common")
+    & "$bin/RiseOfLyric.exe" @files --vulkan-wiiu --main-menu --layout Single --log play.log
+} finally {
+    Pop-Location
+}
+```
+
+Check `play.log` for `[gpu] Vulkan 1.3`. The switch applies to the game
+executable only. Omit it to use OpenGL. An explicit request fails with
+graphics error 4 if initialization fails. A desktop session is required
+even for hidden-window tests. This module is separate from launcher
+rendering, Zink and the release package.
+
+The backend translates GX2 draws, samples textures, renders into multiple
+targets and blits the TV and GamePad surfaces into one window. Its shader
+layouts use the resource lists emitted by the existing translator. Integer
+surface aliases use normalized or floating-point views. Missing or conflicting
+texture bindings use placeholder images. Synchronous readbacks and shader
+compilation can stall. Only the opening portion of the game has been tested.
 
 ## Build the tools
 
