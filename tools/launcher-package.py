@@ -1,10 +1,14 @@
 """Stage a framework-dependent desktop picker. Verify ZIPs without extracting them."""
 import argparse
 import hashlib
+import io
 import json
 import os
 import re
 import stat
+import subprocess
+import sys
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -56,13 +60,49 @@ def checksum(path):
         return f"{hashlib.file_digest(stream, 'sha256').hexdigest()}  {path.name}\n"
 
 
+def package_name(rid, version):
+    if version is None:
+        return f"BoomRecompiled-{rid}.zip"
+    require(re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version), "Invalid preview version")
+    return f"BoomRecompiled-{version}-{rid}.zip"
+
+
+def preview_sources(revision, modes):
+    # Work in the maintainer checkout, never in an extracted package or a player's install.
+    subprocess.run([sys.executable, "tools/check-source.py", "--ref", revision], check=True)
+    raw = subprocess.check_output(["git", "--no-replace-objects", "-c", "core.autocrlf=false",
+                                   "archive", "--format=tar", revision])
+    sources = {}
+    seen = {name.casefold() for name in modes if name not in NOTICES}
+    with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
+        for member in archive:
+            if member.isdir() or member.name.startswith(".github/"):
+                continue
+            name = member.name
+            require(member.isfile() and 0 < member.size <= MAX_FILE, f"Invalid source: {name}")
+            require(not set(name.split("/")) & {"", ".", ".."} and not re.search(r"[:\\]", name),
+                    f"Invalid source path: {name}")
+            require(name.casefold() not in seen, f"Source collision: {name}")
+            seen.add(name.casefold())
+            modes[name] = stat.S_IFREG | (0o755 if member.mode & 0o111 else 0o644)
+            sources[name] = archive.extractfile(member).read()
+    require(set(NOTICES) <= sources.keys() and "docs/start-here.md" in sources, "Missing preview documentation")
+    require("start-here.txt" not in seen, "Duplicate quick start")
+    sources["START-HERE.txt"] = sources["docs/start-here.md"]
+    modes["START-HERE.txt"] = stat.S_IFREG | 0o644
+    for name in FONTS:
+        sources[name] = sources["src/Boom.Launcher/" + name]
+    return sources
+
+
 def verify(path):
     manifest = json.loads(path.with_suffix(".manifest.json").read_text(encoding="utf-8"))
     rid = manifest["runtime"]
-    require(rid in TARGETS and path.name == f"BoomRecompiled-{rid}.zip", "Unexpected ZIP name")
+    require(rid in TARGETS and path.name == package_name(rid, manifest.get("version")), "Unexpected ZIP name")
     require(re.fullmatch("[0-9a-f]{40}", manifest["revision"]), "Invalid source revision")
     require(path.with_suffix(".zip.sha256").read_text(encoding="ascii") == checksum(path), "ZIP checksum mismatch")
     modes = inventory(rid)
+    sources = preview_sources(manifest["revision"], modes) if "version" in manifest else {}
     require(manifest["files"].keys() == modes.keys(), "Unexpected manifest files")
     with zipfile.ZipFile(path) as archive:
         require(sorted(archive.namelist()) == sorted(modes), "Missing, extra or duplicate ZIP files")
@@ -72,12 +112,15 @@ def verify(path):
             require(item.orig_filename == name and not item.extra and not item.comment, "Unexpected ZIP metadata")
             require(item.create_system == 3 and item.external_attr == modes[name] << 16, f"Wrong mode: {name}")
             require(0 < item.file_size <= MAX_FILE, f"Invalid size: {name}")
-            record = inspect_file(rid, name, archive.read(item))
+            data = archive.read(item)
+            if name in sources:
+                require(data == sources[name], f"Source differs from revision: {name}")
+            record = inspect_file(rid, name, data)
             require(record == manifest["files"][name], f"Content mismatch: {name}")
     print(f"Verified {len(modes)} files at {manifest['revision']}: {checksum(path).strip()}")
 
 
-def stage(work, rid, revision, compress):
+def stage(work, rid, revision, compress, version=None):
     if (os.name != "nt" or os.getenv("COMPUTERNAME", "").upper() != "TAILSMACHINE" or
             any(os.getenv(key) for key in ("CI", "GITHUB_ACTIONS", "TF_BUILD", "JENKINS_URL"))):
         raise ValueError("Local maintainer desktop only")
@@ -87,23 +130,29 @@ def stage(work, rid, revision, compress):
     require(source == Path(__file__).resolve().parents[1], "Use scripts/package-launcher.ps1 from a checked revision")
     publish = out / "publish"
     modes = inventory(rid)
+    path = out / package_name(rid, version)
+    sources = preview_sources(revision, modes) if version else {}
     staged = out / "launcher"
     staged.mkdir()
     files = {}
     for name in modes:
-        path = (source if name in NOTICES else publish) / name
-        require(path.resolve() == path.absolute() and path.is_file(), f"Missing or linked file: {name}")
-        require(0 < path.stat().st_size <= MAX_FILE, f"Invalid size: {name}")
-        data = path.read_bytes()
-        if name in FONTS:
-            require(data == (source / "src/Boom.Launcher" / name).read_bytes(), f"Changed font: {name}")
+        if name in sources and name not in FONTS:
+            data = sources[name]
+        else:
+            item = (source if name in NOTICES else publish) / name
+            require(item.resolve() == item.absolute() and item.is_file(), f"Missing or linked file: {name}")
+            require(0 < item.stat().st_size <= MAX_FILE, f"Invalid size: {name}")
+            data = item.read_bytes()
+            if name in FONTS:
+                require(data == (source / "src/Boom.Launcher" / name).read_bytes(), f"Changed font: {name}")
         files[name] = inspect_file(rid, name, data)
         dest = staged / name
-        dest.parent.mkdir(exist_ok=True)
+        dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
 
-    path = out / f"BoomRecompiled-{rid}.zip"
     manifest = {"runtime": rid, "revision": revision, "files": files}
+    if version:
+        manifest["version"] = version
     path.with_suffix(".manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     print(f"Local launcher staging directory {staged}")
     if not compress:
@@ -127,11 +176,12 @@ def main():
         command.add_argument("work", type=Path)
         command.add_argument("runtime", choices=TARGETS)
         command.add_argument("revision")
+        command.add_argument("--preview-version")
     args = parser.parse_args()
     if args.action == "verify":
         verify(args.zip)
     else:
-        stage(args.work.resolve(), args.runtime, args.revision, args.action == "package")
+        stage(args.work.resolve(), args.runtime, args.revision, args.action == "package", args.preview_version)
 
 
 if __name__ == "__main__":

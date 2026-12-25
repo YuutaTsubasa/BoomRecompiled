@@ -31,6 +31,12 @@ The native host uses the [.NET 11 hosting contract](https://github.com/dotnet/ru
 The Android NDK supplies Shaderc, glslang, SPIRV-Tools and the static C++
 runtime for the local Vulkan modules. No NDK sources or binaries are checked in.
 
+The local iOS developer build uses the SDL3 framework and the .NET iOS
+workload. The [native build script](tools/build-ios-vulkan.sh) checks the
+downloads for MoltenVK 1.4.2 and glslang 16.1.0. It embeds the dynamic
+MoltenVK framework and links glslang into the game renderer frameworks.
+Desktop previews contain no iOS frameworks.
+
 ## Title library
 
 [Boom.Titles](src/Boom.Titles) adapts the title readers, software renderer,

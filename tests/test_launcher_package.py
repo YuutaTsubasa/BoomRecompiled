@@ -1,9 +1,11 @@
 """Exercise the ZIP verifier using artificial headers and text only."""
 import hashlib
+import io
 import json
 import os
 import runpy
 import stat
+import tarfile
 import tempfile
 import unittest
 import warnings
@@ -93,6 +95,49 @@ class PackageChecks(unittest.TestCase):
             stream.write(b"changed")
         with self.assertRaisesRegex(ValueError, "checksum"):
             verify(path)
+
+    def test_version(self):
+        name = tool["package_name"]
+        self.assertEqual(name("win-x64", "0.1.1"), "BoomRecompiled-0.1.1-win-x64.zip")
+        for value in ("../test", "v1.0", "0.1", "0.1.1/other", "1.0.0\\extra", ""):
+            with self.subTest(version=value), self.assertRaises(ValueError):
+                name("linux-x64", value)
+
+    def sources(self, *extra):
+        raw = io.BytesIO()
+        names = [*tool["NOTICES"], *("src/Boom.Launcher/" + f for f in tool["FONTS"]),
+                 ".github/workflows/checks.yml", "docs/start-here.md", "tools/build-macos.sh", *extra]
+        with tarfile.open(fileobj=raw, mode="w") as archive:
+            for name in names:
+                data = name.encode()
+                item = tarfile.TarInfo(name)
+                item.mode = 0o755 if name.endswith(".sh") else 0o644
+                item.size = len(data)
+                archive.addfile(item, io.BytesIO(data))
+        modes = tool["inventory"]("osx-arm64")
+        with patch("subprocess.run") as guard, patch("subprocess.check_output", return_value=raw.getvalue()):
+            sources = tool["preview_sources"]("a"*40, modes)
+            guard.assert_called_once()
+            self.assertTrue(guard.call_args.kwargs["check"])
+        return modes, sources
+
+    def test_preview_contents(self):
+        modes, sources = self.sources()
+        self.assertNotIn(".github/workflows/checks.yml", modes)
+        self.assertEqual(modes["tools/build-macos.sh"], stat.S_IFREG | 0o755)
+        self.assertEqual(sources["START-HERE.txt"], sources["docs/start-here.md"])
+        self.assertEqual(sources["Fonts/UiFont.png"], sources["src/Boom.Launcher/Fonts/UiFont.png"])
+
+    def test_preview_path_collision(self):
+        for path in ("../outside", "BoomRecompiled", "BoomRecompiled.DLL", "start-here.txt", "a:b"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                self.sources(path)
+
+    def test_guard_stops_export(self):
+        with patch("subprocess.run", side_effect=RuntimeError), patch("subprocess.check_output") as archive:
+            with self.assertRaises(RuntimeError):
+                tool["preview_sources"]("a"*40, {})
+            archive.assert_not_called()
 
     def test_incorrect_filename(self):
         path = self.fixture()

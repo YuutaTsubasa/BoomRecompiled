@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [switch]$CheckOnly,
+    [ValidatePattern('^[0-9]+\.[0-9]+\.[0-9]+$')][string]$PreviewVersion,
     [ValidateSet('win-x64','linux-x64','osx-arm64','all')][string]$Runtime = 'win-x64'
 )
 
@@ -13,6 +14,10 @@ if (!$IsWindows -or $env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD -or $env:J
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
+    git diff --quiet HEAD --
+    if ($LASTEXITCODE -ne 0) { throw 'Commit tracked changes before staging the preview.' }
+    $options = @()
+    if ($PreviewVersion) { $options = @('--preview-version', $PreviewVersion) }
     $revision = git rev-parse --verify HEAD
     if ($LASTEXITCODE -ne 0 -or !$revision) { throw 'Cannot resolve the source revision.' }
     python tools/check-source.py --ref $revision
@@ -20,7 +25,7 @@ try {
     $work = Join-Path $root ('__work__/packaging/' + [guid]::NewGuid().ToString('N'))
     $source = New-Item -ItemType Directory -Path "$work/source" -Force
     # Export the checked tree. Never pick binaries or user data from an existing install.
-    git --no-replace-objects archive --format=tar --output="$work/tree.tar" $revision
+    git --no-replace-objects -c core.autocrlf=false archive --format=tar --output="$work/tree.tar" $revision
     if ($LASTEXITCODE -ne 0) { throw 'Cannot export the checked revision.' }
     tar -xf "$work/tree.tar" -C $source.FullName
     if ($LASTEXITCODE -ne 0) { throw 'Cannot extract the source archive.' }
@@ -30,7 +35,7 @@ try {
     foreach ($rid in $targets) {
         dotnet publish "$source/src/Boom.Launcher/Boom.Launcher.csproj" -c Release -m:1 -r $rid --self-contained false -p:UseAppHost=true -p:DebugType=None -p:DebugSymbols=false -o "$work/$rid/publish"
         if ($LASTEXITCODE -ne 0) { throw "Launcher build failed for $rid." }
-        python "$source/tools/launcher-package.py" $action $work $rid $revision
+        python "$source/tools/launcher-package.py" $action $work $rid $revision @options
         if ($LASTEXITCODE -ne 0) { throw "Launcher validation failed for $rid." }
     }
 }

@@ -457,3 +457,29 @@ the synthetic shader interfaces only. It does not launch any games.
 
 These checks cover selected translation and runtime behavior. Run actual
 gameplay and rendering checks separately on the maintainer's desktop.
+
+## Desktop and mobile previews
+
+Use clean, writable directories and synthetic inputs. Disable audio with
+`SDL_AUDIODRIVER=dummy`. Keep device tests and packaging local. Before a
+preview, record the revision, host, toolchain and which checks actually ran.
+
+| Target | Check | Expected result |
+| --- | --- | --- |
+| Windows x64 | Build Release, run `tests/Boom.Tests` with `--validate-shaders` and `tools/build-ctr-vulkan.ps1 -Test` and `tools/build-gx2-vulkan.ps1 -Test`. | Shader compilation, depth-only copy with preserved stencil, texture fallback and LCD readback pass. |
+| Linux x64 | Run the same managed suite on Linux. Record the driver and whether this was WSL. | Layout and repeated settings pipe exchanges pass. |
+| macOS arm64 | Run the managed suite, then `./tools/build-macos.sh test` and `./tools/build-macos.sh present`. | Both backends read back correct pixels and resize in a graphical session. |
+| Android arm64 | On an idle test device, run `./tools/build-android-vulkan.ps1 -Test` then `./tests/android/vulkan.ps1 -Serial SERIAL`, replacing SERIAL with the ADB device ID. | The three isolated probes check CTR, GX2 and forced software BC. They remove their own test executables. Test the picker and resizing separately. |
+| iOS arm64 | Use [the iOS setup](../docs/building.md#ios-arm64). Run `bash tests/ios/smoke.sh DEVICE_TYPE RUNTIME` with installed simulator identifiers. | Both synthetic imports present, resize and return to the picker. Check an unsigned device build separately. |
+
+For each [verified desktop preview](../docs/building.md#local-desktop-preview-checks),
+extract into a new directory on the target system. Set `SDL_VIDEODRIVER=dummy`
+for this one check and run the root executable with `--no-preload --screenshot`
+followed by a path for a temporary BMP. Check for a 1280×720 picker with
+three unbound panels. Clear the dummy video driver before GPU tests.
+
+These checks do not establish game compatibility. Before a release, test
+real saves and input on authorized hardware, including Esc, F1, L3 + R3,
+resume, confirmed exit and return to the picker. Check maps and hints on
+3DS, plus the Wii U GamePad layout. Record any missing device, signing,
+audio or gameplay coverage in the release notes.
