@@ -98,6 +98,26 @@ internal static class Threads
     private static readonly ManualResetEventSlim EXITED = new(false);
     public static bool HasExited => EXITED.IsSet;
 
+    internal static void CheckExit()
+    {
+        if (OperatingSystem.IsIOS() && HasExited && _current != null) throw new GuestExitException(ExitCode);
+    }
+
+    internal static void Join(GuestThread thread)
+    {
+        if (!OperatingSystem.IsIOS()) { thread.Done.Wait(); return; }
+
+        WaitHandle.WaitAny([thread.Done.WaitHandle, EXITED.WaitHandle]);
+        CheckExit();
+    }
+
+    internal static void Sleep(TimeSpan delay)
+    {
+        if (OperatingSystem.IsIOS()) EXITED.Wait(delay);
+        else Thread.Sleep(delay);
+        CheckExit();
+    }
+
     public static GuestThread Get(uint address) => ALL.GetOrAdd(address, a => new GuestThread { Address = a });
 
     private static Cpu _NewCpu(GuestThread t, int core)
@@ -115,7 +135,7 @@ internal static class Threads
         return c;
     }
 
-    public static int RunMain(uint entry)
+    private static GuestThread _MainThread(uint entry)
     {
         var t = Get(SystemHeap.Alloc(OS_THREAD_SIZE));
         t.Name = MAIN_THREAD;
@@ -125,11 +145,23 @@ internal static class Threads
         t.Started = true;
         t.SuspendCount = RUNNING;
         t.ErrnoAddress = SystemHeap.Alloc(ERRNO_BYTES);
+        return t;
+    }
+
+    internal static Cpu TitleThread()
+    {
+        _current = _MainThread(0);
+        return _current.Cpu = _NewCpu(_current, MAIN_CORE);
+    }
+
+    public static int RunMain(uint entry)
+    {
+        var t = _MainThread(entry);
         var host = new Thread(() => _Body(t, MAIN_CORE), HOST_STACK_SIZE) { Name = HOST_MAIN_THREAD, IsBackground = true };
         t.Host = host;
         host.Start();
 
-        Display.Run(EXITED, Environment.GetCommandLineArgs().Contains(HEADLESS));
+        Display.Run(EXITED, GameLaunch.Arguments.Contains(HEADLESS));
         EXITED.Wait();
         return ExitCode;
     }
@@ -151,7 +183,7 @@ internal static class Threads
         }
         catch (GuestExitException e)
         {
-            Exit(e.Code);
+            if (!HasExited) Exit(e.Code);
         }
         catch (Exception e)
         {

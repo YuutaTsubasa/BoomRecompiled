@@ -28,7 +28,7 @@ internal static partial class Coreinit
     public static void OsJoinThread(Cpu c)
     {
         var t = Threads.Get(c.r3);
-        t.Done.Wait();
+        Threads.Join(t);
         if (c.r4 != 0) M.W32(c.r4, t.ExitValue);
         c.r3 = SUCCESS;
     }
@@ -98,7 +98,7 @@ internal static partial class Coreinit
     {
         var ticks = Combine(ShiftLeft((ulong)c.r3, WORD_BITS), c.r4);
         var ms = (double)ticks * MS_PER_SECOND / Guest.TIMER_HZ;
-        if (ms >= MIN_SLEEP) Thread.Sleep(TimeSpan.FromMilliseconds(ms));
+        if (ms >= MIN_SLEEP) Threads.Sleep(TimeSpan.FromMilliseconds(ms));
         else Thread.Yield();
     }
 

@@ -28,7 +28,7 @@ public static class Hle
 
     public static void RegisterAll()
     {
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         var i = Array.IndexOf(args, IMAGE_OPTION);
         if (i >= 0) CciPath = args[i + 1];
 

@@ -3,6 +3,7 @@
     <ProjectReference Include="../Boom.Formats/Boom.Formats.csproj" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
     <Compile Include="../BitHelper.cs;../PixelTraversal.cs;../Boom.Ctr.Runtime/Gpu/PicaTexture.cs" />
+    <InternalsVisibleTo Include="Boom.Tests" />
     <EmbeddedResource Include="Display/LyricTitleLayout.json" LogicalName="LyricTitleLayout.json" />
   </ItemGroup>
 </Project>

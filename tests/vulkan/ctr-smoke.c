@@ -1,5 +1,6 @@
 // Exercise the runtime backend offscreen without a window, ROM or game shaders.
-#include "../../src/Boom.Vulkan/ctr.c"
+#include "../../src/Boom.Vulkan/runtime.c"
+#include "depth-copy.h"
 
 static U stage(U type,const char *text)
 {
@@ -35,6 +36,8 @@ static void check(void)
     boomTextureSubImage2D(depth,0,0,0,2,2,0x84F9,0x84FA,values);
     boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
     REQUIRE(!memcmp(values,read,sizeof read));
+    checkDepthCopy(target,values);
+    READY();
 
     const char *vs = "#version 450\n"
         "void main(){ vec2 p=vec2((gl_VertexIndex<<1)&2,gl_VertexIndex&2); gl_Position=vec4(p*2.-1.,0.,1.); }";
@@ -62,6 +65,20 @@ static void check(void)
     boomViewport(0,0,2,2);
     boomColorMaski(0,1,1,1,1);
     boomDrawElementsInstancedBaseVertex(4,3,0x1405,NULL,1,-7);
+
+    VkDeviceSize firstDraw = cursor;
+    boomNamedBufferSubData(slots[2],0,sizeof red,red);
+    boomDrawElementsInstancedBaseVertex(4,3,0x1405,NULL,1,-7);
+    REQUIRE(cursor == firstDraw);
+    float blue[] = {0,0,1,1};
+    boomNamedBufferSubData(slots[2],0,sizeof blue,blue);
+    boomDrawElementsInstancedBaseVertex(4,3,0x1405,NULL,1,-7);
+    REQUIRE(cursor == firstDraw + aligned(sizeof blue));
+    boomGetTextureImage(color,0,0x80E1,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
+    boomNamedBufferSubData(slots[2],0,sizeof red,red);
+    boomDrawElementsInstancedBaseVertex(4,3,0x1405,NULL,1,-7);
+    REQUIRE(cursor == firstDraw);
 
     vertex = stage(0x8B31,vs);
     fragment = stage(0x8B30,"#version 450\nlayout(location=0) out vec4 c;"

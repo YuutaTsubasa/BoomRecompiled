@@ -1,0 +1,53 @@
+using Boom;
+using Boom.Wiiu.Gpu;
+using SDL;
+using static SDL.SDL3;
+#if !GX2
+using Vulkan = Boom.Ctr.Gpu.Vulkan;
+#endif
+
+const string session = "Boom.GameArguments", layout = "SideBySide";
+if (OperatingSystem.IsIOS() && (AppContext.GetData(session) is not string[] forwarded ||
+    !args.SequenceEqual(forwarded) || !args.Contains(layout)))
+    throw new InvalidOperationException("Missing iOS session options.");
+
+if (!Vulkan.Requested) throw new InvalidOperationException("Select the native backend.");
+
+if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException(SDL_GetError());
+
+try { Present(); }
+finally { SDL_Quit(); }
+
+static unsafe void Present()
+{
+    const int width = 320, height = 180;
+    const int doubleSize = 2;
+    const string title = "Presentation test";
+    var flags = BitHelper.Combine(SDL_WindowFlags.SDL_WINDOW_VULKAN, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+    var window = VulkanWindow.Create(title, width, height, flags);
+    if (window == null) throw new InvalidOperationException(SDL_GetError());
+
+    try
+    {
+        Vulkan.Open(window);
+        try
+        {
+            Draw(width, height);
+            Draw(width * doubleSize, height * doubleSize);
+            Console.WriteLine($"PASS {typeof(Vulkan).FullName} presentation and resize");
+        }
+        finally { Vulkan.Close(); }
+    }
+    finally { SDL_DestroyWindow(window); }
+}
+
+static unsafe void Draw(int width, int height)
+{
+    const uint framebuffer = 0, color = 0x1800;
+    const int attachment = 0;
+    const float red = 0.25f, green = 0.5f, blue = 1, opaque = 1;
+    float* pixel = stackalloc float[] { red, green, blue, opaque };
+    Vulkan.Resize(width, height);
+    Gl.ClearNamedFramebufferfv(framebuffer, color, attachment, pixel);
+    Vulkan.Present();
+}

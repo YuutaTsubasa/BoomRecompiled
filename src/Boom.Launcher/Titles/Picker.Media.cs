@@ -26,7 +26,13 @@ internal sealed unsafe partial class Picker
         if (_audio != true) return;
 
         ref var theme = ref _themes[index];
-        if (theme.Files != files) theme = (files, Task.Run(() => TitleTheme.Load(files)));
+        if (theme.Files != files)
+        {
+            if (files.DiscKey == null) theme = (files, Task.Run(() => TitleTheme.Load(files)));
+            else if (_scenes[index]?.Music is { } music) theme = (files, Task.FromResult(music));
+            else return;
+        }
+
         if (theme.Load is not { IsCompleted: true } load) return;
 
         try
@@ -63,17 +69,21 @@ internal sealed unsafe partial class Picker
 
     partial void _UpdateMedia(GameFiles?[] files, int selected, bool shot)
     {
-        if (!shot) _Music(selected, files[selected]);
         Array.ForEach(Game.Indices, i =>
         {
+            if (Game.All[i].WiiU && MobileHost.Active) return;
+
             if (_scenes[i]?.Files != files[i])
             {
                 _scenes[i]?.Dispose();
-                _scenes[i] = files[i] is { } source ? new TitleScene(source) : null;
+                _scenes[i] = files[i] is { } source ? new TitleScene(source, TitleWorker.Start) : null;
             }
 
             _scenes[i]?.Update(_r, shot);
         });
+        if (shot) return;
+
+        _Music(selected, Game.All[selected].WiiU && MobileHost.Active ? null : files[selected]);
     }
 
     partial void _DrawMedia(int index, SDL_FRect panel, ref bool rendered, bool scenery, float expansion)
@@ -108,7 +118,7 @@ internal sealed unsafe partial class Picker
             _scenes[i]?.Dispose();
             _scenes[i] = null;
             _FinishDecode(i);
-            if (_themes[i].Load == null) _themes[i] = (null, null);
+            if (_themes[i].Load == null || Game.All[i].WiiU) _themes[i] = (null, null);
         });
         if (_audio == true) SDL_QuitSubSystem(SDL_InitFlags.SDL_INIT_AUDIO);
         _audio = null;

@@ -6,7 +6,8 @@ internal static unsafe class GuestMemory
 {
     private const ulong ADDRESS_SPACE = 0x1_0000_0000UL;
     private const uint MEM_RESERVE = 0x2000, MEM_COMMIT = 0x1000, PAGE_READ_WRITE = 0x04;
-    private const int PROT_NONE = 0, READ_WRITE = 3, PRIVATE_ANONYMOUS = 0x22, NO_FILE = -1;
+    private const int PROT_NONE = 0, READ_WRITE = 3, NO_FILE = -1;
+    private const int LINUX_PRIVATE_ANONYMOUS = 0x22, DARWIN_PRIVATE_ANONYMOUS = 0x1002;
     private const int SUCCESS = 0;
 
     [DllImport("kernel32.dll", EntryPoint = "VirtualAlloc", SetLastError = true)]
@@ -31,15 +32,21 @@ internal static unsafe class GuestMemory
             return windows;
         }
 
-        if (!OperatingSystem.IsLinux() || RuntimeInformation.ProcessArchitecture != Architecture.X64)
-            throw new PlatformNotSupportedException("Guest memory requires Windows or Linux x64.");
+        var flags = RuntimeInformation.ProcessArchitecture switch
+        {
+            Architecture.Arm64 when OperatingSystem.IsAndroid() => LINUX_PRIVATE_ANONYMOUS,
+            Architecture.X64 when OperatingSystem.IsLinux() => LINUX_PRIVATE_ANONYMOUS,
+            Architecture.Arm64 when OperatingSystem.IsIOS() => DARWIN_PRIVATE_ANONYMOUS,
+            Architecture.Arm64 or Architecture.X64 when OperatingSystem.IsMacOS() => DARWIN_PRIVATE_ANONYMOUS,
+            _ => throw new PlatformNotSupportedException("Guest memory requires Windows, Linux x64, macOS arm64/x64, iOS arm64 or Android arm64.")
+        };
 
         const int ANY_ADDRESS = 0, FILE_OFFSET = 0, MAP_FAILED = -1;
-        var linux = _Map(ANY_ADDRESS, size, PROT_NONE, PRIVATE_ANONYMOUS, NO_FILE, FILE_OFFSET);
-        if (linux == MAP_FAILED || linux == ANY_ADDRESS)
+        var memory = _Map(ANY_ADDRESS, size, PROT_NONE, flags, NO_FILE, FILE_OFFSET);
+        if (memory == MAP_FAILED || memory == ANY_ADDRESS)
             throw new OutOfMemoryException("Could not reserve 4 GiB for guest memory.");
 
-        return (byte*)linux;
+        return (byte*)memory;
     }
 
     public static void Commit(byte* memory, uint address, uint size)

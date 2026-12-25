@@ -22,16 +22,180 @@ Choose it on the gray panel and select the panel again to play. The launcher
 hides while the game window is open. Close the game to return to the picker.
 Use `--no-preload` to disable background loading.
 
-For the optional Rise of Lyric title video, install Git, GCC, Make and the
-standard C build tools. Run `bash tools/bink-video/build.sh`
-from a clean Linux checkout before building the launcher. This builds the
-helper in `__work__/bink/tools/linux-x64/`. Install FFmpeg on PATH for audio
-and texture conversion. Neither tool is included.
+The [Rise of Lyric title](#animated-titles) uses your local game build.
+The new decoder path has been tested on Windows x64 only.
 
 Testing used Ubuntu 22.04 under WSL, an isolated X11 display, Mesa software
 rendering and existing locally generated game assemblies. All three games
 reached their menus and returned to the picker. Native Linux GPU performance,
 audio playback and a fresh Linux game build still need verification.
+
+## macOS on Apple Silicon
+
+This experimental source build targets arm64. Use an arm64 .NET 11 SDK,
+Xcode command line tools and Homebrew in `/opt/homebrew`. Install the
+`molten-vk`, `vulkan-headers` and `glslang` formulae. PowerShell 7 is needed
+only for the local game build. Run from a writable checkout on the Mac.
+
+```sh
+dotnet build BoomRecompiled.slnx -c Release -m:1
+dotnet run --project tests/Boom.Tests -c Release --no-build
+./tools/build-macos.sh test
+./tools/build-macos.sh present
+./src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled --no-preload
+```
+
+These steps need no game files. `test` compiles both native modules and
+checks synthetic images on the GPU. `present` needs a graphical session.
+It loads the modules through the game bindings and presents to hidden SDL
+windows. The final command opens the three empty panels in a fresh checkout.
+
+To try a game on your own Mac, quit the launcher, then follow the
+[local game instructions](local-games.md). For example, with your own
+matching US image of Shattered Crystal, run the following.
+
+```sh
+pwsh -File ./scripts/build-game.ps1 -Game sc -Image "/path/to/sc.cci"
+./tools/build-macos.sh install
+./src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled
+```
+
+`install` builds and copies the matching `.dylib` beside each locally built
+game in `__work__`. Repeat after adding a game or changing the native code.
+Keep Homebrew dependencies installed. The script does not bundle them.
+Use a separate checkout from Windows and Linux. Select the matching image
+in the launcher, then select its panel again to start.
+
+Games automatically use Vulkan 1.3 through MoltenVK and Metal. The picker
+uses SDL's default renderer. It hides when the game is ready and returns
+when the game closes. Rise of Lyric supports Single, Picture in Picture
+and Side by Side. Saved two-window layouts open in Single without rewriting
+the preference. The 3DS games retain their separate touch window option.
+
+The M1 checks covered the empty picker, pipes, 16 KiB host pages, synthetic
+GPU readback and presentation for both runtimes. Local recompilation from
+game images, gameplay, audio and multi-display behavior still need testing.
+This is a development build without an app bundle or distribution signing.
+
+## Android arm64
+
+This is a local developer build for Android 13 or later with Vulkan 1.3.
+It uses SDL3, .NET 11 CoreCLR and a separate Android process for each game
+session. The launcher and both runtimes share a single APK. No game images,
+keys, recompiled games or generated game code belong in it.
+
+### Build the developer APK
+
+Use a short checkout path without spaces on Windows x64. The build uses
+PowerShell 7, Python 3.12, .NET 11 SDK, JDK 17, Android SDK platform 35,
+Build Tools 36.0.0 and NDK 29.0.13599879. Use the standard SDK and JDK
+locations configured through `ANDROID_HOME` and `JAVA_HOME`. The build
+expects the standard Android debug keystore at `~/.android/debug.keystore`.
+The .NET Android workload and Gradle are not needed.
+
+```powershell
+python tools/build-android.py
+adb devices
+adb -s SERIAL install -r ./__work__/android/Boom-dev.apk
+```
+
+Replace `SERIAL` with your own USB device. The first build downloads a
+pinned Microsoft runtime pack, checks its SHA-256 and compiles the NDK's
+Shaderc libraries locally. The debug APK is for personal testing only.
+It requests no network or shared-storage permissions. Keep USB debugging
+limited to computers you trust. Do not redistribute the APK or its data.
+
+### Import from your computer
+
+Close the launcher and game before importing. Run one command per game,
+using the matching [US image and local keys](local-games.md) you own.
+
+```powershell
+./tools/install-android-game.ps1 -Serial SERIAL -Game sc -Image "./__ROMs__/sc.cci"
+./tools/install-android-game.ps1 -Serial SERIAL -Game fi -Image "./__ROMs__/fi.3ds"
+./tools/install-android-game.ps1 -Serial SERIAL -Game rol -Image "./__ROMs__/rol.wux"
+```
+
+This runs the existing local verification and recompilation script. The
+importer streams only that game's inputs and assembly into private app
+storage using ADB, then checks each file's SHA-256 before replacing the
+installed inputs. For Wii U the two local key files are included in this
+private transfer. Keep enough free space for a second copy during updates.
+The importer leaves the `play` and `run` save directories alone. Uninstalling
+the app or clearing its data removes imports, settings and saves.
+
+Open **Boom Recompiled Dev** and tap the matching **No File** panel to
+validate and bind the import. Select the panel again to enter the title
+screen. The picker pauses while a game is open. Use Android Back to return.
+The three layouts are Single Screen, Picture in Picture and Side by Side.
+3DS starts at 1×. Use a gamepad for game controls. The touch interface
+covers the picker and existing touch-screen actions. There is no virtual
+gamepad, separate display or background game preload. Rise of Lyric uses
+a static preview without launcher music because its desktop title worker
+needs a separate desktop process.
+
+Testing on an AYN Thor covered touch navigation, Android Back, the private
+transfer with synthetic data, guest memory, GPU readback, presentation and
+return from both synthetic game processes. Real game imports, gameplay,
+audio, controllers and other Android GPUs are unverified.
+
+## iOS arm64
+
+This experimental development app targets iPhone and iPad in landscape on
+iOS 16 or later. Use Apple Silicon, Xcode with an installed simulator runtime,
+.NET 11 and its matching iOS workload. Build locally. The desktop solution
+does not require any Apple tooling.
+
+```sh
+dotnet workload install ios
+bash tools/build-ios.sh simulator
+```
+
+The build verifies pinned MoltenVK and glslang archives and builds a Metal-backed
+Vulkan framework for each runtime. Install the resulting `BoomRecompiled.app`
+from `platforms/ios/bin/Release/net11.0-ios/iossimulator-arm64/` on a simulator.
+Without imports the three panels show **No File**.
+
+For a synthetic test, pass installed identifiers from `xcrun simctl list`
+to `bash tests/ios/smoke.sh DEVICE_TYPE RUNTIME`. It creates and removes a
+dedicated simulator, checks the import fingerprint, guest memory and both
+presentation paths, and saves picker screenshots in `__work__/ios/smoke/`.
+No game files are required.
+
+### Private device setup
+
+1. On your own PC, use PowerShell 7 and the same source revision as the app.
+   Run `./tools/prepare-ios-game.ps1 -Game sc -Image "./__ROMs__/sc.cci"`
+   for a game you own. Use `fi` or `rol` with the appropriate
+   [image and local keys](local-games.md). Allow room for a second image copy.
+2. Copy **only** your own `__work__/ios-trust/<id>.sha256` into the same
+   location in your local Mac checkout. Each fingerprint authorizes execution
+   of one specific managed assembly. Never accept one from another person.
+   Rebuild the app whenever a fingerprint changes.
+3. Run `bash tools/build-ios.sh device -p:ApplicationId=YOUR_BUNDLE_ID`
+   using your own development signing identity and provisioning profile.
+   Install the development app with Xcode and open it once. Keep signing
+   material outside the checkout.
+4. Close the app. Use local USB storage and Files to copy the **game folder**
+   `__work__/ios-import/Boom/<id>` into **On My iPhone (or iPad) → Boom
+   Recompiled Dev → Boom**. Keep this data offline. Never use iCloud Drive,
+   Git, CI or a shared build server. The app excludes imports and its private
+   Application Support folder (including saves and settings) from backups.
+   Deleting the app removes local saves.
+5. Tap the matching panel to bind the import. Select it again to open the
+   title and confirm to start. During play, touch with three fingers together
+   or press L3 and R3 on one controller to return to the picker.
+
+The app runs the locally translated C# through .NET 11 CoreCLR. There is
+no game subprocess. Each launch permits one game session because static
+runtime state, background threads and the guest mapping may survive a return.
+Fully close and reopen the app to play again. Use a controller for gameplay.
+Single Screen, Picture in Picture and Side by Side share one window. As on
+Android, the picker skips preloading and the Wii U title movie and music.
+Real games, device memory limits, audio and controllers remain unverified.
+The Wii U backend requires eight color attachments. Without native BC texture
+support it decodes BC1–BC5 on the CPU, increasing memory use. Devices without
+mirror clamp use edge clamping, which can change sampling at negative coordinates.
 
 ## Trying Vulkan
 
@@ -59,11 +223,40 @@ All three games reached their menus and returned to the launcher on Ubuntu
 22.04 under WSL using Mesa's software Vulkan driver. Hardware performance
 and full gameplay remain untested.
 
+### Native Vulkan in the launcher
+
+On Windows x64, build the launcher and your games from the same checkout.
+Install the C++ tools and Vulkan SDK with Shaderc described under
+[3DS](#native-vulkan-for-3ds) and check the additional [Wii U requirements](#native-vulkan-for-wii-u).
+Close the launcher and games, including background preloads. From the repository root run
+
+```powershell
+./tools/install-vulkan.ps1
+```
+
+Use `-Game sc,fi` or `-Game rol` to install only selected games. The script
+skips unbuilt games, builds and tests each required backend once, then copies
+the module and Shaderc into the local game directories, including existing
+ReadyToRun copies. Run it again after cleaning game outputs or updating the
+native code. The SDK files stay out of Git and the launcher package.
+
+In **Settings**, choose a game, highlight **Renderer** and press Left or Right
+to switch between **OpenGL** and **Vulkan**. The launcher remembers the choice
+per game and discards that game's old preload. The switch applies on the next
+launch. Check for `[gpu] Vulkan 1.3` in the game's `play.log`. If the backend
+cannot start, select **OpenGL** to recover. The launcher reports missing
+modules or an older runtime before starting the game.
+
+Both 3DS games keep all five layouts. For *Rise of Lyric*, choose Single Screen,
+Picture in Picture or Side by Side before enabling Vulkan. Switch back to OpenGL
+to use Two Windows or Dual Fullscreen. The direct launch examples below are
+optional and use isolated save folders.
+
 ### Native Vulkan for 3DS
 
 On Windows x64, install the Visual Studio C++ build tools and a Vulkan SDK
-with Shaderc. Use a Vulkan 1.3 driver supporting dynamic rendering, D24S8
-attachments and blits, and an RGBA8 or BGRA8 UNORM presentation surface.
+with Shaderc. Use a Vulkan 1.3 driver supporting dynamic rendering, D24S8 or D32S8
+attachments and transfers, and an RGBA8 or BGRA8 UNORM presentation surface.
 Run the [synthetic test](../tests/README.md#native-3ds-runtime) first.
 
 ```powershell
@@ -92,8 +285,7 @@ try {
 Look for `[gpu] Vulkan 1.3` in the log. Remove `--vulkan-3ds` to use OpenGL.
 The option is specific to the generated 3DS executable. A failed Vulkan
 request exits with graphics error 4. Even with `--headless`, this path uses
-a hidden SDL window and requires a desktop session. The launcher settings,
-Wii U renderer and release packages are unchanged.
+a hidden SDL window and requires a desktop session.
 
 The backend compiles PICA shaders on demand and renders both LCDs through
 Vulkan. It shares the existing layout and guest memory code with OpenGL.
@@ -101,6 +293,49 @@ Readbacks and presentation wait for the queue, so frame pacing and first
 use of shaders can be slow. Sampler border colors are limited to transparent
 black, opaque black and opaque white. Keep local captures, logs, generated
 files and SDK binaries out of source control.
+
+### Native Vulkan for Wii U
+
+On Windows x64, use the same Visual Studio C++ tools, Vulkan SDK with
+Shaderc and Vulkan 1.3 features as the 3DS backend. The Wii U path also
+requires BC texture compression, anisotropic filtering, mirror clamp,
+depth clamp and independent blending with eight color attachments.
+
+Run `./tools/build-gx2-vulkan.ps1 -Test` from the repository root to build
+the local module and [check its output](../tests/README.md#native-wii-u-runtime)
+without a game. After [building Rise of Lyric](#rise-of-lyric), run the
+following from the repository root. Adjust the three input paths to match
+your own files. This example isolates saves and logs in `vulkan-play`.
+
+```powershell
+$dir = Resolve-Path ./__work__/rol
+$bin = Resolve-Path "$dir/gen/bin/Release/net11.0"
+$card = Resolve-Path ./__ROMs__/rol.wux
+$disc = Resolve-Path ./__ROMs__/rol.disckey
+$common = Resolve-Path ./__ROMs__/wiiu-common.key
+Copy-Item ./__work__/gx2-vulkan/boom_gx2.dll, ./__work__/gx2-vulkan/shaderc_shared.dll $bin -Force
+$play = New-Item -ItemType Directory -Force "$dir/vulkan-play"
+Push-Location $play
+try {
+    $files = @('--rpx', "$dir/code/WiiULauncher.rpx", '--wux', "$card", '--disc-key', "$disc", '--common-key', "$common")
+    & "$bin/RiseOfLyric.exe" @files --vulkan-wiiu --main-menu --layout Single --log play.log
+} finally {
+    Pop-Location
+}
+```
+
+Check `play.log` for `[gpu] Vulkan 1.3`. The switch applies to the game
+executable only. Omit it to use OpenGL. An explicit request fails with
+graphics error 4 if initialization fails. A desktop session is required
+even for hidden-window tests. This module is separate from launcher
+rendering, Zink and the release package.
+
+The backend translates GX2 draws, samples textures, renders into multiple
+targets and blits the TV and GamePad surfaces into one window. Its shader
+layouts use the resource lists emitted by the existing translator. Integer
+surface aliases use normalized or floating-point views. Missing or conflicting
+texture bindings use placeholder images. Synchronous readbacks and shader
+compilation can stall. Only the opening portion of the game has been tested.
 
 ## Build the tools
 
@@ -222,19 +457,17 @@ It includes the 3DS readers and software renderer, and shares the texture
 decoder with the 3DS runtime. This build needs no other checkout, game
 image or media helper.
 
-For Rise of Lyric, install FFmpeg on PATH for audio and texture conversion.
-The title video needs the Bink 2 decoder. With Git, MSYS2 and
-`mingw-w64-x86_64-gcc` installed, run these steps from this repository.
+Rise of Lyric plays its movie and music with the original Bink and HCA
+routines from your local game build. No separate media tools are required.
+Keep the game DLL, RPX and linked image available. The launcher runs the
+decoders in a background process and reads both logo pages directly as DDS.
 
-```powershell
-./tools/setup-bink.ps1
-dotnet build src/Boom.Launcher/Boom.Launcher.csproj -c Release
-```
+The PowerPC build writes a local cache beside `WiiULauncher.rpx` (about
+21 MiB). Existing builds create it on first use, so the first preview can
+take a few seconds. If the local build is missing, the panel keeps its
+static preview. See [local game builds](local-games.md) to build the game.
+Keep the cache private with the rest of `__work__`.
 
-Use `-MsysRoot <path>` for a custom MSYS2 installation. Setup fetches
-the pinned decoder source and, if needed, a verified Make package. The
-build copies the local helper from `__work__/bink/tools/release/` beside the
-launcher. Without that helper the Wii U panel cannot play its movie.
 No title images, video or music are bundled. See [component credits](../THIRD_PARTY.md).
 
 ## Development checks
@@ -276,7 +509,7 @@ The check includes the title library and counts shared sources once.
 On the maintainer desktop, `./scripts/package-launcher.ps1 -CheckOnly`
 builds a clean export of HEAD and stages an explicit list of Windows x64
 launcher files under `__work__/packaging/`. Omitting `-CheckOnly` makes a
-local test ZIP. It contains no compiled games, Bink helper or FFmpeg.
+local test ZIP. It contains no compiled games or game-derived caches.
 There is no publish step.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).

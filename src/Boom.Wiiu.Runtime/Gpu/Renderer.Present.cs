@@ -153,44 +153,61 @@ internal static unsafe partial class Renderer
         _Blit(src, t.Slice, _drc, EMPTY);
     }
 
+    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad)
+    {
+        Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
+        Gl.Disable(Gl.SCISSOR_TEST);
+        Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
+        var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
+        Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
+        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+        var windowHeight = wh;
+        void Blit(SDL_Rect r, int sourceW, int sourceH)
+        {
+            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, sourceW, sourceH,
+                (int)(x + r.x * scale), windowHeight - (int)(y + r.y * scale),
+                (int)(x + (r.x + r.w) * scale), windowHeight - (int)(y + (r.y + r.h) * scale),
+                Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
+        }
+
+        if (_tv is not null && tv.w > 0)
+        {
+            _Attach(_readFbo, _tv, EMPTY);
+            Blit(tv, Display.WIDTH, Display.HEIGHT);
+        }
+
+        if (_drc is not null && pad.w > 0)
+        {
+            _Attach(_readFbo, _drc, EMPTY);
+            Blit(pad, DRC_WIDTH, DRC_HEIGHT);
+        }
+
+        Gl.Enable(Gl.SCISSOR_TEST);
+    }
+
+    private static void _DrawMain(int width, int height)
+    {
+        var (tv, pad) = Display.Screens();
+        _DrawScreens(width, height, tv, pad);
+    }
+
+    private static void _DrawPad(int width, int height) =>
+        _DrawScreens(width, height, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
+
     public static void Present()
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
-        if (!GpuThread.Headless && !MenuStartup.Waiting)
+        if (Vulkan.Requested && !MenuStartup.Waiting) _PresentVulkan();
+        else if (!GpuThread.Headless && !MenuStartup.Waiting)
         {
             int ww, wh;
             SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
-            Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
-            Gl.Disable(Gl.SCISSOR_TEST);
-            Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
-            var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
-            Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
-            var (x, y, scale) = ScreenLayout.Fit(ww, wh);
-            var windowHeight = wh;
-            var (tv, pad) = Display.Screens();
-            void Blit(SDL_Rect r, int sourceW, int sourceH)
-            {
-                Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, sourceW, sourceH,
-                    (int)(x + r.x * scale), windowHeight - (int)(y + r.y * scale),
-                    (int)(x + (r.x + r.w) * scale), windowHeight - (int)(y + (r.y + r.h) * scale),
-                    Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
-            }
-
-            if (_tv is not null)
-            {
-                _Attach(_readFbo, _tv, EMPTY);
-                Blit(tv, Display.WIDTH, Display.HEIGHT);
-            }
-
-            if (_drc is not null && pad.w > 0)
-            {
-                _Attach(_readFbo, _drc, EMPTY);
-                Blit(pad, DRC_WIDTH, DRC_HEIGHT);
-            }
-
-            Gl.Enable(Gl.SCISSOR_TEST);
+            var swapped = TouchWindow.Swapped;
+            if (swapped) _DrawPad(ww, wh);
+            else _DrawMain(ww, wh);
             SDL_GL_SwapWindow(GpuThread.Window);
+            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
         }
 
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
@@ -203,5 +220,33 @@ internal static unsafe partial class Renderer
             fixed (uint* p = px) Gl.GetTextureImage(s.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, px.Length * WORD_BYTES, p);
             return (px, (int)s.Width, (int)s.Height);
         });
+    }
+
+    private static void _PresentVulkan()
+    {
+        int ww, wh;
+        SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
+        if (ww <= 0 || wh <= 0) return;
+
+        Vulkan.Resize(ww, wh);
+        var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
+        Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
+        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+        var height = wh;
+        var (tv, pad) = Display.Screens();
+        BlitSurface(_tv, tv);
+        BlitSurface(_drc, pad);
+        Vulkan.Present();
+
+        void BlitSurface(GlSurface? source, SDL_Rect rect)
+        {
+            if (source is null || rect.w <= 0 || rect.h <= 0) return;
+
+            _Attach(_readFbo, source, EMPTY);
+            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, (int)source.Width, (int)source.Height,
+                (int)(x + rect.x * scale), height - (int)(y + rect.y * scale),
+                (int)(x + (rect.x + rect.w) * scale), height - (int)(y + (rect.y + rect.h) * scale),
+                Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
+        }
     }
 }

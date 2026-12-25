@@ -14,10 +14,14 @@
     <Compile Include="../../tests/vulkan/Pica.Replay.cs;../../tests/vulkan/Pica.Pair.cs;../../tests/vulkan/PicaReplay.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="../../tests/vulkan/LcdReplay.cs;../../tests/vulkan/LcdRenderer.Replay.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="../../tests/vulkan/LcdTransfer.cs;../../tests/vulkan/LcdHistory.cs;../../tests/vulkan/Pica.Transfer.cs;../../tests/vulkan/Display.Transfer.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
+    <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\DisplayPair.cs" />
+    <Compile Include="..\DisplayList.cs" />
+    <Compile Include="..\TouchWindow.cs" />
     <Compile Include="..\ShaderPrelude.cs" />
     <Compile Include="..\EventPump.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />

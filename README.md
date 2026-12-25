@@ -12,8 +12,10 @@ PowerPC code and the 3DS's ARM and Thumb code into C# on your computer. Two
 runtimes handle graphics, audio, input and system services using .NET 11,
 SDL3 and OpenGL.
 
-Windows x64 developers can also [try native Vulkan for the two 3DS games](docs/building.md#native-vulkan-for-3ds).
-This experimental backend requires a local build and a direct game launch.
+On Windows x64, [install the optional native Vulkan backends](docs/building.md#native-vulkan-in-the-launcher)
+locally and choose **Settings → Renderer → Vulkan** for each game.
+OpenGL remains the default. For *Rise of Lyric*, use OpenGL for two windows
+or dual fullscreen.
 
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
@@ -28,6 +30,19 @@ window and return to the launcher. Full playthroughs have not been verified.
 
 [Linux x64 is experimental](docs/building.md#linux-x64-preview). The picker
 hides when the game opens and reappears when you close the game window.
+
+[Apple Silicon Macs](docs/building.md#macos-on-apple-silicon) have an
+experimental source build using MoltenVK. The launcher and synthetic graphics
+tests have run on M1. Gameplay on macOS is unverified.
+
+An [Android arm64 development build](docs/building.md#android-arm64) runs
+the picker on Android 13 with Vulkan 1.3. Build the APK locally and import
+each game separately from a PC. Only synthetic game sessions have been tested.
+
+An [iOS arm64 developer build](docs/building.md#ios-arm64) uses the same
+picker on iPhone and iPad. It requires a local Mac build. Real devices and
+gameplay remain unverified.
+
 The v0.1.0 download only supports Windows.
 
 | Game | Your copy | First menu |
@@ -53,14 +68,37 @@ StreetPass off. Keep a backup of your saves while testing.
    the game's own Start or Plus button. During startup, **Esc** cancels the launch.
 
 The launcher includes the [Boom.Titles](src/Boom.Titles) animated title renderer. It reads your images and
-plays music only for the highlighted game. For *Rise of Lyric*, follow the
-[Bink 2 and FFmpeg setup](docs/building.md#animated-titles) for video and audio.
+plays music only for the highlighted game. The [Rise of Lyric title](docs/building.md#animated-titles)
+uses the original decoders from your local game build. No extra media tools are required.
 The launcher can prepare games in the background. Run it with `--no-preload`
 to save memory.
 
 To try Vulkan for the launcher, pass `--vulkan-launcher`. On Linux you can
 also choose **Settings → Renderer → Vulkan (Zink)** separately for each
 game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
+
+## Playing on two displays
+
+In **Settings → Screen Layout**, choose a layout for each game.
+
+- **Two Windows** opens the 3DS touch screen or Wii U GamePad in a separate
+  window. Drag and resize either window. Click or drag inside the second
+  window to use the touch screen.
+- **Dual Fullscreen** adds **Main Display** (3DS top screen or Wii U TV)
+  and **Touch Display** (3DS bottom screen or GamePad). Pick a display by
+  number and resolution or leave either on **Auto**. Auto prefers the
+  current monitor for the main screen and picks a different one for touch.
+  Selecting the other screen's assigned monitor exchanges the assignments.
+
+Choose **Swap Screens** or press **F4** in Settings or during dual fullscreen
+play. The touch area follows the image. The launcher remembers the resulting
+display numbers separately for each game. Check the numbers after rearranging
+monitors. Unavailable displays fall back to Auto. With one monitor, or if the
+desktop blocks placement, both views stay windowed.
+
+Close the second window to return to **Side by Side**. Close the main window
+to return to the launcher. These desktop modes require the updated launcher
+and game runtimes. Mobile builds use one window.
 
 ## Playing on one monitor
 
@@ -92,6 +130,7 @@ keys to move, **A / Enter** to confirm and **B / Esc** to go back.
 | Start / Plus | Enter or Esc | Enter or Esc |
 | Select / Minus | Backspace | Tab |
 | Enlarge touch screen / cycle layouts | F2 / F3 | F2 / F3 |
+| Swap screens in Dual Fullscreen | F4 | F4 |
 
 Click or drag on the visible touch screen. On 3DS, R3 toggles the enlarged
 screen. Aim with the right stick and hold L3 to touch.

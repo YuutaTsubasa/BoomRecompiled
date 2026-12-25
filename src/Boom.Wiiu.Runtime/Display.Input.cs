@@ -9,12 +9,34 @@ internal static unsafe partial class Display
 {
     public static void Run(ManualResetEventSlim exited, bool headless)
     {
+        try { _Run(exited, headless); }
+        finally
+        {
+            if (OperatingSystem.IsIOS())
+            {
+                if (!exited.IsSet) Threads.Exit(DISPLAY_ERROR);
+                Audio.Ax.CloseOutput();
+                SDL_Quit();
+            }
+        }
+    }
+
+    private static void _Run(ManualResetEventSlim exited, bool headless)
+    {
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
+            if (Vulkan.Requested) { _VulkanFailure(SDL_GetError()); return; }
+
             Log.Write(string.Format(INIT_ERROR, SDL_GetError()));
             GpuThread.StartWithout();
             if (MenuStartup.Waiting) Threads.Exit(DISPLAY_ERROR);
             exited.Wait();
+            return;
+        }
+
+        if (Vulkan.Requested)
+        {
+            _RunVulkan(exited, headless);
             return;
         }
 
@@ -40,6 +62,46 @@ internal static unsafe partial class Display
         GpuThread.Start(window, context, headless);
         if (!headless && !waiting) Audio.Ax.OpenOutput();
         _PumpWindow(window, exited, headless, waiting);
+    }
+
+    private static void _VulkanFailure(string? message)
+    {
+        const string prefix = "[display] Vulkan initialization failed: ";
+        Log.Write(prefix + message);
+        Threads.Exit(DISPLAY_ERROR);
+        GpuThread.StartWithout();
+    }
+
+    private static void _RunVulkan(ManualResetEventSlim exited, bool headless)
+    {
+        var waiting = MenuStartup.Waiting;
+        var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
+        if (headless || waiting) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        var window = VulkanWindow.Create(WINDOW_NAME, WIDTH, HEIGHT, flags);
+        if (window == null) { _VulkanFailure(SDL_GetError()); return; }
+
+        try { Vulkan.Open(window); }
+        catch (Exception e)
+        {
+            _VulkanFailure(e.Message);
+            SDL_DestroyWindow(window);
+            return;
+        }
+
+        GpuThread.Start(window, null, headless);
+        try
+        {
+            if (!headless && !waiting) Audio.Ax.OpenOutput();
+            _PumpWindow(window, exited, headless, waiting);
+        }
+        finally
+        {
+            if (GpuThread.StopVulkan())
+            {
+                Vulkan.Close();
+                SDL_DestroyWindow(window);
+            }
+        }
     }
 
     private static void _PumpWindow(SDL_Window* window, ManualResetEventSlim exited, bool headless, bool waiting)
@@ -70,7 +132,12 @@ internal static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, Audio.Ax.OpenOutput, Threads.Exit)) waiting = false;
             EventPump.RunUntil(Drained);
-            if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads);
+            if (!headless && !waiting && !exited.IsSet)
+            {
+                _mode = TouchWindow.Apply(window, _mode, handheld: false);
+                _PollInput(window, pads);
+            }
+
             return exited.Wait(POLL_INTERVAL);
         }
 
@@ -82,14 +149,25 @@ internal static unsafe partial class Display
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
 
+        if (MenuStartup.ReturnToLauncher(in e)) { Threads.Exit(EXIT_OK); return true; }
+
         switch ((SDL_EventType)e.type)
         {
+            case SDL_EventType.SDL_EVENT_DISPLAY_ADDED:
+            case SDL_EventType.SDL_EVENT_DISPLAY_REMOVED:
+                TouchWindow.DisplaysChanged();
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED when TouchWindow.Owns(e.window.windowID):
+                _expand = false;
+                _mode = ScreenMode.SideBySide;
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT:
                 Log.Write(CLOSE_LOG);
                 Threads.Exit(EXIT_OK);
                 return true;
             case SDL_EventType.SDL_EVENT_KEY_DOWN when !waiting && !e.key.repeat:
-                _LayoutKey(e.key.scancode);
+                _LayoutKey(e.key.scancode, e.key.mod);
                 break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
                 var pad = SDL_OpenGamepad(e.gdevice.which);
@@ -100,13 +178,14 @@ internal static unsafe partial class Display
         return false;
     }
 
-    private static void _LayoutKey(SDL_Scancode code)
+    private static void _LayoutKey(SDL_Scancode code, SDL_Keymod modifiers)
     {
         if (code == SDL_Scancode.SDL_SCANCODE_F2) _expand = !_expand;
+        if (code == SDL_Scancode.SDL_SCANCODE_F4 && TouchWindow.Swap(modifiers)) _expand = false;
         if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
         _expand = false;
-        _mode = _mode.Next();
+        _mode = _ConstrainVulkanLayout(_mode.Next());
     }
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
@@ -117,9 +196,11 @@ internal static unsafe partial class Display
         float mx, my;
         var buttons = SDL_GetMouseState(&mx, &my);
         int ww, wh;
+        var secondary = TouchWindow.HasMouse;
+        if (secondary) window = TouchWindow.Window;
         SDL_GetWindowSize(window, &ww, &wh);
         Misc.Touch = SDL_GetMouseFocus() == window && HasAny((uint)buttons, LEFT_MOUSE)
-            ? TouchAt(mx, my, ww, wh) : NO_INPUT;
+            ? TouchAt(mx, my, ww, wh, secondary != TouchWindow.Swapped) : NO_INPUT;
     }
 
     private const uint A = 0x8000, B = 0x4000, X = 0x2000, Y = 0x1000, LEFT = 0x0800, RIGHT = 0x0400, UP = 0x0200, DOWN = 0x0100;

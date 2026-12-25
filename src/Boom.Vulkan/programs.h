@@ -1,15 +1,21 @@
 enum { MAX_PROGRAMS = 8192, MAX_MODULES = MAX_PROGRAMS * 2 };
-typedef struct { char *source; U stage; VkShaderModule module; } Module;
+typedef struct { char *source; size_t length; U stage; VkShaderModule module; } Module;
 typedef struct { VkShaderModule vs, fs; } Program;
 static Module modules[MAX_MODULES];
 static Program programs[MAX_PROGRAMS];
-static U moduleCount, programCount, lcdProgram;
+static U moduleCount, programCount;
+#ifndef GX2
+static U lcdProgram;
 static VkDescriptorSetLayout sets[3];
 static VkPipelineLayout layouts[2];
+#endif
 
 // Gl.Compile is synchronous. A temporary shader references a cached module,
 // whose lifetime covers every pipeline using the same stage and source.
 static VkShaderModule pending[2];
+#ifdef __APPLE__
+#include "mac_shader.h"
+#endif
 API U boomCreateShader(U stage)
 {
     return stage == 0x8B31 ? 1 : 2;
@@ -21,7 +27,7 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
     size_t n = *length;
     for (U i = 0; i < moduleCount; ++i) {
         Module *m = modules+i;
-        if (m->stage == pendingStage && strlen(m->source) == n && !memcmp(m->source,*source,n)) {
+        if (m->stage == pendingStage && m->length == n && !memcmp(m->source,*source,n)) {
             pending[id-1] = m->module;
             return;
         }
@@ -29,10 +35,14 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
     REQUIRE(moduleCount < MAX_MODULES);
     Module *m = modules+moduleCount++;
     m->stage = pendingStage;
+    m->length = n;
     m->source = malloc(n+1);
     REQUIRE(m->source);
     memcpy(m->source,*source,n);
     m->source[n] = 0;
+#ifdef __APPLE__
+    compileMacShader(m,id);
+#else
     shaderc_compilation_result_t result = shaderc_compile_into_spv(compiler,*source,n,
         id == 1 ? shaderc_vertex_shader : shaderc_fragment_shader,"ctr","main",NULL);
     REQUIRE(result);
@@ -41,9 +51,10 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
             .codeSize = shaderc_result_get_length(result), .pCode = (const U*)shaderc_result_get_bytes(result) };
         VkResult status = vkCreateShaderModule(device,&info,NULL,&m->module);
         if (status) fault("vkCreateShaderModule",status);
-        pending[id-1] = m->module;
     } else fault(shaderc_result_get_error_message(result),id);
     shaderc_result_release(result);
+#endif
+    if (!error[0]) pending[id-1] = m->module;
 }
 API void boomCompileShader(U id) { REQUIRE(id && id <= 2 && pending[id-1]); }
 API void boomDeleteShader(U id) { (void)id; }
@@ -59,8 +70,12 @@ API void boomAttachShader(U p,U id)
     else programs[p].fs = pending[1];
 }
 API void boomLinkProgram(U p) { REQUIRE(p && p <= programCount && programs[p].vs && programs[p].fs); }
+#ifdef GX2
+API void boomUseProgram(U p) { REQUIRE(p && p <= programCount); state.program = p; }
+#else
 API void boomUseProgram(U p) { REQUIRE(p && p <= programCount); key.program = p; }
 API void boomLcd(U p) { REQUIRE(p && p <= programCount); lcdProgram = p; }
+#endif
 API void boomGetShaderiv(U id,U name,int *out)
 {
     (void)id;
@@ -75,6 +90,7 @@ API void boomGetShaderInfoLog(U id,int n,int *len,char *out)
 }
 API void boomGetProgramInfoLog(U id,int n,int *len,char *out) { boomGetShaderInfoLog(id,n,len,out); }
 
+#ifndef GX2
 static void initLayouts(void)
 {
     VkDescriptorPoolSize sizes[] = {
@@ -103,3 +119,4 @@ static void initLayouts(void)
         VK(vkCreatePipelineLayout(device,&info,NULL,&layouts[i]));
     }
 }
+#endif

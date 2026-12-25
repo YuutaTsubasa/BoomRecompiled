@@ -16,6 +16,9 @@ internal static class BitHelper
         SDL_InitFlags.SDL_INIT_VIDEO | SDL_InitFlags.SDL_INIT_GAMEPAD;
 
     public static SDL_WindowFlags PickerWindow(bool hidden) =>
-        hidden ? SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIDDEN
-               : SDL_WindowFlags.SDL_WINDOW_RESIZABLE;
+        hidden
+            ? SDL_WindowFlags.SDL_WINDOW_RESIZABLE | SDL_WindowFlags.SDL_WINDOW_HIDDEN
+            : MobileHost.Active
+                ? SDL_WindowFlags.SDL_WINDOW_FULLSCREEN
+                : SDL_WindowFlags.SDL_WINDOW_RESIZABLE;
 }

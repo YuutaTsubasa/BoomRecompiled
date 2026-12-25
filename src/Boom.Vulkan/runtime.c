@@ -1,7 +1,12 @@
-// The 3DS runtime has one graphics queue and calls this module on its GPU thread.
+// Each runtime has one graphics queue and calls its module on the GPU thread.
 // Its existing draw interface uses GL enum values. No OpenGL context is involved.
 #include <vulkan/vulkan.h>
+#ifdef __APPLE__
+#include <glslang/Include/glslang_c_interface.h>
+#include <glslang/Public/resource_limits_c.h>
+#else
 #include <shaderc/shaderc.h>
+#endif
 #include <stdint.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -37,9 +42,19 @@ static VkCommandPool pool;
 static VkCommandBuffer cmd;
 static VkDescriptorPool descriptors;
 static VkQueryPool query;
+#ifdef __APPLE__
+static bool compiler;
+#else
 static shaderc_compiler_t compiler;
+#endif
+static VkFormat packedDepth;
+static bool packedBlit;
+#ifdef GX2
+static bool nativeBC, mirrorClamp;
+#endif
 static bool recording;
 static U draws;
+static uint64_t stagingBatch = 1;
 enum { DRAW_LIMIT = 2048, ARENA = 64 * 1024 * 1024 };
 static VkBuffer staging;
 static VkDeviceMemory heap;
@@ -71,13 +86,32 @@ static void choose(void)
         VkPhysicalDeviceDynamicRenderingFeatures rendering = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES };
         VkPhysicalDeviceFeatures2 features = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &rendering };
+#ifdef GX2
+        VkPhysicalDeviceVulkan12Features extra = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES };
+        rendering.pNext = &extra;
+#endif
         vkGetPhysicalDeviceFeatures2(devices[i], &features);
+#ifdef GX2
+#ifdef BOOM_IOS
+        fprintf(stderr, "GX2: blend=%u clamp=%u BC=%u anisotropy=%u mirror=%u attachments=%u\n",
+            features.features.independentBlend, features.features.depthClamp, features.features.textureCompressionBC,
+            features.features.samplerAnisotropy, extra.samplerMirrorClampToEdge, p.limits.maxColorAttachments);
+#endif
+        if (!features.features.independentBlend || !features.features.depthClamp ||
+            !features.features.samplerAnisotropy ||
+            p.limits.maxColorAttachments < 8) continue;
+#endif
         if (!rendering.dynamicRendering || !features.features.robustBufferAccess) continue;
         VkFormatProperties depth;
-        vkGetPhysicalDeviceFormatProperties(devices[i], VK_FORMAT_D24_UNORM_S8_UINT, &depth);
+        VkFormat format = VK_FORMAT_D24_UNORM_S8_UINT;
+        vkGetPhysicalDeviceFormatProperties(devices[i], format, &depth);
         VkFormatFeatureFlags flags = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT |
-            VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
-        if ((depth.optimalTilingFeatures & flags) != flags) continue;
+            VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
+        if ((depth.optimalTilingFeatures & flags) != flags) {
+            format = VK_FORMAT_D32_SFLOAT_S8_UINT;
+            vkGetPhysicalDeviceFormatProperties(devices[i], format, &depth);
+            if ((depth.optimalTilingFeatures & flags) != flags) continue;
+        }
         U count = 64;
         VkQueueFamilyProperties q[64];
         vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &count, q);
@@ -87,10 +121,26 @@ static void choose(void)
             if (!(q[j].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
             VkBool32 ok = VK_TRUE;
             if (surface) VK(vkGetPhysicalDeviceSurfaceSupportKHR(devices[i], j, surface, &ok));
-            if (ok) { gpu = devices[i]; family = j; properties = p; best = score; }
+            if (ok) {
+                VkFormatFeatureFlags blit = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+#ifdef GX2
+#ifdef BOOM_TEST_SOFTWARE_BC
+                nativeBC = false;
+#else
+                nativeBC = features.features.textureCompressionBC != VK_FALSE;
+#endif
+                mirrorClamp = extra.samplerMirrorClampToEdge != VK_FALSE;
+#endif
+                packedBlit = (depth.optimalTilingFeatures & blit) == blit;
+                gpu = devices[i]; family = j; properties = p; packedDepth = format; best = score;
+            }
         }
     }
-    if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 blits", 0);
+#ifdef GX2
+    if (!gpu) fault("Need Vulkan 1.3, dynamic rendering, D24S8 or D32S8 transfers, eight attachments, independent blending, depth clamp and anisotropy",0);
+#else
+    if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 or D32S8 transfers", 0);
+#endif
 }
 
 static void allocate(VkMemoryRequirements req, VkMemoryPropertyFlags flags, VkDeviceMemory *out)
@@ -130,6 +180,7 @@ static void submit(VkSemaphore wait, VkSemaphore signal)
     VK(vkResetCommandPool(device, pool, 0));
     VK(vkResetDescriptorPool(device, descriptors, 0));
     cursor = draws = 0;
+    ++stagingBatch;
     recording = false;
 }
 static void flush(void) { submit(VK_NULL_HANDLE, VK_NULL_HANDLE); }
@@ -143,8 +194,57 @@ static void reserve(VkDeviceSize bytes)
     begin();
 }
 
+typedef struct {
+    B *data;
+    size_t size, capacity;
+    uint64_t batch;
+    VkDeviceSize staged;
+} Buffer;
+
+static VkDescriptorBufferInfo upload(const void *data,size_t bytes)
+{
+    VkDescriptorBufferInfo info = {staging,cursor,bytes};
+    memcpy(mapped+cursor,data,bytes);
+    cursor += aligned(bytes);
+    return info;
+}
+
+static VkDescriptorBufferInfo uploadBuffer(Buffer *b)
+{
+    if (b->batch != stagingBatch) {
+        b->staged = upload(b->data,b->size).offset;
+        b->batch = stagingBatch;
+    }
+    return (VkDescriptorBufferInfo){staging,b->staged,b->size};
+}
+
+// The guest always sees packed D24S8, even on GPUs with only D32FS8.
+static U uploadDepth(U depth)
+{
+    if (packedDepth == VK_FORMAT_D24_UNORM_S8_UINT) return depth;
+    float value = (float)((double)depth / 16777215.0);
+    U bits;
+    memcpy(&bits,&value,sizeof bits);
+    return bits;
+}
+
+static U downloadDepth(U bits)
+{
+    if (packedDepth == VK_FORMAT_D24_UNORM_S8_UINT) return bits;
+    float value;
+    memcpy(&value,&bits,sizeof value);
+    if (!(value > 0)) return 0;
+    if (value >= 1) return 0xffffff;
+    return (U)((double)value * 16777215.0 + 0.5);
+}
+
+#ifdef GX2
+#include "gx2_images.h"
+#include "gx2_pipeline.h"
+#else
 #include "images.h"
 #include "pipeline.h"
+#endif
 #include "present.h"
 
 API void boomDevice(VkSurfaceKHR window)
@@ -157,11 +257,24 @@ API void boomDevice(VkSurfaceKHR window)
         .queueCount = 1, .pQueuePriorities = &priority };
     VkPhysicalDeviceDynamicRenderingFeatures rendering = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_FEATURES, .dynamicRendering = VK_TRUE };
-    const char *extension = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+    const char *extensions[2];
+    U extensionCount = 0;
+    if (surface) extensions[extensionCount++] = VK_KHR_SWAPCHAIN_EXTENSION_NAME;
+#ifdef __APPLE__
+    extensions[extensionCount++] = "VK_KHR_portability_subset";
+#endif
     VkPhysicalDeviceFeatures enabled = { .robustBufferAccess = VK_TRUE };
+#ifdef GX2
+    VkPhysicalDeviceVulkan12Features extra = { .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .samplerMirrorClampToEdge = mirrorClamp };
+    rendering.pNext = &extra;
+    enabled.independentBlend = enabled.depthClamp = VK_TRUE;
+    enabled.textureCompressionBC = nativeBC;
+    enabled.samplerAnisotropy = VK_TRUE;
+#endif
     VkDeviceCreateInfo create = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pEnabledFeatures = &enabled,
         .pNext = &rendering, .queueCreateInfoCount = 1, .pQueueCreateInfos = &q,
-        .enabledExtensionCount = surface ? 1 : 0, .ppEnabledExtensionNames = &extension };
+        .enabledExtensionCount = extensionCount, .ppEnabledExtensionNames = extensions };
     VK(vkCreateDevice(gpu, &create, NULL, &device));
     vkGetDeviceQueue(device, family, 0, &queue);
     vkGetPhysicalDeviceMemoryProperties(gpu, &memory);
@@ -186,10 +299,29 @@ API void boomDevice(VkSurfaceKHR window)
     VkQueryPoolCreateInfo qi = { .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
         .queryType = VK_QUERY_TYPE_OCCLUSION, .queryCount = 1 };
     VK(vkCreateQueryPool(device, &qi, NULL, &query));
+#ifdef __APPLE__
+    compiler = glslang_initialize_process();
+#else
     compiler = shaderc_compiler_initialize();
+#endif
     REQUIRE(compiler);
     initLayouts();
 }
+
+#ifdef BOOM_IOS
+// The SDL Vulkan loader cannot see the private MoltenVK symbols in this framework.
+API void boomMetal(const CAMetalLayer *layer)
+{
+    const char *names[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_EXT_METAL_SURFACE_EXTENSION_NAME };
+    VkInstance created;
+    boomInstance(2, names, &created);
+    READY();
+    VkMetalSurfaceCreateInfoEXT info = { .sType = VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT, .pLayer = layer };
+    VkSurfaceKHR window;
+    VK(vkCreateMetalSurfaceEXT(created, &info, NULL, &window));
+    boomDevice(window);
+}
+#endif
 
 API const char *boomGetString(U name) { return name == 0x1F02 ? "Vulkan 1.3" : properties.deviceName; }
 API U boomGetError(void) { return error[0] ? 1 : 0; }
@@ -209,7 +341,11 @@ API void boomClose(void)
         vkFreeMemory(device, heap, NULL);
         vkDestroyDevice(device, NULL);
     }
+#ifdef __APPLE__
+    if (compiler) glslang_finalize_process();
+#else
     if (compiler) shaderc_compiler_release(compiler);
+#endif
     if (surface) vkDestroySurfaceKHR(instance, surface, NULL);
     if (instance) vkDestroyInstance(instance, NULL);
 }

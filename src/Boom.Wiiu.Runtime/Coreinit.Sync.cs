@@ -166,6 +166,17 @@ internal static partial class Coreinit
         }
     }
 
+    private static bool _Wait(object gate, TimeSpan? remaining = null)
+    {
+        const int pollMs = 250;
+        var timeout = remaining ?? Timeout.InfiniteTimeSpan;
+        if (!OperatingSystem.IsIOS()) return Monitor.Wait(gate, timeout);
+
+        Threads.CheckExit();
+        var poll = TimeSpan.FromMilliseconds(pollMs);
+        return Monitor.Wait(gate, timeout == Timeout.InfiniteTimeSpan || timeout > poll ? poll : timeout);
+    }
+
     private static bool _WaitSignal(GuestEvent e, TimeSpan timeout)
     {
         var deadline = DateTime.UtcNow + timeout;
@@ -174,7 +185,7 @@ internal static partial class Coreinit
             var left = deadline - DateTime.UtcNow;
             if (timeout != Timeout.InfiniteTimeSpan && left <= TimeSpan.Zero) return true;
 
-            Monitor.Wait(e, timeout == Timeout.InfiniteTimeSpan ? Timeout.InfiniteTimeSpan : left);
+            _Wait(e, timeout == Timeout.InfiniteTimeSpan ? Timeout.InfiniteTimeSpan : left);
             return e.Signaled;
         });
         return e.Signaled;
@@ -206,7 +217,7 @@ internal static partial class Coreinit
         var s = SEMAPHORES.GetOrAdd(c.r3, _ => new GuestSemaphore(EMPTY));
         lock (s)
         {
-            if (s.Count <= 0) EventPump.RunUntil(() => Monitor.Wait(s) && s.Count > 0);
+            if (s.Count <= 0) EventPump.RunUntil(() => _Wait(s) && s.Count > 0);
             var at = c.r3;
             c.r3 = (uint)s.Count--;
             M.W32(at + SEMAPHORE_COUNT, (uint)s.Count);
@@ -255,7 +266,7 @@ internal static partial class Coreinit
             {
                 if (!blocking) { c.r3 = FAILED; return; }
 
-                EventPump.RunUntil(() => Monitor.Wait(q) && !(q.Messages.Count >= q.Capacity));
+                EventPump.RunUntil(() => _Wait(q) && !(q.Messages.Count >= q.Capacity));
             }
 
             q.Messages.Enqueue(M.Span(c.r4, MESSAGE_BYTES).ToArray());
@@ -276,7 +287,7 @@ internal static partial class Coreinit
             {
                 if (!blocking) { c.r3 = FAILED; return; }
 
-                EventPump.RunUntil(() => Monitor.Wait(q) && !(q.Messages.Count == 0));
+                EventPump.RunUntil(() => _Wait(q) && !(q.Messages.Count == 0));
             }
 
             q.Messages.Dequeue().CopyTo(M.Span(c.r4, MESSAGE_BYTES));

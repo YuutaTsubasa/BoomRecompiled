@@ -21,16 +21,16 @@ internal static unsafe class MenuStartup
     private const string CANCEL_OPTION = "--cancel-event";
     private const string PREVIEW_PATH = "launcher-title.bmp";
     private const string MENU_OPTION = "--main-menu";
-    public static volatile bool Waiting = Environment.GetCommandLineArgs().Contains(MENU_OPTION);
+    public static volatile bool Waiting = GameLaunch.Arguments.Contains(MENU_OPTION);
     private static readonly nint PARENT = Waiting && OperatingSystem.IsWindows() &&
         nint.TryParse(Environment.GetEnvironmentVariable("BOOM_LAUNCHER_HWND"), out var parent) ? parent : 0;
     private static nint _child;
     private static int _width, _height;
     private static string? _session;
-    private static readonly bool LAUNCHED = PARENT != 0 || OperatingSystem.IsLinux() && Waiting &&
-        Environment.GetCommandLineArgs().Contains(CANCEL_OPTION);
+    private static readonly bool LAUNCHED = PARENT != 0 || MenuPipe.UseForLauncher && Waiting &&
+        GameLaunch.Arguments.Contains(CANCEL_OPTION);
     private static readonly bool PRELOADING = LAUNCHED &&
-        Environment.GetCommandLineArgs().Contains("--preload");
+        GameLaunch.Arguments.Contains("--preload");
     private static MenuPipe? _pipe;
     public static IDisposable? Connection => _pipe;
     private static volatile bool _parked;
@@ -41,6 +41,30 @@ internal static unsafe class MenuStartup
     private static readonly ManualResetEventSlim RESUME = new(false);
     private static EventWaitHandle? _activate;
     private static ulong _checkParent;
+
+    internal static bool ReturnToLauncher(in SDL_Event e)
+    {
+        if (!OperatingSystem.IsIOS()) return false;
+
+        if ((SDL_EventType)e.type == SDL_EventType.SDL_EVENT_FINGER_DOWN)
+        {
+            const int fingersRequired = 3;
+            int count;
+            var fingers = SDL_GetTouchFingers(e.tfinger.touchID, &count);
+            if (fingers == null) return false;
+
+            SDL_free(fingers);
+            return count >= fingersRequired;
+        }
+
+        const SDL_GamepadButton left = SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK;
+        const SDL_GamepadButton right = SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+        if ((SDL_EventType)e.type != SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN ||
+            (SDL_GamepadButton)e.gbutton.button is not (left or right)) return false;
+
+        var pad = SDL_GetGamepadFromID(e.gbutton.which);
+        return pad != null && SDL_GetGamepadButton(pad, left) && SDL_GetGamepadButton(pad, right);
+    }
 
     private static uint _heldAtReveal = LAUNCHED ? uint.MaxValue : NO_BUTTONS;
     public static uint FilterInitialButtons(uint buttons, uint confirmMask)
@@ -67,7 +91,7 @@ internal static unsafe class MenuStartup
 
     public static int Speed => Waiting ? BOOT_SPEED : PLAY_SPEED;
 
-    public static readonly bool CAPTURE = Environment.GetCommandLineArgs().Contains("--title-preview");
+    public static readonly bool CAPTURE = GameLaunch.Arguments.Contains("--title-preview");
 
     public static void SavePreview(uint[] pixels, int width, int height)
     {
@@ -85,9 +109,9 @@ internal static unsafe class MenuStartup
     {
         if (!Waiting) return null;
 
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         var i = Array.IndexOf(args, CANCEL_OPTION);
-        if (OperatingSystem.IsLinux()) return i >= 0 && i + 1 < args.Length ? _Connect(args[i + 1]) : null;
+        if (MenuPipe.UseForLauncher) return i >= 0 && i + 1 < args.Length ? _Connect(args[i + 1]) : null;
 
         if (!OperatingSystem.IsWindows()) return null;
 
@@ -145,6 +169,29 @@ internal static unsafe class MenuStartup
     [DllImport("user32", EntryPoint = "SetFocus")] private static extern nint _SetFocus(nint hwnd);
     [DllImport("user32", EntryPoint = "GetClientRect")] private static extern bool _GetClientRect(nint hwnd, out Rect rect);
     [DllImport("user32", EntryPoint = "SetWindowPos")] private static extern bool _SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
+
+    [DllImport("user32", EntryPoint = "GetWindowRect")] private static extern bool _GetWindowRect(nint hwnd, out Rect rect);
+
+    internal static bool Embedded => _child != 0;
+
+    internal static SDL_DisplayID MainDisplay(SDL_Window* window)
+    {
+        if (_child == 0 || !_GetWindowRect(PARENT, out var bounds)) return SDL_GetDisplayForWindow(window);
+
+        const int halves = 2;
+        var center = new SDL_Point { x = (bounds.Left + bounds.Right) / halves, y = (bounds.Top + bounds.Bottom) / halves };
+        return SDL_GetDisplayForPoint(&center);
+    }
+
+    internal static bool Fullscreen(SDL_Window* window, bool enabled)
+    {
+        if (_child == 0) return SDL_SetWindowFullscreen(window, enabled);
+
+        if (!OperatingSystem.IsWindows() || _session == null ||
+            !EventWaitHandle.TryOpenExisting(_session + ScreenLayout.FULLSCREEN_SUFFIX, out var signal)) return false;
+
+        using (signal) return enabled ? signal.Set() : signal.Reset();
+    }
 
     private static bool _Attach(SDL_Window* window)
     {
@@ -224,10 +271,11 @@ internal static unsafe class MenuStartup
         {
             if (PARENT != 0 && !_Attach(window)) { exit(ATTACH_ERROR); return false; }
 
-            _Notify(READY_SUFFIX);
-            SDL_ShowWindow(window);
+            if (!SDL_ShowWindow(window)) { exit(ATTACH_ERROR); return false; }
+
             if (PARENT == 0) SDL_RaiseWindow(window);
             else FitWindow();
+            _Notify(READY_SUFFIX);
             audio();
         }
 

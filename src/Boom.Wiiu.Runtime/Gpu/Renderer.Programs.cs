@@ -126,6 +126,7 @@ internal static unsafe partial class Renderer
             return null;
         }
 
+        if (Vulkan.Requested) Vulkan.Resources(id, vi, pi);
         prog = new GlProgram
         {
             Id = id,

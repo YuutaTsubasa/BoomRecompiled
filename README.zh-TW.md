@@ -6,7 +6,7 @@
 
 這是非官方的靜態重編譯移植專案。重編譯器在你的電腦上將 Wii U 的 PowerPC 與 3DS 的 ARM、Thumb 指令轉成 C#。兩套執行階段透過 .NET 11、SDL3 和 OpenGL 處理繪圖、音效、輸入和系統服務。
 
-Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/building.md#native-vulkan-for-3ds)，直接啟動 SC 或 FI 測試。這個實驗選項尚未整合到啟動器，預設仍使用 OpenGL。
+Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vulkan-in-the-launcher)，再到 **Settings → Renderer → Vulkan** 為每款遊戲分別啟用。預設仍使用 OpenGL。《Rise of Lyric》使用雙視窗或雙螢幕全螢幕時，請選 OpenGL。
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
@@ -16,7 +16,15 @@ Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/build
 
 三款遊戲在 Windows x64 都已測到能進入原作選單、調整視窗大小，以及返回啟動器。尚未完整測試通關。
 
-[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。v0.1.0 下載包只支援 Windows。
+[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。
+
+[Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 可從原始碼建置實驗版，遊戲透過 MoltenVK 使用 Metal。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
+
+[Android arm64 開發版](docs/building.md#android-arm64) 需要 Android 13 以上與 Vulkan 1.3。請在電腦上自行建置 APK，再透過 USB 個別匯入遊戲。已在 AYN Thor 測試啟動器與合成畫面，尚未驗證實際遊玩。
+
+[iOS arm64 開發版](docs/building.md#ios-arm64) 共用三遊戲選單，需要在 Mac 上自行建置。每次開啟 App 只能啟動一次遊戲，尚未驗證實體裝置及遊玩。
+
+v0.1.0 下載包只支援 Windows。
 
 | 遊戲 | 需自行準備 | 啟動後的選單 |
 | --- | --- | --- |
@@ -33,7 +41,18 @@ Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/build
 3. 再次選擇遊戲展開標題畫面，按 **Enter** 或 **Start** 進入原作選單。首次啟動可能需要一些時間。
 4. 關閉遊戲視窗即可回到三款遊戲的選單。遊戲中按 **Esc** 相當於按下原作的 Start 或 Plus，啟動途中則可用 **Esc** 取消。
 
-啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。Rise of Lyric 的影片和音訊另需[設定 Bink 2 與 FFmpeg](docs/building.md#animated-titles)。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
+啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。[Rise of Lyric 的標題畫面](docs/building.md#animated-titles)會直接使用本機遊戲建置中的原版影音解碼器，無需另裝套件。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
+
+## 雙視窗與雙螢幕全螢幕
+
+在 **Settings → Screen Layout** 可分別為三款遊戲選擇版面。
+
+- **Two Windows（雙視窗）** 會把 3DS 下螢幕或 Wii U GamePad 拆成獨立視窗。兩個視窗都能移動、縮放，副視窗可以直接點選或拖曳。
+- **Dual Fullscreen（雙螢幕全螢幕）** 會展開 **Main Display**（3DS 上螢幕或 Wii U 電視）和 **Touch Display**（下螢幕或 GamePad）。可依編號和解析度分別指定螢幕。選 **Auto** 時，主畫面優先使用目前螢幕，觸控畫面使用另一台。若選到另一邊已指定的螢幕，兩邊會自動對調。
+
+選 **Swap Screens** 或在設定頁、雙全螢幕遊玩時按 **F4**，即可交換畫面，觸控區會跟著移動。啟動器會分別記住三款遊戲的螢幕編號。調整螢幕排列後請確認編號，找不到指定螢幕時會自動選擇。只有一台螢幕或桌面環境不允許自動定位時，會維持雙視窗。
+
+關閉副視窗會回到左右並排，關閉主視窗會回到啟動器。這兩種桌面版配置需要一起更新啟動器和遊戲執行階段。行動版使用單一視窗。
 
 ## 單螢幕遊玩
 
@@ -57,6 +76,7 @@ Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/build
 | Start / Plus | Enter 或 Esc | Enter 或 Esc |
 | Select / Minus | Backspace | Tab |
 | 放大觸控畫面／切換版面 | F2 / F3 | F2 / F3 |
+| 雙全螢幕交換畫面 | F4 | F4 |
 
 用滑鼠在觸控畫面上點選或拖曳。3DS 也可以按 R3 放大觸控畫面，移動右搖桿瞄準，按住 L3 模擬觸碰。
 

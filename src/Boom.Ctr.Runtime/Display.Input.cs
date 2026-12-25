@@ -98,8 +98,24 @@ public static unsafe partial class Display
         float mx, my;
         SDL_GetMouseState(&mx, &my);
         int ww, wh;
-        SDL_GetWindowSize(_window, &ww, &wh);
-        var (lx, ly, sc) = ScreenLayout.Fit(ww, wh);
+        var secondary = TouchWindow.HasMouse;
+        if (!secondary && SDL_GetMouseFocus() != _window) mouseDown = false;
+        var lower = mouseDown && secondary != (TouchWindow.Swapped && !ScreenComposition.Expand);
+        SDL_GetWindowSize(secondary ? TouchWindow.Window : _window, &ww, &wh);
+        var (lx, ly, sc) = ScreenComposition.Fit(ww, wh, lower ? ScreenComposition.LOWER : ScreenComposition.Current);
+        _UpdatePointer(dx, dy, tap, mouseDown);
+        bool usePad = tap && !mouseDown;
+        if ((mouseDown || tap) && sc > 0 && ScreenComposition.Map(usePad ? _stylusX : (mx - lx) / sc,
+            usePad ? _stylusY : (my - ly) / sc, out var tx, out var ty, lower))
+        {
+            Hid.TouchX = tx; Hid.TouchY = ty;
+            Hid.Touching = true;
+        }
+        else Hid.Touching = false;
+    }
+
+    private static void _UpdatePointer(float dx, float dy, bool tap, bool mouseDown)
+    {
         var now = SDL_GetTicks();
         var step = Math.Min(now - _lastInput, MAX_STEP_MS) * STYLUS_SPEED;
         _lastInput = now;
@@ -114,14 +130,5 @@ public static unsafe partial class Display
 
             LcdRenderer.Pointer = Combine((int)_stylusX, ShiftLeft((int)_stylusY, POINTER_SHIFT));
         }
-
-        bool usePad = tap && !mouseDown;
-        if ((mouseDown || tap) && sc > 0 && ScreenComposition.Map(usePad ? _stylusX : (mx - lx) / sc,
-            usePad ? _stylusY : (my - ly) / sc, out var tx, out var ty))
-        {
-            Hid.TouchX = tx; Hid.TouchY = ty;
-            Hid.Touching = true;
-        }
-        else Hid.Touching = false;
     }
 }

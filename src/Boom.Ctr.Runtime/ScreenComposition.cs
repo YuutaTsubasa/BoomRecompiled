@@ -116,6 +116,8 @@ internal static partial class ScreenComposition
     private static readonly Rect TOP = new(0, 0, 400, 240), BOTTOM = new(0, 0, 320, 240);
     private static readonly Layer BACKDROP = new(false, TOP, new(0, 0, 1280, 720), Style.Backdrop);
     private static readonly Layer WIDE = new(false, TOP, new(0, 0, 1280, 720));
+    internal static readonly Layer[] UPPER = [new(false, TOP, TOP)];
+    internal static readonly Layer[] LOWER = [new(true, BOTTOM, BOTTOM)];
     private static readonly Layer[] SIDE = [
         new(false, TOP, new(0, 72, 960, 576)), new(true, BOTTOM, new(960, 240, 320, 240))];
     private static readonly Layer[] INSET = [
@@ -163,11 +165,11 @@ internal static partial class ScreenComposition
         new(true, new(0, 191, 70, 49), new(1062, 534, 90, 63), Style.Card),
         new(true, new(250, 191, 70, 49), new(1164, 534, 90, 63), Style.Card)];
 
-    internal static volatile ScreenMode Mode = ScreenLayout.FromArguments(ScreenMode.SideBySide);
+    internal static volatile ScreenMode Mode = ScreenLayout.FromArguments(OperatingSystem.IsIOS() ? ScreenMode.Single : ScreenMode.SideBySide);
     internal static readonly int RESOLUTION = _ReadScale();
     private static int _ReadScale()
     {
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         int i = Array.IndexOf(args, SCALE_OPTION);
         return i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var scale) && scale is >= MIN_SCALE and <= MAX_SCALE
             ? scale : DEFAULT_SCALE;
@@ -184,6 +186,7 @@ internal static partial class ScreenComposition
     {
         ScreenMode.Inset => INSET,
         ScreenMode.SideBySide => SIDE,
+        ScreenMode.Windows or ScreenMode.DualFullscreen => UPPER,
         _ => _scene
     };
 
@@ -372,9 +375,16 @@ internal static partial class ScreenComposition
         return ADVENTURE;
     }
 
-    internal static bool Map(float x, float y, out ushort tx, out ushort ty)
+    internal static (float X, float Y, float Scale) Fit(int width, int height, Layer[] layers) =>
+        layers == UPPER
+            ? ScreenLayout.Fit(width, height, TOP.W, TOP.H)
+            : layers == LOWER
+                ? ScreenLayout.Fit(width, height, BOTTOM.W, BOTTOM.H)
+                : ScreenLayout.Fit(width, height);
+
+    internal static bool Map(float x, float y, out ushort tx, out ushort ty, bool lower = false)
     {
-        var layers = Current;
+        var layers = lower ? LOWER : Current;
         var mapper = new TouchMapper(x, y, layers);
         PixelTraversal.Apply(ref mapper, FIRST_SAMPLE, layers.Length);
         tx = mapper.X;

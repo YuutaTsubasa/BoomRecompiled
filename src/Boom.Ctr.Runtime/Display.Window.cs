@@ -16,7 +16,7 @@ public static unsafe partial class Display
 
     public static void Run(ManualResetEventSlim exited, string title, Thread main)
     {
-        var headless = Environment.GetCommandLineArgs().Contains(HEADLESS_OPTION);
+        var headless = GameLaunch.Arguments.Contains(HEADLESS_OPTION);
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
             if (Gpu.Vulkan.Requested) { _GraphicsFailure(SDL_GetError()); return; }
@@ -59,7 +59,7 @@ public static unsafe partial class Display
     {
         var vkFlags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
         if (headless || waiting) vkFlags = Combine(vkFlags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        _window = SDL_CreateWindow(title, WIDTH, HEIGHT, vkFlags);
+        _window = VulkanWindow.Create(title, WIDTH, HEIGHT, vkFlags);
         if (_window == null) { _GraphicsFailure(SDL_GetError()); return; }
 
         try { Gpu.Vulkan.Open(_window); }
@@ -95,8 +95,11 @@ public static unsafe partial class Display
         }
         finally
         {
+            if (OperatingSystem.IsIOS() && !exited.IsSet) Runtime.Exit(EXIT_GRAPHICS);
+            DspMixer.Stop();
             DspMixer.CloseOutput();
             Gpu.GpuThread.Stop();
+            if (_secondaryRenderer != null) SDL_DestroyRenderer(_secondaryRenderer);
             SDL_Quit();
         }
     }
@@ -131,7 +134,14 @@ public static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
             EventPump.RunUntil(drained);
-            if (!headless && !waiting) _ReadInput(pads, mouseDown);
+            if (!headless && !waiting && !exited.IsSet)
+            {
+                ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true, openGl: !Gpu.Vulkan.Requested);
+                if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
+                    ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
+                _ReadInput(pads, mouseDown);
+            }
+
             Thread.Sleep(INPUT_DELAY_MS);
             return false;
         });
@@ -150,24 +160,36 @@ public static unsafe partial class Display
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
 
+        if (MenuStartup.ReturnToLauncher(in e)) { Runtime.Exit(EXIT_NORMAL); return true; }
+
         switch ((SDL_EventType)e.type)
         {
+            case SDL_EventType.SDL_EVENT_DISPLAY_ADDED:
+            case SDL_EventType.SDL_EVENT_DISPLAY_REMOVED:
+                TouchWindow.DisplaysChanged();
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED when TouchWindow.Owns(e.window.windowID):
+                mouseDown = false;
+                ScreenComposition.Expand = false;
+                ScreenComposition.Mode = ScreenMode.SideBySide;
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT: Runtime.Exit(EXIT_NORMAL); break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add((nint)SDL_OpenGamepad(e.gdevice.which)); break;
             case SDL_EventType.SDL_EVENT_KEY_DOWN when !waiting && !e.key.repeat:
-                if (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F2) ScreenComposition.Expand = !ScreenComposition.Expand;
-                if (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F3)
-                {
-                    ScreenComposition.Expand = false;
-                    ScreenComposition.Mode = ScreenComposition.Mode.Next();
-                }
-
+                _LayoutKey(e.key, ref mouseDown);
                 break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN when !waiting &&
                 (SDL_GamepadButton)e.gbutton.button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK:
                 ScreenComposition.Expand = !ScreenComposition.Expand;
                 break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT:
+                if (TouchWindow.Owns(e.button.windowID))
+                {
+                    mouseDown = true;
+                    break;
+                }
+
                 int width, height;
                 SDL_GetWindowSize(_window, &width, &height);
                 var (left, top, scale) = ScreenLayout.Fit(width, height);
@@ -179,6 +201,22 @@ public static unsafe partial class Display
         }
 
         return false;
+    }
+
+    private static void _LayoutKey(SDL_KeyboardEvent key, ref bool mouseDown)
+    {
+        if (key.scancode == SDL_Scancode.SDL_SCANCODE_F2) ScreenComposition.Expand = !ScreenComposition.Expand;
+        if (key.scancode == SDL_Scancode.SDL_SCANCODE_F4)
+        {
+            mouseDown = false;
+            if (TouchWindow.Swap(key.mod)) ScreenComposition.Expand = false;
+        }
+
+        if (key.scancode != SDL_Scancode.SDL_SCANCODE_F3) return;
+
+        mouseDown = false;
+        ScreenComposition.Expand = false;
+        ScreenComposition.Mode = ScreenComposition.Mode.Next();
     }
 
     private static SDL_Window* _window;
@@ -193,23 +231,30 @@ public static unsafe partial class Display
         }
     }
 
+    private static void _DrawMain(int width, int height) => LcdRenderer.Draw(width, height, ScreenComposition.Current);
+    private static void _DrawLower(int width, int height) => LcdRenderer.Draw(width, height, ScreenComposition.LOWER);
+
     internal static void Present()
     {
         if (Gpu.GpuThread.Headless && !Gpu.Vulkan.Requested) return;
 
         int w, h;
         SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
+        var swapped = TouchWindow.Swapped && !ScreenComposition.Expand;
         if (Gpu.Vulkan.Requested)
         {
             if (w <= 0 || h <= 0) return;
 
             Gpu.Vulkan.Resize(w, h);
-            LcdRenderer.Draw(w, h, _Upload());
+            var layers = _Upload();
+            LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
             Gpu.Vulkan.Present();
             return;
         }
 
-        LcdRenderer.Draw(w, h, _Upload());
+        var current = _Upload();
+        LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : current);
         SDL_GL_SwapWindow(Gpu.GpuThread.Window);
+        TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context, swapped ? _DrawMain : _DrawLower);
     }
 }

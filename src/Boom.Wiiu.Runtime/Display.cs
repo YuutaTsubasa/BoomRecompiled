@@ -30,7 +30,8 @@ internal static unsafe partial class Display
     private const int GREEN_MIN = 140, RED_MAX = 30, FAST_PREVIEW = 11, BUTTON_MASK = 0x00FFFFFF;
     private const int STICK_MASK = 0x0F000000, FULL_AXIS = 1, PIXEL_BYTES = 4, HEADER_BYTES = 54;
     private const int RESERVED = 0, BMP_MAGIC = 0x4D42, BITS_PER_PIXEL = 32, PLANES = 1, DIB_BYTES = 40;
-    private const int NO_PALETTE = 0, PIXELS_PER_METER = 2835, UNCOMPRESSED = 0, DISPLAY_ERROR = 4;
+    private const int NO_PALETTE = 0, PIXELS_PER_METER = 2835, UNCOMPRESSED = 0;
+    internal const int DISPLAY_ERROR = 4;
     private const int GL_MAJOR = 4, GL_MINOR = 5, DOUBLE_BUFFER = 1, WINDOW_TIMEOUT = 40000, EXIT_OK = 0;
     private const int POLL = 0, LEFT_MOUSE = 1, POLL_INTERVAL = 4, TRIGGER_THRESHOLD = 16000;
     private const double BOOT_STEP = 0.4;
@@ -118,7 +119,11 @@ internal static unsafe partial class Display
     public static string? ScreenshotPath;
     public static readonly List<(int From, int To, uint Buttons)> PRESSES = new();
 
-    private static volatile ScreenMode _mode = ScreenLayout.FromArguments(ScreenMode.Single);
+    private static volatile ScreenMode _mode = _ConstrainVulkanLayout(ScreenLayout.FromArguments(ScreenMode.Single));
+
+    private static ScreenMode _ConstrainVulkanLayout(ScreenMode mode) =>
+        !Vulkan.Requested || mode is ScreenMode.Single or ScreenMode.Inset or ScreenMode.SideBySide
+            ? mode : ScreenMode.Single;
     private static volatile bool _expand;
 
     internal static (SDL_Rect Tv, SDL_Rect Pad) Screens()
@@ -134,9 +139,9 @@ internal static unsafe partial class Display
         };
     }
 
-    internal static int TouchAt(float x, float y, int width, int height)
+    internal static int TouchAt(float x, float y, int width, int height, bool secondary = false)
     {
-        var pad = Screens().Pad;
+        var pad = secondary ? new SDL_Rect { w = WIDTH, h = HEIGHT } : Screens().Pad;
         var (lx, ly, scale) = ScreenLayout.Fit(width, height);
         if (pad.w == 0 || scale <= 0) return NO_INPUT;
 

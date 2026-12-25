@@ -69,6 +69,8 @@ public static partial class Kernel
         t.Host?.Dispose();
         t.Host = new Timer(_ =>
         {
+            if (Runtime.Exiting) { t.Host?.Dispose(); return; }
+
             lock (SCHED) { t.Signaled = true; Monitor.PulseAll(SCHED); }
         }, null, TimeSpan.FromTicks(Math.Max(EMPTY, initial / MAX_WAIT_MS)), interval > 0 ? TimeSpan.FromTicks(Math.Max(INITIAL_COUNT, interval / MAX_WAIT_MS)) : System.Threading.Timeout.InfiniteTimeSpan);
         c.R0 = OK;
@@ -98,7 +100,7 @@ public static partial class Kernel
             if (ready >= 0) return true;
 
             var left = deadline - Environment.TickCount64;
-            if (timeoutNs == 0 || left <= 0) return true;
+            if (timeoutNs == 0 || left <= 0 || Runtime.Exiting) return true;
 
             WAITS[t.Id] = string.Format(WAIT_DESCRIPTION, all ? WAIT_ALL : string.Empty,
                 string.Join(SEPARATOR, objects.Select(o => string.Format(OBJECT_NAME, o!.GetType().Name, o.Name))), c.R14);
@@ -180,7 +182,7 @@ public static partial class Kernel
             if (left <= 0) return true;
 
             Monitor.Wait(SCHED, (int)Math.Min(left, SNAPSHOT_DELAY));
-            return waiter.Woken;
+            return waiter.Woken || Runtime.Exiting;
         });
         ARBITER_WAITERS.Remove(waiter);
         WAITS.TryRemove(Current.Id, out _);

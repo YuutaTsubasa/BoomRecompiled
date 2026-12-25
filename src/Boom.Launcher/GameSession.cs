@@ -11,13 +11,14 @@ internal sealed class GameSession : IDisposable
     private const string CANCEL_OPTION = "--cancel-event";
     private const int SHUTDOWN_TIMEOUT_MS = 3000;
 
-    private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate;
+    private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate, _fullscreen;
     private readonly MenuPipe? _pipe;
     private readonly PreloadFiles? _snapshot;
     private readonly long _started = Environment.TickCount64;
     private bool _activated;
     public Process Process { get; }
     public bool Playing => _ready.WaitOne(POLL_ONLY);
+    public bool Fullscreen => _fullscreen.WaitOne(POLL_ONLY);
     public bool AtTitle => _title.WaitOne(POLL_ONLY);
     public bool Parked => _parked.WaitOne(POLL_ONLY);
     public bool Expired => Process.HasExited || !Parked && Environment.TickCount64 - _started > STARTUP_TIMEOUT_MS;
@@ -25,17 +26,20 @@ internal sealed class GameSession : IDisposable
 
     public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
     {
+        if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
+
         var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
         EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset,
-            OperatingSystem.IsLinux() ? null : name + suffix);
+            MenuPipe.UseForLauncher ? null : name + suffix);
         _cancel = Signal(CANCEL_SUFFIX);
         _title = Signal(TITLE_SUFFIX);
         _ready = Signal(READY_SUFFIX);
         _parked = Signal(PARKED_SUFFIX);
         _activate = Signal(ACTIVATE_SUFFIX);
+        _fullscreen = Signal(ScreenLayout.FULLSCREEN_SUFFIX);
         try
         {
-            if (OperatingSystem.IsLinux()) _pipe = MenuPipe.Listen(name, _Receive);
+            if (MenuPipe.UseForLauncher) _pipe = MenuPipe.Listen(name, _Receive);
             else info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);
@@ -77,9 +81,17 @@ internal sealed class GameSession : IDisposable
         else _pipe.Send(MenuPipe.Notice.Cancel);
     }
 
+    internal void Terminate()
+    {
+        if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
+
+        Process.Kill();
+        Process.WaitForExit();
+    }
+
     private void _StopProcess()
     {
-        if (Process.HasExited) return;
+        if (OperatingSystem.IsIOS() || Process.HasExited) return;
 
         Cancel();
         if (!NeedsActivation && Process.WaitForExit(SHUTDOWN_TIMEOUT_MS)) return;
@@ -100,6 +112,7 @@ internal sealed class GameSession : IDisposable
 
         _pipe?.Dispose();
         _snapshot?.CleanUp(_activated);
+        _fullscreen.Dispose();
         _activate.Dispose();
         _parked.Dispose();
         _ready.Dispose();

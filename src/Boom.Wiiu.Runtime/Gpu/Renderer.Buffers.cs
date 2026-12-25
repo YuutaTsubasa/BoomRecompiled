@@ -52,7 +52,11 @@ internal static unsafe partial class Renderer
 
     private static int _BindVertexBuffer(uint binding, uint addr, uint size, uint lo, uint hi)
     {
-        if (addr == 0 || size == 0) return EMPTY;
+        if (addr == 0 || size == 0)
+        {
+            if (Vulkan.Requested) Gl.BindBufferBase(Gl.SHADER_STORAGE_BUFFER, binding, EMPTY);
+            return EMPTY;
+        }
 
         hi = Math.Min(hi, size);
         if (lo >= hi) lo = EMPTY;

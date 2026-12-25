@@ -34,6 +34,7 @@ public static unsafe class Guest
 
     public static void Dispatch(Cpu c, uint target)
     {
+        Threads.CheckExit();
         if (target == MovieAdvance && target != 0 && FlashAdvance != 0 &&
             c.lr == FlashAdvance + FLASH_RETURN_OFFSET && MenuStartup.Waiting)
             Display.AdvanceBootAnimation(c);

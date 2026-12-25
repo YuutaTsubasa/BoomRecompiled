@@ -19,14 +19,19 @@
     <ProjectReference Include="../../src/Boom.Ppc/Boom.Ppc.csproj" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
     <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
-    <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />
+    <!-- The title library and this harness compile separate copies of shared bit helpers. -->
+    <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" Aliases="TitleLibrary" />
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
+    <Compile Include="../../src/DisplayPair.cs" Link="DisplayPair.cs" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
+    <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
+    <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
+    <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
     <Compile Include="../../src/Boom.Launcher/PickerLayout.cs" Link="PickerLayout.cs" />
   </ItemGroup>

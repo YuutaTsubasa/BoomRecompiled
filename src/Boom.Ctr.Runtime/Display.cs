@@ -90,7 +90,7 @@ public static unsafe partial class Display
     private const string FRAMEBUFFER_LOG = "[display] screen {0} framebuffer 0x{1:X8} stride {2} format 0x{3:X}";
     private const string RETRY_LOG = "[menu] retry START at ", START_LOG = "[menu] START at ", STREET_LOG = "[menu] StreetPass off at ";
     public const int WIDTH = ScreenLayout.CANVAS_WIDTH, HEIGHT = ScreenLayout.CANVAS_HEIGHT;
-    private static readonly bool CAPTURE_LAYOUT = Environment.GetCommandLineArgs().Contains("--capture-layout");
+    private static readonly bool CAPTURE_LAYOUT = GameLaunch.Arguments.Contains("--capture-layout");
 
     private static readonly uint[] TOP = new uint[TOP_WIDTH * LCD_HEIGHT], BOTTOM = new uint[BOTTOM_WIDTH * LCD_HEIGHT];
     private static readonly object GATE = new();
@@ -163,8 +163,8 @@ public static unsafe partial class Display
 
     static Display()
     {
-        var args = Environment.GetCommandLineArgs();
-        Array.ForEach(Enumerable.Range(0, args.Length - 1).ToArray(), i =>
+        var args = GameLaunch.Arguments;
+        Array.ForEach(GameLaunch.OptionIndices(args).ToArray(), i =>
         {
             if (args[i] == SCREENSHOT_OPTION) SCREENSHOT_FRAMES.UnionWith(args[i + 1].Split(FRAME_SEPARATOR).Select(long.Parse));
             else if (args[i] == PRESS_OPTION)

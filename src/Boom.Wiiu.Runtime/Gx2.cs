@@ -45,7 +45,7 @@ internal static class Gx2
     private static uint _allocFn, _freeFn;
     private static long _swaps;
     private static readonly uint[] PEEK = _PeekArg();
-    private static uint[] _PeekArg() { var a = Environment.GetCommandLineArgs(); var i = Array.IndexOf(a, PEEK_OPTION); return i >= 0 ? a[i + 1].Split(LIST_SEPARATOR).Select(s => Convert.ToUInt32(s, HEX_BASE)).ToArray() : []; }
+    private static uint[] _PeekArg() { var a = GameLaunch.Arguments; var i = Array.IndexOf(a, PEEK_OPTION); return i >= 0 ? a[i + 1].Split(LIST_SEPARATOR).Select(s => Convert.ToUInt32(s, HEX_BASE)).ToArray() : []; }
     private static readonly Stopwatch CLOCK = Stopwatch.StartNew();
     private static double _nextVsyncMs;
     public static long Swaps => Interlocked.Read(ref _swaps);
