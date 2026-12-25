@@ -198,7 +198,8 @@ internal static unsafe partial class Renderer
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
-        if (!GpuThread.Headless && !MenuStartup.Waiting)
+        if (Vulkan.Requested && !MenuStartup.Waiting) _PresentVulkan();
+        else if (!GpuThread.Headless && !MenuStartup.Waiting)
         {
             int ww, wh;
             SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
@@ -219,5 +220,33 @@ internal static unsafe partial class Renderer
             fixed (uint* p = px) Gl.GetTextureImage(s.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, px.Length * WORD_BYTES, p);
             return (px, (int)s.Width, (int)s.Height);
         });
+    }
+
+    private static void _PresentVulkan()
+    {
+        int ww, wh;
+        SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
+        if (ww <= 0 || wh <= 0) return;
+
+        Vulkan.Resize(ww, wh);
+        var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
+        Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
+        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+        var height = wh;
+        var (tv, pad) = Display.Screens();
+        BlitSurface(_tv, tv);
+        BlitSurface(_drc, pad);
+        Vulkan.Present();
+
+        void BlitSurface(GlSurface? source, SDL_Rect rect)
+        {
+            if (source is null || rect.w <= 0 || rect.h <= 0) return;
+
+            _Attach(_readFbo, source, EMPTY);
+            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, (int)source.Width, (int)source.Height,
+                (int)(x + rect.x * scale), height - (int)(y + rect.y * scale),
+                (int)(x + (rect.x + rect.w) * scale), height - (int)(y + (rect.y + rect.h) * scale),
+                Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
+        }
     }
 }

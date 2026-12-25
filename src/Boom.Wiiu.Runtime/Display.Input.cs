@@ -11,10 +11,18 @@ internal static unsafe partial class Display
     {
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
+            if (Vulkan.Requested) { _VulkanFailure(SDL_GetError()); return; }
+
             Log.Write(string.Format(INIT_ERROR, SDL_GetError()));
             GpuThread.StartWithout();
             if (MenuStartup.Waiting) Threads.Exit(DISPLAY_ERROR);
             exited.Wait();
+            return;
+        }
+
+        if (Vulkan.Requested)
+        {
+            _RunVulkan(exited, headless);
             return;
         }
 
@@ -40,6 +48,46 @@ internal static unsafe partial class Display
         GpuThread.Start(window, context, headless);
         if (!headless && !waiting) Audio.Ax.OpenOutput();
         _PumpWindow(window, exited, headless, waiting);
+    }
+
+    private static void _VulkanFailure(string? message)
+    {
+        const string prefix = "[display] Vulkan initialization failed: ";
+        Log.Write(prefix + message);
+        Threads.Exit(DISPLAY_ERROR);
+        GpuThread.StartWithout();
+    }
+
+    private static void _RunVulkan(ManualResetEventSlim exited, bool headless)
+    {
+        var waiting = MenuStartup.Waiting;
+        var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
+        if (headless || waiting) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        var window = SDL_CreateWindow(WINDOW_NAME, WIDTH, HEIGHT, flags);
+        if (window == null) { _VulkanFailure(SDL_GetError()); return; }
+
+        try { Vulkan.Open(window); }
+        catch (Exception e)
+        {
+            _VulkanFailure(e.Message);
+            SDL_DestroyWindow(window);
+            return;
+        }
+
+        GpuThread.Start(window, null, headless);
+        try
+        {
+            if (!headless && !waiting) Audio.Ax.OpenOutput();
+            _PumpWindow(window, exited, headless, waiting);
+        }
+        finally
+        {
+            if (GpuThread.StopVulkan())
+            {
+                Vulkan.Close();
+                SDL_DestroyWindow(window);
+            }
+        }
     }
 
     private static void _PumpWindow(SDL_Window* window, ManualResetEventSlim exited, bool headless, bool waiting)
@@ -121,7 +169,7 @@ internal static unsafe partial class Display
         if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
         _expand = false;
-        _mode = _mode.Next();
+        _mode = _ConstrainVulkanLayout(_mode.Next());
     }
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
