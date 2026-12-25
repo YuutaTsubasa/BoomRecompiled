@@ -52,6 +52,28 @@ internal static class DisplayTests
         Screens.Mode = mode;
     }
 
+    internal static void MonitorAssignments()
+    {
+        const int none = 0, first = 1, second = 2, third = 3, previous = -1, next = 1;
+        DisplayPair automatic = default;
+        var normal = new DisplayPair(first, second);
+        var reversed = new DisplayPair(second, first);
+        var thirdScreen = new DisplayPair(second, third);
+        Equal(automatic, normal.Resolve(first, first));
+        Equal(normal, automatic.Resolve(second, first));
+        Equal(reversed, automatic.Resolve(second, second));
+        Equal(reversed, new DisplayPair(none, first).Resolve(second, first));
+        Equal(reversed, new DisplayPair(second, none).Resolve(second, first));
+        Equal(reversed, thirdScreen.Resolve(second, first));
+        Equal(thirdScreen, thirdScreen.Resolve(third, first));
+        Equal(thirdScreen, automatic.Resolve(third, second, third));
+        Equal(reversed, normal.Adjust(false, next, second));
+        Equal(reversed, normal.Adjust(true, previous, second));
+        Equal(reversed, automatic.Swap(second, first));
+        Equal(normal, reversed.Swap(second, first));
+        Equal(new DisplayPair(none, second), normal.Adjust(false, previous, second));
+    }
+
     internal static void Letterboxing()
     {
         const int fullWidth = 1920, fullHeight = 1080, square = 720, wide = 2560;

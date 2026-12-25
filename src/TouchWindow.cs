@@ -8,6 +8,7 @@ internal static unsafe class TouchWindow
 {
     private const string CLICK_THROUGH = "SDL_MOUSE_FOCUS_CLICKTHROUGH", ENABLED = "1";
     private const string TOUCH_TITLE = "Boom Recompiled - Touch Screen", PAD_TITLE = "Boom Recompiled - GamePad";
+    private const int AUTO = 0;
     private const int WIDTH = 640, TOUCH_HEIGHT = 480, PAD_HEIGHT = 360, NO_VSYNC = 0;
     private static SDL_Window* _window;
     private static volatile bool _visible, _failed;
@@ -20,32 +21,40 @@ internal static unsafe class TouchWindow
 
     internal static void DisplaysChanged() => _changed = true;
 
-    private static SDL_DisplayID _OtherDisplay(SDL_DisplayID main)
+    private static readonly string? SETTINGS_PATH = Environment.GetEnvironmentVariable(DisplayPair.SETTINGS);
+    private static DisplayPair _preference = DisplayPair.Load(SETTINGS_PATH);
+    private static DisplayPair _active;
+    private static volatile bool _swapped;
+    internal static bool Swapped => _swapped;
+    internal static bool Visible => _visible;
+
+    internal static bool Swap(SDL_Keymod modifiers)
     {
-        int count;
-        var displays = SDL_GetDisplays(&count);
-        if (displays == null) return default;
+        if (!_fullscreen || !_visible || HasAny((int)modifiers, (int)SDL_Keymod.SDL_KMOD_ALT)) return false;
 
-        try
+        _swapped = !_swapped;
+        _active = new(_active.Touch, _active.Main);
+        _preference = _active;
+        if (SETTINGS_PATH == null) return true;
+
+        try { _preference.Save(SETTINGS_PATH); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            var ids = new ReadOnlySpan<SDL_DisplayID>(displays, count);
-            var current = _visible ? SDL_GetDisplayForWindow(_window) : main;
-            if (current != main && ids.Contains(current)) return current;
-
-            return ids.ToArray().FirstOrDefault(id => id != main);
+            Console.Error.WriteLine($"[display] Could not save the display assignment: {e.Message}");
         }
-        finally { SDL_free(displays); }
+
+        return true;
     }
 
-    private static bool _Open(bool handheld)
+    private static bool _Open(bool handheld, bool openGl)
     {
-        var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_OPENGL);
-        _window = SDL_CreateWindow(handheld ? TOUCH_TITLE : PAD_TITLE, WIDTH, handheld ? TOUCH_HEIGHT : PAD_HEIGHT,
-            Combine(flags, SDL_WindowFlags.SDL_WINDOW_HIDDEN));
+        var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
+        if (openGl) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_OPENGL);
+        _window = SDL_CreateWindow(handheld ? TOUCH_TITLE : PAD_TITLE, WIDTH, handheld ? TOUCH_HEIGHT : PAD_HEIGHT, flags);
         return _window != null;
     }
 
-    internal static ScreenMode Apply(SDL_Window* main, ScreenMode mode, bool handheld)
+    internal static ScreenMode Apply(SDL_Window* main, ScreenMode mode, bool handheld, bool openGl = true)
     {
         if (_failed)
         {
@@ -62,6 +71,7 @@ internal static unsafe class TouchWindow
             MenuStartup.Fullscreen(main, false);
             SDL_SetWindowFullscreen(_window, false);
             _fullscreen = false;
+            _swapped = false;
         }
 
         if (!mode.Separate())
@@ -76,32 +86,37 @@ internal static unsafe class TouchWindow
             return mode;
         }
 
-        if (_window == null && !_Open(handheld)) return _Fallback();
+        if (_window == null && !_Open(handheld, openGl)) return _Fallback();
 
         return _Show(main, mode);
     }
 
     private static ScreenMode _Show(SDL_Window* main, ScreenMode mode)
     {
-        var primary = MenuStartup.MainDisplay(main);
-        var other = _OtherDisplay(primary);
-        if (other != default && (!_visible || SDL_GetDisplayForWindow(_window) != other))
-        {
-            var centered = SDL_WINDOWPOS_CENTERED_DISPLAY(other);
-            SDL_SetWindowPosition(_window, centered, centered);
-        }
+        var ids = DisplayList.Read();
+        var current = DisplayList.Number(ids, MenuStartup.MainDisplay(main));
+        var previous = _visible ? DisplayList.Number(ids, SDL_GetDisplayForWindow(_window)) : AUTO;
+        var requested = mode == ScreenMode.DualFullscreen ? _preference : default;
+        _active = requested.Resolve(ids.Length, current, previous);
+        var reverse = current == _active.Touch;
+        var other = DisplayList.Id(ids, reverse ? _active.Main : _active.Touch);
+        if (other != default) DisplayList.Center(_window, other);
 
         if (!_visible && !SDL_ShowWindow(_window)) return _Fallback();
 
         SDL_SetHint(CLICK_THROUGH, ENABLED);
         _visible = true;
-        if (mode != ScreenMode.DualFullscreen || other == default || primary == default) return mode;
+        if (mode != ScreenMode.DualFullscreen || other == default || current == 0) return mode;
+
+        if (!reverse && current != _active.Main && !MenuStartup.Embedded &&
+            !DisplayList.Center(main, DisplayList.Id(ids, _active.Main))) return mode;
 
         SDL_SyncWindow(_window);
         if (SDL_GetDisplayForWindow(_window) != other || !SDL_SetWindowFullscreen(_window, true)) return mode;
 
         _fullscreen = MenuStartup.Fullscreen(main, true);
         if (!_fullscreen) SDL_SetWindowFullscreen(_window, false);
+        _swapped = _fullscreen && reverse;
         return mode;
     }
 

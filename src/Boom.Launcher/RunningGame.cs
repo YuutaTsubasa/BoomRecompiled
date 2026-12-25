@@ -73,12 +73,47 @@ internal static unsafe partial class Program
             return false;
         }
 
+        private SDL_Point? _originalPosition;
+
+        private void _PlaceHost()
+        {
+            if (!session.Process.StartInfo.Environment.TryGetValue(DisplayPair.SETTINGS, out var path)) return;
+
+            var pair = DisplayPair.Load(path);
+            var ids = DisplayList.Read();
+            var current = DisplayList.Number(ids, SDL_GetDisplayForWindow(window));
+            var active = pair.Resolve(ids.Length, current);
+            if (active == default || current == active.Main || current == active.Touch) return;
+
+            int x, y;
+            if (!SDL_GetWindowPosition(window, &x, &y)) return;
+
+            _originalPosition = new SDL_Point { x = x, y = y };
+            DisplayList.Center(window, DisplayList.Id(ids, active.Main));
+        }
+
+        public void RestoreWindow()
+        {
+            if (Fullscreen) SDL_SetWindowFullscreen(window, false);
+            Fullscreen = false;
+            if (_originalPosition is not { } point) return;
+
+            SDL_SetWindowPosition(window, point.x, point.y);
+            _originalPosition = null;
+        }
+
         private void _SyncFullscreen()
         {
             var requested = session.Fullscreen;
-            if (requested == Fullscreen || !SDL_SetWindowFullscreen(window, requested)) return;
+            if (requested == Fullscreen) return;
 
-            Fullscreen = requested;
+            if (!requested) { RestoreWindow(); return; }
+
+            _PlaceHost();
+            Fullscreen = SDL_SetWindowFullscreen(window, true);
+            if (Fullscreen) return;
+
+            RestoreWindow();
         }
 
         private bool _ReadyToShow() => !_playing && _cancelledAt < 0 && session.Playing;

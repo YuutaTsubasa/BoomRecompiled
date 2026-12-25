@@ -98,9 +98,10 @@ public static unsafe partial class Display
         float mx, my;
         SDL_GetMouseState(&mx, &my);
         int ww, wh;
-        var lower = TouchWindow.HasMouse && mouseDown;
-        if (!lower && SDL_GetMouseFocus() != _window) mouseDown = false;
-        SDL_GetWindowSize(lower ? TouchWindow.Window : _window, &ww, &wh);
+        var secondary = TouchWindow.HasMouse;
+        if (!secondary && SDL_GetMouseFocus() != _window) mouseDown = false;
+        var lower = mouseDown && secondary != (TouchWindow.Swapped && !ScreenComposition.Expand);
+        SDL_GetWindowSize(secondary ? TouchWindow.Window : _window, &ww, &wh);
         var (lx, ly, sc) = ScreenComposition.Fit(ww, wh, lower ? ScreenComposition.LOWER : ScreenComposition.Current);
         _UpdatePointer(dx, dy, tap, mouseDown);
         bool usePad = tap && !mouseDown;

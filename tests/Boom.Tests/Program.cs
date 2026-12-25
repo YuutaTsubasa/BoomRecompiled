@@ -21,6 +21,8 @@ Action[] tests =
     DisplayTests.Letterboxing,
     DisplayTests.StageHints,
     DisplayTests.SeparateScreens,
+    DisplayTests.MonitorAssignments,
+    PlatformTests.PerGameDisplays,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.LcdComposition,

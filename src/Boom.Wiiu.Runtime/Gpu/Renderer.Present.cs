@@ -185,6 +185,15 @@ internal static unsafe partial class Renderer
         Gl.Enable(Gl.SCISSOR_TEST);
     }
 
+    private static void _DrawMain(int width, int height)
+    {
+        var (tv, pad) = Display.Screens();
+        _DrawScreens(width, height, tv, pad);
+    }
+
+    private static void _DrawPad(int width, int height) =>
+        _DrawScreens(width, height, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
+
     public static void Present()
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -193,11 +202,11 @@ internal static unsafe partial class Renderer
         {
             int ww, wh;
             SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
-            var (tv, pad) = Display.Screens();
-            _DrawScreens(ww, wh, tv, pad);
+            var swapped = TouchWindow.Swapped;
+            if (swapped) _DrawPad(ww, wh);
+            else _DrawMain(ww, wh);
             SDL_GL_SwapWindow(GpuThread.Window);
-            TouchWindow.Present(GpuThread.Window, GpuThread.Context, static (width, height) =>
-                _DrawScreens(width, height, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT }));
+            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
         }
 
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;

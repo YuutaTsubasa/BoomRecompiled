@@ -148,6 +148,8 @@ internal static unsafe class MenuStartup
 
     [DllImport("user32", EntryPoint = "GetWindowRect")] private static extern bool _GetWindowRect(nint hwnd, out Rect rect);
 
+    internal static bool Embedded => _child != 0;
+
     internal static SDL_DisplayID MainDisplay(SDL_Window* window)
     {
         if (_child == 0 || !_GetWindowRect(PARENT, out var bounds)) return SDL_GetDisplayForWindow(window);

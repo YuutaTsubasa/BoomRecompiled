@@ -23,7 +23,9 @@
 
 ## 分開輸出兩個畫面
 
-[TouchWindow](../src/TouchWindow.cs) 在遊戲準備完成後才開啟副視窗。桌面版在 GPU 執行緒上切換同一個 OpenGL context 的繪製目標，兩個畫面共用同一幀的紋理。離開雙視窗模式時先隱藏副視窗，避免 GPU 還在使用它時銷毀視窗。Windows 由啟動器控制主視窗的全螢幕狀態，Linux 由遊戲自行控制。
+[TouchWindow](../src/TouchWindow.cs) 在遊戲準備完成後才開啟副視窗。桌面版在 GPU 執行緒上切換同一個 OpenGL context 的繪製目標，兩個畫面共用同一幀的紋理。離開雙視窗模式時先隱藏副視窗，避免 GPU 還在使用它時銷毀視窗。Windows 由啟動器控制主視窗的全螢幕狀態，Linux 由遊戲自行控制。3DS 原生 Vulkan 模式下，副視窗透過 SDL renderer 顯示已讀取的 LCD 像素。
+
+[DisplayPair](../src/DisplayPair.cs) 使用 SDL 顯示器清單的順序，0 表示自動，1 起對應設定頁的編號。F4 直接交換兩個視窗繪製的內容與觸控對應，保持兩個視窗原來的全螢幕狀態。啟動器將每款遊戲的配置存放在 `__work__/launcher/<id>.displays`。
 
 3DS 分別以 400×240 和 320×240 為基準縮放。以 AYN Thor 的橫向尺寸為例，上屏 1920×1080 的左右各留 60 像素，下屏 1240×1080 的上下各留 75 像素。測試以這組尺寸檢查觸控範圍。
 
