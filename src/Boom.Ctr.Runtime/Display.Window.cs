@@ -99,7 +99,12 @@ public static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
             EventPump.RunUntil(drained);
-            if (!headless && !waiting) _ReadInput(pads, mouseDown);
+            if (!headless && !waiting)
+            {
+                ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true);
+                _ReadInput(pads, mouseDown);
+            }
+
             Thread.Sleep(INPUT_DELAY_MS);
             return false;
         });
@@ -120,12 +125,23 @@ public static unsafe partial class Display
 
         switch ((SDL_EventType)e.type)
         {
+            case SDL_EventType.SDL_EVENT_DISPLAY_ADDED:
+            case SDL_EventType.SDL_EVENT_DISPLAY_REMOVED:
+                TouchWindow.DisplaysChanged();
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED when TouchWindow.Owns(e.window.windowID):
+                mouseDown = false;
+                ScreenComposition.Expand = false;
+                ScreenComposition.Mode = ScreenMode.SideBySide;
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT: Runtime.Exit(EXIT_NORMAL); break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add((nint)SDL_OpenGamepad(e.gdevice.which)); break;
             case SDL_EventType.SDL_EVENT_KEY_DOWN when !waiting && !e.key.repeat:
                 if (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F2) ScreenComposition.Expand = !ScreenComposition.Expand;
                 if (e.key.scancode == SDL_Scancode.SDL_SCANCODE_F3)
                 {
+                    mouseDown = false;
                     ScreenComposition.Expand = false;
                     ScreenComposition.Mode = ScreenComposition.Mode.Next();
                 }
@@ -136,6 +152,12 @@ public static unsafe partial class Display
                 ScreenComposition.Expand = !ScreenComposition.Expand;
                 break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT:
+                if (TouchWindow.Owns(e.button.windowID))
+                {
+                    mouseDown = true;
+                    break;
+                }
+
                 int width, height;
                 SDL_GetWindowSize(_window, &width, &height);
                 var (left, top, scale) = ScreenLayout.Fit(width, height);
@@ -169,5 +191,7 @@ public static unsafe partial class Display
         SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
         LcdRenderer.Draw(w, h, _Upload());
         SDL_GL_SwapWindow(Gpu.GpuThread.Window);
+        TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context,
+            static (width, height) => LcdRenderer.Draw(width, height, ScreenComposition.LOWER));
     }
 }

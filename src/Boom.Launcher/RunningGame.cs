@@ -24,6 +24,7 @@ internal static unsafe partial class Program
         private bool _playing;
         private long _cancelledAt = NOT_CANCELLED;
         public string? Result { get; private set; }
+        public bool Fullscreen { get; private set; }
         public bool Hidden { get; private set; }
 
         public bool Finished()
@@ -43,7 +44,11 @@ internal static unsafe partial class Program
             }
 
             EventPump.RunUntil(_EventsDrained);
-            if (_playing) return false;
+            if (_playing)
+            {
+                _SyncFullscreen();
+                return false;
+            }
 
             if (session.NeedsActivation && _cancelledAt < 0)
             {
@@ -66,6 +71,14 @@ internal static unsafe partial class Program
 
             if (_timer.ElapsedMilliseconds > LOADING_DELAY_MS) view.Loading(selected, session.AtTitle);
             return false;
+        }
+
+        private void _SyncFullscreen()
+        {
+            var requested = session.Fullscreen;
+            if (requested == Fullscreen || !SDL_SetWindowFullscreen(window, requested)) return;
+
+            Fullscreen = requested;
         }
 
         private bool _ReadyToShow() => !_playing && _cancelledAt < 0 && session.Playing;

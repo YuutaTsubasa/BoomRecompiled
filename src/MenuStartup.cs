@@ -146,6 +146,27 @@ internal static unsafe class MenuStartup
     [DllImport("user32", EntryPoint = "GetClientRect")] private static extern bool _GetClientRect(nint hwnd, out Rect rect);
     [DllImport("user32", EntryPoint = "SetWindowPos")] private static extern bool _SetWindowPos(nint hwnd, nint after, int x, int y, int w, int h, uint flags);
 
+    [DllImport("user32", EntryPoint = "GetWindowRect")] private static extern bool _GetWindowRect(nint hwnd, out Rect rect);
+
+    internal static SDL_DisplayID MainDisplay(SDL_Window* window)
+    {
+        if (_child == 0 || !_GetWindowRect(PARENT, out var bounds)) return SDL_GetDisplayForWindow(window);
+
+        const int halves = 2;
+        var center = new SDL_Point { x = (bounds.Left + bounds.Right) / halves, y = (bounds.Top + bounds.Bottom) / halves };
+        return SDL_GetDisplayForPoint(&center);
+    }
+
+    internal static bool Fullscreen(SDL_Window* window, bool enabled)
+    {
+        if (_child == 0) return SDL_SetWindowFullscreen(window, enabled);
+
+        if (!OperatingSystem.IsWindows() || _session == null ||
+            !EventWaitHandle.TryOpenExisting(_session + ScreenLayout.FULLSCREEN_SUFFIX, out var signal)) return false;
+
+        using (signal) return enabled ? signal.Set() : signal.Reset();
+    }
+
     private static bool _Attach(SDL_Window* window)
     {
         fixed (byte* key = SDL_PROP_WINDOW_WIN32_HWND_POINTER)

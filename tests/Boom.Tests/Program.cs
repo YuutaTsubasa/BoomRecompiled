@@ -20,6 +20,7 @@ Action[] tests =
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     DisplayTests.StageHints,
+    DisplayTests.SeparateScreens,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.LcdComposition,

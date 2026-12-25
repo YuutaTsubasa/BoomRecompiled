@@ -9,6 +9,7 @@
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\TouchWindow.cs" />
     <Compile Include="..\ShaderPrelude.cs" />
     <Compile Include="..\EventPump.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />

@@ -19,8 +19,37 @@ internal static class DisplayTests
         Equal(ScreenMode.Single, ScreenLayout.Parse(outOfRange));
         Equal(ScreenMode.Inset, ScreenMode.Single.Next());
         Equal(ScreenMode.SideBySide, ScreenMode.Inset.Next());
-        Equal(ScreenMode.Single, ScreenMode.SideBySide.Next());
-        Equal(ScreenMode.SideBySide, ScreenMode.Single.Next(previous));
+        Equal(ScreenMode.Windows, ScreenMode.SideBySide.Next());
+        Equal(ScreenMode.DualFullscreen, ScreenMode.Windows.Next());
+        Equal(ScreenMode.Single, ScreenMode.DualFullscreen.Next());
+        Equal(ScreenMode.DualFullscreen, ScreenMode.Single.Next(previous));
+        Equal(ScreenMode.Windows, ScreenLayout.Parse(ScreenMode.Windows.ToString()));
+        Equal(ScreenMode.DualFullscreen, ScreenLayout.Parse(ScreenMode.DualFullscreen.ToString()));
+    }
+
+    internal static void SeparateScreens()
+    {
+        const int upperWidth = 1920, lowerWidth = 1240, height = 1080, lowerHeight = 930;
+        const float origin = 0, left = 60, upperScale = 4.5f, top = 75, lowerScale = 3.875f;
+        const int centerX = 620, centerY = 540, beforeTop = 74;
+        const ushort touchX = 160, touchY = 120;
+        var mode = Screens.Mode;
+        Screens.Mode = ScreenMode.Windows;
+        Equal(Screens.UPPER, Screens.Current);
+        Equal((left, origin, upperScale), Screens.Fit(upperWidth, height, Screens.Current));
+        Equal(false, Screens.Map(touchX, touchY, out _, out _));
+        Screens.Mode = ScreenMode.DualFullscreen;
+        Equal(Screens.UPPER, Screens.Current);
+        var fit = Screens.Fit(lowerWidth, height, Screens.LOWER);
+        Equal((origin, top, lowerScale), fit);
+        Equal(true, Screens.Map(centerX / fit.Scale, (centerY - fit.Y) / fit.Scale, out var x, out var y, lower: true));
+        Equal((touchX, touchY), (x, y));
+        Equal(false, Screens.Map(origin, (beforeTop - fit.Y) / fit.Scale, out _, out _, lower: true));
+        Equal(false, Screens.Map(origin, lowerHeight / fit.Scale, out _, out _, lower: true));
+        Screens.Expand = true;
+        Equal(true, Screens.Map(centerX, centerY, out _, out _));
+        Screens.Expand = false;
+        Screens.Mode = mode;
     }
 
     internal static void Letterboxing()

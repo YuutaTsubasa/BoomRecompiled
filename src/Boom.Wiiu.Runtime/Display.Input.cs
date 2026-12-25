@@ -70,7 +70,12 @@ internal static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, Audio.Ax.OpenOutput, Threads.Exit)) waiting = false;
             EventPump.RunUntil(Drained);
-            if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads);
+            if (!headless && !waiting && !exited.IsSet)
+            {
+                _mode = TouchWindow.Apply(window, _mode, handheld: false);
+                _PollInput(window, pads);
+            }
+
             return exited.Wait(POLL_INTERVAL);
         }
 
@@ -84,6 +89,15 @@ internal static unsafe partial class Display
 
         switch ((SDL_EventType)e.type)
         {
+            case SDL_EventType.SDL_EVENT_DISPLAY_ADDED:
+            case SDL_EventType.SDL_EVENT_DISPLAY_REMOVED:
+                TouchWindow.DisplaysChanged();
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED when TouchWindow.Owns(e.window.windowID):
+                _expand = false;
+                _mode = ScreenMode.SideBySide;
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT:
                 Log.Write(CLOSE_LOG);
                 Threads.Exit(EXIT_OK);
@@ -117,9 +131,11 @@ internal static unsafe partial class Display
         float mx, my;
         var buttons = SDL_GetMouseState(&mx, &my);
         int ww, wh;
+        var secondary = TouchWindow.HasMouse;
+        if (secondary) window = TouchWindow.Window;
         SDL_GetWindowSize(window, &ww, &wh);
         Misc.Touch = SDL_GetMouseFocus() == window && HasAny((uint)buttons, LEFT_MOUSE)
-            ? TouchAt(mx, my, ww, wh) : NO_INPUT;
+            ? TouchAt(mx, my, ww, wh, secondary) : NO_INPUT;
     }
 
     private const uint A = 0x8000, B = 0x4000, X = 0x2000, Y = 0x1000, LEFT = 0x0800, RIGHT = 0x0400, UP = 0x0200, DOWN = 0x0100;

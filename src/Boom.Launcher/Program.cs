@@ -180,6 +180,7 @@ internal static unsafe partial class Program
         }
         finally
         {
+            if (game.Fullscreen) SDL_SetWindowFullscreen(window, false);
             if (game.Hidden)
             {
                 SDL_ShowWindow(window);

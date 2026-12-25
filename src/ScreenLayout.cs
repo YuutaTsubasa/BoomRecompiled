@@ -34,9 +34,14 @@ internal static class ScreenLayout
         _ => SINGLE_LABEL
     };
 
-    public static (float X, float Y, float Scale) Fit(int width, int height)
+    internal const string FULLSCREEN_SUFFIX = "-fullscreen";
+
+    public static bool Separate(this ScreenMode mode) => mode is ScreenMode.Windows or ScreenMode.DualFullscreen;
+
+    public static (float X, float Y, float Scale) Fit(int width, int height, int contentWidth = CANVAS_WIDTH,
+        int contentHeight = CANVAS_HEIGHT)
     {
-        var scale = Math.Min((float)width / CANVAS_WIDTH, (float)height / CANVAS_HEIGHT);
-        return ((width - CANVAS_WIDTH * scale) * HALF, (height - CANVAS_HEIGHT * scale) * HALF, scale);
+        var scale = Math.Min((float)width / contentWidth, (float)height / contentHeight);
+        return ((width - contentWidth * scale) * HALF, (height - contentHeight * scale) * HALF, scale);
     }
 }
