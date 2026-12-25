@@ -88,22 +88,12 @@ public static unsafe partial class Display
         float cy = (K(SDL_Scancode.SDL_SCANCODE_UP) ? PRESSED : IDLE) - (K(SDL_Scancode.SDL_SCANCODE_DOWN) ? PRESSED : IDLE);
         var input = new PadInput(pads) { Buttons = _KeyboardButtons(keys), CircleX = cx, CircleY = cy };
         PixelTraversal.Apply(ref input, FIRST_ITEM, pads.Count);
-        Hid.Touching = _Touch(input.DeltaX, input.DeltaY, input.Tap, mouseDown, out var click);
-        bool Pressed(uint mask) => HasAny(input.Buttons, mask);
-        if (GameOverlay.RoutePause(GameOverlay.NativePause ? ScreenComposition.PauseRow : -1, true, Pressed(UP), Pressed(DOWN),
-            input.CircleY, Pressed(A), Pressed(Combine(B, START)), click))
-        {
-            Hid.Keys = NO_INPUT;
-            Hid.SetCircle(IDLE, IDLE);
-            Hid.Touching = false;
-            return;
-        }
-
         Hid.Keys = MenuStartup.FilterInitialButtons(input.Buttons, Combine(Combine(A, B), START));
         Hid.SetCircle(input.CircleX, input.CircleY);
+        _Touch(input.DeltaX, input.DeltaY, input.Tap, mouseDown);
     }
 
-    private static bool _Touch(float dx, float dy, bool tap, bool mouseDown, out bool click)
+    private static void _Touch(float dx, float dy, bool tap, bool mouseDown)
     {
         float mx, my;
         SDL_GetMouseState(&mx, &my);
@@ -115,19 +105,13 @@ public static unsafe partial class Display
         var (lx, ly, sc) = ScreenComposition.Fit(ww, wh, lower ? ScreenComposition.LOWER : ScreenComposition.Current);
         _UpdatePointer(dx, dy, tap, mouseDown);
         bool usePad = tap && !mouseDown;
-        click = false;
-        if (!(mouseDown || tap) || sc <= 0) return false;
-
-        if (!ScreenComposition.Map(usePad ? _stylusX : (mx - lx) / sc,
-            usePad ? _stylusY : (my - ly) / sc, out var tx, out var ty, lower)) return false;
-
-        click = GameOverlay.NativePause && PauseRows.Touch(ScreenComposition.FireAndIce, tx, ref ty, GameOverlay.NAVIGATION.Focused);
-        if (click) return false;
-
-        GameOverlay.NAVIGATION.ClearFocus();
-        Hid.TouchX = tx;
-        Hid.TouchY = ty;
-        return true;
+        if ((mouseDown || tap) && sc > 0 && ScreenComposition.Map(usePad ? _stylusX : (mx - lx) / sc,
+            usePad ? _stylusY : (my - ly) / sc, out var tx, out var ty, lower))
+        {
+            Hid.TouchX = tx; Hid.TouchY = ty;
+            Hid.Touching = true;
+        }
+        else Hid.Touching = false;
     }
 
     private static void _UpdatePointer(float dx, float dy, bool tap, bool mouseDown)

@@ -103,12 +103,6 @@ Some menus still show both screens, and transitions can switch layouts briefly.
 
 ## Recompiled Settings
 
-- **Shattered Crystal** and **Fire & Ice** — press **Start** and select
-  **Recompiled Settings** just below **Options** on the touch screen.
-- **Rise of Lyric** — press **+**, then **Down** and **A** on the main
-  pause screen. Press **Up** to return to the tabs. You can also click
-  the settings button.
-
 Launch the game from **Boom Recompiled**. Press **F1** or click **L3 + R3**
 together on the same controller to pause and open the launcher's **Settings**
 tab for the current game. Use the D-pad, arrow keys or mouse. **B / Esc**,

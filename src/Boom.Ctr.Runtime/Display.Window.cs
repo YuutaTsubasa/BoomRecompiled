@@ -145,8 +145,6 @@ public static unsafe partial class Display
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
-        GameOverlay.NativePause = GameOverlay.Available && ScreenComposition.PauseRow >= FIRST_ITEM;
-        if (GameOverlay.NativePause && !GameOverlay.Open) PauseRows.Prepare();
         if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static mode =>
         {
             ScreenComposition.Mode = mode;
@@ -238,14 +236,11 @@ public static unsafe partial class Display
     private static SDL_Window* _window;
     internal static void InitPresent() => LcdRenderer.Init();
 
-    private static uint[] _TouchPixels() => PauseRows.Compose(BOTTOM, ScreenComposition.PauseRow,
-        ScreenComposition.FireAndIce, GameOverlay.NAVIGATION.Focused);
-
     private static ScreenComposition.Layer[] _Upload()
     {
         lock (GATE)
         {
-            LcdRenderer.Upload(TOP, _TouchPixels(), LAST_INFO[0].Item1);
+            LcdRenderer.Upload(TOP, BOTTOM, LAST_INFO[0].Item1);
             return ScreenComposition.Current;
         }
     }

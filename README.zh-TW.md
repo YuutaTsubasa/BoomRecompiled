@@ -56,9 +56,6 @@ Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vul
 
 ## Recompiled Settings
 
-- **Shattered Crystal** 和 **Fire & Ice** 按 **Start** 暫停，選擇觸控畫面上 **Options** 下方的 **Recompiled Settings**。
-- **Rise of Lyric** 按 **+** 暫停，在暫停主頁按 **↓** 選取下方的 **Recompiled Settings**，按 **A** 開啟。按 **↑** 可回到上方分頁，也可以用滑鼠直接點選按鈕。
-
 從 **Boom Recompiled** 啟動三款遊戲後，按 **F1** 或同時按下同一支手把的 **L3 + R3**，就能暫停並開啟啟動器裡該遊戲的 **Settings** 分頁。用方向鍵、十字鍵或滑鼠調整，再按一次快捷鍵、按 **Esc / B** 或選 **Resume** 都能回到開啟前的畫面。遊戲中的 **Esc** 仍是原版的 Start 或 Plus。單獨執行遊戲檔時沒有啟動器選單。
 
 啟動器會分別儲存每款遊戲的設定。畫面配置和螢幕分配會在返回時套用，渲染倍率與渲染器會在下次啟動時生效。選擇 **Return to Games** 會再次確認，離開前請先在遊戲中存檔。兩款 3DS 遊戲單按 R3 時，放開才會切換放大狀態。

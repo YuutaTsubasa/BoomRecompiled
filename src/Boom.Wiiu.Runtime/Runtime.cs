@@ -78,7 +78,6 @@ public static unsafe partial class Runtime
 
         Image.Rpl.Symbols().ToList().ForEach(sym =>
         {
-            Gpu.NativePause.Register(sym.Name, sym.Value);
             if (sym.Name == SMALL_DATA) SdaBase = sym.Value;
             else if (sym.Name == SMALL_DATA_2) Sda2Base = sym.Value;
             else if (MenuStartup.Waiting && sym.Name == MOVIE_ADVANCE) Guest.MovieAdvance = sym.Value;

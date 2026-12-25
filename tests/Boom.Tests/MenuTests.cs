@@ -37,6 +37,37 @@ internal static class MenuTests
         Equal(true, Button(one, SDL_GAMEPAD_BUTTON_LEFT_STICK, true));
     }
 
+    internal static void NativeMenuInput()
+    {
+        var shortcut = new SettingsShortcut();
+        var e = new SDL_Event { type = (uint)SDL_EVENT_KEY_DOWN };
+        SDL_Scancode[] keys =
+        [
+            SDL_Scancode.SDL_SCANCODE_ESCAPE, SDL_Scancode.SDL_SCANCODE_RETURN,
+            SDL_Scancode.SDL_SCANCODE_UP, SDL_Scancode.SDL_SCANCODE_DOWN,
+            SDL_Scancode.SDL_SCANCODE_X, SDL_Scancode.SDL_SCANCODE_Z
+        ];
+        Array.ForEach(keys, key =>
+        {
+            e.key.scancode = key;
+            Equal(false, shortcut.Handle(e, false, out _));
+        });
+
+        SDL_GamepadButton[] buttons =
+        [
+            SDL_GAMEPAD_BUTTON_START, SDL_GAMEPAD_BUTTON_DPAD_UP, SDL_GAMEPAD_BUTTON_DPAD_DOWN,
+            SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_SOUTH
+        ];
+        Array.ForEach(buttons, button =>
+        {
+            var press = new SDL_Event { type = (uint)SDL_EVENT_GAMEPAD_BUTTON_DOWN };
+            press.gbutton.button = (byte)button;
+            Equal(false, shortcut.Handle(press, false, out var expand));
+            Equal(false, expand);
+        });
+        Equal(false, shortcut.Handle(new SDL_Event { type = (uint)SDL_EVENT_MOUSE_BUTTON_DOWN }, false, out _));
+    }
+
     internal static void StickChords()
     {
         void Both(bool left, bool open)

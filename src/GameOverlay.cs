@@ -9,22 +9,9 @@ namespace Boom;
 internal static unsafe class GameOverlay
 {
     private static readonly SettingsShortcut SHORTCUT = new();
-    internal static readonly PauseNavigation NAVIGATION = new();
     private static bool _draining, _requested;
-    private const float AXIS = .5f;
-    internal static bool Available => MenuStartup.Settings != null;
-    internal static bool Open { get; private set; }
-    internal static bool NativePause { get; set; }
-
-    internal static bool RoutePause(int row, bool handheld, bool up, bool down, float axis, bool accept, bool back, bool click)
-    {
-        int count;
-        var enter = SDL_GetKeyboardState(&count)[(int)SDL_SCANCODE_RETURN];
-        var action = NAVIGATION.Route(row, handheld, up || axis > AXIS, down || axis < -AXIS,
-            accept || enter, back && !enter, click);
-        if (action == PauseAction.Settings) _requested = true;
-        return action != PauseAction.Forward;
-    }
+    private static bool Available => MenuStartup.Settings != null;
+    private static bool _open;
 
     internal static bool Stick(SDL_Gamepad* pad, bool left) =>
         Available ? SHORTCUT.Pressed(SDL_GetGamepadID(pad), left, SDL_GetTicks()) :
@@ -39,8 +26,8 @@ internal static unsafe class GameOverlay
             return false;
         }
 
-        if (SHORTCUT.Handle(e, Open || _draining, out expand) && !Open && !_draining) _requested = true;
-        return (Open || _requested || _draining) && type is SDL_EVENT_KEY_DOWN or SDL_EVENT_MOUSE_BUTTON_DOWN;
+        if (SHORTCUT.Handle(e, _open || _draining, out expand) && !_open && !_draining) _requested = true;
+        return (_open || _requested || _draining) && type is SDL_EVENT_KEY_DOWN or SDL_EVENT_MOUSE_BUTTON_DOWN;
     }
 
     internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current, Action<ScreenMode> apply)
@@ -50,11 +37,11 @@ internal static unsafe class GameOverlay
             _requested = false;
             SHORTCUT.Reset();
             MenuStartup.PauseGame(true);
-            Open = SDL_HideWindow(window) && MenuStartup.Request(current);
-            if (!Open) _Restore(window);
+            _open = SDL_HideWindow(window) && MenuStartup.Request(current);
+            if (!_open) _Restore(window);
         }
 
-        if (Open)
+        if (_open)
         {
             if (!MenuStartup.Resumed(out var mode)) return true;
 
@@ -72,7 +59,7 @@ internal static unsafe class GameOverlay
 
     private static void _Restore(SDL_Window* window)
     {
-        Open = false;
+        _open = false;
         _draining = true;
         SHORTCUT.Reset();
         SDL_ShowWindow(window);

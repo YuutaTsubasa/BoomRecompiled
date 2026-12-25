@@ -176,45 +176,29 @@ internal static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
-        GameOverlay.NativePause = NativePause.Visible;
         if (GameOverlay.Capture(window, pads, _mode, static mode =>
         {
             if (!Vulkan.Requested || !mode.Separate()) _mode = mode;
             _expand = false;
         }))
         {
-            _ClearInput();
+            Misc.HostButtons = NO_INPUT;
+            Misc.SetSticks(NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT);
+            Misc.Touch = NO_INPUT;
             return;
         }
 
         uint buttonsDown = _ReadButtons(pads, out var lx, out var ly, out var rx, out var ry);
-
+        Misc.HostButtons = MenuStartup.FilterInitialButtons(buttonsDown, Combine(A, PLUS));
+        Misc.SetSticks(lx, ly, rx, ry);
         float mx, my;
         var buttons = SDL_GetMouseState(&mx, &my);
         int ww, wh;
         var secondary = TouchWindow.HasMouse;
         if (secondary) window = TouchWindow.Window;
         SDL_GetWindowSize(window, &ww, &wh);
-        var mouse = SDL_GetMouseFocus() == window && HasAny((uint)buttons, LEFT_MOUSE);
-        var padWindow = secondary != TouchWindow.Swapped;
-        var click = mouse && !padWindow && MenuPanel.HitButton(mx, my, ww, wh, Screens().Tv);
-        bool Pressed(uint mask) => HasAny(buttonsDown, mask);
-        const int root = 0, hidden = -1;
-        var consumed = GameOverlay.RoutePause(GameOverlay.NativePause ? root : hidden, false,
-            Pressed(UP), Pressed(DOWN), ly, Pressed(A), Pressed(Combine(B, PLUS)), click);
-        if (!GameOverlay.Open) MenuPanel.PauseEntry(GameOverlay.NativePause, GameOverlay.NAVIGATION.Focused);
-        if (consumed) { _ClearInput(); return; }
-
-        Misc.HostButtons = MenuStartup.FilterInitialButtons(buttonsDown, Combine(A, PLUS));
-        Misc.SetSticks(lx, ly, rx, ry);
-        Misc.Touch = mouse ? TouchAt(mx, my, ww, wh, padWindow) : NO_INPUT;
-    }
-
-    private static void _ClearInput()
-    {
-        Misc.HostButtons = NO_INPUT;
-        Misc.SetSticks(NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT);
-        Misc.Touch = NO_INPUT;
+        Misc.Touch = SDL_GetMouseFocus() == window && HasAny((uint)buttons, LEFT_MOUSE)
+            ? TouchAt(mx, my, ww, wh, secondary != TouchWindow.Swapped) : NO_INPUT;
     }
 
     private const uint A = 0x8000, B = 0x4000, X = 0x2000, Y = 0x1000, LEFT = 0x0800, RIGHT = 0x0400, UP = 0x0200, DOWN = 0x0100;

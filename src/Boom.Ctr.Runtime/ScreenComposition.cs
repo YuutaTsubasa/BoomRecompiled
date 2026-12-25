@@ -127,7 +127,6 @@ internal static partial class ScreenComposition
     private static readonly Layer[] ADVENTURE = [BACKDROP, new(false, TOP, new(16, 120, 800, 480), Style.Card),
         new(true, BOTTOM, new(832, 198, 432, 324), Style.Card)];
     private static readonly Layer PANORAMA = new(false, TOP, new(40, 0, 1200, 720));
-    private static readonly Layer[] PAUSE = [BACKDROP, PANORAMA, new(true, BOTTOM, new(224, 48, 832, 624), Style.Card)];
     private static readonly Layer[] TRANSITION = [BACKDROP, PANORAMA];
     private static readonly Layer[] CRYSTAL_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(808, 360, 448, 336))];
     private static readonly Layer[] FIRE_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(24, 360, 448, 336))];
@@ -244,8 +243,6 @@ internal static partial class ScreenComposition
 
     internal static void Observe(uint[] top, uint[] bottom, long frame)
     {
-        if (_ObservePause(bottom)) return;
-
         if (frame - Interlocked.Read(ref _lastMovie) < MOVIE_LINGER)
         {
             _scene = MOVIE;

@@ -182,13 +182,6 @@ internal static unsafe partial class Renderer
             Blit(pad, DRC_WIDTH, DRC_HEIGHT);
         }
 
-        var (menu, target, width, height) = MenuPanel.Artwork(tv);
-        if (menu != 0)
-        {
-            Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);
-            Blit(target, width, height);
-        }
-
         Gl.Enable(Gl.SCISSOR_TEST);
     }
 
@@ -205,7 +198,6 @@ internal static unsafe partial class Renderer
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
-        if (GameOverlay.Available) NativePause.Observe(_tv?.Tex ?? EMPTY);
         if (Vulkan.Requested && !MenuStartup.Waiting) _PresentVulkan();
         else if (!GpuThread.Headless && !MenuStartup.Waiting)
         {
@@ -244,13 +236,6 @@ internal static unsafe partial class Renderer
         var (tv, pad) = Display.Screens();
         BlitSurface(_tv, tv);
         BlitSurface(_drc, pad);
-        var (menu, target, sourceW, sourceH) = MenuPanel.Artwork(tv);
-        if (menu != 0)
-        {
-            Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);
-            Blit(sourceW, sourceH, target);
-        }
-
         Vulkan.Present();
 
         void BlitSurface(GlSurface? source, SDL_Rect rect)
@@ -258,12 +243,7 @@ internal static unsafe partial class Renderer
             if (source is null || rect.w <= 0 || rect.h <= 0) return;
 
             _Attach(_readFbo, source, EMPTY);
-            Blit((int)source.Width, (int)source.Height, rect);
-        }
-
-        void Blit(int width, int rows, SDL_Rect rect)
-        {
-            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, width, rows,
+            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, (int)source.Width, (int)source.Height,
                 (int)(x + rect.x * scale), height - (int)(y + rect.y * scale),
                 (int)(x + (rect.x + rect.w) * scale), height - (int)(y + (rect.y + rect.h) * scale),
                 Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
