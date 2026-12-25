@@ -64,7 +64,7 @@ typedef struct {
 
 enum { MAX_DRAWS = 8 };
 static uint32_t step, drawCount;
-static bool sequence, lcd;
+static bool sequence, lcd, withTransfer;
 static bool transition, sawUnlitChange;
 static unsigned char *priorColor, *priorReference;
 static Raster states[MAX_DRAWS];
@@ -109,6 +109,7 @@ static uint32_t selectDevice(void)
         vkGetPhysicalDeviceQueueFamilyProperties(devices[i], &n, families);
         for (uint32_t j = 0; j < n; ++j) {
             if (!(families[j].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
+            if (withTransfer && !(families[j].queueFlags & VK_QUEUE_COMPUTE_BIT)) continue;
             gpu = devices[i];
             free(families);
             free(devices);
@@ -116,7 +117,7 @@ static uint32_t selectDevice(void)
         }
         free(families);
     }
-    fail("No Vulkan graphics queue");
+    fail(withTransfer ? "No Vulkan queue supporting graphics and compute" : "No Vulkan graphics queue");
     return 0;
 }
 
@@ -417,7 +418,9 @@ static void resources(void)
     for (uint32_t i = 0; i < textureCount; ++i) {
         Texture *t = &textures[i];
         VkFormat format = t->unit == LUT_UNIT ? VK_FORMAT_R32G32_SFLOAT : VK_FORMAT_R8G8B8A8_UNORM;
-        t->image = image(t->width, t->height, format, VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT);
+        VkImageUsageFlags usage = withTransfer ? VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT
+                                           : VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        t->image = image(t->width, t->height, format, usage | VK_IMAGE_USAGE_SAMPLED_BIT);
         VkSamplerCreateInfo sc = {
             .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
             .magFilter = (t->params & 2) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
@@ -588,6 +591,8 @@ static VkBlendOp equation(uint32_t value)
     return ops[value & 7];
 }
 
+static void uploadTexture(const Texture *t, VkPipelineStageFlags consumer);
+#include "transfer.h"
 #include "lcd.h"
 
 static void buildPipeline(void)
@@ -695,7 +700,7 @@ static void prepareTarget(bool depth)
         0, 0, NULL, 0, NULL, 1, &barrier);
 }
 
-static void uploadTexture(const Texture *t)
+static void uploadTexture(const Texture *t, VkPipelineStageFlags consumer)
 {
     VkImageMemoryBarrier barrier = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .image = t->image.handle, .subresourceRange = color,
@@ -713,7 +718,7 @@ static void uploadTexture(const Texture *t)
     barrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     barrier.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
     barrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+    vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT, consumer,
         0, 0, NULL, 0, NULL, 1, &barrier);
 }
 
@@ -723,7 +728,8 @@ static void draw(void)
     VK(vkBeginCommandBuffer(cmd, &begin));
     if (state) prepareTarget(false);
     if (withDepth) prepareTarget(true);
-    for (uint32_t i = 0; i < textureCount; ++i) uploadTexture(&textures[i]);
+    if (withTransfer) transferScreens();
+    else for (uint32_t i = 0; i < textureCount; ++i) uploadTexture(&textures[i], VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT);
 
     VkClearValue clear = {0};
     if (lcd) clear.color.float32[3] = 1.0f;
@@ -827,6 +833,7 @@ static bool matches(const char *name)
 static void finishDraw(void)
 {
     VK(vkResetCommandPool(device, pool, 0));
+    if (withTransfer) destroyTransfer();
     vkDestroyPipeline(device, pipeline, NULL);
     vkDestroyPipelineLayout(device, pipelineLayout, NULL);
     vkDestroyDescriptorPool(device, descriptors, NULL);
@@ -837,8 +844,10 @@ static void finishDraw(void)
         vkDestroyImageView(device, t->image.view, NULL);
         vkDestroyImage(device, t->image.handle, NULL);
         vkFreeMemory(device, t->image.memory, NULL);
-        vkDestroyBuffer(device, t->upload.handle, NULL);
-        vkFreeMemory(device, t->upload.memory, NULL);
+        if (!withTransfer) {
+            vkDestroyBuffer(device, t->upload.handle, NULL);
+            vkFreeMemory(device, t->upload.memory, NULL);
+        }
     }
     Buffer buffers[] = { vertices, vsParams, psParams, lights };
     for (size_t i = 0; !lcd && i < 3u + lit; ++i) {
@@ -852,12 +861,14 @@ static void finishDraw(void)
 static bool runDraw(const char *name, bool pica)
 {
     resources();
+    if (withTransfer) prepareTransfer();
     if (lcd) bindLcd();
     else bindings(pica);
     if (!step) renderTarget();
     buildPipeline();
     draw();
     bool passed = matches(name);
+    if (withTransfer && !checkTransfers()) passed = false;
     if (withDepth && !matchesDepth(name)) passed = false;
     finishDraw();
     return passed;
@@ -867,15 +878,16 @@ int main(int argc, char **argv)
 {
     if (argc != 2 || (strcmp(argv[1], "pica") && strcmp(argv[1], "gx2") &&
         strcmp(argv[1], "replay") && strcmp(argv[1], "pair") && strcmp(argv[1], "depth") &&
-        strcmp(argv[1], "sequence") && strcmp(argv[1], "transition") && strcmp(argv[1], "lcd")))
-        fail("Expected pica, gx2, replay, pair, depth, sequence, transition or lcd");
+        strcmp(argv[1], "sequence") && strcmp(argv[1], "transition") && strcmp(argv[1], "lcd") && strcmp(argv[1], "transfer")))
+        fail("Expected pica, gx2, replay, pair, depth, sequence, transition, lcd or transfer");
     bool pica = strcmp(argv[1], "gx2") != 0;
     transition = !strcmp(argv[1], "transition");
     sequence = transition || !strcmp(argv[1], "sequence");
     withDepth = sequence || !strcmp(argv[1], "depth");
     bool batch = withDepth || !strcmp(argv[1], "pair");
+    withTransfer = !strcmp(argv[1], "transfer");
+    lcd = withTransfer || !strcmp(argv[1], "lcd");
     init(withDepth);
-    lcd = !strcmp(argv[1], "lcd");
     if (lcd) readLcd();
     else if (batch || !strcmp(argv[1], "replay")) replay();
     else synthetic(pica);

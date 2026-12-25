@@ -26,6 +26,7 @@ static void readLcd(void)
         header[1] > 4 || !header[2] || header[2] > MAX_LAYERS) fail("Invalid LCD1 header");
     rotatedScale = header[1];
     layerCount = header[2];
+    if (withTransfer && rotatedScale) fail("Transfer needs native LCD references");
     if (fread(layers, sizeof(Layer), layerCount, file) != layerCount) fail("Truncated LCD layers");
     for (uint32_t i = 0; i < layerCount; ++i) {
         const Layer *l = &layers[i];
@@ -43,7 +44,9 @@ static void readLcd(void)
     for (uint32_t i = 0; i < textureCount; ++i) {
         Texture *t = &textures[i];
         t->params = 6; // Linear min/mag, clamp to edge.
-        t->upload = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, t->width * t->height * 4);
+        size_t bytes = t->width * t->height * 4;
+        if (withTransfer) screens[i].expected = readBytes(file, bytes);
+        else t->upload = readBuffer(file, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, bytes);
     }
     reference = readBytes(file, targetWidth * targetHeight * 4);
     bool varied = false;

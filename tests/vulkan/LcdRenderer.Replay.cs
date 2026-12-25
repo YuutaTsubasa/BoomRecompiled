@@ -9,7 +9,9 @@ internal static unsafe partial class LcdRenderer
 
     static partial void _CaptureLcd(string path, ScreenComposition.Layer[] layers)
     {
-        if (Environment.GetEnvironmentVariable(REPLAY_OPTION) != LCD_MODE) return;
+        if (!Display.TRANSFER_ENABLED && Environment.GetEnvironmentVariable(REPLAY_OPTION) != LCD_MODE) return;
+
+        if (Display.TRANSFER_ENABLED && (_selectedTop != _top || !Display.HasTransfer)) return;
 
         if (ScreenComposition.Expand && Pointer != ORIGIN) return;
 
@@ -31,6 +33,8 @@ internal static unsafe partial class LcdRenderer
             var (x, y, w, h) = layer.Destination;
             return new LcdLayer(layer.Touch, (int)layer.Style, sx, sy, sw, sh, x, y, w, h);
         });
+        if (Display.TRANSFER_ENABLED) Display.SaveTransfer(directory);
+
         using var file = File.Open(Path.Combine(directory, LcdReplay.FILE_NAME), FileMode.CreateNew);
         LcdReplay.Write(file, scale, commands, top, bottom, expected);
     }

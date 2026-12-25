@@ -30,6 +30,7 @@ internal static partial class ShaderTests
                 _WriteLcd(file, scale);
             _Run(work, path, LCD_MODE);
         });
+        _TransferReadback(work, path);
     });
 
     private static byte[] _Image(int width, int height, Func<int, int, uint> pixel)

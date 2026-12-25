@@ -199,7 +199,8 @@ No title images, video or music are bundled. See [component credits](../THIRD_PA
 With `glslangValidator` and `spirv-val` from the Vulkan SDK on PATH, run
 `dotnet run --project tests/Boom.Tests -c Release -- --validate-shaders`.
 This optional check links the synthetic PICA and GX2 shaders and the 3DS
-LCD compositor under OpenGL and Vulkan rules. It validates the resulting
+LCD compositor under OpenGL and Vulkan rules. It also compiles the Vulkan
+display transfer compute shader. The check validates the resulting
 SPIR-V modules against Vulkan 1.0 without game files or a graphics device.
 The [offscreen tests](../tests/README.md#offscreen-draws) also check the
 pixels returned by Vulkan or Metal on a local device.
@@ -213,8 +214,11 @@ integers in stride then base order) and alpha testing (binding 1, a 32-bit
 integer function and a float reference at byte offsets 0 and 4).
 The [LCD comparison](../tests/README.md#local-lcd-comparison) uses its own
 pipeline layout with a sampler at set 0, binding 0 and 32 bytes of fragment
-push constants. It combines two screen textures offscreen. Native Vulkan
-submission of all the game draws that produce those textures is still pending.
+push constants. It combines two screen textures offscreen. The optional
+[display transfer test](../tests/README.md#local-display-transfer-comparison)
+first converts two native render targets into those textures on a Vulkan
+queue with graphics and compute support. The game still produces the
+original render targets through OpenGL.
 
 Run `dotnet run --project tests/Boom.Tests -c Release` for the
 [synthetic regression suite](../tests/README.md). Python 3.12 runs
