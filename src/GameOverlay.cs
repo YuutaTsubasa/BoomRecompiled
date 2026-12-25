@@ -105,15 +105,14 @@ internal static unsafe class GameOverlay
             if (handheld && expand) MENU.Expanded = !MENU.Expanded;
         }
 
-        if (!Open || type != SDL_EVENT_MOUSE_BUTTON_DOWN || e.button.button != SDL_BUTTON_LEFT ||
-            e.button.windowID != SDL_GetWindowID(window)) return;
+        if (!Open || type != SDL_EVENT_MOUSE_BUTTON_DOWN || e.button.button != SDL_BUTTON_LEFT) return;
+
+        var secondary = TouchWindow.Owns(e.button.windowID);
+        if (!secondary && e.button.windowID != SDL_GetWindowID(window)) return;
 
         int width, height;
-        SDL_GetWindowSize(window, &width, &height);
-        var (x, y, scale) = ScreenLayout.Fit(width, height);
-        if (scale <= 0) return;
-
-        MENU.Click((e.button.x - x) / scale - GameMenu.X, (e.button.y - y) / scale - GameMenu.Y);
+        SDL_GetWindowSize(secondary ? TouchWindow.Window : window, &width, &height);
+        MenuPanel.Click(MENU, secondary, width, height, e.button.x, e.button.y);
     }
 
     internal static bool Handle(SDL_Event e, SDL_Window* window, ref ScreenMode mode, ref bool expanded,
@@ -141,7 +140,7 @@ internal static unsafe class GameOverlay
         return true;
     }
 
-    internal static bool Capture(List<nint> pads, Action redraw, ScreenMode mode, bool expanded, bool handheld)
+    internal static bool Capture(List<nint> pads, Action redraw, ScreenMode mode, bool expanded)
     {
         if (Open)
         {
@@ -149,7 +148,7 @@ internal static unsafe class GameOverlay
             {
                 MENU.Mode = mode;
                 MENU.Expanded = expanded;
-                MenuPanel.Update(MENU, handheld);
+                MenuPanel.Update(MENU);
                 _changed = false;
             }
 

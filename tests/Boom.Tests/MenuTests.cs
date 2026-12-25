@@ -54,7 +54,6 @@ internal static class MenuTests
         menu.Key(MenuKey.Accept);
         Equal(false, menu.Open);
         menu.Key(MenuKey.Toggle);
-        menu.Key(MenuKey.Down);
         menu.Key(MenuKey.Right);
         Equal(ScreenMode.Inset, menu.Mode);
         Equal(false, menu.Expanded);
@@ -76,8 +75,29 @@ internal static class MenuTests
         menu.Key(MenuKey.Back);
         Equal(false, menu.Open);
         menu.Key(MenuKey.Toggle);
-        Equal(MenuRow.Resume, menu.Row);
-        menu.Key(MenuKey.Accept);
+        Equal(MenuRow.Layout, menu.Row);
+        menu.Key(MenuKey.Back);
+        Equal(false, menu.Open);
+    }
+
+    internal static void SettingsClicks()
+    {
+        const int left = 646, right = 946, back = 104, badge = 640, volume = 375, gap = 416, quit = 535;
+        var menu = new GameMenu();
+        menu.Key(MenuKey.Toggle);
+        menu.ClickTv(left, volume);
+        Equal(MenuRow.Volume, menu.Row);
+        Equal(VOLUME, menu.Volume);
+        menu.ClickTv(right, gap);
+        Equal(VOLUME, menu.Volume);
+        menu.ClickTv(right, volume);
+        Equal(FULL, menu.Volume);
+        menu.ClickTv(right, quit);
+        Equal(true, menu.Confirm);
+        menu.ClickTv(back, badge);
+        Equal(false, menu.Confirm);
+        Equal(true, menu.Open);
+        menu.ClickTv(back, badge);
         Equal(false, menu.Open);
     }
 
@@ -93,12 +113,11 @@ internal static class MenuTests
         menu.Key(MenuKey.Back);
         Equal(true, menu.Open);
         Equal(false, menu.Confirm);
-        const int x = GameMenu.INSET, y = GameMenu.FIRST + (int)MenuRow.Leave * GameMenu.STEP;
-        menu.Click(x, y + GameMenu.ROW_HEIGHT);
+        menu.Click(MenuRow.Layout, false);
         Equal(false, menu.Confirm);
-        menu.Click(x, y);
+        menu.Click(MenuRow.Leave, false);
         Equal(true, menu.Confirm);
-        menu.Click(x, y);
+        menu.Click(MenuRow.Leave, false);
         Equal(true, menu.Exit);
     }
 }

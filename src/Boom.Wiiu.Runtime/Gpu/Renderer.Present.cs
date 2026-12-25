@@ -153,7 +153,7 @@ internal static unsafe partial class Renderer
         _Blit(src, t.Slice, _drc, EMPTY);
     }
 
-    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad, bool primary = false)
+    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad)
     {
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
         Gl.Disable(Gl.SCISSOR_TEST);
@@ -182,7 +182,7 @@ internal static unsafe partial class Renderer
             Blit(pad, DRC_WIDTH, DRC_HEIGHT);
         }
 
-        var (menu, target, width, height) = MenuPanel.Artwork(primary, tv);
+        var (menu, target, width, height) = MenuPanel.Artwork(tv);
         if (menu != 0)
         {
             Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);
@@ -201,6 +201,14 @@ internal static unsafe partial class Renderer
     private static void _DrawPad(int width, int height) =>
         _DrawScreens(width, height, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
 
+    internal static void ReadSettingsBackground(uint[] pixels)
+    {
+        if (_tv == null) return;
+
+        fixed (uint* p = pixels)
+            Gl.GetTextureImage(_tv.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, pixels.Length * WORD_BYTES, p);
+    }
+
     internal static void Redraw()
     {
         if (MenuStartup.Waiting) return;
@@ -213,8 +221,8 @@ internal static unsafe partial class Renderer
         SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
         var swapped = TouchWindow.Swapped;
         var (tv, pad) = Display.Screens();
-        if (swapped) _DrawScreens(ww, wh, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT }, primary: true);
-        else _DrawScreens(ww, wh, tv, pad, primary: true);
+        if (swapped) _DrawScreens(ww, wh, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT });
+        else _DrawScreens(ww, wh, tv, pad);
         SDL_GL_SwapWindow(GpuThread.Window);
         TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
     }
@@ -251,7 +259,7 @@ internal static unsafe partial class Renderer
         var (tv, pad) = Display.Screens();
         BlitSurface(_tv, tv);
         BlitSurface(_drc, pad);
-        var (menu, target, sourceW, sourceH) = MenuPanel.Artwork(true, tv);
+        var (menu, target, sourceW, sourceH) = MenuPanel.Artwork(tv);
         if (menu != 0)
         {
             Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);

@@ -117,24 +117,6 @@ internal static unsafe partial class LcdRenderer
         Gl.DrawArraysInstanced(Gl.TRIANGLES, FIRST_VERTEX, TRIANGLE_VERTICES, INSTANCE_COUNT);
     }
 
-    internal static void DrawMenu(int width, int height)
-    {
-        var texture = MenuPanel.Texture(sampled: true);
-        if (texture == 0) return;
-
-        var (x, y, scale) = ScreenLayout.Fit(width, height);
-        Gl.Viewport((int)(x + GameMenu.X * scale), (int)(y + GameMenu.Y * scale),
-            (int)(GameMenu.WIDTH * scale), (int)(GameMenu.HEIGHT * scale));
-        Gl.BindTextureUnit(LCD_UNIT, texture);
-        Gl.ProgramUniform1i(_program, ROTATED, UPRIGHT);
-        Gl.ProgramUniform1f(_program, SOURCE_X, ORIGIN);
-        Gl.ProgramUniform1f(_program, SOURCE_Y, ORIGIN);
-        Gl.ProgramUniform1f(_program, SOURCE_WIDTH, GameMenu.WIDTH);
-        Gl.ProgramUniform1f(_program, SOURCE_HEIGHT, GameMenu.HEIGHT);
-        Gl.ProgramUniform1i(_program, STYLE, (int)ScreenComposition.Style.Plain);
-        Gl.DrawArraysInstanced(Gl.TRIANGLES, FIRST_VERTEX, TRIANGLE_VERTICES, INSTANCE_COUNT);
-    }
-
     internal static void Capture(string path, ScreenComposition.Layer[] layers)
     {
         const int w = Display.WIDTH, h = Display.HEIGHT;

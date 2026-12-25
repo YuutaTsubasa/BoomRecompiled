@@ -14,6 +14,18 @@ internal static partial class ScreenComposition
     private static readonly int[] FIRE_ROWS = [85, 124, 164, 203], CRYSTAL_ROWS = [70, 110, 148, 187];
 
     internal static volatile int PauseRow = NO_ROW;
+    internal static uint[]? FileFrame;
+
+    private static bool _FileScreen(uint[] bottom, int header)
+    {
+        const int slotCount = 3, titleInk = 40;
+        int Margin(int x) => Count(bottom, BOTTOM.W, new(x, header, GUTTER, HEADER_HEIGHT), _PauseGold);
+        if (Margin(TITLE_X - GUTTER) < titleInk || Margin(TITLE_X + TITLE_WIDTH) < titleInk) return false;
+
+        var rows = FireAndIce ? FIRE_ROWS : CRYSTAL_ROWS;
+        return rows.Take(slotCount).All(y => Count(bottom, BOTTOM.W,
+            new(LABEL_X, y - LABEL_RISE, LABEL_WIDTH, LABEL_HEIGHT), _White) >= LABEL_INK);
+    }
 
     private static bool _PauseGold(uint p) => _Red(p) > PAUSE_RED &&
         _Green(p) is > PAUSE_GREEN_MIN and < PAUSE_GREEN_MAX && _BlueChannel(p) < PAUSE_BLUE;
@@ -43,6 +55,8 @@ internal static partial class ScreenComposition
         bool buttons = (title || active) && Count(bottom, BOTTOM.W, SELECT_BADGE, _White) >= BUTTON_INK &&
             Count(bottom, BOTTOM.W, BACK_BADGE, _White) >= BUTTON_INK;
         int row = title && buttons ? _SelectedRow(bottom, header) : NO_ROW;
+        if (FileFrame == null && buttons && title && row == NO_ROW && !active && _FileScreen(bottom, header))
+            FileFrame = (uint[])bottom.Clone();
         PauseRow = row;
         if (row == NO_ROW && !(active && buttons)) return false;
 

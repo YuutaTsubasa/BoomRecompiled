@@ -147,7 +147,7 @@ public static unsafe partial class Display
 
         GameOverlay.NativePause = ScreenComposition.PauseRow >= FIRST_ITEM;
         if (GameOverlay.NativePause && !GameOverlay.Open) PauseRows.Prepare();
-        if (GameOverlay.Capture(pads, Gpu.GpuThread.PostPresent, ScreenComposition.Mode, ScreenComposition.Expand, handheld: true))
+        if (GameOverlay.Capture(pads, Gpu.GpuThread.PostPresent, ScreenComposition.Mode, ScreenComposition.Expand))
         {
             mouseDown = false;
             Hid.Keys = NO_INPUT;
@@ -237,7 +237,33 @@ public static unsafe partial class Display
     private static SDL_Window* _window;
     internal static void InitPresent() => LcdRenderer.Init();
 
-    private static uint[] _TouchPixels() => PauseRows.Compose(BOTTOM, ScreenComposition.PauseRow,
+    private static uint[]? _pauseBackground;
+    private static int _backgroundRow;
+
+    internal static void DrawSettings(GameMenu menu)
+    {
+        lock (GATE)
+        {
+            var active = ScreenComposition.PauseRow;
+            if (active >= FIRST_ITEM && ScreenComposition.Settings == null)
+            {
+                _pauseBackground = (uint[])BOTTOM.Clone();
+                _backgroundRow = active;
+            }
+
+            var fire = ScreenComposition.FireAndIce;
+            if (_pauseBackground == null && ScreenComposition.FileFrame is { } files)
+            {
+                _pauseBackground = MenuPanel.FileBackground(files, fire);
+                _backgroundRow = FIRST_ITEM;
+            }
+
+            var row = _pauseBackground == null ? active : _backgroundRow;
+            ScreenComposition.Settings = MenuPanel.Page(menu, _pauseBackground ?? BOTTOM, row, fire);
+        }
+    }
+
+    private static uint[] _TouchPixels() => ScreenComposition.Settings ?? PauseRows.Compose(BOTTOM, ScreenComposition.PauseRow,
         ScreenComposition.FireAndIce, GameOverlay.NAVIGATION.Focused);
 
     private static ScreenComposition.Layer[] _Upload()
@@ -266,14 +292,12 @@ public static unsafe partial class Display
             Gpu.Vulkan.Resize(w, h);
             var layers = _Upload();
             LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
-            LcdRenderer.DrawMenu(w, h);
             Gpu.Vulkan.Present();
             return;
         }
 
         var current = _Upload();
         LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : current);
-        LcdRenderer.DrawMenu(w, h);
         SDL_GL_SwapWindow(Gpu.GpuThread.Window);
         TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context, swapped ? _DrawMain : _DrawLower);
     }

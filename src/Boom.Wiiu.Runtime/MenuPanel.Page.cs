@@ -72,6 +72,7 @@ internal static unsafe partial class MenuPanel
         var dst = (uint*)_surface->pixels;
         if (!native)
         {
+            _Soften(source, W, H);
             IndexRange.Apply(W * H, i => dst[i] = ALPHA + ShiftRight(Mask(source[i], DARKEN), HALVES));
             return;
         }
@@ -97,7 +98,7 @@ internal static unsafe partial class MenuPanel
         });
     }
 
-    private static void _PageButton(int y, bool selected)
+    private static void _PageButton(int y, bool selected, int left, int right)
     {
         var rim = selected ? LIT_RIM : RAIL;
         var cap = selected ? LIT_CAP : SHINE;
@@ -108,8 +109,8 @@ internal static unsafe partial class MenuPanel
         IndexRange.Apply(PAGE_HEIGHT, line =>
         {
             var distance = line - GLOSS;
-            var x = PAGE_LEFT + ROUND * distance * distance / (GLOSS * GLOSS);
-            var width = W - HALVES * x;
+            var x = left + ROUND * distance * distance / (GLOSS * GLOSS);
+            var width = right - x - (x - left);
             var depth = Math.Min(line, PAGE_HEIGHT - PIXEL - line);
             _Box(x, y + line, width, PIXEL, rim);
             if (depth < OUTLINE) return;
@@ -138,7 +139,7 @@ internal static unsafe partial class MenuPanel
     private static void _PageRow(GameMenu menu, MenuRow row, string label, string? value = null)
     {
         var y = PAGE_TOP + ((int)row - (int)MenuRow.Layout) * PAGE_STEP;
-        _PageButton(y, menu.Row == row);
+        _PageButton(y, menu.Row == row, PAGE_LEFT, W - PAGE_LEFT);
         if (menu.Row == row) _PageSelect(y + GLOSS);
         int baseline = y + PAGE_BASE;
         void Write(string text, int x, int size, bool center = true)
@@ -155,9 +156,8 @@ internal static unsafe partial class MenuPanel
         Write(PAGE_MORE, PAGE_INCREASE, PAGE_FONT);
     }
 
-    private static void _Page(GameMenu menu, uint[] source, bool native)
+    private static void _Page(GameMenu menu, bool native)
     {
-        _Backdrop(source, native);
         IndexRange.Apply(BAR_HEIGHT, line =>
         {
             var x = BAR_LEFT + line / OUTLINE;

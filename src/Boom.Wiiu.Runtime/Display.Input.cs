@@ -189,7 +189,7 @@ internal static unsafe partial class Display
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
         GameOverlay.NativePause = NativePause.Visible;
-        if (GameOverlay.Capture(pads, GpuThread.PostMenu, _mode, _expand, handheld: false))
+        if (GameOverlay.Capture(pads, GpuThread.PostMenu, _mode, _expand))
         {
             _ClearInput();
             return;

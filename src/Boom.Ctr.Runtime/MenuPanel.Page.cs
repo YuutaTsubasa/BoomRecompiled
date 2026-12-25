@@ -67,6 +67,47 @@ internal static unsafe partial class MenuPanel
         _PageText(BUTTONS, MID, BUTTON_BASE, SNOW, fire);
     }
 
+    internal static uint[] FileBackground(uint[] source, bool fire)
+    {
+        const int halfTitle = 74, crystalEdge = 54, firstSlot = 36, slotEnd = 97;
+        const int binTop = 181, binLeft = 67, binRight = 116, bar = 48;
+        var page = (uint[])source.Clone();
+        int header = fire ? FIRE_TITLE : CRYSTAL_TITLE;
+        IndexRange.Apply(TITLE_RISE * HALVES, line =>
+        {
+            var start = (header - TITLE_RISE - EDGE) * PAGE_WIDTH + MID - halfTitle;
+            var end = start + (TITLE_RISE * HALVES + EDGE) * PAGE_WIDTH;
+            IndexRange.Apply(halfTitle * HALVES, x =>
+            {
+                int fade = (line + EDGE) * FADE / (TITLE_RISE * HALVES + EDGE);
+                page[start + (line + EDGE) * PAGE_WIDTH + x] = _Feather(source[end + x], source[start + x], fade);
+            });
+        });
+        if (fire)
+        {
+            IndexRange.Apply(PAGE_HEIGHT - binTop, line =>
+            {
+                var start = (binTop + line) * PAGE_WIDTH;
+                IndexRange.Apply(binRight - binLeft, i => page[start + binLeft + i] = source[start + PAGE_WIDTH - EDGE - binLeft - i]);
+            });
+            return page;
+        }
+
+        IndexRange.Apply(slotEnd - firstSlot, line =>
+        {
+            int y = (firstSlot + line) * PAGE_WIDTH;
+            IndexRange.Apply(crystalEdge, x => page[y + x] = source[y + PAGE_WIDTH - EDGE - x]);
+            if (firstSlot + line < CRYSTAL_Y) return;
+
+            IndexRange.Apply(BAND - bar + EDGE, i =>
+            {
+                var sample = source[y + PAGE_WIDTH - EDGE - bar + i / NARROW_STRETCH];
+                page[y + bar + i] = page[y + PAGE_WIDTH - EDGE - bar - i] = sample;
+            });
+        });
+        return page;
+    }
+
     private static void _ClearHeading(uint[] page, uint[] source, int header)
     {
         IndexRange.Apply(TITLE_RISE * HALVES, line =>
@@ -121,6 +162,7 @@ internal static unsafe partial class MenuPanel
 
     private static void _DirectPage(uint[] page, int selected, bool fire)
     {
+        _Soften(page, PAGE_WIDTH, PAGE_HEIGHT);
         int center = (fire ? FIRE_Y : CRYSTAL_Y) + selected * PITCH + PITCH / HALVES;
         IndexRange.Apply(page.Length, i =>
         {

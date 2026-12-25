@@ -23,6 +23,8 @@ Action[] tests =
     MenuTests.MenuExit,
     NativePauseTests.NativePause,
     NativePauseTests.TouchRows,
+    NativePauseTests.TouchPage,
+    MenuTests.SettingsClicks,
     NativePauseTests.HandheldNavigation,
     NativePauseTests.LyricNavigation,
     TitleTests.LyricPlayback,

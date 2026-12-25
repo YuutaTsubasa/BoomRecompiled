@@ -109,8 +109,10 @@ Some menus still show both screens, and transitions can switch layouts briefly.
   the settings button.
 
 In all three games, press **F1** or click **L3 + R3** together on one
-controller to open settings directly. Repeat the shortcut or press
-**Esc / B** to return to the screen you came from. Use the arrow keys
+controller to open the same page directly. It replaces the contents of the
+3DS touch screen or the Wii U TV screen. Shortcuts reuse the game's menu
+background when available. Otherwise they use the current screen's colors.
+Repeat the shortcut or press **Esc / B** to return to the screen you came from. Use the arrow keys
 or D-pad to move and adjust, **Enter / A** to select, or click a row
 or its arrows.
 

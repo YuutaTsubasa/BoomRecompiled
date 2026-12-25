@@ -1,7 +1,7 @@
 namespace Boom;
 
 internal enum MenuKey { None, Toggle, Up, Down, Left, Right, Accept, Back }
-internal enum MenuRow { Resume, Layout, Enlarge, Volume, DeadZone, Leave }
+internal enum MenuRow { Layout, Enlarge, Volume, DeadZone, Leave }
 
 internal sealed class StickPress
 {
@@ -49,11 +49,8 @@ internal sealed class StickPress
 
 internal sealed class GameMenu
 {
-    internal const int WIDTH = 600, HEIGHT = 554, X = (ScreenLayout.CANVAS_WIDTH - WIDTH) / 2,
-        Y = (ScreenLayout.CANVAS_HEIGHT - HEIGHT) / 2, FIRST = 104, STEP = 59, ROW_HEIGHT = 54;
     internal const int PERCENT = 100;
-    internal const int INSET = 21;
-    private const int DECREASE = 423, MINIMUM = 0, NEXT = 1, INCREMENT = 5, MAX_ZONE = 50, DEFAULT_ZONE = 15;
+    private const int MINIMUM = 0, NEXT = 1, INCREMENT = 5, MAX_ZONE = 50, DEFAULT_ZONE = 15;
     private const int COUNT = (int)MenuRow.Leave + 1;
     internal bool Open { get; private set; }
     internal bool Confirm { get; private set; }
@@ -65,17 +62,26 @@ internal sealed class GameMenu
     internal int Zone { get; private set; } = DEFAULT_ZONE;
     internal float DeadZone => (float)Zone / PERCENT;
 
-    internal void Click(float x, float y)
+    internal void ClickTv(int x, int y)
     {
-        if (!Open || x < INSET || x >= WIDTH - INSET || y < FIRST || y >= FIRST + STEP * COUNT ||
-            (y - FIRST) % STEP >= ROW_HEIGHT) return;
+        const int backLeft = 40, backRight = 160, backTop = 560, backBottom = 687;
+        const int left = 300, right = 980, first = 179, step = 80, height = 72, center = 796;
+        if (x is >= backLeft and < backRight && y is >= backTop and < backBottom) { Key(MenuKey.Back); return; }
 
-        var target = (MenuRow)((int)(y - FIRST) / STEP);
+        if (x is < left or >= right || y < first || y >= first + step * COUNT || (y - first) % step >= height) return;
+
+        Click((MenuRow)((y - first) / step), x < center);
+    }
+
+    internal void Click(MenuRow target, bool decrease)
+    {
+        if (!Open) return;
+
         if (Confirm && target != MenuRow.Leave) { Key(MenuKey.Back); return; }
 
         Row = target;
-        var direction = x < DECREASE ? MenuKey.Left : MenuKey.Right;
-        Key(target is MenuRow.Resume or MenuRow.Leave ? MenuKey.Accept : direction);
+        var direction = decrease ? MenuKey.Left : MenuKey.Right;
+        Key(target == MenuRow.Leave ? MenuKey.Accept : direction);
     }
 
     internal void Key(MenuKey key)
@@ -83,7 +89,7 @@ internal sealed class GameMenu
         if (key == MenuKey.Toggle)
         {
             Open = !Open;
-            Row = MenuRow.Resume;
+            Row = MenuRow.Layout;
             Confirm = false;
             return;
         }
@@ -108,7 +114,6 @@ internal sealed class GameMenu
 
         switch (Row)
         {
-            case MenuRow.Resume: if (key == MenuKey.Accept) Open = false; break;
             case MenuRow.Layout: Mode = Mode.Next(delta); Expanded = false; break;
             case MenuRow.Enlarge: Expanded = !Expanded; break;
             case MenuRow.Volume: Volume = Math.Clamp(Volume + delta * INCREMENT, MINIMUM, PERCENT); break;
