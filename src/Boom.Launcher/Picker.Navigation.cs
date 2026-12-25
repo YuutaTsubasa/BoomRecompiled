@@ -100,7 +100,17 @@ internal sealed unsafe partial class Picker
         _row = row;
     }
 
-    public SDL_Scancode Click(float x, float y, ScreenMode mode, ref int selected)
+    public ScreenMode? ClickLayout(float x, float y)
+    {
+        var left = PREVIEW_X + LAYOUT_LEFT;
+        if (Page != Page.Settings || x < left || x >= left + LAYOUT_STEP * LAYOUTS.Length ||
+            y is < LAYOUT_TOP or >= LAYOUT_BOTTOM) return null;
+
+        _row = FIRST_ROW;
+        return LAYOUTS[(int)(x - left) / LAYOUT_STEP];
+    }
+
+    public SDL_Scancode Click(float x, float y, ref int selected)
     {
         if (x is < 0 or >= WIDTH || y is < 0 or >= HEIGHT) return SDL_SCANCODE_UNKNOWN;
 
@@ -111,7 +121,7 @@ internal sealed unsafe partial class Picker
 
         if (y >= FOOTER) return _ClickFooter(x, selected);
 
-        if (Page != Page.Games) return _ClickSidebar(x, y, mode, ref selected);
+        if (Page != Page.Games) return _ClickSidebar(x, y, ref selected);
 
         selected = _TileIndex(x);
         return SDL_SCANCODE_RETURN;
@@ -158,7 +168,7 @@ internal sealed unsafe partial class Picker
         return SDL_SCANCODE_UNKNOWN;
     }
 
-    private SDL_Scancode _ClickSidebar(float x, float y, ScreenMode mode, ref int selected)
+    private SDL_Scancode _ClickSidebar(float x, float y, ref int selected)
     {
         if (y >= SIDE_TOP && y < SIDE_TOP + SIDE_STEP * Game.All.Length && x is >= SIDE_LEFT and < SIDE_RIGHT)
         {
@@ -169,12 +179,12 @@ internal sealed unsafe partial class Picker
                 _row = FIRST_ROW;
             }
         }
-        else if (Page == Page.Settings) return _ClickSetting(x, y, mode, selected);
+        else if (Page == Page.Settings) return _ClickSetting(x, y, selected);
 
         return SDL_SCANCODE_UNKNOWN;
     }
 
-    private SDL_Scancode _ClickSetting(float x, float y, ScreenMode mode, int selected)
+    private SDL_Scancode _ClickSetting(float x, float y, int selected)
     {
         int row = _RowAt(x, y, selected);
         if (row >= 0)
@@ -183,13 +193,6 @@ internal sealed unsafe partial class Picker
             if (row == _RowCount(selected) - 1) return SDL_SCANCODE_RETURN;
 
             return x - _RowLeft(row, y) is >= PREVIOUS_LEFT and < PREVIOUS_RIGHT ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
-        }
-
-        if (x >= PREVIEW_X + LAYOUT_LEFT && x < PREVIEW_X + LAYOUT_RIGHT && y is >= LAYOUT_TOP and < LAYOUT_BOTTOM)
-        {
-            _row = FIRST_ROW;
-            int pick = (int)(x - PREVIEW_X - LAYOUT_LEFT) / LAYOUT_STEP;
-            if (pick != (int)mode) return pick == (int)mode.Next() ? SDL_SCANCODE_RIGHT : SDL_SCANCODE_LEFT;
         }
 
         return SDL_SCANCODE_UNKNOWN;

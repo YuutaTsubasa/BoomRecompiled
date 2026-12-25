@@ -105,10 +105,18 @@ internal static unsafe partial class Program
                 _controller = false;
                 _message = EMPTY_MESSAGE;
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                key = view.Click(e.button.x, e.button.y, _layouts[_selected], ref _selected);
+                key = _Click(e.button.x, e.button.y);
             }
 
             return key;
+        }
+
+        private SDL_Scancode _Click(float x, float y)
+        {
+            if (view.ClickLayout(x, y) is not { } layout) return view.Click(x, y, ref _selected);
+
+            if (layout != _layouts[_selected]) _ApplySetting(MenuAction.Layout, (int)layout - (int)_layouts[_selected]);
+            return SDL_Scancode.SDL_SCANCODE_UNKNOWN;
         }
 
         private void _ApplySetting(MenuAction action, int delta)
