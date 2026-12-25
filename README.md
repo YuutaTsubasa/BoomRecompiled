@@ -62,6 +62,29 @@ To try Vulkan for the launcher, pass `--vulkan-launcher`. On Linux you can
 also choose **Settings → Renderer → Vulkan (Zink)** separately for each
 game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
 
+## Playing on two displays
+
+In **Settings → Screen Layout**, choose a layout for each game.
+
+- **Two Windows** opens the 3DS touch screen or Wii U GamePad in a separate
+  window. Drag and resize either window. Click or drag inside the second
+  window to use the touch screen.
+- **Dual Fullscreen** adds **Main Display** (3DS top screen or Wii U TV)
+  and **Touch Display** (3DS bottom screen or GamePad). Pick a display by
+  number and resolution or leave either on **Auto**. Auto prefers the
+  current monitor for the main screen and picks a different one for touch.
+  Selecting the other screen's assigned monitor exchanges the assignments.
+
+Choose **Swap Screens** or press **F4** in Settings or during dual fullscreen
+play. The touch area follows the image. The launcher remembers the resulting
+display numbers separately for each game. Check the numbers after rearranging
+monitors. Unavailable displays fall back to Auto. With one monitor, or if the
+desktop blocks placement, both views stay windowed.
+
+Close the second window to return to **Side by Side**. Close the main window
+to return to the launcher. These desktop modes require the updated launcher
+and game runtimes. There is no Android build yet.
+
 ## Playing on one monitor
 
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or
@@ -92,6 +115,7 @@ keys to move, **A / Enter** to confirm and **B / Esc** to go back.
 | Start / Plus | Enter or Esc | Enter or Esc |
 | Select / Minus | Backspace | Tab |
 | Enlarge touch screen / cycle layouts | F2 / F3 | F2 / F3 |
+| Swap screens in Dual Fullscreen | F4 | F4 |
 
 Click or drag on the visible touch screen. On 3DS, R3 toggles the enlarged
 screen. Aim with the right stick and hold L3 to touch.

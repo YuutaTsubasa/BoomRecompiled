@@ -70,7 +70,12 @@ internal static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, Audio.Ax.OpenOutput, Threads.Exit)) waiting = false;
             EventPump.RunUntil(Drained);
-            if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads);
+            if (!headless && !waiting && !exited.IsSet)
+            {
+                _mode = TouchWindow.Apply(window, _mode, handheld: false);
+                _PollInput(window, pads);
+            }
+
             return exited.Wait(POLL_INTERVAL);
         }
 
@@ -84,12 +89,21 @@ internal static unsafe partial class Display
 
         switch ((SDL_EventType)e.type)
         {
+            case SDL_EventType.SDL_EVENT_DISPLAY_ADDED:
+            case SDL_EventType.SDL_EVENT_DISPLAY_REMOVED:
+                TouchWindow.DisplaysChanged();
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED when TouchWindow.Owns(e.window.windowID):
+                _expand = false;
+                _mode = ScreenMode.SideBySide;
+                break;
+            case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT:
                 Log.Write(CLOSE_LOG);
                 Threads.Exit(EXIT_OK);
                 return true;
             case SDL_EventType.SDL_EVENT_KEY_DOWN when !waiting && !e.key.repeat:
-                _LayoutKey(e.key.scancode);
+                _LayoutKey(e.key.scancode, e.key.mod);
                 break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
                 var pad = SDL_OpenGamepad(e.gdevice.which);
@@ -100,9 +114,10 @@ internal static unsafe partial class Display
         return false;
     }
 
-    private static void _LayoutKey(SDL_Scancode code)
+    private static void _LayoutKey(SDL_Scancode code, SDL_Keymod modifiers)
     {
         if (code == SDL_Scancode.SDL_SCANCODE_F2) _expand = !_expand;
+        if (code == SDL_Scancode.SDL_SCANCODE_F4 && TouchWindow.Swap(modifiers)) _expand = false;
         if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
         _expand = false;
@@ -117,9 +132,11 @@ internal static unsafe partial class Display
         float mx, my;
         var buttons = SDL_GetMouseState(&mx, &my);
         int ww, wh;
+        var secondary = TouchWindow.HasMouse;
+        if (secondary) window = TouchWindow.Window;
         SDL_GetWindowSize(window, &ww, &wh);
         Misc.Touch = SDL_GetMouseFocus() == window && HasAny((uint)buttons, LEFT_MOUSE)
-            ? TouchAt(mx, my, ww, wh) : NO_INPUT;
+            ? TouchAt(mx, my, ww, wh, secondary != TouchWindow.Swapped) : NO_INPUT;
     }
 
     private const uint A = 0x8000, B = 0x4000, X = 0x2000, Y = 0x1000, LEFT = 0x0800, RIGHT = 0x0400, UP = 0x0200, DOWN = 0x0100;

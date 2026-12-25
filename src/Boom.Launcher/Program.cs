@@ -181,6 +181,7 @@ internal static unsafe partial class Program
         }
         finally
         {
+            game.RestoreWindow();
             if (game.Hidden)
             {
                 SDL_ShowWindow(window);

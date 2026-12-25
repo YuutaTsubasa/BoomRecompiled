@@ -11,13 +11,14 @@ internal sealed class GameSession : IDisposable
     private const string CANCEL_OPTION = "--cancel-event";
     private const int SHUTDOWN_TIMEOUT_MS = 3000;
 
-    private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate;
+    private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate, _fullscreen;
     private readonly MenuPipe? _pipe;
     private readonly PreloadFiles? _snapshot;
     private readonly long _started = Environment.TickCount64;
     private bool _activated;
     public Process Process { get; }
     public bool Playing => _ready.WaitOne(POLL_ONLY);
+    public bool Fullscreen => _fullscreen.WaitOne(POLL_ONLY);
     public bool AtTitle => _title.WaitOne(POLL_ONLY);
     public bool Parked => _parked.WaitOne(POLL_ONLY);
     public bool Expired => Process.HasExited || !Parked && Environment.TickCount64 - _started > STARTUP_TIMEOUT_MS;
@@ -33,6 +34,7 @@ internal sealed class GameSession : IDisposable
         _ready = Signal(READY_SUFFIX);
         _parked = Signal(PARKED_SUFFIX);
         _activate = Signal(ACTIVATE_SUFFIX);
+        _fullscreen = Signal(ScreenLayout.FULLSCREEN_SUFFIX);
         try
         {
             if (OperatingSystem.IsLinux()) _pipe = MenuPipe.Listen(name, _Receive);
@@ -100,6 +102,7 @@ internal sealed class GameSession : IDisposable
 
         _pipe?.Dispose();
         _snapshot?.CleanUp(_activated);
+        _fullscreen.Dispose();
         _activate.Dispose();
         _parked.Dispose();
         _ready.Dispose();

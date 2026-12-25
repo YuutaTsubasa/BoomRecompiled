@@ -125,6 +125,10 @@ internal sealed class Library(string work)
         catch (UnauthorizedAccessException) { return null; }
     }
 
+    private string _DisplaysPath(Game game) => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, game.Id + DisplayPair.EXTENSION));
+    public DisplayPair Displays(Game game) => DisplayPair.Load(_DisplaysPath(game));
+    public void SaveDisplays(Game game, DisplayPair pair) => pair.Save(_DisplaysPath(game));
+
     public ScreenMode Layout(Game game) => ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
     public int Resolution(Game game) =>
         int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DEFAULT_SCALE;
@@ -233,6 +237,7 @@ internal sealed class Library(string work)
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
         ConfigureRenderer(game, info);
+        info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
             : [dir, CCI_OPTION, files.Image];

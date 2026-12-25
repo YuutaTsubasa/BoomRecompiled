@@ -48,6 +48,25 @@ internal static class PlatformTests
         Equal(none, late);
     }
 
+    internal static void PerGameDisplays()
+    {
+        const int main = 2, touch = 1;
+        var work = Directory.CreateTempSubdirectory(PREFIX);
+        try
+        {
+            var library = new Library(work.FullName);
+            var game = Game.All.First();
+            var pair = new DisplayPair(main, touch);
+            library.SaveDisplays(game, pair);
+            var reopened = new Library(work.FullName);
+            Equal(pair, reopened.Displays(game));
+            Equal(default, reopened.Displays(Game.All.Last()));
+            reopened.SaveDisplays(game, default);
+            Equal(default, library.Displays(game));
+        }
+        finally { work.Delete(true); }
+    }
+
     internal static void PerGameRenderer()
     {
         const string driver = "MESA_LOADER_DRIVER_OVERRIDE", inherited = "existing", zink = "zink";

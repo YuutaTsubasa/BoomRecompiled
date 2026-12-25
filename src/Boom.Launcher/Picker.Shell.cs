@@ -108,58 +108,73 @@ internal sealed unsafe partial class Picker
             var (label, value) = action switch
             {
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
+                MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
+                MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
+                MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, zink ? ZINK_LABEL : DEFAULT_LABEL),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
             _Option(selected, row++, action, label, value);
         });
-        var note = mode == ScreenMode.Single ? RENDER_NOTE : SINGLE_NOTE;
-        if (Game.All[selected].WiiU) note = WII_NOTE;
+        var note = _SettingNote(selected, rows[_row], mode);
+        _Text(NOTE_X, ROW_TOP+_RowStep*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
+    }
 
-        if (rows[_row] == MenuAction.Renderer) note = ZINK_NOTE;
+    private string _SettingNote(int selected, MenuAction action, ScreenMode mode)
+    {
+        if (action == MenuAction.Renderer) return ZINK_NOTE;
 
-        _Text(NOTE_X, ROW_TOP+ROW_STEP*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
+        if (action == MenuAction.Layout && mode == ScreenMode.Windows) return WINDOWS_NOTE;
+
+        if (Dual && action is MenuAction.Layout or MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap)
+            return _displayLabels.Length < HALVES ? SINGLE_DISPLAY_NOTE : DUAL_NOTE;
+
+        if (Game.All[selected].WiiU) return WII_NOTE;
+
+        return mode == ScreenMode.Single ? RENDER_NOTE : SINGLE_NOTE;
     }
 
     private static readonly int[] TABS = [0, 1, 2];
 
     private void _Option(int selected, int row, MenuAction action, string label, string value)
     {
-        int y = ROW_TOP + ROW_STEP * row;
+        int y = ROW_TOP + _RowStep * row;
+        int content = y + (_RowHeight - ROW_HEIGHT) / HALVES;
         float x = _RowLeft(row, y);
         bool on = _row == row;
         uint text = on ? INK : WHITE;
         if (on)
         {
-            _Plate(x-SHADOW_XOFFSET, y+SHADOW_YOFFSET, SHADOW_WIDTH, ROW_HEIGHT, INK, INK, -ROW_LEAN, opacity: SHADOW_ALPHA);
-            _Brush(x, y, ROW_WIDTH, ROW_HEIGHT, PAPER);
-            _Plate(x-HIGHLIGHT_INSET, y-1, HIGHLIGHT_WIDTH, ROW_HEIGHT+BORDER_GROWTH, _Accent(selected), _Accent(selected), -HIGHLIGHT_LEAN);
+            _Plate(x-SHADOW_XOFFSET, y+SHADOW_YOFFSET, SHADOW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: SHADOW_ALPHA);
+            _Brush(x, y, ROW_WIDTH, _RowHeight, PAPER);
+            _Plate(x-HIGHLIGHT_INSET, y-1, HIGHLIGHT_WIDTH, _RowHeight+BORDER_GROWTH, _Accent(selected), _Accent(selected), -HIGHLIGHT_LEAN);
         }
-        else _Plate(x, y, ROW_WIDTH, ROW_HEIGHT, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
-        if (action != MenuAction.Bind)
+        else _Plate(x, y, ROW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
+        if (action == MenuAction.Swap) _Keycap(x+VALUE_X, content+ARROW_MID, value, _Accent(selected));
+        else if (action != MenuAction.Bind)
         {
-            _Chevron(x+PREV_ARROW_X, y+ARROW_MID, -ADVANCE, text);
-            _Text(x+VALUE_X, y+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
+            _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
+            _Text(x+VALUE_X, content+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
         }
 
-        _RowIcon(action, x+ICON_X, y+ICON_Y, on ? INK : QUIET);
-        _Text(x+LABEL_X, y+OPTION_TOP, OPTION_SIZE, label, text, LABEL_LIMIT, Face.ExtraBold, true);
-        _Chevron(x+NEXT_ARROW_X, y+ARROW_MID, ADVANCE, text);
+        _RowIcon(action, x+ICON_X, content+ICON_Y, on ? INK : QUIET);
+        _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, LABEL_LIMIT, Face.ExtraBold, true);
+        _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 
     private void _Preview(int selected, ScreenMode mode, bool ready)
     {
         const int x = PREVIEW_X, y = PREVIEW_Y;
         uint accent = _Accent(selected);
-        const float unit = .30f;
-        const float left = x+24, top = y+13;
+        const float left = x+24;
         _Plate(x, y-PREVIEW_RISE, PREVIEW_WIDTH, PREVIEW_HEIGHT, INK, INK, opacity: PREVIEW_ALPHA);
         _Text(left, y-HEADING_RISE, PREVIEW_SIZE, PREVIEW_LABEL, WHITE, PREVIEW_LIMIT, Face.ExtraBold, true);
-        _Box(left-BORDER, top-BORDER, WIDTH*unit+PREVIEW_BORDER_GROWTH, HEIGHT*unit+PREVIEW_BORDER_GROWTH, QUIET);
-        _Box(left, top, WIDTH*unit, HEIGHT*unit, PREVIEW_BLACK);
         bool tv = Game.All[selected].WiiU;
-        _Layout(selected, mode, ready, tv);
+        if (mode == ScreenMode.Windows) _WindowPreview(selected, ready, tv);
+        else if (mode == ScreenMode.DualFullscreen) _DualPreview(selected, ready, tv);
+        else _Layout(selected, mode, ready, tv);
+
         Array.ForEach(LAYOUTS, i => _LayoutIcon(mode, accent, i));
         _Box(RULE_LEFT, RULE_TOP, RULE_LENGTH, RULE_HEIGHT, QUIET, RULE_ALPHA);
         _Keycap(TOUCH_KEY, KEY_TOP, TOUCH_SHORTCUT);
@@ -168,21 +183,40 @@ internal sealed unsafe partial class Picker
         _Text(CYCLE_X, LABEL_TOP, SMALL_SIZE, CYCLE_LABEL);
     }
 
-    private static readonly int[] LAYOUTS = [0, 1, 2];
+    private static readonly ScreenMode[] LAYOUTS = Enum.GetValues<ScreenMode>();
     private static readonly int[] PAD_ROWS = [0, 1, 2];
 
-    private void _LayoutIcon(ScreenMode mode, uint accent, int i)
+    private void _LayoutIcon(ScreenMode mode, uint accent, ScreenMode icon)
     {
-        const int x = PREVIEW_X;
-        bool on = (int)mode == i;
-        int cx = x+ICON_START+LAYOUT_STEP*i;
+        bool on = mode == icon;
+        int cx = PREVIEW_X + LAYOUT_LEFT + LAYOUT_STEP / HALVES + LAYOUT_STEP * (int)icon;
         uint color = on ? accent : QUIET;
-        if (i == 0) _Monitor(cx, MONITOR_Y, color, ICON_SCALE);
-        else if (i == INSET_INDEX)
+        if (icon == ScreenMode.Single) _Monitor(cx, MONITOR_Y, color, ICON_SCALE);
+        else if (icon == ScreenMode.Inset)
         {
             _Outline(cx-HALF_SCREEN, SCREEN_Y, LAYOUT_ICON_SCREEN_WIDTH, LAYOUT_ICON_SCREEN_HEIGHT, STROKE, color);
             _Box(cx-1, PAD_Y, PAD_WIDTH, PAD_HEIGHT, INK);
             _Outline(cx+SPLIT_GAP, INSET_Y, PANE_WIDTH, INSET_HEIGHT, STROKE, color);
+        }
+        else if (icon == ScreenMode.Windows)
+        {
+            const int offset = 25, overlap = 8, rise = 17, width = 33, height = 24, bar = 6;
+            void Window(int x, int y)
+            {
+                _Box(x, y, width, height, INK);
+                _Outline(x, y, width, height, STROKE, color);
+                _Box(x, y, width, bar, color);
+            }
+
+            Window(cx-offset, MONITOR_Y-rise);
+            Window(cx-overlap, MONITOR_Y+rise-height);
+        }
+        else if (icon == ScreenMode.DualFullscreen)
+        {
+            const int offset = 17;
+            const float scale = .8f;
+            _Monitor(cx-offset, MONITOR_Y, color, scale);
+            _Monitor(cx+offset, MONITOR_Y, color, scale);
         }
         else
         {
@@ -191,13 +225,44 @@ internal sealed unsafe partial class Picker
         }
 
         if (on) _Brush(cx-UNDERLINE_INSET, UNDERLINE_Y, LAYOUT_ICON_UNDERLINE_WIDTH, LAYOUT_ICON_UNDERLINE_HEIGHT, accent);
-        _Text(cx, CAPTION_TOP, CAPTION_SIZE, i switch { 0 => SINGLE_LABEL, INSET_INDEX => INSET_LABEL, _ => SIDE_LABEL }, color, CAPTION_LIMIT);
+        var caption = icon switch
+        {
+            ScreenMode.Single => SINGLE_LABEL,
+            ScreenMode.Inset => INSET_LABEL,
+            ScreenMode.Windows => WINDOWS_LABEL,
+            ScreenMode.DualFullscreen => DUAL_LABEL,
+            _ => SIDE_LABEL
+        };
+        _Text(cx, CAPTION_TOP, CAPTION_SIZE, caption, color, CAPTION_LIMIT);
+    }
+
+    private void _WindowPreview(int selected, bool ready, bool tv)
+    {
+        const int x = 840, y = 219, padX = 1048, padBottom = 407;
+        const int mainWidth = 240, tvHeight = 135, topHeight = 144;
+        const int padWidth = 160, padHeight = 90, touchHeight = 120;
+        const int bar = 16, button = 6, inset = 11, gap = 10;
+        void Window(int left, int top, int w, int h, bool pad)
+        {
+            _Box(left-BORDER, top-bar, w+PREVIEW_BORDER_GROWTH, h+bar+BORDER, QUIET);
+            _Box(left+w-inset, top-inset, button, button, INK);
+            _Box(left+w-inset-gap, top-inset, button, button, INK);
+            _Screen(selected, ready, left, top, w, h, pad);
+        }
+
+        Window(x, y, mainWidth, tv ? tvHeight : topHeight, false);
+        int height = tv ? padHeight : touchHeight;
+        Window(padX, padBottom-height, padWidth, height, true);
     }
 
     private void _Layout(int selected, ScreenMode mode, bool ready, bool tv)
     {
+        const float unit = .30f;
+        const float left = PREVIEW_X+24, top = PREVIEW_Y+13;
+        _Box(left-BORDER, top-BORDER, WIDTH*unit+PREVIEW_BORDER_GROWTH, HEIGHT*unit+PREVIEW_BORDER_GROWTH, QUIET);
+        _Box(left, top, WIDTH*unit, HEIGHT*unit, PREVIEW_BLACK);
         void Screen(float dx, float dy, float w, float h, bool pad) =>
-            _Screen(selected, ready, dx, dy, w, h, pad);
+            _Screen(selected, ready, left+dx*unit, top+dy*unit, w*unit, h*unit, pad);
 
         if (mode == ScreenMode.SideBySide)
         {
@@ -224,14 +289,9 @@ internal sealed unsafe partial class Picker
         }
     }
 
-    private void _Screen(int selected, bool ready, float dx, float dy, float width, float height, bool pad)
+    private void _Screen(int selected, bool ready, float px, float py, float w, float h, bool pad)
     {
-        const int x = PREVIEW_X, y = PREVIEW_Y;
         uint accent = _Accent(selected);
-        const float unit = .30f;
-        const float left = x+24, top = y+13;
-        float px = left+dx*unit, py = top+dy*unit;
-        float w = width*unit, h = height*unit;
         var area = new SDL_FRect { x = px, y = py, w = w, h = h };
         bool drawn = false;
         if (ready && !pad) _DrawMedia(selected, area, ref drawn, scenery: true);

@@ -93,7 +93,7 @@ internal static unsafe partial class LcdRenderer
 
     internal static void Draw(int width, int height, ScreenComposition.Layer[] layers, uint target = 0)
     {
-        var (x, y, s) = ScreenLayout.Fit(width, height);
+        var (x, y, s) = ScreenComposition.Fit(width, height, layers);
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, target);
         Gl.Disable(Gl.SCISSOR_TEST);
         Gl.Disable(Gl.DEPTH_TEST);
@@ -109,7 +109,7 @@ internal static unsafe partial class LcdRenderer
         PixelTraversal.Apply(ref composition, FIRST_LAYER, layers.Length);
 
         var pointer = Pointer;
-        if (pointer == 0 || !ScreenComposition.Expand) return;
+        if (pointer == 0 || !ScreenComposition.Expand || layers == ScreenComposition.LOWER) return;
 
         Gl.Viewport((int)(x + (Mask(pointer, POINTER_MASK) - POINTER_RADIUS) * s), height - (int)(y + (ShiftRight(pointer, POINTER_SHIFT) + POINTER_RADIUS) * s),
             (int)(POINTER_DIAMETER * s), (int)(POINTER_DIAMETER * s));

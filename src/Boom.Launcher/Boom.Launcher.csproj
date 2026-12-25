@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\DisplayPair.cs" />
+    <Compile Include="..\DisplayList.cs" />
     <Compile Include="..\EventPump.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />

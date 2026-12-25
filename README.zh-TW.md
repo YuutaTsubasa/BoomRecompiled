@@ -35,6 +35,17 @@ Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/build
 
 啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。[Rise of Lyric 的標題畫面](docs/building.md#animated-titles)會直接使用本機遊戲建置中的原版影音解碼器，無需另裝套件。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
 
+## 雙視窗與雙螢幕全螢幕
+
+在 **Settings → Screen Layout** 可分別為三款遊戲選擇版面。
+
+- **Two Windows（雙視窗）** 會把 3DS 下螢幕或 Wii U GamePad 拆成獨立視窗。兩個視窗都能移動、縮放，副視窗可以直接點選或拖曳。
+- **Dual Fullscreen（雙螢幕全螢幕）** 會展開 **Main Display**（3DS 上螢幕或 Wii U 電視）和 **Touch Display**（下螢幕或 GamePad）。可依編號和解析度分別指定螢幕。選 **Auto** 時，主畫面優先使用目前螢幕，觸控畫面使用另一台。若選到另一邊已指定的螢幕，兩邊會自動對調。
+
+選 **Swap Screens** 或在設定頁、雙全螢幕遊玩時按 **F4**，即可交換畫面，觸控區會跟著移動。啟動器會分別記住三款遊戲的螢幕編號。調整螢幕排列後請確認編號，找不到指定螢幕時會自動選擇。只有一台螢幕或桌面環境不允許自動定位時，會維持雙視窗。
+
+關閉副視窗會回到左右並排，關閉主視窗會回到啟動器。這兩種桌面版配置需要一起更新啟動器和遊戲執行階段，目前尚無 Android 版。
+
 ## 單螢幕遊玩
 
 在 **Settings** 可分別為三款遊戲選擇單螢幕（Single Screen）、子母畫面（Picture in Picture）或左右並排（Side by Side）。
@@ -57,6 +68,7 @@ Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/build
 | Start / Plus | Enter 或 Esc | Enter 或 Esc |
 | Select / Minus | Backspace | Tab |
 | 放大觸控畫面／切換版面 | F2 / F3 | F2 / F3 |
+| 雙全螢幕交換畫面 | F4 | F4 |
 
 用滑鼠在觸控畫面上點選或拖曳。3DS 也可以按 R3 放大觸控畫面，移動右搖桿瞄準，按住 L3 模擬觸碰。
 

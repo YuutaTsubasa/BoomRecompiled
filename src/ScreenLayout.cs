@@ -1,12 +1,13 @@
 namespace Boom;
 
-internal enum ScreenMode { Single, Inset, SideBySide }
+internal enum ScreenMode { Single, Inset, SideBySide, Windows, DualFullscreen }
 
 internal static class ScreenLayout
 {
     internal const int CANVAS_WIDTH = 1280, CANVAS_HEIGHT = 720;
     internal const string LAYOUT_OPTION = "--layout";
     private const string INSET_LABEL = "Picture in Picture", SIDE_LABEL = "Side by Side", SINGLE_LABEL = "Single Screen";
+    private const string WINDOWS_LABEL = "Two Windows", DUAL_LABEL = "Dual Fullscreen";
     private const int FORWARD = 1;
     private const float HALF = .5f;
     private static readonly int MODE_COUNT = Enum.GetValues<ScreenMode>().Length;
@@ -28,12 +29,19 @@ internal static class ScreenLayout
     {
         ScreenMode.Inset => INSET_LABEL,
         ScreenMode.SideBySide => SIDE_LABEL,
+        ScreenMode.Windows => WINDOWS_LABEL,
+        ScreenMode.DualFullscreen => DUAL_LABEL,
         _ => SINGLE_LABEL
     };
 
-    public static (float X, float Y, float Scale) Fit(int width, int height)
+    internal const string FULLSCREEN_SUFFIX = "-fullscreen";
+
+    public static bool Separate(this ScreenMode mode) => mode is ScreenMode.Windows or ScreenMode.DualFullscreen;
+
+    public static (float X, float Y, float Scale) Fit(int width, int height, int contentWidth = CANVAS_WIDTH,
+        int contentHeight = CANVAS_HEIGHT)
     {
-        var scale = Math.Min((float)width / CANVAS_WIDTH, (float)height / CANVAS_HEIGHT);
-        return ((width - CANVAS_WIDTH * scale) * HALF, (height - CANVAS_HEIGHT * scale) * HALF, scale);
+        var scale = Math.Min((float)width / contentWidth, (float)height / contentHeight);
+        return ((width - contentWidth * scale) * HALF, (height - contentHeight * scale) * HALF, scale);
     }
 }

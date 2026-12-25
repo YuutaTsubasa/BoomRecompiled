@@ -29,8 +29,11 @@ a display or an audio device.
   opening a game image or initializing a display. Check RoL frame timing,
   PCM samples and loop bounds, silent playback and malformed stream rejection.
 - **Formats and display** — exercise bounded reads, overlapping BLZ copies,
-  layout cycling, centering on square and ultrawide monitors, and 3DS stage
-  hint previews, expansion and touch mapping.
+  layout cycling, centering on square and ultrawide monitors, 3DS stage
+  hints and separate 1920×1080 and 1240×1080 displays. Verify that only
+  the touch image accepts input, excluding its letterbox bars. Test automatic
+  and explicit assignments, conflicts, swaps, unavailable monitors, a third
+  monitor and independent settings across game launches.
 - **Platform integration** — check overlapping 3DS and Wii U memory mappings,
   title and preload notifications, activation, disconnects and cancellation
   before the game connects. These tests need a 64-bit process and local pipes.

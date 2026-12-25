@@ -24,6 +24,7 @@ internal static unsafe partial class Program
         private bool _playing;
         private long _cancelledAt = NOT_CANCELLED;
         public string? Result { get; private set; }
+        public bool Fullscreen { get; private set; }
         public bool Hidden { get; private set; }
 
         public bool Finished()
@@ -43,7 +44,11 @@ internal static unsafe partial class Program
             }
 
             EventPump.RunUntil(_EventsDrained);
-            if (_playing) return false;
+            if (_playing)
+            {
+                _SyncFullscreen();
+                return false;
+            }
 
             if (session.NeedsActivation && _cancelledAt < 0)
             {
@@ -66,6 +71,49 @@ internal static unsafe partial class Program
 
             if (_timer.ElapsedMilliseconds > LOADING_DELAY_MS) view.Loading(selected, session.AtTitle);
             return false;
+        }
+
+        private SDL_Point? _originalPosition;
+
+        private void _PlaceHost()
+        {
+            if (!session.Process.StartInfo.Environment.TryGetValue(DisplayPair.SETTINGS, out var path)) return;
+
+            var pair = DisplayPair.Load(path);
+            var ids = DisplayList.Read();
+            var current = DisplayList.Number(ids, SDL_GetDisplayForWindow(window));
+            var active = pair.Resolve(ids.Length, current);
+            if (active == default || current == active.Main || current == active.Touch) return;
+
+            int x, y;
+            if (!SDL_GetWindowPosition(window, &x, &y)) return;
+
+            _originalPosition = new SDL_Point { x = x, y = y };
+            DisplayList.Center(window, DisplayList.Id(ids, active.Main));
+        }
+
+        public void RestoreWindow()
+        {
+            if (Fullscreen) SDL_SetWindowFullscreen(window, false);
+            Fullscreen = false;
+            if (_originalPosition is not { } point) return;
+
+            SDL_SetWindowPosition(window, point.x, point.y);
+            _originalPosition = null;
+        }
+
+        private void _SyncFullscreen()
+        {
+            var requested = session.Fullscreen;
+            if (requested == Fullscreen) return;
+
+            if (!requested) { RestoreWindow(); return; }
+
+            _PlaceHost();
+            Fullscreen = SDL_SetWindowFullscreen(window, true);
+            if (Fullscreen) return;
+
+            RestoreWindow();
         }
 
         private bool _ReadyToShow() => !_playing && _cancelledAt < 0 && session.Playing;

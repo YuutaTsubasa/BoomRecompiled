@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Extras, Title }
-internal enum MenuAction { None, Play, Bind, Layout, Scale, Renderer, Quit }
+internal enum MenuAction { None, Play, Bind, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Quit }
 
 internal sealed unsafe partial class Picker
 {
@@ -29,8 +29,18 @@ internal sealed unsafe partial class Picker
         ? [MenuAction.Layout, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
         : [MenuAction.Layout, MenuAction.Scale, MenuAction.Bind];
 
-    private static MenuAction[] _Rows(int selected) => Game.All[selected].WiiU ? TV_OPTIONS : HANDHELD_OPTIONS;
-    private static int _RowCount(int selected) => _Rows(selected).Length;
+    private static MenuAction[] _DualRows(MenuAction[] rows) =>
+        [MenuAction.Layout, MenuAction.MainDisplay, MenuAction.TouchDisplay, MenuAction.Swap, .. rows[STEP..]];
+    private static readonly MenuAction[] TV_DUAL = _DualRows(TV_OPTIONS), HANDHELD_DUAL = _DualRows(HANDHELD_OPTIONS);
+
+    private MenuAction[] _Rows(int selected)
+    {
+        if (Game.All[selected].WiiU) return Dual ? TV_DUAL : TV_OPTIONS;
+
+        return Dual ? HANDHELD_DUAL : HANDHELD_OPTIONS;
+    }
+
+    private int _RowCount(int selected) => _Rows(selected).Length;
     private static int _Wrap(int value, int delta, int count) => (value + delta + count) % count;
 
     public MenuAction Navigate(SDL_Scancode key, ref int selected, out int delta)
@@ -39,6 +49,8 @@ internal sealed unsafe partial class Picker
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
         var vertical = key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
         var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
+        if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
+
         if (key == SDL_SCANCODE_ESCAPE)
             return _Back();
 
@@ -80,15 +92,18 @@ internal sealed unsafe partial class Picker
         return action == MenuAction.Bind && !confirm ? MenuAction.None : action;
     }
 
-    private static int _RowAt(float x, float y, int selected)
+    private const int DUAL_STEP = 45, DUAL_HEIGHT = 38;
+    private int _RowStep => Dual ? DUAL_STEP : ROW_STEP;
+    private int _RowHeight => Dual ? DUAL_HEIGHT : ROW_HEIGHT;
+    private int _RowAt(float x, float y, int selected)
     {
-        var row = (int)((y - ROW_TOP) / ROW_STEP);
+        var row = (int)((y - ROW_TOP) / _RowStep);
         float left = _RowLeft(row, y);
-        return y >= ROW_TOP && row < _RowCount(selected) && y < ROW_TOP + row * ROW_STEP + ROW_HEIGHT
+        return y >= ROW_TOP && row < _RowCount(selected) && y < ROW_TOP + row * _RowStep + _RowHeight
             && x >= left && x < left + ROW_WIDTH ? row : MISSING_ROW;
     }
 
-    private static float _RowLeft(int row, float y) => ROW_ORIGIN - row * ROW_INDENT - (y - ROW_TOP - row * ROW_STEP) * ROW_SLOPE;
+    private float _RowLeft(int row, float y) => ROW_ORIGIN - row * ROW_INDENT - (y - ROW_TOP - row * _RowStep) * ROW_SLOPE;
 
     public void Hover(float x, float y, int selected)
     {
@@ -100,7 +115,17 @@ internal sealed unsafe partial class Picker
         _row = row;
     }
 
-    public SDL_Scancode Click(float x, float y, ScreenMode mode, ref int selected)
+    public ScreenMode? ClickLayout(float x, float y)
+    {
+        var left = PREVIEW_X + LAYOUT_LEFT;
+        if (Page != Page.Settings || x < left || x >= left + LAYOUT_STEP * LAYOUTS.Length ||
+            y is < LAYOUT_TOP or >= LAYOUT_BOTTOM) return null;
+
+        _row = FIRST_ROW;
+        return LAYOUTS[(int)(x - left) / LAYOUT_STEP];
+    }
+
+    public SDL_Scancode Click(float x, float y, ref int selected)
     {
         if (x is < 0 or >= WIDTH || y is < 0 or >= HEIGHT) return SDL_SCANCODE_UNKNOWN;
 
@@ -111,7 +136,7 @@ internal sealed unsafe partial class Picker
 
         if (y >= FOOTER) return _ClickFooter(x, selected);
 
-        if (Page != Page.Games) return _ClickSidebar(x, y, mode, ref selected);
+        if (Page != Page.Games) return _ClickSidebar(x, y, ref selected);
 
         selected = _TileIndex(x);
         return SDL_SCANCODE_RETURN;
@@ -158,7 +183,7 @@ internal sealed unsafe partial class Picker
         return SDL_SCANCODE_UNKNOWN;
     }
 
-    private SDL_Scancode _ClickSidebar(float x, float y, ScreenMode mode, ref int selected)
+    private SDL_Scancode _ClickSidebar(float x, float y, ref int selected)
     {
         if (y >= SIDE_TOP && y < SIDE_TOP + SIDE_STEP * Game.All.Length && x is >= SIDE_LEFT and < SIDE_RIGHT)
         {
@@ -169,12 +194,12 @@ internal sealed unsafe partial class Picker
                 _row = FIRST_ROW;
             }
         }
-        else if (Page == Page.Settings) return _ClickSetting(x, y, mode, selected);
+        else if (Page == Page.Settings) return _ClickSetting(x, y, selected);
 
         return SDL_SCANCODE_UNKNOWN;
     }
 
-    private SDL_Scancode _ClickSetting(float x, float y, ScreenMode mode, int selected)
+    private SDL_Scancode _ClickSetting(float x, float y, int selected)
     {
         int row = _RowAt(x, y, selected);
         if (row >= 0)
@@ -183,13 +208,6 @@ internal sealed unsafe partial class Picker
             if (row == _RowCount(selected) - 1) return SDL_SCANCODE_RETURN;
 
             return x - _RowLeft(row, y) is >= PREVIOUS_LEFT and < PREVIOUS_RIGHT ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
-        }
-
-        if (x >= PREVIEW_X + LAYOUT_LEFT && x < PREVIEW_X + LAYOUT_RIGHT && y is >= LAYOUT_TOP and < LAYOUT_BOTTOM)
-        {
-            _row = FIRST_ROW;
-            int pick = (int)(x - PREVIEW_X - LAYOUT_LEFT) / LAYOUT_STEP;
-            if (pick != (int)mode) return pick == (int)mode.Next() ? SDL_SCANCODE_RIGHT : SDL_SCANCODE_LEFT;
         }
 
         return SDL_SCANCODE_UNKNOWN;
