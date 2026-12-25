@@ -44,7 +44,7 @@ static Storage storage(U format)
     case 0x8C3A: return (Storage){VK_FORMAT_B10G11R11_UFLOAT_PACK32,4,1};
     case 0x81A5: return (Storage){VK_FORMAT_D16_UNORM,2,1};
     case 0x8CAC: return (Storage){VK_FORMAT_D32_SFLOAT,4,1};
-    case 0x88F0: return (Storage){VK_FORMAT_D24_UNORM_S8_UINT,4,1};
+    case 0x88F0: return (Storage){packedDepth,4,1};
     case 0x8CAD: return (Storage){VK_FORMAT_D32_SFLOAT_S8_UINT,8,1};
     case 0x83F1: return (Storage){VK_FORMAT_BC1_RGBA_UNORM_BLOCK,8,4};
     case 0x8C4D: return (Storage){VK_FORMAT_BC1_RGBA_SRGB_BLOCK,8,4};

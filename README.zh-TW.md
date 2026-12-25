@@ -16,7 +16,11 @@ Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vul
 
 三款遊戲在 Windows x64 都已測到能進入原作選單、調整視窗大小，以及返回啟動器。尚未完整測試通關。
 
-[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。v0.1.0 下載包只支援 Windows。
+[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。
+
+[Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 可從原始碼建置實驗版，遊戲透過 MoltenVK 使用 Metal。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
+
+v0.1.0 下載包只支援 Windows。
 
 | 遊戲 | 需自行準備 | 啟動後的選單 |
 | --- | --- | --- |

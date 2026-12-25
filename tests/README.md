@@ -78,6 +78,15 @@ It also measures the bytes staged for 32 draws sharing one 512 KiB vertex
 buffer and checks invalidation after writes, readback and arena rollover.
 No ROM or window is needed.
 
+### Apple Silicon
+
+With the [macOS prerequisites](../docs/building.md#macos-on-apple-silicon),
+run `./tools/build-macos.sh test` for both offscreen tests. On M1 these
+exercise the conversion between packed guest D24S8 and host D32FS8.
+Run `./tools/build-macos.sh present` from a graphical session for the
+managed bindings, hidden SDL surfaces and swapchain recreation. Both
+commands use synthetic data only.
+
 ### Vulkan
 
 Use a Vulkan 1.0 driver, Vulkan headers and loader, and a C11 compiler.

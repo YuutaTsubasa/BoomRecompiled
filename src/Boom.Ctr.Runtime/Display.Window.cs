@@ -59,7 +59,7 @@ public static unsafe partial class Display
     {
         var vkFlags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
         if (headless || waiting) vkFlags = Combine(vkFlags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        _window = SDL_CreateWindow(title, WIDTH, HEIGHT, vkFlags);
+        _window = VulkanWindow.Create(title, WIDTH, HEIGHT, vkFlags);
         if (_window == null) { _GraphicsFailure(SDL_GetError()); return; }
 
         try { Gpu.Vulkan.Open(_window); }

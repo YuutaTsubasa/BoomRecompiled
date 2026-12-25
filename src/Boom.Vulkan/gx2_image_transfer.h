@@ -15,9 +15,9 @@ static void transferBytes(Image *t,U n,B *staged,B *host,bool read,bool bgra)
         U *words = (U*)host, *depth = (U*)staged;
         B *stencil = staged+4*n;
         for (U i = 0; i < n; ++i) {
-            if (t->format == VK_FORMAT_D24_UNORM_S8_UINT) {
-                if (read) words[i] = (depth[i]<<8) | stencil[i];
-                else { depth[i] = words[i]>>8; stencil[i] = (B)words[i]; }
+            if (t->internal == 0x88F0) {
+                if (read) words[i] = (downloadDepth(depth[i])<<8) | stencil[i];
+                else { depth[i] = uploadDepth(words[i]>>8); stencil[i] = (B)words[i]; }
             } else if (read) {
                 words[2*i] = depth[i];
                 words[2*i+1] = stencil[i];

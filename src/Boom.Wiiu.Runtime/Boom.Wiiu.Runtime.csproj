@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />

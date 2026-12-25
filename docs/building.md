@@ -30,6 +30,53 @@ rendering and existing locally generated game assemblies. All three games
 reached their menus and returned to the picker. Native Linux GPU performance,
 audio playback and a fresh Linux game build still need verification.
 
+## macOS on Apple Silicon
+
+This experimental source build targets arm64. Use an arm64 .NET 11 SDK,
+Xcode command line tools and Homebrew in `/opt/homebrew`. Install the
+`molten-vk`, `vulkan-headers` and `glslang` formulae. PowerShell 7 is needed
+only for the local game build. Run from a writable checkout on the Mac.
+
+```sh
+dotnet build BoomRecompiled.slnx -c Release -m:1
+dotnet run --project tests/Boom.Tests -c Release --no-build
+./tools/build-macos.sh test
+./tools/build-macos.sh present
+./src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled --no-preload
+```
+
+These steps need no game files. `test` compiles both native modules and
+checks synthetic images on the GPU. `present` needs a graphical session.
+It loads the modules through the game bindings and presents to hidden SDL
+windows. The final command opens the three empty panels in a fresh checkout.
+
+To try a game on your own Mac, quit the launcher, then follow the
+[local game instructions](local-games.md). For example, with your own
+matching US image of Shattered Crystal, run the following.
+
+```sh
+pwsh -File ./scripts/build-game.ps1 -Game sc -Image "/path/to/sc.cci"
+./tools/build-macos.sh install
+./src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled
+```
+
+`install` builds and copies the matching `.dylib` beside each locally built
+game in `__work__`. Repeat after adding a game or changing the native code.
+Keep Homebrew dependencies installed. The script does not bundle them.
+Use a separate checkout from Windows and Linux. Select the matching image
+in the launcher, then select its panel again to start.
+
+Games automatically use Vulkan 1.3 through MoltenVK and Metal. The picker
+uses SDL's default renderer. It hides when the game is ready and returns
+when the game closes. Rise of Lyric supports Single, Picture in Picture
+and Side by Side. Saved two-window layouts open in Single without rewriting
+the preference. The 3DS games retain their separate touch window option.
+
+The M1 checks covered the empty picker, pipes, 16 KiB host pages, synthetic
+GPU readback and presentation for both runtimes. Local recompilation from
+game images, gameplay, audio and multi-display behavior still need testing.
+This is a development build without an app bundle or distribution signing.
+
 ## Trying Vulkan
 
 Pass `--vulkan-launcher` on Windows or Linux to request SDL's Vulkan renderer
@@ -88,7 +135,7 @@ optional and use isolated save folders.
 ### Native Vulkan for 3DS
 
 On Windows x64, install the Visual Studio C++ build tools and a Vulkan SDK
-with Shaderc. Use a Vulkan 1.3 driver supporting dynamic rendering, D24S8
+with Shaderc. Use a Vulkan 1.3 driver supporting dynamic rendering, D24S8 or D32S8
 attachments and blits, and an RGBA8 or BGRA8 UNORM presentation surface.
 Run the [synthetic test](../tests/README.md#native-3ds-runtime) first.
 

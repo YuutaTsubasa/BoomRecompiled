@@ -63,7 +63,7 @@ internal static unsafe partial class Display
         var waiting = MenuStartup.Waiting;
         var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_VULKAN);
         if (headless || waiting) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        var window = SDL_CreateWindow(WINDOW_NAME, WIDTH, HEIGHT, flags);
+        var window = VulkanWindow.Create(WINDOW_NAME, WIDTH, HEIGHT, flags);
         if (window == null) { _VulkanFailure(SDL_GetError()); return; }
 
         try { Vulkan.Open(window); }

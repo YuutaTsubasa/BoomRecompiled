@@ -30,6 +30,11 @@ window and return to the launcher. Full playthroughs have not been verified.
 
 [Linux x64 is experimental](docs/building.md#linux-x64-preview). The picker
 hides when the game opens and reappears when you close the game window.
+
+[Apple Silicon Macs](docs/building.md#macos-on-apple-silicon) have an
+experimental source build using MoltenVK. The launcher and synthetic graphics
+tests have run on M1. Gameplay on macOS is unverified.
+
 The v0.1.0 download only supports Windows.
 
 | Game | Your copy | First menu |

@@ -12,10 +12,16 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
-The optional native 3DS and Wii U backends use the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
+On Windows the optional native 3DS and Wii U backends use the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
 from a locally installed Vulkan SDK. Their build scripts copy the SDK's
 shared Shaderc library into the local output directory. The repository
 and launcher packages do not include these SDK files.
+
+On Apple Silicon, both game renderers dynamically link the local Homebrew
+installations of [MoltenVK](https://github.com/KhronosGroup/MoltenVK)
+and [glslang](https://github.com/KhronosGroup/glslang). The build also uses
+[Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers).
+These dependencies are installed separately.
 
 ## Title library
 
