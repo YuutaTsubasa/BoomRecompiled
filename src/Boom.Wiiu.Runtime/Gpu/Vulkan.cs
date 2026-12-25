@@ -10,9 +10,7 @@ internal static unsafe partial class Vulkan
     private const string DYLIB = "libboom_gx2.dylib";
     private const string INSTANCE = "boomInstance", DEVICE = "boomDevice", ERROR = "boomError", CLOSE = "boomClose";
     private const string RESIZE = "boomResize", PRESENT = "boomPresent";
-    private const string ANDROID_HOST = "BOOM_ANDROID", ENABLED = "1";
-    private static bool Android => OperatingSystem.IsAndroid() || Environment.GetEnvironmentVariable(ANDROID_HOST) == ENABLED;
-    internal static bool Requested { get; } = Android ||
+    internal static bool Requested { get; } = OperatingSystem.IsAndroid() ||
         (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         || Environment.GetCommandLineArgs().Contains(OPTION);
     private static nint _library;
@@ -27,7 +25,7 @@ internal static unsafe partial class Vulkan
             : OperatingSystem.IsWindows()
                 ? DLL
                 : SO;
-        _library = NativeLibrary.Load(Android ? SO : Path.Combine(AppContext.BaseDirectory, module));
+        _library = NativeLibrary.Load(OperatingSystem.IsAndroid() ? SO : Path.Combine(AppContext.BaseDirectory, module));
         try
         {
             nint Bind(string name) => NativeLibrary.GetExport(_library, name);

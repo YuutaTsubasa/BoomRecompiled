@@ -85,7 +85,7 @@ internal static unsafe partial class Program
                 if (!_suspended) view.Pause(release: true);
                 _suspended = true;
             }
-            else if (type == SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND)
+            else if (_suspended && (type is SDL_EventType.SDL_EVENT_DID_ENTER_FOREGROUND or SDL_EventType.SDL_EVENT_WINDOW_FOCUS_GAINED))
             {
                 _suspended = false;
                 view.RefreshDisplays();

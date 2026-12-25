@@ -34,9 +34,10 @@ internal static unsafe class GuestMemory
 
         var flags = RuntimeInformation.ProcessArchitecture switch
         {
+            Architecture.Arm64 when OperatingSystem.IsAndroid() => LINUX_PRIVATE_ANONYMOUS,
             Architecture.X64 when OperatingSystem.IsLinux() => LINUX_PRIVATE_ANONYMOUS,
             Architecture.Arm64 or Architecture.X64 when OperatingSystem.IsMacOS() => DARWIN_PRIVATE_ANONYMOUS,
-            _ => throw new PlatformNotSupportedException("Guest memory requires Windows, Linux x64 or macOS arm64/x64.")
+            _ => throw new PlatformNotSupportedException("Guest memory requires Windows, Linux x64, macOS arm64/x64 or Android arm64.")
         };
 
         const int ANY_ADDRESS = 0, FILE_OFFSET = 0, MAP_FAILED = -1;

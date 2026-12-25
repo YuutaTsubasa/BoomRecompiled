@@ -5,6 +5,7 @@ command below for a game you own. Use PowerShell 7 on Windows or follow
 the [Linux x64](building.md#linux-x64-preview) or
 [Apple Silicon](building.md#macos-on-apple-silicon) instructions.
 On macOS, run `./tools/build-macos.sh install` after building your games.
+For [Android](building.md#android-arm64), use the device import command instead. It runs this build for you.
 Replace the example paths with your own files. The script does not run in CI.
 
 ```powershell

@@ -19,18 +19,18 @@ internal static class HostTests
 
     internal static void AndroidLauncher()
     {
-        const string host = "BOOM_ANDROID", enabled = "1", prefix = "Boom Android ";
-        var previous = Environment.GetEnvironmentVariable(host);
+        const string prefix = "Boom Android ";
+        var previous = AndroidHost.Active;
         var root = Directory.CreateTempSubdirectory(prefix);
         try
         {
-            Environment.SetEnvironmentVariable(host, enabled);
+            AndroidHost.Active = true;
             Equal(false, Library.RendererSetting);
             Array.ForEach(Game.All, game => _CheckAndroid(root.FullName, game));
         }
         finally
         {
-            Environment.SetEnvironmentVariable(host, previous);
+            AndroidHost.Active = previous;
             root.Delete(true);
         }
     }

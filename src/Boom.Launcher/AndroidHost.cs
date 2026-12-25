@@ -5,12 +5,12 @@ namespace Boom.Launcher;
 
 internal static class AndroidHost
 {
-    private const string HOST = "BOOM_ANDROID", ENABLED = "1", DISC = "image.wux", CARD = "image.cci";
+    private const string DISC = "image.wux", CARD = "image.cci";
     internal const string IMPORT = "Import this game with tools/install-android-game.ps1.";
     private const int SUCCESS = 0;
     private const char SEPARATOR = '\n';
 
-    internal static bool Active => OperatingSystem.IsAndroid() || Environment.GetEnvironmentVariable(HOST) == ENABLED;
+    internal static bool Active { get; set; } = OperatingSystem.IsAndroid();
 
     internal static GameFiles Imported(string work, Game game)
     {

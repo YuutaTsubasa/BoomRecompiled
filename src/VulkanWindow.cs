@@ -9,6 +9,8 @@ internal static unsafe class VulkanWindow
 
     internal static SDL_Window* Create(string title, int width, int height, SDL_WindowFlags flags)
     {
+        if (OperatingSystem.IsAndroid()) flags = BitHelper.Combine(flags, SDL_WindowFlags.SDL_WINDOW_FULLSCREEN);
+
         if (!OperatingSystem.IsMacOS()) return SDL_CreateWindow(title, width, height, flags);
 
         if (!SDL_Vulkan_LoadLibrary(MOLTEN_VK_LIBRARY)) return null;
