@@ -19,6 +19,7 @@ Action[] tests =
     TitleTests.StandaloneTitles,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
+    DisplayTests.StageHints,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.LcdComposition,

@@ -1,10 +1,10 @@
 using static BitHelper;
 namespace Boom.Ctr;
 
-internal static class ScreenComposition
+internal static partial class ScreenComposition
 {
     internal readonly record struct Rect(int X, int Y, int W, int H);
-    internal enum Style { Plain, Backdrop, Card, Round, Subtitle, Pointer, Tile }
+    internal enum Style { Plain, Backdrop, Card, Round, Subtitle, Pointer, Tile, CrystalHint, FireHint, CrystalOpen, FireOpen }
     internal readonly record struct Layer(bool Touch, Rect Source, Rect Destination, Style Style = Style.Plain);
 
     private struct TouchMapper(float x, float y, Layer[] layers) : IPixelVisitor
@@ -17,7 +17,7 @@ internal static class ScreenComposition
             if (Hit) return;
 
             var layer = layers[index];
-            if (!layer.Touch || layer.Style == Style.Subtitle) return;
+            if (!layer.Touch || layer.Style == Style.Subtitle || layer.Style >= Style.CrystalHint) return;
 
             var r = layer.Destination;
             float u = (x - r.X) / r.W, v = (y - r.Y) / r.H;
@@ -137,9 +137,10 @@ internal static class ScreenComposition
         new(false, new(252, 119, 88, 103), new(1038, 530, 138, 161), Style.Tile)];
     private static readonly Layer[] LOADING = [BACKDROP, new(true, BOTTOM, new(200, 30, 880, 660))];
     private static readonly Layer[] STAGE_ONLY = [WIDE];
-    // Both games animate the speaker on the left of the text. Keep the full touch
-    // surface at native size in the portrait corner, including Exit / Next.
-    private static readonly Layer[] HINT = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240))];
+    private static readonly Rect HINT_STRIP = new(24, 528, 622, 168);
+    private static readonly Layer HINT_DETAIL = new(true, BOTTOM, new(184, 234, 448, 336));
+    private static readonly Layer[] HINT_FALLBACK = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240))];
+    private static Layer[] _brief = [], _detail = [];
     private static readonly Layer[] MOVIE = [
         new(false, TOP, new(40, 0, 1200, 720)), new(true, new(0, 0, 320, 96), new(256, 470, 768, 230), Style.Subtitle)];
     private static readonly Layer[] CRYSTAL = [
@@ -175,7 +176,7 @@ internal static class ScreenComposition
     internal static bool FireAndIce;
     private static volatile Layer[] _scene = ADVENTURE;
     private static long _lastMovie = NO_SCENE, _lastLevel = NO_SCENE, _lastMenu = NO_SCENE, _lastMap = NO_SCENE;
-    internal static void MovieFrame() => Interlocked.Exchange(ref _lastMovie, Gpu.Pica.Frame);
+    internal static void MovieFrame(long frame) => Interlocked.Exchange(ref _lastMovie, frame);
     internal static bool Widen => Mode == ScreenMode.Single && _scene[0] == WIDE;
     private static int _visible = NO_MASK;
     private static Layer[] _hud = [];
@@ -317,13 +318,13 @@ internal static class ScreenComposition
             Count(bottom, BOTTOM.W, BUBBLE, static p =>
                 _Red(p) > BUBBLE_RED && _Green(p) > BUBBLE_GREEN && _BlueChannel(p) > BUBBLE_BLUE &&
                 _Red(p) > _BlueChannel(p) + BUBBLE_WARMTH, COARSE) > BUBBLE_PIXELS)
-            return HINT;
+            return _Hint(bottom);
 
         if (!controls)
         {
             bool text = FireAndIce && Count(bottom, BOTTOM.W, HINT_TEXT, _White) >= TEXT_PIXELS &&
                 Count(bottom, BOTTOM.W, HINT_PANEL, static p => !HasAny(p, DARK_MASK), COARSE) > PANEL_PIXELS;
-            return text ? HINT : STAGE_ONLY;
+            return text ? _Hint(bottom) : STAGE_ONLY;
         }
 
         return _Portraits(bottom);

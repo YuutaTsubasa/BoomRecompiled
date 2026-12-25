@@ -20,6 +20,8 @@
     <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
+    <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />

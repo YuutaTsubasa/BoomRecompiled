@@ -67,10 +67,11 @@ the TV view. The 3DS games move touch buttons, maps and hints into the main
 view when they recognize the scene. You can set the 3DS render scale from
 1× to 4× (default 3×).
 
-In Single Screen mode, stage hints appear in the lower left with the
-speaker beside the text. Press **F2** to enlarge the touch screen or **F3**
-to switch layouts without leaving the game. Some menus still show both
-screens, and transitions can switch layouts briefly.
+In Single Screen mode, recognized stage hints show a short preview beside
+the speaker in the lower left. Click **+** to read the full hint and use
+its touch buttons. Click **−** to collapse it. **F2** or **R3** enlarges
+the touch screen, and **F3** switches layouts without leaving the game.
+Some menus still show both screens, and transitions can switch layouts briefly.
 
 ## Controls
 
