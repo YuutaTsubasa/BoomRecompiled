@@ -18,7 +18,7 @@ class SourceGuard(unittest.TestCase):
 
     def test_android_sources(self):
         prefix = "src/Boom.Android/"
-        for path in ("BoomActivity.java", "AndroidManifest.xml"):
+        for path in ("BoomActivity.java", "ImportPicker.java", "AndroidManifest.xml"):
             guard["check_path"](prefix + path, "100644")
         for path in ("Other.java", "Other.xml", "debug.keystore.md", "signing.jks.cs", "app.apk.cs",
                      "payload.dex.md", "game.aab.md", "lib.so.h", "bundle.aar.md"):

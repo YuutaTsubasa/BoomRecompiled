@@ -22,6 +22,8 @@ Action[] tests =
     TitleTests.BootArtwork,
     TitleTests.LocalGameImport,
     TitleTests.PortableCompiler,
+    IosTransferTests.Run,
+    AndroidExportTests.Run,
     MenuTests.PickerShortcut,
     MenuTests.NativeMenuInput,
     MenuTests.StickChords,

@@ -129,7 +129,10 @@ public sealed partial class PpcEmitter
             sb.Append(FUNCTION_END);
         }
 
-        return sb.Append(CHUNK_END).ToString();
+        sb.Append(CHUNK_END);
+        if (mobile && chunk % CHUNKS_PER_PROJECT == FIRST_CHUNK) _AppendInstaller(sb, chunk);
+
+        return sb.ToString();
     }
 
     private StringBuilder _AppendPart(StringBuilder table, int part)
@@ -147,8 +150,10 @@ public sealed partial class PpcEmitter
         table.Append(ARRAY_END).AppendFormat(ENTRIES_HEADER, program.Functions.Count);
 
         var parts = Enumerable.Range(0, _CountChunks(_slots == null ? ENTRIES_PER_PART : DEFAULT_CHUNK_SIZE));
-        parts.Aggregate(table, (builder, p) => builder.AppendFormat(_slots == null ? FILL_CALL : INSTALL_CALL, p));
+        if (mobile) _AppendEmbeddedParts(table);
+        else parts.Aggregate(table, (builder, p) => builder.AppendFormat(_slots == null ? FILL_CALL : INSTALL_CALL, p));
         table.Append(ENTRIES_END);
+        if (mobile) table.Append(MOBILE_LOADER);
         if (_slots == null) parts.Aggregate(table, _AppendPart);
         table.Append(IMPORTS_HEADER);
         _importIds.OrderBy(k => k.Value)

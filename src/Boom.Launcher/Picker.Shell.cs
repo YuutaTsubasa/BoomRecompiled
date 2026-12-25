@@ -121,6 +121,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
+                MenuAction.Export => (MOBILE_EXPORT, TARGETS[ExportTarget]),
                 MenuAction.Bind when InGame => (ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME, string.Empty),
                 _ when MobileHost.Active => (bound ? REFRESH_LABEL : IMPORT_LABEL, string.Empty),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
@@ -147,8 +148,11 @@ internal sealed unsafe partial class Picker
         return renderer == GameRenderer.Vulkan ? NATIVE_NOTE : SETUP_NOTE;
     }
 
+    private const string MOBILE_EXPORT = "Mobile Export", EXPORT_NOTE = "Choose a target, then confirm to select a file.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (action == MenuAction.Export) return EXPORT_NOTE;
+
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
         if (InGame && action is MenuAction.Scale or MenuAction.Renderer) return NEXT_START;

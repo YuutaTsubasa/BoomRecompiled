@@ -16,7 +16,7 @@ FRAMEWORKS = (
     "libSystem.Native", "libSystem.Net.Security.Native", "libSystem.Security.Cryptography.Native.Apple",
 )
 ASSEMBLIES = """
-Boom.Ctr.Runtime Boom.Formats Boom.Titles Boom.Wiiu.Runtime BoomRecompiled Microsoft.iOS SDL3-CS
+Boom.Ctr.Runtime Boom.Formats Boom.Titles Boom.Wiiu.Runtime BoomRecompiled Microsoft.iOS Microsoft.Win32.Primitives SDL3-CS
 System.Collections.Concurrent System.Collections.Immutable System.Collections.NonGeneric
 System.Collections.Specialized System.Collections System.ComponentModel.Primitives
 System.ComponentModel.TypeConverter System.ComponentModel System.Console
@@ -47,7 +47,8 @@ def check_file(name, data):
         raise ValueError(f"Expected arm64 Mach-O in {name}")
     if name.endswith(".dll") and not data.startswith(b"MZ"):
         raise ValueError(f"Invalid assembly header in {name}")
-    if name in FONTS and data != (ROOT / "src/Boom.Launcher" / name).read_bytes():
+    if name in FONTS and data != subprocess.check_output(
+            ["git", "--no-replace-objects", "show", "HEAD:src/Boom.Launcher/" + name], cwd=ROOT):
         raise ValueError(f"Unreviewed font: {name}")
     if not name.endswith("Info.plist"):
         return
@@ -57,9 +58,9 @@ def check_file(name, data):
         raise ValueError(f"Incorrect device target or executable in {name}")
     if name == "Info.plist" and (
             info["CFBundleIdentifier"] != "org.boomrecompiled.preview" or
-            info["CFBundleShortVersionString"] != "0.1.1" or str(info["CFBundleVersion"]) != "101" or
+            info["CFBundleShortVersionString"] != "0.1.2" or str(info["CFBundleVersion"]) != "102" or
             not info["UIFileSharingEnabled"] or not info["LSSupportsOpeningDocumentsInPlace"]):
-        raise ValueError("Expected the 0.1.1 device preview with Files support")
+        raise ValueError("Expected the 0.1.2 device preview with Files support")
 
 
 def collect(stage):

@@ -10,17 +10,17 @@
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> Windows x64 免安裝預覽版已內建 .NET 和編譯器。將整份 ZIP 解壓縮到可寫入的資料夾後，直接執行 `BoomRecompiled.exe`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.2 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 ## 目前進度
 
 三款遊戲在 Windows x64 都已測到能進入原作選單、調整視窗大小，以及返回啟動器。尚未完整測試通關。
 
-[Linux x64 實驗版](docs/building.md#linux-x64-preview)需要從原始碼建置。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。
+[Linux x64 實驗版](docs/building.md#linux-x64-preview)已提供免安裝版。遊戲就緒時會隱藏啟動器，關閉遊戲視窗後會回到三款遊戲的選單。
 
-[Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 可從原始碼建置實驗版，遊戲透過 MoltenVK 使用 Metal。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
+[Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 實驗版已內建 MoltenVK，遊戲透過 Metal 顯示。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
 
-**Android APK** 與**未簽署 iOS IPA** 請搭配[行動版準備工具及說明](docs/mobile-preview.md)。
+**Android APK** 可直接安裝，在手機點 **No File** 選取自己匯出的檔案。Android 和 iOS 都用桌面版 **Settings → Mobile Export** 準備遊戲，詳見[行動版說明](docs/mobile-preview.md)。
 Android 需要 arm64、Android 13 以上與 Vulkan 1.3。iOS 須在本機加入遊戲指紋後自行簽署，
 每次開啟只能執行一款遊戲。尚未驗證真機 iOS 以及行動版實際遊玩。
 如需自行建置開發版，請參考 [Android](docs/building.md#android-arm64) 和 [iOS](docs/building.md#ios-arm64)。

@@ -21,8 +21,9 @@ or dual fullscreen.
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
 > want to play. No ROMs, keys, game assets or translated game code are included.
-> For the portable Windows x64 preview, extract the entire ZIP to a writable
-> folder and run `BoomRecompiled.exe`. It includes .NET and the compiler.
+> Extract the complete v0.1.2 desktop ZIP to a writable local folder. Run
+> `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
+> and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
 > Select your image and leave the launcher open during **Verifying** and
 > **Building**. If the game is already linked, select **Prepare**.
@@ -37,11 +38,12 @@ window and return to the launcher. Full playthroughs have not been verified.
 hides when the game opens and reappears when you close the game window.
 
 [Apple Silicon Macs](docs/building.md#macos-on-apple-silicon) have an
-experimental source build using MoltenVK. The launcher and synthetic graphics
+experimental portable build with bundled MoltenVK. The launcher and synthetic graphics
 tests have run on M1. Gameplay on macOS is unverified.
 
-For the **Android APK** or **unsigned iOS IPA**, use the matching
-[mobile tools and setup instructions](docs/mobile-preview.md). Android
+Install the **Android APK** directly, then pick your own exported file.
+For Android and the **unsigned iOS IPA**, choose **Settings → Mobile Export**
+in the desktop launcher. See the [mobile guide](docs/mobile-preview.md). Android
 requires arm64, Android 13 and Vulkan 1.3. On iOS, personalize and sign
 the app locally. Gameplay and physical iOS devices remain unverified.
 The [Android](docs/building.md#android-arm64) and

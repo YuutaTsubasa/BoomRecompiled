@@ -20,6 +20,7 @@ SPECIAL = {
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
     "tests/metal/Readback.swift", "src/Boom.Android/AndroidManifest.xml", "src/Boom.Android/BoomActivity.java",
     "tests/android/ImportTests.java", "src/Boom.Android/ImportProvider.java", "src/Boom.Android/ImportFiles.java",
+    "src/Boom.Android/ImportPicker.java",
     "platforms/ios/Info.plist", LAYOUT,
 }
 FORBIDDEN = {

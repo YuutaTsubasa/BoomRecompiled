@@ -34,6 +34,8 @@
     <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
     <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
     <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
+    <Compile Include="../../src/Boom.Launcher/AndroidExport.cs" Link="AndroidExport.cs" />
+    <Compile Include="../../src/Boom.Launcher/IosTransfer*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/Game.cs" Link="Game.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
     <Compile Include="../../src/Boom.Launcher/LocalBuild.cs" Link="LocalBuild.cs" />

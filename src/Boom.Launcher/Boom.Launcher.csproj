@@ -26,7 +26,11 @@
     <DefineConstants>$(DefineConstants);BOOM_PORTABLE</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(BoomPortable)' == 'true'">
+    <AssemblyMetadata Include="BoomIosPreviewSha256" Value="$(BoomIosPreviewSha256)" Condition="'$(BoomIosPreviewSha256)' != ''" />
     <ProjectReference Include="../Boom.Cli/Boom.Cli.csproj" />
     <ProjectReference Include="../Boom.Compiler/Boom.Compiler.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(BoomPortable)' != 'true'">
+    <Compile Remove="IosTransfer*.cs;AndroidExport.cs" />
   </ItemGroup>
 </Project>

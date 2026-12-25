@@ -3,7 +3,7 @@ using static System.String;
 
 namespace Boom.Ppc;
 
-public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = false)
+public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = false, bool mobile = false)
 {
     private const string FUNCTION_NAME = "F_{0:X8}";
     private const string FUNCTION_HEADER = "    /// <summary>{0}</summary>\n    public static void {1}(Cpu c)\n    {{\n";
@@ -31,7 +31,7 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
     private const string TABLE_END = "default: Guest.Dispatch(c, c.npc); return; }";
 
     private readonly Dictionary<string, int> _importIds = new();
-    private readonly Dictionary<uint, int>? _slots = splitBuild
+    private readonly Dictionary<uint, int>? _slots = splitBuild || mobile
         ? program.Functions.Select((f, i) => (f.Start, i)).ToDictionary(pair => pair.Start, pair => pair.i)
         : null;
     public IReadOnlyDictionary<string, int> ImportIds => _importIds;
@@ -92,7 +92,7 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
         var chunk = index / DEFAULT_CHUNK_SIZE;
         return chunk / CHUNKS_PER_PROJECT == _slots[from.Start] / DEFAULT_CHUNK_SIZE / CHUNKS_PER_PROJECT
             ? Format(LOCAL_CALL, chunk, Name(target))
-            : Format(INDEXED_CALL, index);
+            : Format(mobile ? MOBILE_CALL : INDEXED_CALL, index);
     }
 
     private string _Transfer(PpcFunction f, PpcLifted instruction, uint[] tableTargets)

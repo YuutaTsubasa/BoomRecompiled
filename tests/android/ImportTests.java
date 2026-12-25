@@ -6,8 +6,10 @@ import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 // Run with a fresh temporary directory as the first argument. No Android device required.
 public final class ImportTests {
@@ -33,6 +35,20 @@ public final class ImportTests {
         }
     }
 
+    private static byte[] code(byte[] file) throws Exception {
+        return Arrays.copyOf(MessageDigest.getInstance("SHA-256").digest(file), 8);
+    }
+
+    private static void rejectPackage(ImportFiles game, byte[] file, byte[] pin, boolean cancel) throws Exception {
+        AtomicBoolean stop = new AtomicBoolean();
+        try {
+            game.importPackage(new ByteArrayInputStream(file), pin, stop::get, bytes -> stop.set(cancel));
+            throw new AssertionError("Invalid import accepted");
+        } catch (IOException | SecurityException | IllegalArgumentException expected) {
+            if (!game.installed("second")) throw new AssertionError("Old import lost");
+        }
+    }
+
     private static void exercise(File root, String id, int count, String image) throws Exception {
         ImportFiles game = new ImportFiles(root, id);
         File imports = new File(root, "__work__/imports/" + id);
@@ -51,11 +67,46 @@ public final class ImportTests {
         File next = new File(imports, "b/" + image);
         if (!game.installed("second") || game.installed("first") || previous.exists()
                 || Files.readAllBytes(next.toPath())[0] != 9) throw new AssertionError("Update failed");
+
+        ByteArrayOutputStream packageBytes = new ByteArrayOutputStream();
+        packageBytes.write("BOOMPK01".getBytes(StandardCharsets.US_ASCII));
+        packageBytes.write(Arrays.copyOf(id.getBytes(StandardCharsets.US_ASCII), 3));
+        packageBytes.write(stream(count, 12));
+        byte[] file = packageBytes.toByteArray();
+        byte[] wrongCode = code(file);
+        wrongCode[7] ^= 1;
+        rejectPackage(game, file, wrongCode, false);
+        rejectPackage(game, file, new byte[0], false);
+        rejectPackage(game, file, code(file), true);
+        for (int offset : new int[]{0, 8, 10, file.length - 1}) {
+            byte[] changed = file.clone();
+            changed[offset] ^= 1;
+            rejectPackage(game, changed, code(changed), false);
+        }
+        for (int length : new int[]{3, file.length - 1, file.length + 1}) {
+            byte[] changed = Arrays.copyOf(file, length);
+            rejectPackage(game, changed, code(changed), false);
+        }
+        if (previous.exists() || Files.readAllBytes(next.toPath())[0] != 9)
+            throw new AssertionError("Failed import did not preserve existing data");
+
+        long[] copied = {0};
+        game.importPackage(new ByteArrayInputStream(file), code(file), () -> false, bytes -> copied[0] = bytes);
+        if (game.installed("second") || next.exists() || Files.readAllBytes(previous.toPath())[0] != 12
+                || copied[0] != count * (128 * 1024 + 1)) throw new AssertionError("Package import failed");
     }
 
     public static void main(String[] args) throws Exception {
         File root = new File(args[0]);
         if (!root.mkdir()) throw new AssertionError("Provide a fresh output directory");
+        if (!Arrays.equals(ImportFiles.parseCode("0123-4567 89Ab-cDeF"),
+                new byte[]{1, 35, 69, 103, -119, -85, -51, -17})) throw new AssertionError("Code parsing failed");
+        for (String invalid : new String[]{"", "1234", "0123456789abcdef0", "0123456789abcdeg"}) {
+            try {
+                ImportFiles.parseCode(invalid);
+                throw new AssertionError("Accepted malformed code");
+            } catch (IllegalArgumentException expected) { }
+        }
         exercise(root, "sc", 4, "image.cci");
         exercise(root, "fi", 4, "image.cci");
         exercise(root, "rol", 5, "image.wux");
@@ -63,7 +114,7 @@ public final class ImportTests {
             new ImportFiles(root, "../outside");
             throw new AssertionError("Unexpected import path");
         } catch (IllegalArgumentException expected) {
-            System.out.println("PASS private import framing, hashes, failed update recovery and path validation");
+            System.out.println("PASS ADB and file imports, codes, hashes, cancellation, recovery and path validation");
         }
     }
 }

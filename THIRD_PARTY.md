@@ -12,7 +12,7 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
-Self-contained Windows x64 previews bundle the .NET 11 runtime and the
+Self-contained desktop previews bundle the .NET 11 runtime and the
 [Roslyn C# compiler](https://github.com/dotnet/roslyn/blob/main/License.txt)
 from the build SDK. Both use the MIT license, copyright .NET Foundation
 and Contributors. See `notices/dotnet/LICENSE.TXT` for the shared license
@@ -25,11 +25,14 @@ preview for Shaderc, glslang, SPIRV-Tools, SPIRV-Headers and Vulkan-Headers
 licenses. The Vulkan loader comes from the graphics driver. Source builds
 use a locally installed Vulkan SDK. No SDK binaries are checked into Git.
 
-On Apple Silicon, both game renderers dynamically link the local Homebrew
-installations of [MoltenVK](https://github.com/KhronosGroup/MoltenVK)
-and [glslang](https://github.com/KhronosGroup/glslang). The build also uses
-[Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers).
-These dependencies are installed separately.
+Apple Silicon previews include [MoltenVK 1.4.2](https://github.com/KhronosGroup/MoltenVK/tree/v1.4.2)
+with a relative install name and a new ad hoc signature. Both renderers
+share a [glslang 16.1.0](https://github.com/KhronosGroup/glslang/tree/16.1.0)
+library built from the GLSL front end, SPIR-V generator and C API.
+The [staging script](scripts/stage-macos-vulkan.sh) verifies the inputs,
+links against the [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers)
+API and collects the licenses in `Vulkan/NOTICES.txt`. Developer builds
+with `tools/build-macos.sh` use local Homebrew installations.
 
 The local Android developer build uses the Android native library and Java
 classes from the same ppy.SDL3-CS package, plus Microsoft's

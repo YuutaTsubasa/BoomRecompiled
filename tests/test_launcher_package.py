@@ -112,7 +112,7 @@ class PackageChecks(unittest.TestCase):
                  ".github/workflows/checks.yml", "docs/start-here.md", "tools/build-macos.sh",
                  "precompile.ps1", "scripts/build-game.ps1", "Directory.Build.props", "config/games.json",
                  "src/Boom.Vulkan/runtime.c", "src/Boom.Vulkan/mac_shader.h",
-                 *(f"src/{p}/{p}.csproj" for p in tool["BUILD_PROJECTS"]), *extra]
+                 *(f"src/{p}/{p}.csproj" for p in ("Boom.Ppc", "Boom.Cli")), *extra]
         with tarfile.open(fileobj=raw, mode="w") as archive:
             for name in names:
                 data = name.encode()
@@ -130,10 +130,10 @@ class PackageChecks(unittest.TestCase):
     def test_preview_contents(self):
         modes, sources = self.sources()
         self.assertNotIn(".github/workflows/checks.yml", modes)
-        self.assertEqual(modes["tools/build-macos.sh"], stat.S_IFREG | 0o755)
+        self.assertNotIn("tools/build-macos.sh", modes)
         self.assertEqual(sources["START-HERE.txt"], b"docs/start-here.md")
         self.assertEqual(sources["Fonts/UiFont.png"], b"src/Boom.Launcher/Fonts/UiFont.png")
-        self.assertIn("scripts/build-game.ps1", modes)
+        self.assertNotIn("scripts/build-game.ps1", modes)
         for name in tool["LICENSES"]:
             self.assertEqual(sources["notices/" + name], name.encode())
 
@@ -141,29 +141,21 @@ class PackageChecks(unittest.TestCase):
         for rid in HEADERS:
             modes, _ = self.sources(rid=rid)
             self.assertNotIn("precompile.ps1", modes)
-            for name in (*tool["WINDOWS_VULKAN"], "Vulkan/NOTICES.txt", *tool["DOTNET_NOTICES"]):
-                self.assertEqual(name in modes, rid == "win-x64", name)
-            for name in ("tools/build-macos.sh", "src/Boom.Vulkan/runtime.c", "src/Boom.Vulkan/mac_shader.h"):
-                self.assertEqual(name in modes, rid == "osx-arm64", name)
+            self.assertTrue(set(tool["DOTNET_NOTICES"]) <= modes.keys())
+            self.assertEqual("Vulkan/NOTICES.txt" in modes, rid != "linux-x64")
+            for target, group in (("win-x64", "WINDOWS_VULKAN"), ("osx-arm64", "MAC_VULKAN")):
+                for name in tool[group]:
+                    self.assertEqual(name in modes, rid == target, name)
+            self.assertTrue(modes.keys().isdisjoint(("scripts/build.zip", "scripts/build-game.ps1",
+                                                      "tools/build-macos.sh", "src/Boom.Vulkan/runtime.c")))
         with self.assertRaisesRegex(ValueError, "architecture"):
             tool["inspect_file"]("win-x64", "Vulkan/boom_gx2.dll", HEADERS["linux-x64"])
 
-    def test_preview_build_inputs(self):
-        unused = ("tests/Boom.Tests/Test.cs", "tools/build-android.py", "scripts/package-launcher.ps1",
-                  "src/Boom.Android/Host.cs", "src/Boom.Launcher/Program.cs", "src/Boom.Titles/Title.cs",
-                  "platforms/ios/Info.plist")
-        needed = ("src/BitHelper.cs", "src/Boom.Cli/Program.cs", "src/Boom.Wiiu.Runtime/Gpu/Gl.cs")
-        modes, sources = self.sources(*unused, *needed, rid="osx-arm64")
-        self.assertTrue(modes.keys().isdisjoint((*unused, "README.md", "docs/start-here.md")))
-        self.assertTrue(modes.keys().isdisjoint(needed))
-        kit = sources["scripts/build.zip"]
-        self.assertEqual(kit, self.sources(*needed, rid="linux-x64")[1]["scripts/build.zip"])
-        with zipfile.ZipFile(io.BytesIO(kit)) as archive:
-            expected = {"Directory.Build.props", "config/games.json", *needed,
-                        *(f"src/{p}/{p}.csproj" for p in tool["BUILD_PROJECTS"])}
-            self.assertEqual(archive.namelist(), sorted(expected))
-            for name in expected:
-                self.assertEqual(archive.read(name), name.encode())
+    def test_exclude_build_inputs(self):
+        inputs = ("tools/prepare-ios-game.ps1", "src/Boom.Cli/Program.cs", "src/Boom.Wiiu.Runtime/Gpu/Gl.cs")
+        for rid in HEADERS:
+            modes, _ = self.sources(*inputs, rid=rid)
+            self.assertTrue(modes.keys().isdisjoint((*inputs, "config/games.json", "README.md")))
 
     def test_portable_inventory(self):
         modes, _ = self.sources(rid="win-x64")
@@ -176,28 +168,37 @@ class PackageChecks(unittest.TestCase):
         self.assertEqual(limit("BoomRecompiled.exe", False), tool["MAX_FILE"])
         self.assertEqual(limit("Vulkan/shaderc_shared.dll", True), tool["MAX_FILE"])
 
-    def bundle(self, *, missing=None, extra=None, sdl="win-x64"):
-        target = "test/win-x64"
+    def bundle(self, *, missing=None, extra=None, sdl=None, rid="win-x64"):
+        target = "test/" + rid
+        library = tool["TARGETS"][rid][1]
         satellite = "zh-Hant/Microsoft.CodeAnalysis.resources.dll"
         deps = {"runtimeTarget": {"name": target}, "targets": {target: {
-            "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/11.0.0": {"runtime": {"System.Private.CoreLib.dll": {}}},
+            f"runtimepack.Microsoft.NETCore.App.Runtime.{rid}/11.0.0": {"runtime": {"System.Private.CoreLib.dll": {}}},
             "Microsoft.CodeAnalysis/5.0": {"resources": {satellite: {}}},
         }}}
-        files = {name: (1, b"dummy") for name in tool["WINDOWS_BUNDLE"] | {satellite, "System.Private.CoreLib.dll"}}
-        files["SDL3.dll"] = (2, HEADERS[sdl])
+        files = {name: (1, b"dummy") for name in tool["BUNDLE"] | {library, satellite, "System.Private.CoreLib.dll"}}
+        files[library] = (2, HEADERS[sdl or rid])
         files["BoomRecompiled.deps.json"] = (3, json.dumps(deps).encode())
         files["BoomRecompiled.runtimeconfig.json"] = (4, b"{}")
         if missing:
             del files[missing]
         if extra:
             files[extra] = (1, b"extra")
-        data = bytearray(HEADERS["win-x64"] + bytes(8) + tool["BUNDLE_MARKER"])
+        prefix = HEADERS[rid]
+        if rid == "osx-arm64":
+            prefix = prefix.ljust(16, b"\0") + struct.pack("<II", 1, 16) + bytes(8) + struct.pack("<II", 29, 16) + bytes(8)
+        data = bytearray(prefix + bytes(8) + tool["BUNDLE_MARKER"])
         header = bytearray(struct.pack("<IIiB", 6, 0, len(files), 0) + bytes(40))
         for name, (kind, content) in files.items():
             header.extend(struct.pack("<QQQBB", len(data), len(content), 0, kind, len(name)) + name.encode())
             data.extend(content)
-        struct.pack_into("<Q", data, len(HEADERS["win-x64"]), len(data))
-        return bytes(data + header)
+        struct.pack_into("<Q", data, len(prefix), len(data))
+        data.extend(header)
+        if rid == "osx-arm64":
+            data.extend(bytes(-len(data) % 16))
+            struct.pack_into("<II", data, 40, len(data), 12)
+            data.extend(struct.pack(">III", 0xFADE0CC0, 12, 0))
+        return bytes(data)
 
     def test_portable_bundle(self):
         inspect = tool["inspect_file"]
@@ -215,9 +216,15 @@ class PackageChecks(unittest.TestCase):
             with self.subTest(extra=name), self.assertRaises(ValueError):
                 inspect(*host, self.bundle(extra=name), preview=True)
 
-    def test_missing_build_input(self):
-        with self.assertRaisesRegex(ValueError, "game build input"):
-            tool["build_kit"]({"config/games.json": b"{}"})
+    def test_unix_bundles(self):
+        inspect = tool["inspect_file"]
+        for rid in ("linux-x64", "osx-arm64"):
+            data = self.bundle(rid=rid)
+            inspect(rid, "BoomRecompiled", data, preview=True)
+            for bad in (data[:-1], data + b"x", self.bundle(rid=rid, sdl="win-x64"),
+                        self.bundle(rid=rid, extra="image.cci"), self.bundle(rid=rid, missing="Boom.Compiler.dll")):
+                with self.subTest(rid=rid), self.assertRaises(ValueError):
+                    inspect(rid, "BoomRecompiled", bad, preview=True)
 
     @unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell 7")
     @unittest.skipIf(any(os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "TF_BUILD", "JENKINS_URL")),

@@ -13,7 +13,7 @@ public static class GamePreparation
     private const string EMPTY_REQUIRED = "Game preparation requires an empty directory.";
     private const string UNSUPPORTED = "Choose a supported US game.";
 
-    public static string Emit(string id, string image, string? discKey, string? commonKey, string destination)
+    public static string Emit(string id, string image, string? discKey, string? commonKey, string destination, bool mobile = false)
     {
         if (CI_VARIABLES.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
             throw new InvalidOperationException(LOCAL_ONLY);
@@ -34,7 +34,7 @@ public static class GamePreparation
         var assembly = profile.GetProperty(ASSEMBLY).GetString()!;
         Console.WriteLine($"Verified {assembly} ({US}) image.");
         var gen = Path.Combine(destination, GENERATED);
-        if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile);
+        if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile, mobile);
         else _EmitCard(source.Name, destination, gen, profile, assembly);
         return assembly;
     }
@@ -56,7 +56,7 @@ public static class GamePreparation
         Commands.Scan(dir, gen, assembly);
     }
 
-    private static void _EmitDisc(string path, string? discKey, string? commonKey, string dir, string gen, JsonElement profile)
+    private static void _EmitDisc(string path, string? discKey, string? commonKey, string dir, string gen, JsonElement profile, bool mobile)
     {
         const string extension = ".disckey", commonFile = "wiiu-common.key", executable = "Wii U executable";
         const string relative = "code/WiiULauncher.rpx", launcher = "/" + relative;
@@ -71,7 +71,7 @@ public static class GamePreparation
         using (var output = File.Create(rpx)) disc.ReadFile(files, file, key, output);
         using var code = File.OpenRead(rpx);
         _Verify(code, profile, GameProfiles.EXECUTABLE_HASH, executable);
-        WiiuCommands.PpcEmit(rpx, gen, splitBuild: true);
+        WiiuCommands.PpcEmit(rpx, gen, splitBuild: true, mobile: mobile);
     }
 
     private static byte[] _ReadKey(string path)

@@ -28,7 +28,13 @@ internal static unsafe partial class Program
         private readonly LocalBuild _build = new();
         private readonly Queue<int> _pending = new();
 
-        public void Dispose() => _build.Dispose();
+        public void Dispose()
+        {
+            _build.Dispose();
+#if BOOM_PORTABLE
+            _export?.Dispose();
+#endif
+        }
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
         {
@@ -41,10 +47,17 @@ internal static unsafe partial class Program
         public bool Frame()
         {
             _PollBuild();
+            _PollAndroid();
+#if BOOM_PORTABLE
+            _PollExport();
+#endif
             _action = MenuAction.None;
             EventPump.RunUntil(_EventsDrained);
             if (_action == MenuAction.Quit) return true;
 
+#if BOOM_PORTABLE
+            if (_action == MenuAction.Export) _BeginExport();
+#endif
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
             if (PendingGame != null) return true;
 
@@ -57,7 +70,7 @@ internal static unsafe partial class Program
             _Draw();
             if (shot != null) return true;
 
-            if (_build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
+            if (!_exporting && _importIndex == null && _build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
             SDL_Delay(FRAME_DELAY_MS);
             return false;
         }
@@ -144,6 +157,8 @@ internal static unsafe partial class Program
                 return true;
             }
 
+            if (Transferring) return false;
+
             var key = _Key(e);
             if (view.InGame && view.Page == Page.Games) return true;
 
@@ -156,7 +171,7 @@ internal static unsafe partial class Program
             if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or
                 MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
 
-            return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind;
+            return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind or MenuAction.Export;
         }
 
         private bool _Suspended(SDL_EventType type)
@@ -302,7 +317,7 @@ internal static unsafe partial class Program
                     catch { preloads.Reset(_selected); _files[_selected] = null; view.Open(Page.Games); throw; }
                 }
 
-                if (replace || current == null) _BindGame(game);
+                if (replace || current == null) _BindGame(game, replace);
                 else if (view.NeedsBuild[_selected]) _Prepare(game);
                 else if (view.Page == Page.Games) view.Open(Page.Title);
                 else _StartGame(game, current);
@@ -314,12 +329,23 @@ internal static unsafe partial class Program
             }
         }
 
-        private void _BindGame(Game game)
+        private void _BindGame(Game game, bool replace)
         {
+            if (AndroidHost.HasPicker && (replace || !library.HasBuild(game)))
+            {
+                _PickAndroid(game);
+                return;
+            }
+
             view.Pause();
             var current = MobileHost.Active ? library.Import(game) : _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
             if (current == null) return;
 
+            _AcceptFiles(game, current);
+        }
+
+        private void _AcceptFiles(Game game, GameFiles current)
+        {
             library.Bind(game, current);
             preloads.Reset(_selected);
             _files[_selected] = current;

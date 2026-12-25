@@ -1,8 +1,9 @@
 # Local game builds
 
-## Portable Windows x64 preview
+## Portable desktop previews
 
-Extract the complete ZIP to a writable folder and open `BoomRecompiled.exe`.
+Extract the complete ZIP to a writable folder and run `BoomRecompiled.exe`
+on Windows or `./BoomRecompiled` on Linux and Mac.
 Choose **No File** and select your US image. For Wii U, also supply your
 two key files. Keep the launcher open while it verifies the image and
 compiles the game offline. This first step can take several minutes.

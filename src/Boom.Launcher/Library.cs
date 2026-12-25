@@ -103,6 +103,8 @@ internal sealed class Library(string work, string? appDirectory = null)
     private const string NATIVE = "vulkan";
     private const string VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
     private const string INSTALL_NATIVE = "Vulkan files missing. Extract the full Windows preview or use OpenGL.";
+    private const string MAC_BUNDLE = "Vulkan", MOLTEN = "libMoltenVK.dylib", GLSLANG = "libglslang.dylib";
+    private const string EXTRACT_MAC = "Vulkan files missing. Extract the complete Mac preview into a new folder.";
     private const string INSTALL_MAC = "Run ./tools/build-macos.sh install to install the MoltenVK renderer.";
     private const string REBUILD_MAC = "Rebuild the game runtime for MoltenVK.";
     private const string REBUILD_NATIVE = "Rebuild the game runtime for Vulkan, or choose OpenGL.";
@@ -173,7 +175,17 @@ internal sealed class Library(string work, string? appDirectory = null)
 
         if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
-        var bundle = WindowsVulkan.Bundle(appDirectory ?? AppContext.BaseDirectory, game);
+        var app = appDirectory ?? AppContext.BaseDirectory;
+        if (LocalBuild.Available && RequiresVulkan)
+        {
+            var dir = Path.Combine(app, MAC_BUNDLE);
+            string[] modules = [game.VulkanModule, MOLTEN, GLSLANG];
+            if (!modules.All(name => File.Exists(Path.Combine(dir, name)))) throw new InvalidOperationException(EXTRACT_MAC);
+
+            return;
+        }
+
+        var bundle = WindowsVulkan.Bundle(app, game);
         if (LocalBuild.Available)
         {
             if (bundle == null) throw new InvalidOperationException(INSTALL_NATIVE);

@@ -24,7 +24,7 @@ SHA256 = "9fc85212e1f348bb73dd05986be09436dcf8e610db37648e25cc6e96aae69683"
 LIB = "lib/arm64-v8a/"
 PREVIEW_PACKAGE = "org.boomrecompiled.preview"
 PREVIEW_CERT = "02790b1f055d0b555dee1308801d57aae88a52cace911b107fb86103b236d449"
-PREVIEW_APK = "BoomRecompiled-0.1.1-android-arm64.apk"
+PREVIEW_APK = "BoomRecompiled-0.1.2-android-arm64.apk"
 JAVA_PACKAGE = "org.boomrecompiled.dev"
 
 
@@ -56,8 +56,8 @@ def manifest(preview):
     prefix = "{" + android + "}"
     root = tree.getroot()
     root.set("package", PREVIEW_PACKAGE)
-    root.set(prefix + "versionCode", "101")
-    root.set(prefix + "versionName", "0.1.1")
+    root.set(prefix + "versionCode", "102")
+    root.set(prefix + "versionName", "0.1.2")
     app = root.find("application")
     app.set(prefix + "label", "Boom Recompiled")
     app.set(prefix + "debuggable", "false")
@@ -84,9 +84,9 @@ def build_java(pack, preview):
         sdl.write_bytes(aar.read(jar))
     classes = OUT / "classes"
     classes.mkdir(exist_ok=True)
-    names = ["BoomActivity"]
+    names = ["BoomActivity", "ImportFiles", "ImportPicker"]
     if preview:
-        names.extend(["ImportFiles", "ImportProvider"])
+        names.append("ImportProvider")
     run(JAVA / "javac.exe", "--release", "11", "-cp", os.pathsep.join(map(str, (PLATFORM, sdl))),
         "-d", classes, *(SRC / f"{name}.java" for name in names))
     files = [classes / f"org/boomrecompiled/dev/{name}.class" for name in [*names, "BoomActivity$Game"]]
@@ -131,7 +131,7 @@ def add_notices(apk):
 
 def check_preview(pack, path):
     metadata = subprocess.check_output([TOOLS / "aapt2.exe", "dump", "badging", path], text=True)
-    required = (f"package: name='{PREVIEW_PACKAGE}' versionCode='101' versionName='0.1.1'",
+    required = (f"package: name='{PREVIEW_PACKAGE}' versionCode='102' versionName='0.1.2'",
                 "application: label='Boom Recompiled'", "native-code: 'arm64-v8a'",
                 "minSdkVersion:'33'", "targetSdkVersion:'35'")
     if (not all(line in metadata for line in required)

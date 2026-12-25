@@ -19,7 +19,8 @@ public static class GameCompiler
     private const string ERROR = "{0} in {1} at line {2}";
     private const int ERROR_LIMIT = 5;
 
-    public static void Compile(string sourceDir, string outputDir, string assemblyName, Action<int, int>? progress = null)
+    public static void Compile(string sourceDir, string outputDir, string assemblyName,
+        Action<int, int>? progress = null, bool mobile = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(assemblyName);
         if (assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -33,21 +34,24 @@ public static class GameCompiler
         using var game = _Metadata(runtime.Assembly);
         MetadataReference[] references = [core.GetReference(), framework.GetReference(), game.GetReference()];
         var libraries = new List<AssemblyMetadata>();
+        var resources = new List<ResourceDescription>();
         try
         {
             Array.ForEach(parts, part =>
             {
-                progress?.Invoke(libraries.Count + 1, parts.Length);
-                var path = Path.Combine(outputDir, Path.GetFileName(part) + DLL_SUFFIX);
+                progress?.Invoke(libraries.Count + resources.Count + 1, parts.Length);
+                var name = Path.GetFileName(part) + DLL_SUFFIX;
+                var path = Path.Combine(mobile ? part : outputDir, name);
                 _Emit(path, OutputKind.DynamicallyLinkedLibrary, _PartFiles(sourceDir, part), references);
-                libraries.Add(AssemblyMetadata.CreateFromFile(path));
+                if (mobile) resources.Add(new ResourceDescription(name, () => File.OpenRead(path), isPublic: false));
+                else libraries.Add(AssemblyMetadata.CreateFromFile(path));
                 GC.Collect();
             });
 
             string[] main = [Path.Combine(sourceDir, ENTRY), Path.Combine(sourceDir, TABLE)];
             var files = parts.Length == 0 ? main.Concat(Directory.GetFiles(sourceDir, FUNCTIONS).Order(StringComparer.Ordinal)) : main;
             _Emit(Path.Combine(outputDir, assemblyName + DLL_SUFFIX), OutputKind.ConsoleApplication, files,
-                references.Concat(libraries.Select(library => library.GetReference())));
+                references.Concat(libraries.Select(library => library.GetReference())), resources);
         }
         finally
         {
@@ -82,14 +86,15 @@ public static class GameCompiler
         return CSharpSyntaxTree.ParseText(SourceText.From(stream, Encoding.UTF8), path: Path.GetFileName(path));
     }
 
-    private static void _Emit(string path, OutputKind kind, IEnumerable<string> files, IEnumerable<MetadataReference> references)
+    private static void _Emit(string path, OutputKind kind, IEnumerable<string> files,
+        IEnumerable<MetadataReference> references, IEnumerable<ResourceDescription>? resources = null)
     {
         var options = new CSharpCompilationOptions(kind, optimizationLevel: OptimizationLevel.Release,
             allowUnsafe: true, deterministic: true);
         var compilation = CSharpCompilation.Create(Path.GetFileNameWithoutExtension(path), files.Select(_Parse), references, options);
         Microsoft.CodeAnalysis.Emit.EmitResult result;
         using (var output = File.Open(path, FileMode.CreateNew, FileAccess.Write))
-            result = compilation.Emit(output);
+            result = compilation.Emit(output, manifestResources: resources);
 
         if (!result.Success)
         {

@@ -66,7 +66,8 @@ internal static unsafe partial class Program
                 : _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
         var library = new Library(Path.Combine(root, WORK_DIRECTORY));
 #if BOOM_PORTABLE
-        if (args.FirstOrDefault() is LocalBuild.PREPARE or LocalBuild.RUN) return PortableHost.Run(library, args);
+        if (args.FirstOrDefault() is LocalBuild.PREPARE or LocalBuild.RUN or MobileJob.ANDROID or MobileJob.IOS or MobileJob.PERSONALIZE) return PortableHost.Run(library, args);
+
 #endif
         if (args.FirstOrDefault() == TitleWorker.Option) return TitleWorker.Run(library, args);
 
