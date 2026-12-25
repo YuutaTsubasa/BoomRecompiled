@@ -15,8 +15,10 @@ import org.libsdl.app.SDLActivity;
 public class BoomActivity extends SDLActivity {
     public static final class Game extends BoomActivity {}
     private static FileLock session;
+    private static FileLock gameSession;
+    private final ImportPicker picker = new ImportPicker(this);
 
-    private static synchronized void beginSession(File root) throws IOException {
+    private static synchronized void beginSession(File root, boolean game) throws IOException {
         if (session != null) return;
         // The picker and the game hold shared locks until their respective processes exit.
         RandomAccessFile file = new RandomAccessFile(new File(root, "session.lock"), "rw");
@@ -26,6 +28,23 @@ public class BoomActivity extends SDLActivity {
             throw new IOException("Finish importing before starting the launcher");
         }
         Files.createDirectories(new File(root, "__work__/imports").toPath());
+        if (game) {
+            RandomAccessFile playing = new RandomAccessFile(new File(root, "game.lock"), "rw");
+            gameSession = playing.getChannel().tryLock();
+            if (gameSession == null) {
+                playing.close();
+                throw new IOException("Finish importing before opening the game");
+            }
+        }
+    }
+
+    public int pickImport(String id) {
+        if (this instanceof Game) throw new IllegalStateException();
+        return picker.request(id);
+    }
+
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        if (!picker.result(request, result, data)) super.onActivityResult(request, result, data);
     }
 
     @Override protected String[] getLibraries() {
@@ -71,7 +90,7 @@ public class BoomActivity extends SDLActivity {
         String args = "";
         try {
             boolean preview = getPackageName().equals("org.boomrecompiled.preview");
-            if (preview) beginSession(root);
+            if (preview) beginSession(root, this instanceof Game);
             if (this instanceof Game) {
                 Intent intent = getIntent();
                 String id = intent.getStringExtra("id");

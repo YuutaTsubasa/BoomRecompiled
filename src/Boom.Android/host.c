@@ -33,6 +33,26 @@ int boomStart(const char *id, const char *directory, const char *args)
     return failed ? -1 : 0;
 }
 
+int boomImport(const char *id)
+{
+    JNIEnv *env = SDL_GetAndroidJNIEnv();
+    if (!env || (*env)->PushLocalFrame(env, 4) < 0) return -1;
+    jobject activity = SDL_GetAndroidActivity();
+    jclass cls = activity ? (*env)->GetObjectClass(env, activity) : NULL;
+    jmethodID pick = cls ? (*env)->GetMethodID(env, cls, "pickImport", "(Ljava/lang/String;)I") : NULL;
+    int result = -1;
+    if (pick) {
+        jstring game = id ? (*env)->NewStringUTF(env, id) : NULL;
+        if (!id || game) result = (*env)->CallIntMethod(env, activity, pick, game);
+    }
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionClear(env);
+        result = -1;
+    }
+    (*env)->PopLocalFrame(env, NULL);
+    return result;
+}
+
 // CoreCLR 11 host_runtime_contract. Android separates APK native libraries
 // from the extracted managed runtime, including System.Private.CoreLib.
 static size_t property(const char *key, char *buffer, size_t capacity, void *context)
