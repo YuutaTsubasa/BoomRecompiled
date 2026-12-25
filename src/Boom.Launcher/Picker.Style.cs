@@ -218,9 +218,6 @@ internal sealed unsafe partial class Picker
     private const int SHADOW_COLOR = 0x0d100e, HEADING_LIMIT = 487, HEADING_X = 294, GAME_TITLE_Y = 185;
     private const int CLIP_WIDTH = 270, CLIP_HEIGHT = 100, CRYSTAL_OFFSET_X = 21, CRYSTAL_OFFSET_Y = 18;
     private const int CRYSTAL_WIDTH = 318, LOGO_LEFT = 28, ICE_TOP = 24, LYRIC_TOP = 15, LOGO_WIDTH = 220;
-    private const string WII_MUSIC_BANK = "/content/Sonic_Crytek/Sounds/music.acb";
-    private const string TITLE_CUE = "G00_01_GP_TitleTheme", EVENTS_FILE = "/Audio/Music.fev";
-    private const string TITLE_EVENT = "Music_Title", HANDHELD_MUSIC_BANK = "/Audio/Music.fsb";
     private const float MUSIC_VOLUME = .55f;
     private const string CRYSTAL_ID = "sc";
 }

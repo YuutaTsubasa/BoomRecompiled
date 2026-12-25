@@ -6,6 +6,7 @@
     <Project Path="src/Boom.Formats/Boom.Formats.csproj" />
     <Project Path="src/Boom.Launcher/Boom.Launcher.csproj" />
     <Project Path="src/Boom.Ppc/Boom.Ppc.csproj" />
+    <Project Path="src/Boom.Titles/Boom.Titles.csproj" />
     <Project Path="src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
   </Folder>
   <Folder Name="/tests/">

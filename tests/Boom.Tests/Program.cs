@@ -16,6 +16,7 @@ Action[] tests =
     CpuTests.ShiftBoundaries,
     CpuTests.RegisterAliasing,
     CpuTests.ConditionRegister,
+    TitleTests.StandaloneTitles,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     ShaderTests.PicaInterface,

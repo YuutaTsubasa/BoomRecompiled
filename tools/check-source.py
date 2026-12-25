@@ -14,12 +14,13 @@ FONT_BLOBS = {
     FONT + "UiFont.json": "b5cead8c6d7fd5c66204b243f22a3f966d277e33",
 }
 TEXT = {".cs", ".csproj", ".targets", ".props", ".slnx", ".md", ".ps1", ".py", ".sh", ".c", ".h"}
+LAYOUT = "src/Boom.Titles/Display/LyricTitleLayout.json"
 SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
     "tests/metal/Readback.swift",
-    "third_party/BoomTriedRemake/tools/bink-video/.gitattributes",
-    "third_party/BoomTriedRemake/src/Boom/Display/LyricTitleLayout.json",
+    "tools/bink-video/.gitattributes",
+    LAYOUT,
 }
 FORBIDDEN = {
     "private", "__rom__", "__roms__", "roms", "__work__", "game", "generated",
@@ -94,6 +95,8 @@ def check_blob(path, oid, data):
         if oid != FONT_BLOBS[path]:
             raise ValueError("review the font asset and update its pinned blob ID")
         return
+    if path == LAYOUT and oid != "441bea2ce5b69bf488e365f2fce6f6434051b837":
+        raise ValueError("review the title layout and update its pinned blob ID")
     source = data.decode("utf-8-sig")
     if BAD_CONTENT.search(source):
         raise ValueError("unexpected binary, generated code, local path or possible secret")
