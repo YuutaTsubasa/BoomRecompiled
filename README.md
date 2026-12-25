@@ -1,4 +1,4 @@
-# Sonic Boom Recompiled
+# Sonic Boom Recompiled (Unfinished)
 
 [繁體中文](README.zh-TW.md) · [Build guide](docs/building.md) · [Controls](#controls)
 
