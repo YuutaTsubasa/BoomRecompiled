@@ -3,7 +3,7 @@ using Boom.Wiiu.Gpu;
 
 namespace Boom.Ctr.Gpu;
 
-internal static unsafe class Surfaces
+internal static unsafe partial class Surfaces
 {
     public sealed class Surface
     {

@@ -83,6 +83,8 @@ public static unsafe partial class Pica
     private static readonly int TRANSFER_LOG_LIMIT = int.TryParse(Environment.GetEnvironmentVariable("BOOM_GX_LOG"), out var n) && n > 1 ? n : 60;
     private static int _transfersLogged;
 
+    static partial void _RecordLcdTransfer(uint src, uint dst, uint inW, uint inH, uint outW, uint outH, uint flags);
+
     public static void DisplayTransfer(uint src, uint dst, uint inDims, uint outDims, uint flags)
     {
         uint inW = Mask(inDims, HALF_MASK), inH = ShiftRight(inDims, HALF_BITS), outW = Mask(outDims, HALF_MASK), outH = ShiftRight(outDims, HALF_BITS);
@@ -96,6 +98,7 @@ public static unsafe partial class Pica
 
         if (M.Region(src).Size == 0 || M.Region(dst).Size == 0) { Warn(string.Format(TRANSFER_ERROR, src, dst)); return; }
 
+        _RecordLcdTransfer(src, dst, inW, inH, outW, outH, flags);
         if (_FastCopy(src, dst, inW, inH, outW, outH, flags)) return;
 
         _FlushSource(src, dst, outW, outH, flags, inW * inH * inBpp);

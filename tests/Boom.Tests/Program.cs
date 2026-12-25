@@ -22,6 +22,7 @@ Action[] tests =
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.LcdComposition,
+    ShaderTests.DisplayTransfers,
     ShaderTests.TexturedDraws,
     ShaderTests.TextureBindings,
     ShaderTests.LightingPayload,

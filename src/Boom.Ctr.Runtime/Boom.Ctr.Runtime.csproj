@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="../../tests/vulkan/Pica.Replay.cs;../../tests/vulkan/Pica.Pair.cs;../../tests/vulkan/PicaReplay.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="../../tests/vulkan/LcdReplay.cs;../../tests/vulkan/LcdRenderer.Replay.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
+    <Compile Include="../../tests/vulkan/LcdTransfer.cs;../../tests/vulkan/Pica.Transfer.cs;../../tests/vulkan/Display.Transfer.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />

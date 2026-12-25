@@ -83,6 +83,11 @@ overlay with rounded corners. A narrow subtitle strip places two samples
 on opposite sides of the green outline threshold. A CPU calculation checks the position,
 orientation, overlap and black margins independently of the shaders.
 
+Two more cases use a queue supporting both graphics and compute. They
+convert asymmetric RGBA patterns to the two screens via BGR8 and RGB565.
+Each screen must exactly match the CPU reference, including the area
+outside any visible crop. The same images feed the compositor.
+
 ### Local LCD comparison
 
 Use only a local diagnostic build on the maintainer desktop. Keep the game,
@@ -113,6 +118,40 @@ composited image is used only for comparison. The check rejects a uniform
 reference, requires opaque output and allows at most one level of RGB
 rounding per channel. It covers final composition only. The game still
 renders the two source images using OpenGL.
+
+### Local display transfer comparison
+
+Follow the [LCD comparison](#local-lcd-comparison) precautions and steps
+with `BOOM_PICA_REPLAY=transfer` and `--resolution-scale 1 --layout Inset`.
+The diagnostic records native RGBA8 targets before the display transfer.
+It pairs each screen with a transfer by framebuffer address, width,
+stride and format. It skips a capture when either source is missing,
+the top screen uses a scaled texture or the formats differ.
+
+| Render target | LCD format | Top | Bottom |
+| --- | --- | --- | --- |
+| 240 × 400 | BGR8 | 400 × 240 | 320 × 240 |
+| 256 × 512 | RGB565 | 400 × 240 | 320 × 240 |
+
+In a fresh capture directory containing `transfer.bin` and `transfer.comp`
+alongside the LCD files, run the following commands.
+
+```sh
+glslangValidator -V -l lcd.vert lcd.frag &&
+glslangValidator -V transfer.comp &&
+spirv-val --target-env vulkan1.0 vert.spv &&
+spirv-val --target-env vulkan1.0 frag.spv &&
+spirv-val --target-env vulkan1.0 comp.spv &&
+"$runner" transfer
+```
+
+The compute pass crops the source padding, turns columns into upright
+rows and expands packed color to opaque RGBA8. The runner uses the two
+screen images in `lcd.bin` only as byte-for-byte references. A difference
+on either screen fails the test even if the final layout hides it. Only
+the scaled composite allows one level of RGB rounding per channel.
+These captures test a single displayed frame. They do not replay memory
+writes between the transfer and the display refresh.
 
 ### Local PICA draw comparison
 
