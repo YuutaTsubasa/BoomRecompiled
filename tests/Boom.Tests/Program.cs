@@ -48,6 +48,8 @@ Action[] tests =
     ShaderTests.ReplayContinuity,
     PlatformTests.GuestMemoryMapping,
     PlatformTests.PerGameRenderer,
+    PlatformTests.NativeRenderer,
+    PlatformTests.VulkanLayouts,
     PlatformTests.MenuNotifications,
     PlatformTests.CancelBeforeConnect,
     PlatformTests.GpuShutdown,

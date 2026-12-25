@@ -78,8 +78,8 @@ internal static class PlatformTests
             var other = Game.All.Last();
             var info = new ProcessStartInfo();
             info.Environment[driver] = inherited;
-            Equal(false, library.UseZink(game));
-            library.SaveZink(game, true);
+            Equal(GameRenderer.Default, library.Renderer(game));
+            library.SaveRenderer(game, GameRenderer.Zink);
             var reopened = new Library(work.FullName);
             reopened.ConfigureRenderer(other, info);
             Equal(inherited, info.Environment[driver]!);
@@ -87,10 +87,94 @@ internal static class PlatformTests
             reopened.ConfigureRenderer(game, info);
             Equal(OperatingSystem.IsLinux() ? zink : inherited, info.Environment[driver]!);
             Equal(OperatingSystem.IsLinux(), Library.RequestsZink(info));
-            reopened.SaveZink(game, false);
-            Equal(false, library.UseZink(game));
+            reopened.SaveRenderer(game, GameRenderer.Default);
+            Equal(GameRenderer.Default, library.Renderer(game));
         }
         finally { work.Delete(true); }
+    }
+
+    internal static void VulkanLayouts()
+    {
+        var tv = Game.All.Single(game => game.WiiU);
+        const int forward = 1;
+        const GameRenderer native = GameRenderer.Vulkan;
+        Equal(ScreenMode.Single, Library.NextLayout(tv, native, ScreenMode.SideBySide, forward));
+        Equal(ScreenMode.SideBySide, Library.NextLayout(tv, native, ScreenMode.Single, -forward));
+        Equal(ScreenMode.Windows, Library.NextLayout(tv, GameRenderer.Default, ScreenMode.SideBySide, forward));
+        Equal(ScreenMode.DualFullscreen, Library.NextLayout(tv, GameRenderer.Zink, ScreenMode.Single, -forward));
+        Array.ForEach(Game.All, game =>
+        {
+            var modes = game.Layouts(native);
+            Equal(!game.WiiU, modes.Any(mode => mode.Separate()));
+            Array.ForEach(modes, mode => Equal(mode, Library.NextLayout(game, native, ScreenMode.Single, (int)mode)));
+        });
+    }
+
+    internal static void NativeRenderer()
+    {
+        var work = Directory.CreateTempSubdirectory(PREFIX);
+        try { Array.ForEach(Game.All, game => _CheckRenderer(work.FullName, game)); }
+        finally { work.Delete(true); }
+    }
+
+    private static void _CheckRenderer(string root, Game game)
+    {
+        const string shaderc = "shaderc_shared.dll", ctr = "Boom.Ctr.Runtime.dll", wii = "Boom.Wiiu.Runtime.dll";
+        const string generated = "gen", binaries = "bin", configuration = "Release", framework = "net11.0", extension = ".exe";
+        const string code = "code.bin", header = "exheader.bin", folder = "code", rpx = "WiiULauncher.rpx";
+        const string image = "image", disc = "disc", common = "common";
+        const string wiiOption = "--vulkan-wiiu", ctrOption = "--vulkan-3ds";
+        var library = new Library(root);
+        var dir = Path.Combine(root, game.Id);
+        var bin = Directory.CreateDirectory(Path.Combine(dir, generated, binaries, configuration, framework)).FullName;
+        var exe = Path.Combine(bin, game.Assembly + (OperatingSystem.IsLinux() ? string.Empty : extension));
+        File.WriteAllBytes(exe, []);
+        File.WriteAllBytes(Path.Combine(dir, code), []);
+        File.WriteAllBytes(Path.Combine(dir, header), []);
+        File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(dir, folder)).FullName, rpx), []);
+        var files = new GameFiles(image, disc, common);
+        void Reject(Action action)
+        {
+            var rejected = false;
+            try { action(); }
+            catch (InvalidOperationException) { rejected = true; }
+
+            Equal(true, rejected);
+        }
+
+        void Select() => library.SaveRenderer(game, GameRenderer.Vulkan);
+        Reject(Select);
+        Equal(GameRenderer.Default, library.Renderer(game));
+        File.WriteAllBytes(Path.Combine(bin, game.VulkanModule), []);
+        Reject(Select);
+        File.WriteAllBytes(Path.Combine(bin, shaderc), []);
+        var runtime = game.WiiU ? wii : ctr;
+        var target = Path.Combine(bin, runtime);
+        File.Copy(typeof(PlatformTests).Assembly.Location, target);
+        Reject(Select);
+        File.Copy(Path.Combine(AppContext.BaseDirectory, runtime), target, true);
+        if (game.WiiU)
+        {
+            library.SaveLayout(game, ScreenMode.Windows);
+            Reject(Select);
+            library.SaveLayout(game, ScreenMode.Single);
+        }
+
+        Select();
+        var reopened = new Library(root);
+        var info = reopened.Start(game, files);
+        var native = Library.NativePlatform;
+        Equal(native, Library.RequestsVulkan(info));
+        Equal(native, info.ArgumentList.Contains(game.WiiU ? wiiOption : ctrOption));
+        Equal(false, info.ArgumentList.Contains(game.WiiU ? ctrOption : wiiOption));
+        if (!game.WiiU) Equal(dir, info.ArgumentList.First());
+
+        Equal(GameRenderer.Default, reopened.Renderer(Game.All.First(other => other != game)));
+        File.Delete(Path.Combine(bin, shaderc));
+        if (native) Reject(() => reopened.Start(game, files));
+
+        reopened.SaveRenderer(game, GameRenderer.Default);
+        Equal(false, Library.RequestsVulkan(library.Start(game, files)));
     }
 
     internal static void GuestMemoryMapping()

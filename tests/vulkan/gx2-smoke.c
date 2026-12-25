@@ -11,6 +11,57 @@ static U stage(U type,const char *text)
     return id;
 }
 
+static void checkStorage(U id,U target,U color,const float *vertices)
+{
+    enum { size = 512*1024, repeats = 32 };
+    float black[4] = {0}, collapsed[6] = {0};
+    static float triangle[size/sizeof(float)];
+    memcpy(triangle,vertices,sizeof collapsed);
+    boomDisable(0x0B71);
+    boomEnable(0x0C11);
+    boomScissor(0,0,1,2);
+    boomClearNamedFramebufferfv(target,0x1800,0,black);
+    boomNamedBufferData(id,size,NULL,0x88E4);
+    boomNamedBufferSubData(id,0,sizeof collapsed,triangle);
+    boomBindBufferBase(0x90D2,40,id);
+    VkDeviceSize start = cursor;
+    for (U i = 0; i < repeats; ++i) boomDrawArraysInstanced(4,0,3,1);
+    READY();
+    VkDeviceSize overhead = repeats*(aligned(sizeof fetch)+aligned(sizeof alpha));
+    VkDeviceSize bytes = cursor-start-overhead;
+    printf("GX2 storage staging: %u bytes for %u draws of %u bytes\n",(U)bytes,repeats,size);
+    REQUIRE(bytes == size);
+
+    // Mutations must leave the draws on the left intact. Only the last
+    // draw on the right has a non-degenerate triangle again.
+    boomScissor(1,0,1,2);
+    boomNamedBufferSubData(id,0,sizeof collapsed,collapsed);
+    boomDrawArraysInstanced(4,0,3,1);
+    boomScissor(1,1,1,1);
+    boomNamedBufferData(id,size,triangle,0x88E4);
+    boomBindBufferBase(0x90D2,40,id);
+    boomDrawArraysInstanced(4,0,3,1);
+    U pixels[4];
+    boomGetTextureImage(color,0,0x1908,0x1401,sizeof pixels,pixels);
+    REQUIRE(pixels[0] == 0xffff0000 && !pixels[1] && pixels[2] == 0xffff0000 && pixels[3] == 0xffff0000);
+    // The readback recycled the arena, so the same buffer needs a new upload.
+    boomDisable(0x0C11);
+    boomDrawArraysInstanced(4,0,3,1);
+    VkDeviceSize perDraw = aligned(sizeof fetch)+aligned(sizeof alpha);
+    REQUIRE(cursor == size+perDraw);
+
+    // Leave room for exactly one draw that can reuse the snapshot. The
+    // following draw must flush, then upload its vertices in the new batch.
+    cursor = ARENA-perDraw;
+    boomDrawArraysInstanced(4,0,3,1);
+    REQUIRE(cursor == ARENA);
+    boomDrawArraysInstanced(4,0,3,1);
+    REQUIRE(cursor == size+perDraw);
+    boomBindBufferRange(0x90D2,40,id,sizeof collapsed,sizeof collapsed);
+    boomDrawArraysInstanced(4,0,3,1);
+    REQUIRE(cursor == size+2*perDraw+aligned(sizeof collapsed));
+}
+
 static void check(void)
 {
     VkInstance vk;
@@ -92,6 +143,8 @@ static void check(void)
     boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomPresent();
+    checkStorage(buf[0],target,color,verts+2);
+    READY();
 
     // Clearing one Z slice must preserve the adjacent slice of a 3D image.
     U volume = 0, layer = 0;

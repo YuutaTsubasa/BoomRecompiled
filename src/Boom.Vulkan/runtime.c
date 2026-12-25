@@ -40,6 +40,7 @@ static VkQueryPool query;
 static shaderc_compiler_t compiler;
 static bool recording;
 static U draws;
+static uint64_t stagingBatch = 1;
 enum { DRAW_LIMIT = 2048, ARENA = 64 * 1024 * 1024 };
 static VkBuffer staging;
 static VkDeviceMemory heap;
@@ -143,6 +144,7 @@ static void submit(VkSemaphore wait, VkSemaphore signal)
     VK(vkResetCommandPool(device, pool, 0));
     VK(vkResetDescriptorPool(device, descriptors, 0));
     cursor = draws = 0;
+    ++stagingBatch;
     recording = false;
 }
 static void flush(void) { submit(VK_NULL_HANDLE, VK_NULL_HANDLE); }
@@ -154,6 +156,30 @@ static void reserve(VkDeviceSize bytes)
     if (cursor + bytes > ARENA || draws >= DRAW_LIMIT) flush();
     READY();
     begin();
+}
+
+typedef struct {
+    B *data;
+    size_t size, capacity;
+    uint64_t batch;
+    VkDeviceSize staged;
+} Buffer;
+
+static VkDescriptorBufferInfo upload(const void *data,size_t bytes)
+{
+    VkDescriptorBufferInfo info = {staging,cursor,bytes};
+    memcpy(mapped+cursor,data,bytes);
+    cursor += aligned(bytes);
+    return info;
+}
+
+static VkDescriptorBufferInfo uploadBuffer(Buffer *b)
+{
+    if (b->batch != stagingBatch) {
+        b->staged = upload(b->data,b->size).offset;
+        b->batch = stagingBatch;
+    }
+    return (VkDescriptorBufferInfo){staging,b->staged,b->size};
 }
 
 #ifdef GX2

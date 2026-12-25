@@ -22,10 +22,10 @@ internal sealed unsafe partial class Picker
         _row = FIRST_ROW;
     }
 
-    private static readonly MenuAction[] TV_OPTIONS = OperatingSystem.IsLinux()
+    private static readonly MenuAction[] TV_OPTIONS = Library.RendererSetting
         ? [MenuAction.Layout, MenuAction.Renderer, MenuAction.Bind]
         : [MenuAction.Layout, MenuAction.Bind];
-    private static readonly MenuAction[] HANDHELD_OPTIONS = OperatingSystem.IsLinux()
+    private static readonly MenuAction[] HANDHELD_OPTIONS = Library.RendererSetting
         ? [MenuAction.Layout, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
         : [MenuAction.Layout, MenuAction.Scale, MenuAction.Bind];
 
@@ -115,14 +115,16 @@ internal sealed unsafe partial class Picker
         _row = row;
     }
 
-    public ScreenMode? ClickLayout(float x, float y)
+    private static int _LayoutLeft(int count) => PREVIEW_X + (PREVIEW_WIDTH - LAYOUT_STEP * count) / HALVES;
+
+    public ScreenMode? ClickLayout(float x, float y, ScreenMode[] layouts)
     {
-        var left = PREVIEW_X + LAYOUT_LEFT;
-        if (Page != Page.Settings || x < left || x >= left + LAYOUT_STEP * LAYOUTS.Length ||
+        var left = _LayoutLeft(layouts.Length);
+        if (Page != Page.Settings || x < left || x >= left + LAYOUT_STEP * layouts.Length ||
             y is < LAYOUT_TOP or >= LAYOUT_BOTTOM) return null;
 
         _row = FIRST_ROW;
-        return LAYOUTS[(int)(x - left) / LAYOUT_STEP];
+        return layouts[(int)(x - left) / LAYOUT_STEP];
     }
 
     public SDL_Scancode Click(float x, float y, ref int selected)

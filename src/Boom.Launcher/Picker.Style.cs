@@ -67,7 +67,7 @@ internal sealed unsafe partial class Picker
     private const int SETTING_LEFT = 320, SETTING_RIGHT = 560, SETTING_SPLIT = 354, TAB_MIN = 350;
     private const int TAB_MAX = 625, GAME_MIN = 600, GAME_MAX = 840, CONFIRM_LEFT = 854, CONFIRM_RIGHT = 1080;
     private const int TITLE_TOLERANCE = 8, SIDE_LEFT = 12, SIDE_RIGHT = 247, SIDE_HEIGHT = 71, FIRST_ROW = 0;
-    private const int PREVIOUS_LEFT = 251, PREVIOUS_RIGHT = 315, LAYOUT_LEFT = 15;
+    private const int PREVIOUS_LEFT = 251, PREVIOUS_RIGHT = 315;
     private const int LAYOUT_TOP = 433, LAYOUT_BOTTOM = 523, LAYOUT_STEP = 80;
     private const int STEP = 1, ROW_WIDTH = 496, MISSING_ROW = -1;
     private const float ROW_SLOPE = .12f;
@@ -106,6 +106,10 @@ internal sealed unsafe partial class Picker
     private const int VALUE_LIMIT = 151, ICON_X = 35, ICON_Y = 31;
     private const string LAYOUT_LABEL = "Screen Layout", SCALE_LABEL = "Render Scale";
     private const string RENDERER_LABEL = "Renderer", ZINK_LABEL = "Vulkan (Zink)", DEFAULT_LABEL = "Default";
+    private const string VULKAN_LABEL = "Vulkan", OPEN_GL_LABEL = "OpenGL";
+    private const string NATIVE_NOTE = "Native Vulkan 1.3   /   Experimental";
+    private const string SETUP_NOTE = "Vulkan setup   /   tools/install-vulkan.ps1";
+    private const string SINGLE_WINDOW_NOTE = "Two windows and dual fullscreen require OpenGL.";
     private const string ZINK_NOTE = "Zink requires Mesa and a Vulkan driver.";
     private const string CHANGE_LABEL = "Change ROM", CHOOSE_ROM_LABEL = "Choose ROM";
     private const int HEADER_HEIGHT = 164, HEADER_ALPHA = 209, LABEL_X = 66, LABEL_LIMIT = 163;

@@ -1,9 +1,14 @@
 using System.Diagnostics;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Boom.Formats.Ctr;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
+
+internal enum GameRenderer { Default, Vulkan, Zink }
 
 internal sealed class Game(string id, string name, string assembly, ulong programId = 0)
 {
@@ -12,12 +17,37 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
     public string Assembly => assembly;
     public ulong ProgramId => programId;
     public bool WiiU => ProgramId == 0;
+    private const string WII_RUNTIME = "Boom.Wiiu.Runtime.dll", CTR_RUNTIME = "Boom.Ctr.Runtime.dll";
+    private const string WII_MODULE = "boom_gx2.dll", CTR_MODULE = "boom_vulkan.dll";
+    private const string WII_OPTION = "--vulkan-wiiu", CTR_OPTION = "--vulkan-3ds";
+    internal string VulkanModule => WiiU ? WII_MODULE : CTR_MODULE;
+    internal string VulkanOption => WiiU ? WII_OPTION : CTR_OPTION;
+
+    internal bool RuntimeSupports(string exe, string typeName, string method)
+    {
+        var path = Path.Combine(Path.GetDirectoryName(exe)!, WiiU ? WII_RUNTIME : CTR_RUNTIME);
+        if (!File.Exists(path)) return false;
+
+        using var stream = File.OpenRead(path);
+        using var pe = new PEReader(stream);
+        var reader = pe.GetMetadataReader();
+        return reader.TypeDefinitions.Select(reader.GetTypeDefinition)
+            .Where(type => reader.StringComparer.Equals(type.Name, typeName))
+            .Any(type => type.GetMethods().Any(m =>
+                reader.StringComparer.Equals(reader.GetMethodDefinition(m).Name, method)));
+    }
+
     public static readonly Game[] GAMES =
     [
         new("rol", "Rise of Lyric", "RiseOfLyric"),
         new("sc", "Shattered Crystal", "ShatteredCrystal", 0x0004000000127500),
         new("fi", "Fire & Ice", "FireAndIce", 0x0004000000161300),
     ];
+
+    private static readonly ScreenMode[] MODES = Enum.GetValues<ScreenMode>();
+    private static readonly ScreenMode[] COMBINED = MODES.Where(mode => !mode.Separate()).ToArray();
+    public ScreenMode[] Layouts(GameRenderer renderer) =>
+        WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
 
     public static Game[] All => GAMES;
     public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();
@@ -114,6 +144,11 @@ internal sealed class Library(string work)
     private const string LOG_OPTION = "--log", LOG_FILE = "play.log", BINDING_EXTENSION = ".json";
     private const string LAYOUT_EXTENSION = ".layout", SCALE_EXTENSION = ".scale";
     private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default";
+    private const string NATIVE = "vulkan", SHADERC = "shaderc_shared.dll";
+    private const string VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
+    private const string INSTALL_NATIVE = "Run tools/install-vulkan.ps1 for this game, or choose OpenGL.";
+    private const string REBUILD_NATIVE = "Rebuild the game runtime for Vulkan, or choose OpenGL.";
+    internal const string SINGLE_WINDOW = "Wii U Vulkan needs one window. Use OpenGL for separate displays.";
     private const string MESA_DRIVER = "MESA_LOADER_DRIVER_OVERRIDE";
     private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
 
@@ -134,17 +169,68 @@ internal sealed class Library(string work)
         int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DEFAULT_SCALE;
     public void SaveLayout(Game game, ScreenMode mode) => _SaveSetting(game, LAYOUT_EXTENSION, mode.ToString());
     public void SaveResolution(Game game, int scale) => _SaveSetting(game, SCALE_EXTENSION, scale.ToString());
-    public bool UseZink(Game game) => OperatingSystem.IsLinux() && _ReadSetting(game, RENDERER_EXTENSION) == ZINK;
-    public void SaveZink(Game game, bool enabled) => _SaveSetting(game, RENDERER_EXTENSION, enabled ? ZINK : DEFAULT_DRIVER);
+    internal static bool NativePlatform => OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
+    internal static bool RendererSetting => NativePlatform || OperatingSystem.IsLinux();
+    internal static GameRenderer Alternative => NativePlatform ? GameRenderer.Vulkan : GameRenderer.Zink;
+
+    internal static ScreenMode NextLayout(Game game, GameRenderer renderer, ScreenMode current, int delta)
+    {
+        var modes = game.Layouts(renderer);
+        return modes[((int)current + delta + modes.Length) % modes.Length];
+    }
+
+    public GameRenderer Renderer(Game game) => _ReadSetting(game, RENDERER_EXTENSION) switch
+    {
+        NATIVE when NativePlatform => GameRenderer.Vulkan,
+        ZINK when OperatingSystem.IsLinux() => GameRenderer.Zink,
+        _ => GameRenderer.Default
+    };
+
+    public void SaveRenderer(Game game, GameRenderer renderer)
+    {
+        if (renderer == GameRenderer.Vulkan)
+        {
+            var exe = _GameExecutable(Path.Combine(work, game.Id), game.Assembly);
+            _CheckVulkan(game, exe, Layout(game));
+        }
+
+        _SaveSetting(game, RENDERER_EXTENSION, renderer switch
+        {
+            GameRenderer.Vulkan => NATIVE,
+            GameRenderer.Zink => ZINK,
+            _ => DEFAULT_DRIVER
+        });
+    }
+
+    private static void _CheckVulkan(Game game, string exe, ScreenMode layout)
+    {
+        if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
+
+        var bin = Path.GetDirectoryName(exe)!;
+        if (!File.Exists(Path.Combine(bin, game.VulkanModule)) || !File.Exists(Path.Combine(bin, SHADERC)))
+            throw new InvalidOperationException(INSTALL_NATIVE);
+
+        try
+        {
+            if (!game.RuntimeSupports(exe, VULKAN_TYPE, OPEN_METHOD)) throw new InvalidOperationException(REBUILD_NATIVE);
+        }
+        catch (BadImageFormatException ex) { throw new InvalidOperationException(REBUILD_NATIVE, ex); }
+    }
+
+    internal static bool RequestsVulkan(ProcessStartInfo info) =>
+        Game.All.Any(game => info.ArgumentList.Contains(game.VulkanOption));
     internal static bool RequestsZink(ProcessStartInfo info) =>
         OperatingSystem.IsLinux() && info.Environment.TryGetValue(MESA_DRIVER, out var driver) && driver == ZINK;
     internal static bool InheritsZink => Environment.GetEnvironmentVariable(MESA_DRIVER) == ZINK;
 
     internal void ConfigureRenderer(Game game, ProcessStartInfo info)
     {
-        if (!UseZink(game)) return;
+        var renderer = Renderer(game);
+        if (renderer == GameRenderer.Zink) info.Environment[MESA_DRIVER] = ZINK;
+        if (renderer != GameRenderer.Vulkan) return;
 
-        info.Environment[MESA_DRIVER] = ZINK;
+        _CheckVulkan(game, info.FileName, Layout(game));
+        info.ArgumentList.Add(game.VulkanOption);
     }
     private void _SaveSetting(Game game, string extension, string value)
     {
@@ -236,7 +322,6 @@ internal sealed class Library(string work)
         var run = _RunDirectory(game);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
-        ConfigureRenderer(game, info);
         info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
@@ -251,6 +336,7 @@ internal sealed class Library(string work)
             info.ArgumentList.Add(Resolution(game).ToString());
         }
 
+        ConfigureRenderer(game, info);
         info.ArgumentList.Add(PREVIEW_OPTION);
         info.ArgumentList.Add(LOG_OPTION);
         info.ArgumentList.Add(LOG_FILE);

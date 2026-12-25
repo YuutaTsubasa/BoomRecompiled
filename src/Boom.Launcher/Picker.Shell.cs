@@ -5,7 +5,7 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    private void _DrawShell(GameFiles?[] files, int selected, bool controller, ScreenMode mode, int scale, bool zink)
+    private void _DrawShell(GameFiles?[] files, int selected, bool controller, ScreenMode mode, int scale, GameRenderer renderer)
     {
         if (Page != Page.Games)
         {
@@ -15,8 +15,8 @@ internal sealed unsafe partial class Picker
             _Heading(selected);
             if (Page == Page.Settings)
             {
-                _Options(selected, mode, scale, files[selected] != null, zink);
-                _Preview(selected, mode, files[selected] != null);
+                _Options(selected, mode, scale, files[selected] != null, renderer);
+                _Preview(selected, mode, files[selected] != null, renderer);
             }
             else _Controls(selected);
             _Header(selected, controller, files[selected] != null);
@@ -99,7 +99,7 @@ internal sealed unsafe partial class Picker
         _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
     }
 
-    private void _Options(int selected, ScreenMode mode, int scale, bool bound, bool zink)
+    private void _Options(int selected, ScreenMode mode, int scale, bool bound, GameRenderer renderer)
     {
         var rows = _Rows(selected);
         int row = FIRST_ROW;
@@ -112,18 +112,37 @@ internal sealed unsafe partial class Picker
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
                 MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
-                MenuAction.Renderer => (RENDERER_LABEL, zink ? ZINK_LABEL : DEFAULT_LABEL),
+                MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
             _Option(selected, row++, action, label, value);
         });
-        var note = _SettingNote(selected, rows[_row], mode);
+        var note = _SettingNote(selected, rows[_row], mode, renderer);
         _Text(NOTE_X, ROW_TOP+_RowStep*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
     }
 
-    private string _SettingNote(int selected, MenuAction action, ScreenMode mode)
+    private static string _RendererLabel(GameRenderer renderer) => renderer switch
     {
-        if (action == MenuAction.Renderer) return ZINK_NOTE;
+        GameRenderer.Vulkan => VULKAN_LABEL,
+        GameRenderer.Zink => ZINK_LABEL,
+        _ => Library.NativePlatform ? OPEN_GL_LABEL : DEFAULT_LABEL
+    };
+
+    private static string _RendererNote(int selected, ScreenMode mode, GameRenderer renderer)
+    {
+        if (!Library.NativePlatform) return ZINK_NOTE;
+
+        if (Game.All[selected].WiiU && mode.Separate()) return SINGLE_WINDOW_NOTE;
+
+        return renderer == GameRenderer.Vulkan ? NATIVE_NOTE : SETUP_NOTE;
+    }
+
+    private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
+    {
+        if (action == MenuAction.Renderer) return _RendererNote(selected, mode, renderer);
+
+        if (action == MenuAction.Layout && Game.All[selected].WiiU && renderer == GameRenderer.Vulkan)
+            return SINGLE_WINDOW_NOTE;
 
         if (action == MenuAction.Layout && mode == ScreenMode.Windows) return WINDOWS_NOTE;
 
@@ -163,7 +182,7 @@ internal sealed unsafe partial class Picker
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 
-    private void _Preview(int selected, ScreenMode mode, bool ready)
+    private void _Preview(int selected, ScreenMode mode, bool ready, GameRenderer renderer)
     {
         const int x = PREVIEW_X, y = PREVIEW_Y;
         uint accent = _Accent(selected);
@@ -175,7 +194,8 @@ internal sealed unsafe partial class Picker
         else if (mode == ScreenMode.DualFullscreen) _DualPreview(selected, ready, tv);
         else _Layout(selected, mode, ready, tv);
 
-        Array.ForEach(LAYOUTS, i => _LayoutIcon(mode, accent, i));
+        var layouts = Game.All[selected].Layouts(renderer);
+        Array.ForEach(layouts, i => _LayoutIcon(mode, accent, i, layouts.Length));
         _Box(RULE_LEFT, RULE_TOP, RULE_LENGTH, RULE_HEIGHT, QUIET, RULE_ALPHA);
         _Keycap(TOUCH_KEY, KEY_TOP, TOUCH_SHORTCUT);
         _Text(TOUCH_X, LABEL_TOP, SMALL_SIZE, tv ? PAD_LABEL : TOUCH_LABEL);
@@ -183,13 +203,12 @@ internal sealed unsafe partial class Picker
         _Text(CYCLE_X, LABEL_TOP, SMALL_SIZE, CYCLE_LABEL);
     }
 
-    private static readonly ScreenMode[] LAYOUTS = Enum.GetValues<ScreenMode>();
     private static readonly int[] PAD_ROWS = [0, 1, 2];
 
-    private void _LayoutIcon(ScreenMode mode, uint accent, ScreenMode icon)
+    private void _LayoutIcon(ScreenMode mode, uint accent, ScreenMode icon, int count)
     {
         bool on = mode == icon;
-        int cx = PREVIEW_X + LAYOUT_LEFT + LAYOUT_STEP / HALVES + LAYOUT_STEP * (int)icon;
+        int cx = _LayoutLeft(count) + LAYOUT_STEP / HALVES + LAYOUT_STEP * (int)icon;
         uint color = on ? accent : QUIET;
         if (icon == ScreenMode.Single) _Monitor(cx, MONITOR_Y, color, ICON_SCALE);
         else if (icon == ScreenMode.Inset)
