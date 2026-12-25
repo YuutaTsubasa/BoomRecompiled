@@ -12,6 +12,11 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
+The optional native 3DS backend uses the Vulkan loader and [Shaderc](https://github.com/google/shaderc)
+from a locally installed Vulkan SDK. Its build script copies the SDK's
+shared Shaderc library into the local output directory. The repository
+and launcher packages do not include these SDK files.
+
 ## Title library
 
 [Boom.Titles](src/Boom.Titles) adapts the title readers, software renderer,

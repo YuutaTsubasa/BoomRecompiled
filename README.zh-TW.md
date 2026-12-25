@@ -6,6 +6,8 @@
 
 這是非官方的靜態重編譯移植專案。重編譯器在你的電腦上將 Wii U 的 PowerPC 與 3DS 的 ARM、Thumb 指令轉成 C#。兩套執行階段透過 .NET 11、SDL3 和 OpenGL 處理繪圖、音效、輸入和系統服務。
 
+Windows x64 開發者可以[在本機建置 3DS 原生 Vulkan 後端](docs/building.md#native-vulkan-for-3ds)，直接啟動 SC 或 FI 測試。這個實驗選項尚未整合到啟動器，預設仍使用 OpenGL。
+
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
 > 請先按照[建置指南](docs/building.md)在本機建置各款遊戲。啟動器的選檔功能只會將映像檔連結到已建置的遊戲。
