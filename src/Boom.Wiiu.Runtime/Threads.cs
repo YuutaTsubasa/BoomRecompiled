@@ -98,6 +98,26 @@ internal static class Threads
     private static readonly ManualResetEventSlim EXITED = new(false);
     public static bool HasExited => EXITED.IsSet;
 
+    internal static void CheckExit()
+    {
+        if (OperatingSystem.IsIOS() && HasExited && _current != null) throw new GuestExitException(ExitCode);
+    }
+
+    internal static void Join(GuestThread thread)
+    {
+        if (!OperatingSystem.IsIOS()) { thread.Done.Wait(); return; }
+
+        WaitHandle.WaitAny([thread.Done.WaitHandle, EXITED.WaitHandle]);
+        CheckExit();
+    }
+
+    internal static void Sleep(TimeSpan delay)
+    {
+        if (OperatingSystem.IsIOS()) EXITED.Wait(delay);
+        else Thread.Sleep(delay);
+        CheckExit();
+    }
+
     public static GuestThread Get(uint address) => ALL.GetOrAdd(address, a => new GuestThread { Address = a });
 
     private static Cpu _NewCpu(GuestThread t, int core)
@@ -141,7 +161,7 @@ internal static class Threads
         t.Host = host;
         host.Start();
 
-        Display.Run(EXITED, Environment.GetCommandLineArgs().Contains(HEADLESS));
+        Display.Run(EXITED, GameLaunch.Arguments.Contains(HEADLESS));
         EXITED.Wait();
         return ExitCode;
     }
@@ -163,7 +183,7 @@ internal static class Threads
         }
         catch (GuestExitException e)
         {
-            Exit(e.Code);
+            if (!HasExited) Exit(e.Code);
         }
         catch (Exception e)
         {

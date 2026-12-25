@@ -16,7 +16,7 @@ public static unsafe partial class Display
 
     public static void Run(ManualResetEventSlim exited, string title, Thread main)
     {
-        var headless = Environment.GetCommandLineArgs().Contains(HEADLESS_OPTION);
+        var headless = GameLaunch.Arguments.Contains(HEADLESS_OPTION);
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
         {
             if (Gpu.Vulkan.Requested) { _GraphicsFailure(SDL_GetError()); return; }
@@ -95,6 +95,8 @@ public static unsafe partial class Display
         }
         finally
         {
+            if (OperatingSystem.IsIOS() && !exited.IsSet) Runtime.Exit(EXIT_GRAPHICS);
+            DspMixer.Stop();
             DspMixer.CloseOutput();
             Gpu.GpuThread.Stop();
             if (_secondaryRenderer != null) SDL_DestroyRenderer(_secondaryRenderer);
@@ -132,7 +134,7 @@ public static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
             EventPump.RunUntil(drained);
-            if (!headless && !waiting)
+            if (!headless && !waiting && !exited.IsSet)
             {
                 ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true, openGl: !Gpu.Vulkan.Requested);
                 if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
@@ -157,6 +159,8 @@ public static unsafe partial class Display
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
+
+        if (MenuStartup.ReturnToLauncher(in e)) { Runtime.Exit(EXIT_NORMAL); return true; }
 
         switch ((SDL_EventType)e.type)
         {

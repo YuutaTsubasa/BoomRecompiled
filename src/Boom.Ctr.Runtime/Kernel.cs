@@ -235,6 +235,8 @@ public static partial class Kernel
 
     public static void Svc(Cpu c, uint number)
     {
+        if (Runtime.Exiting) throw new ThreadExit();
+
         MenuStartup.WaitIfParked();
         if (Runtime.TRACE_SVC) Runtime.Log(string.Format(SVC_TRACE, number, c.R0, c.R1, c.R2, c.R3, c.R14));
         switch (number)
@@ -284,6 +286,8 @@ public static partial class Kernel
             case OUTPUT_DEBUG_STRING: Runtime.Log(string.Format(DEBUG_TRACE, _ReadString(c.R0, (int)c.R1))); c.R0 = OK; break;
             default: throw new GuestException($"svc 0x{number:X2} not implemented yet", c);
         }
+
+        if (Runtime.Exiting) throw new ThreadExit();
 
         if (_current is not { Reacquire: true } me) return;
 

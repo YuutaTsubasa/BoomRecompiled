@@ -68,6 +68,7 @@ internal static unsafe partial class Ax
     private static readonly Dictionary<uint, Voice> VOICES = new();
     private static uint _frameCallback;
     private static bool _init, _threadStarted;
+    private static readonly object OUTPUT_GATE = new();
     private static SDL_AudioStream* _stream;
     public static float MasterVolume = UNITY;
 
@@ -105,7 +106,23 @@ internal static unsafe partial class Ax
         Threads.Resume(thread);
     }
 
+    internal static void CloseOutput()
+    {
+        lock (OUTPUT_GATE)
+        {
+            if (_stream == null) return;
+
+            SDL_DestroyAudioStream(_stream);
+            _stream = null;
+        }
+    }
+
     public static void OpenOutput()
+    {
+        lock (OUTPUT_GATE) _OpenOutput();
+    }
+
+    private static void _OpenOutput()
     {
         var spec = new SDL_AudioSpec { format = SDL_AudioFormat.SDL_AUDIO_F32LE, channels = STEREO, freq = RATE };
         _stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, null, NO_USER_DATA);
@@ -124,7 +141,7 @@ internal static unsafe partial class Ax
     private static long _dumpSamples;
     private static BinaryWriter? _DumpArg()
     {
-        var a = Environment.GetCommandLineArgs();
+        var a = GameLaunch.Arguments;
         var i = Array.IndexOf(a, DUMP_OPTION);
         if (i < 0) return null;
 
@@ -174,7 +191,8 @@ internal static unsafe partial class Ax
                 report = now + REPORT_SECONDS;
             }
 
-            var count = _FramesDue(clock, ref frames, ref underruns, mix.Length * FLOAT_BYTES);
+            int count;
+            lock (OUTPUT_GATE) count = _FramesDue(clock, ref frames, ref underruns, mix.Length * FLOAT_BYTES);
             _Produce(c, mix, count, ref frames, ref callbackTicks);
             return false;
         }
@@ -202,9 +220,10 @@ internal static unsafe partial class Ax
 
         frames++;
         _MixFrame(c, mix, ref callbackTicks);
-        if (_stream != null)
+        lock (OUTPUT_GATE)
         {
-            fixed (float* p = mix) SDL_PutAudioStreamData(_stream, (nint)p, mix.Length * FLOAT_BYTES);
+            if (_stream != null)
+                fixed (float* p = mix) SDL_PutAudioStreamData(_stream, (nint)p, mix.Length * FLOAT_BYTES);
         }
 
         _Produce(c, mix, count - 1, ref frames, ref callbackTicks);

@@ -165,11 +165,11 @@ internal static partial class ScreenComposition
         new(true, new(0, 191, 70, 49), new(1062, 534, 90, 63), Style.Card),
         new(true, new(250, 191, 70, 49), new(1164, 534, 90, 63), Style.Card)];
 
-    internal static volatile ScreenMode Mode = ScreenLayout.FromArguments(ScreenMode.SideBySide);
+    internal static volatile ScreenMode Mode = ScreenLayout.FromArguments(OperatingSystem.IsIOS() ? ScreenMode.Single : ScreenMode.SideBySide);
     internal static readonly int RESOLUTION = _ReadScale();
     private static int _ReadScale()
     {
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         int i = Array.IndexOf(args, SCALE_OPTION);
         return i >= 0 && i + 1 < args.Length && int.TryParse(args[i + 1], out var scale) && scale is >= MIN_SCALE and <= MAX_SCALE
             ? scale : DEFAULT_SCALE;
