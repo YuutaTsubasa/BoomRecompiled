@@ -527,10 +527,17 @@ python tests/test_launcher_package.py
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`
 for the other targets. Without `-PreviewVersion` the picker contains only
 the version-independent list of launcher files, fonts and notices. The
-versioned preview also includes the checked source tree for local builds,
-excluding GitHub workflows, and a bilingual `START-HERE.txt`. The build
-uses a fresh export of HEAD under `__work__/packaging/`. Never package an
-existing installation or a player's build directory.
+versioned preview adds a bilingual `START-HERE.txt`, the game build script
+and `scripts/build.zip`. The script reads game profiles from that ZIP and
+unpacks the local CLI, recompilers and runtimes under `__work__/build/`
+after validating the player's input. Games and saves keep their normal
+paths. The kit excludes mobile platforms, tests and maintainer tools.
+
+Windows previews include the precompile script and native rendering
+libraries with their notices under `Vulkan/`. Only the Mac preview needs
+the native source and `tools/build-macos.sh` for the install step.
+The build uses a fresh export of HEAD under `__work__/packaging/`.
+Never package an existing installation or a player's build directory.
 
 Omit `-CheckOnly` to create and verify local ZIPs. Keep each ZIP with its
 `.manifest.json` and `.zip.sha256` files. From the trusted checkout run
@@ -538,8 +545,9 @@ Omit `-CheckOnly` to create and verify local ZIPs. Keep each ZIP with its
 The manifest records the commit, target, lengths and hashes. Verification
 checks entries, modes, native formats, runtime target and checksums. For
 versioned previews the original commit must be available to compare source
-files byte for byte. A checksum detects changes. It does not authenticate
-the publisher.
+files and reproduce the build kit byte for byte. When checking older
+previews, use the verifier from their original revision. A checksum
+detects changes. It does not authenticate the publisher.
 
 Use the [regression checklist](../tests/README.md#desktop-and-mobile-previews)
 before considering distribution. Keep the desktop archives separate from

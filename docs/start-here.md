@@ -1,44 +1,66 @@
 # Boom Recompiled desktop preview
 
-Extract the entire ZIP into a new writable folder. Keep it separate from
-older builds. Install the .NET 11 SDK for your CPU and PowerShell 7.
-Windows x64 and Linux x64 need OpenGL 4.5 for the default game renderer.
-On Apple Silicon, follow docs/building.md for Xcode and the three Homebrew
-dependencies before you start. Linux and macOS are experimental.
+Extract the entire ZIP into a new writable folder. Install the .NET 11 SDK
+for your CPU and PowerShell 7. Use a legally obtained US game image.
 
-1. Open BoomRecompiled.exe on Windows or run ./BoomRecompiled on Linux or
-   macOS. The three gray No File panels are expected. Close the launcher.
-2. Open a terminal in the extracted folder. Run the matching command below
-   for a US game you own. Substitute your path. The build can take a while.
-3. On macOS run ./tools/build-macos.sh install after building your games.
-4. Reopen the launcher and select the panel. Choose the same image. This
-   returns to the picker. Select the panel again to play. Keep the image
-   available. Save in-game before choosing F1 → Return to Games.
+Windows x64
+1. Open BoomRecompiled.exe and choose a gray No File panel. Select your
+   image and, if prompted, the two Wii U keys. If you already linked an
+   image but have no game build, press Enter on its panel.
+2. Leave the launcher open while it prepares your game locally. The first
+   build can take a while. Select the panel again to play.
+3. OpenGL 4.5 is the default. To use Vulkan, choose Settings → Renderer
+   → Vulkan on a compatible driver. For Rise of Lyric in two windows or
+   on separate displays, keep OpenGL.
+
+Linux x64 and Apple Silicon (experimental)
+1. Linux needs OpenGL 4.5. On Mac, install Xcode command line tools and
+   Homebrew in /opt/homebrew, then run
+   brew install molten-vk vulkan-headers glslang
+2. Run the matching build command below. On Mac, also run
+   ./tools/build-macos.sh install
+3. Run ./BoomRecompiled and choose the same image on its panel.
+   Select the panel again to play.
+
+Manual build (also shows detailed errors if Windows preparation fails)
+Open a terminal in the extracted folder. Replace the example path with
+your own. Shattered Crystal (sc) and Fire & Ice (fi) require decrypted
+images. For Rise of Lyric (rol), put the matching .disckey and
+wiiu-common.key beside the .wux, or pass -DiscKey and -CommonKey paths.
 
     pwsh -File ./scripts/build-game.ps1 -Game sc  -Image "/path/to/sc.cci"
     pwsh -File ./scripts/build-game.ps1 -Game fi  -Image "/path/to/fi.3ds"
     pwsh -File ./scripts/build-game.ps1 -Game rol -Image "/path/to/rol.wux"
 
-Shattered Crystal (sc) and Fire & Ice (fi) require decrypted images.
-Rise of Lyric (rol) needs the matching .disckey and wiiu-common.key beside
-the .wux. See docs/local-games.md for supported versions and docs/building.md
-for optional video, audio and Vulkan setup. No games or keys are included.
-Keep your images, keys and generated files private.
+Leave scripts/build.zip intact. The build script opens it automatically.
+Keep the image available. Save in-game before choosing F1 → Return to Games.
+No games or keys are included. Keep images, keys and generated files private.
 
 # 桌面預覽版
 
-請完整解壓縮到新的可寫入資料夾，安裝對應架構的 .NET 11 SDK 和 PowerShell 7。
-Windows 與 Linux 預設遊戲渲染器需要 OpenGL 4.5。Linux、macOS 仍為實驗版。
-Apple Silicon 請先依 docs/building.md 安裝 Xcode 工具和 Homebrew 相依套件。
+請完整解壓縮到新的可寫入資料夾，安裝對應架構的 .NET 11 SDK 與 PowerShell 7，
+並準備自己合法持有的美版遊戲映像檔。
 
-1. 在 Windows 開啟 BoomRecompiled.exe，Linux 或 macOS 執行 ./BoomRecompiled。
-   第一次會看到三個灰色的 No File 選項。確認後先關閉啟動器。
-2. 在解壓縮的資料夾開啟終端機，選上方對應遊戲的指令，換成自己的美版映像檔路徑。
-   sc、fi 需要已解密的 3DS 映像檔。rol 需要在 .wux 旁放同名 .disckey 和
-   wiiu-common.key。首次建置可能需要一些時間。
-3. macOS 建置遊戲後請再執行 ./tools/build-macos.sh install。
-4. 重開啟動器，選擇遊戲並指定剛才的映像檔。回到三款遊戲的選單後再選一次即可遊玩。
-   請保留原始映像檔。先在遊戲內存檔，再按 F1 選 Return to Games 返回選單。
+Windows x64
+1. 開啟 BoomRecompiled.exe，選擇灰色的 No File 區塊，指定映像檔。
+   Wii U 如有提示，請再指定兩個金鑰檔。若先前已指定映像檔但尚未建置，
+   在該遊戲上按 Enter 即可開始準備。
+2. 啟動器會在電腦上自動建置遊戲。首次建置需要一些時間，請保持啟動器開啟，
+   完成後再選一次遊戲即可遊玩。
+3. 預設使用 OpenGL 4.5。顯示卡驅動支援 Vulkan 時，可以直接在
+   Settings → Renderer 選 Vulkan。Rise of Lyric 的雙視窗與雙螢幕請使用 OpenGL。
 
+Linux x64 與 Apple Silicon（實驗版）
+1. Linux 需要 OpenGL 4.5。Mac 請安裝 Xcode 命令列工具、Homebrew 到 /opt/homebrew，
+   再執行 brew install molten-vk vulkan-headers glslang。
+2. 手動建置遊戲。Mac 完成後請再執行 ./tools/build-macos.sh install。
+3. 執行 ./BoomRecompiled，選擇遊戲並指定同一份映像檔，回到選單後再選一次即可遊玩。
+
+手動建置（Windows 自動準備失敗時，也可以用此方式查看完整錯誤）
+在解壓縮的資料夾開啟終端機，選上方對應遊戲的 pwsh 指令，換成自己的檔案路徑。
+sc、fi 需要已解密的 3DS 映像檔。rol 需要在 .wux 旁放同名 .disckey 和
+wiiu-common.key，也可以用 -DiscKey 和 -CommonKey 指定路徑。
+
+請原樣保留 scripts/build.zip，建置時會自動讀取。遊玩時仍需要原始映像檔。
+請先在遊戲內存檔，再按 F1 選 Return to Games 返回選單。
 壓縮檔不含遊戲或金鑰。請勿分享映像檔、金鑰及本機產生的遊戲檔案。
-其他設定請看 README.zh-TW.md、docs/local-games.md 和 docs/building.md。
