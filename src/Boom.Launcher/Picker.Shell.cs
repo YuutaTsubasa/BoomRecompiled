@@ -108,46 +108,59 @@ internal sealed unsafe partial class Picker
             var (label, value) = action switch
             {
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
+                MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
+                MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
+                MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, zink ? ZINK_LABEL : DEFAULT_LABEL),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
             _Option(selected, row++, action, label, value);
         });
-        var note = mode == ScreenMode.Single ? RENDER_NOTE : SINGLE_NOTE;
-        if (Game.All[selected].WiiU) note = WII_NOTE;
+        var note = _SettingNote(selected, rows[_row], mode);
+        _Text(NOTE_X, ROW_TOP+_RowStep*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
+    }
 
-        if (rows[_row] == MenuAction.Layout && mode == ScreenMode.Windows) note = WINDOWS_NOTE;
-        if (rows[_row] == MenuAction.Layout && mode == ScreenMode.DualFullscreen) note = DUAL_NOTE;
-        if (rows[_row] == MenuAction.Renderer) note = ZINK_NOTE;
+    private string _SettingNote(int selected, MenuAction action, ScreenMode mode)
+    {
+        if (action == MenuAction.Renderer) return ZINK_NOTE;
 
-        _Text(NOTE_X, ROW_TOP+ROW_STEP*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
+        if (action == MenuAction.Layout && mode == ScreenMode.Windows) return WINDOWS_NOTE;
+
+        if (Dual && action is MenuAction.Layout or MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap)
+            return _displayLabels.Length < HALVES ? SINGLE_DISPLAY_NOTE : DUAL_NOTE;
+
+        if (Game.All[selected].WiiU) return WII_NOTE;
+
+        return mode == ScreenMode.Single ? RENDER_NOTE : SINGLE_NOTE;
     }
 
     private static readonly int[] TABS = [0, 1, 2];
 
     private void _Option(int selected, int row, MenuAction action, string label, string value)
     {
-        int y = ROW_TOP + ROW_STEP * row;
+        int y = ROW_TOP + _RowStep * row;
+        int content = y + (_RowHeight - ROW_HEIGHT) / HALVES;
         float x = _RowLeft(row, y);
         bool on = _row == row;
         uint text = on ? INK : WHITE;
         if (on)
         {
-            _Plate(x-SHADOW_XOFFSET, y+SHADOW_YOFFSET, SHADOW_WIDTH, ROW_HEIGHT, INK, INK, -ROW_LEAN, opacity: SHADOW_ALPHA);
-            _Brush(x, y, ROW_WIDTH, ROW_HEIGHT, PAPER);
-            _Plate(x-HIGHLIGHT_INSET, y-1, HIGHLIGHT_WIDTH, ROW_HEIGHT+BORDER_GROWTH, _Accent(selected), _Accent(selected), -HIGHLIGHT_LEAN);
+            _Plate(x-SHADOW_XOFFSET, y+SHADOW_YOFFSET, SHADOW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: SHADOW_ALPHA);
+            _Brush(x, y, ROW_WIDTH, _RowHeight, PAPER);
+            _Plate(x-HIGHLIGHT_INSET, y-1, HIGHLIGHT_WIDTH, _RowHeight+BORDER_GROWTH, _Accent(selected), _Accent(selected), -HIGHLIGHT_LEAN);
         }
-        else _Plate(x, y, ROW_WIDTH, ROW_HEIGHT, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
-        if (action != MenuAction.Bind)
+        else _Plate(x, y, ROW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
+        if (action == MenuAction.Swap) _Keycap(x+VALUE_X, content+ARROW_MID, value, _Accent(selected));
+        else if (action != MenuAction.Bind)
         {
-            _Chevron(x+PREV_ARROW_X, y+ARROW_MID, -ADVANCE, text);
-            _Text(x+VALUE_X, y+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
+            _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
+            _Text(x+VALUE_X, content+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
         }
 
-        _RowIcon(action, x+ICON_X, y+ICON_Y, on ? INK : QUIET);
-        _Text(x+LABEL_X, y+OPTION_TOP, OPTION_SIZE, label, text, LABEL_LIMIT, Face.ExtraBold, true);
-        _Chevron(x+NEXT_ARROW_X, y+ARROW_MID, ADVANCE, text);
+        _RowIcon(action, x+ICON_X, content+ICON_Y, on ? INK : QUIET);
+        _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, LABEL_LIMIT, Face.ExtraBold, true);
+        _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 
     private void _Preview(int selected, ScreenMode mode, bool ready)
@@ -240,23 +253,6 @@ internal sealed unsafe partial class Picker
         Window(x, y, mainWidth, tv ? tvHeight : topHeight, false);
         int height = tv ? padHeight : touchHeight;
         Window(padX, padBottom-height, padWidth, height, true);
-    }
-
-    private void _DualPreview(int selected, bool ready, bool tv)
-    {
-        const int x = 840, y = 244, step = 194, width = 176, height = 99;
-        const int topWidth = 165, bottomWidth = 132, stem = 12, stand = 70, rise = 18;
-        void Monitor(int left, int w, bool pad)
-        {
-            _Box(left-BORDER, y-BORDER, width+PREVIEW_BORDER_GROWTH, height+PREVIEW_BORDER_GROWTH, QUIET);
-            _Box(left, y, width, height, PREVIEW_BLACK);
-            _Screen(selected, ready, left+(width-w)/HALVES, y, w, height, pad);
-            _Box(left+(width-stem)/HALVES, y+height, stem, rise, QUIET);
-            _Box(left+(width-stand)/HALVES, y+height+rise, stand, STROKE, QUIET);
-        }
-
-        Monitor(x, tv ? width : topWidth, false);
-        Monitor(x+step, tv ? width : bottomWidth, true);
     }
 
     private void _Layout(int selected, ScreenMode mode, bool ready, bool tv)

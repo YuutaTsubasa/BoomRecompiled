@@ -95,7 +95,7 @@ internal sealed unsafe partial class Picker
     private const string RENDER_NOTE = "Render scale applies to 3D gameplay.";
     private const string SINGLE_NOTE = "Render scale is used in Single Screen mode.";
     private const string WINDOWS_NOTE = "Drag each window to the display you want.";
-    private const string DUAL_NOTE = "Use two displays, one screen on each.";
+    private const string DUAL_NOTE = "Press F4 to swap screens during play.";
     private const int NOTE_X = 285, NOTE_GAP = 4, NOTE_SIZE = 16;
     private const string WII_NOTE = "TV and GamePad   /   Wii U";
     private const int NOTE_LIMIT = 492, SHADOW_XOFFSET = 4, SHADOW_YOFFSET = 6, SHADOW_WIDTH = 503;
