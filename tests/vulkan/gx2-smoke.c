@@ -92,6 +92,21 @@ static void check(void)
     boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomPresent();
+
+    // Clearing one Z slice must preserve the adjacent slice of a 3D image.
+    U volume = 0, layer = 0;
+    boomCreateTextures(0x806F,1,&volume);
+    boomTextureStorage3D(volume,1,0x8058,2,2,2);
+    boomCreateFramebuffers(1,&layer);
+    float green[] = {0,1,0,1};
+    boomNamedFramebufferTextureLayer(layer,0x8CE0,volume,0,1);
+    boomClearNamedFramebufferfv(layer,0x1800,0,green);
+    boomNamedFramebufferTextureLayer(layer,0x8CE0,volume,0,0);
+    boomClearNamedFramebufferfv(layer,0x1800,0,black);
+    boomGetTextureSubImage(volume,0,0,0,0,2,2,1,0x1908,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0);
+    boomGetTextureSubImage(volume,0,0,0,1,2,2,1,0x1908,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff00ff00);
 }
 
 int main(void)

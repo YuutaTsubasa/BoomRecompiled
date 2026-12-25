@@ -68,7 +68,7 @@ run `./tools/build-gx2-vulkan.ps1 -Test`. This uses the same implementation
 as the game DLL. It verifies a BC1 texture round trip, channel swizzle,
 D24S8 clear and readback, per-stage resource bindings, an instanced indexed
 triangle strip with restart, two simultaneous color outputs including an
-array slice, and the final framebuffer blit. No ROM or window is needed.
+array slice, the final framebuffer blit and isolated clears of 3D texture slices. No ROM or window is needed.
 
 ### Vulkan
 

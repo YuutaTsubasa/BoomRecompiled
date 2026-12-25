@@ -246,7 +246,7 @@ static void transition(Image *t,VkImageLayout layout)
         layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)) return;
     VkImageMemoryBarrier b = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .oldLayout = t->layout,
         .newLayout = layout, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .image = t->image, .subresourceRange = {t->aspect,0,1,0,arraySize(t)},
+        .image = t->image, .subresourceRange = {t->aspect,0,1,0,VK_REMAINING_ARRAY_LAYERS},
         .srcAccessMask = t->layout == VK_IMAGE_LAYOUT_UNDEFINED ? 0 : VK_ACCESS_MEMORY_WRITE_BIT,
         .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT };
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,

@@ -42,6 +42,26 @@ API void boomBindFramebuffer(U type,U id)
     framebuffer = id;
 }
 
+// Image clears address array layers, not Z slices. Load a single 2D view
+// with CLEAR so a volume retains the contents of its other slices.
+static void clearSlice(Image *t,U slice,U aspect,VkClearValue value)
+{
+    VkImageView view = attachmentView(t,slice);
+    READY();
+    bool color = aspect == VK_IMAGE_ASPECT_COLOR_BIT;
+    transition(t,color ? VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL : VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL);
+    VkRenderingAttachmentInfo attachment = { .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = view, .imageLayout = t->layout, .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE, .clearValue = value };
+    VkRenderingInfo info = { .sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .layerCount = 1,
+        .renderArea.extent = {t->width,t->height}, .colorAttachmentCount = color ? 1 : 0,
+        .pColorAttachments = color ? &attachment : NULL,
+        .pDepthAttachment = (aspect & VK_IMAGE_ASPECT_DEPTH_BIT) ? &attachment : NULL,
+        .pStencilAttachment = (aspect & VK_IMAGE_ASPECT_STENCIL_BIT) ? &attachment : NULL };
+    vkCmdBeginRendering(cmd,&info);
+    vkCmdEndRendering(cmd);
+}
+
 static void clearDepth(U id,int slot,U aspect,float depth,U stencil)
 {
     REQUIRE(id < nextFbo && fb[id].depth && !slot);
@@ -49,9 +69,13 @@ static void clearDepth(U id,int slot,U aspect,float depth,U stencil)
     REQUIRE(t->image && (t->aspect & aspect) == aspect);
     begin();
     READY();
+    VkClearDepthStencilValue value = {depth,stencil};
+    if (t->target == 0x806F) {
+        clearSlice(t,fb[id].depthSlice,aspect,(VkClearValue){ .depthStencil = value });
+        return;
+    }
     transition(t,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageSubresourceRange range = {aspect,0,1,fb[id].depthSlice,1};
-    VkClearDepthStencilValue value = {depth,stencil};
     vkCmdClearDepthStencilImage(cmd,t->image,t->layout,&value,1,&range);
 }
 static void clearColor(U id,int slot,const float *value)
@@ -61,9 +85,14 @@ static void clearColor(U id,int slot,const float *value)
     REQUIRE(t->image && t->aspect == VK_IMAGE_ASPECT_COLOR_BIT && t->block != 4);
     begin();
     READY();
-    transition(t,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkClearColorValue color;
     memcpy(color.float32,value,sizeof color.float32);
+    if (t->target == 0x806F) {
+        REQUIRE(t->features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT);
+        clearSlice(t,fb[id].slice[slot],t->aspect,(VkClearValue){ .color = color });
+        return;
+    }
+    transition(t,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageSubresourceRange range = {t->aspect,0,1,fb[id].slice[slot],1};
     vkCmdClearColorImage(cmd,t->image,t->layout,&color,1,&range);
 }

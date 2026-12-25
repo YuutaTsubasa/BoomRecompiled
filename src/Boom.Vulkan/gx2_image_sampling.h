@@ -90,7 +90,7 @@ static void initFallback(Image *t,VkImageViewType type,bool shadow)
     createImage(t,shadow ? VK_FORMAT_D16_UNORM : VK_FORMAT_R8G8B8A8_UNORM,1,1);
     READY();
     transition(t,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
-    VkImageSubresourceRange range = {t->aspect,0,1,0,arraySize(t)};
+    VkImageSubresourceRange range = {t->aspect,0,1,0,VK_REMAINING_ARRAY_LAYERS};
     if (shadow) {
         VkClearDepthStencilValue z = {1,0};
         vkCmdClearDepthStencilImage(cmd,t->image,t->layout,&z,1,&range);
