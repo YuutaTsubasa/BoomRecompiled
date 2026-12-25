@@ -8,9 +8,12 @@ namespace Boom.Ctr.Gpu;
 internal static unsafe class Vulkan
 {
     private const string OPTION = "--vulkan-3ds", DLL = "boom_vulkan.dll", SO = "libboom_vulkan.so";
+    private const string DYLIB = "libboom_vulkan.dylib";
     private const string INSTANCE = "boomInstance", DEVICE = "boomDevice", ERROR = "boomError", CLOSE = "boomClose";
     private const string RESIZE = "boomResize", PRESENT = "boomPresent", LCD = "boomLcd";
-    internal static bool Requested { get; } = Environment.GetCommandLineArgs().Contains(OPTION);
+    internal static bool Requested { get; } =
+        (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
+        || Environment.GetCommandLineArgs().Contains(OPTION);
     private static nint _library;
     private static delegate* unmanaged<nint> _error;
     private static delegate* unmanaged<void> _close, _present;
@@ -19,7 +22,12 @@ internal static unsafe class Vulkan
 
     internal static void Open(SDL_Window* window)
     {
-        _library = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? DLL : SO));
+        var module = OperatingSystem.IsMacOS()
+            ? DYLIB
+            : OperatingSystem.IsWindows()
+                ? DLL
+                : SO;
+        _library = NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, module));
         try
         {
             nint Bind(string name) => NativeLibrary.GetExport(_library, name);
