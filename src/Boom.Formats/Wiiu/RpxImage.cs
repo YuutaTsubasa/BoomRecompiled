@@ -34,7 +34,9 @@ public sealed class RpxImage
     public IReadOnlyDictionary<uint, RpxImport> ImportCalls => _importCalls;
     public IReadOnlyDictionary<uint, RpxImport> ImportPointers => _importPointers;
 
-    public RpxImage(Rpl rpl)
+    public RpxImage(Rpl rpl) : this(rpl, dataOnly: false) { }
+
+    internal RpxImage(Rpl rpl, bool dataOnly)
     {
         Rpl = rpl;
         var code = rpl.Sections.Where(s => BitHelper.HasFlag(s.Flags, EXECUTABLE) && s.Type == Rpl.PROGBITS).ToList();
@@ -44,17 +46,18 @@ public sealed class RpxImage
         CodeEnd = code.Max(s => s.Address + s.Size);
         DataStart = data.Min(s => s.Address);
         DataEnd = data.Max(s => s.Address + s.Size);
-        Code = new byte[CodeEnd - CodeStart];
+        Code = dataOnly ? [] : new byte[CodeEnd - CodeStart];
         Data = new byte[DataEnd - DataStart];
-        code.ForEach(s => s.Data.CopyTo(Code, (int)(s.Address - CodeStart)));
+        if (!dataOnly) code.ForEach(s => s.Data.CopyTo(Code, (int)(s.Address - CodeStart)));
         data.FindAll(s => s.Type == Rpl.PROGBITS).ForEach(s => s.Data.CopyTo(Data, (int)(s.Address - DataStart)));
 
-        var symbols = rpl.Symbols().ToList();
+        var symbols = rpl.Symbols();
+        if (!dataOnly) symbols = symbols.ToList();
         var imports = new Dictionary<uint, RpxImport>();
-        symbols.ForEach(symbol => _AddImport(symbol, imports));
+        foreach (var symbol in symbols) _AddImport(symbol, imports);
         Imports = imports;
 
-        Functions = symbols
+        Functions = dataOnly ? [] : symbols
             .Where(s => BitHelper.IsFunction(s.Info) && InCode(s.Value))
             .GroupBy(s => s.Value)
             .Select(g => g.OrderByDescending(s => s.Size).First())
@@ -100,6 +103,11 @@ public sealed class RpxImage
     private void _RelocateEntry(uint type, uint offset, uint symbol, int addend)
     {
         var address = (uint)(symbol + addend);
+        if (Code.Length == 0)
+        {
+            if (offset >= DataStart && offset < DataEnd) _Apply(type, offset, address);
+            return;
+        }
         _counts[type] = _counts.GetValueOrDefault(type) + 1;
         if (InCode(address) && type is ADDR32 or ADDR16_LO or ADDR16_HA or ADDR16_HI)
             _pointers.Add(address);

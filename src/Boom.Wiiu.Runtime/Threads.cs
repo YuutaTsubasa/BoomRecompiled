@@ -115,7 +115,7 @@ internal static class Threads
         return c;
     }
 
-    public static int RunMain(uint entry)
+    private static GuestThread _MainThread(uint entry)
     {
         var t = Get(SystemHeap.Alloc(OS_THREAD_SIZE));
         t.Name = MAIN_THREAD;
@@ -125,6 +125,18 @@ internal static class Threads
         t.Started = true;
         t.SuspendCount = RUNNING;
         t.ErrnoAddress = SystemHeap.Alloc(ERRNO_BYTES);
+        return t;
+    }
+
+    internal static Cpu TitleThread()
+    {
+        _current = _MainThread(0);
+        return _current.Cpu = _NewCpu(_current, MAIN_CORE);
+    }
+
+    public static int RunMain(uint entry)
+    {
+        var t = _MainThread(entry);
         var host = new Thread(() => _Body(t, MAIN_CORE), HOST_STACK_SIZE) { Name = HOST_MAIN_THREAD, IsBackground = true };
         t.Host = host;
         host.Start();

@@ -19,7 +19,8 @@
     <ProjectReference Include="../../src/Boom.Ppc/Boom.Ppc.csproj" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
     <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
-    <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />
+    <!-- The title library and this harness compile separate copies of shared bit helpers. -->
+    <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" Aliases="TitleLibrary" />
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />

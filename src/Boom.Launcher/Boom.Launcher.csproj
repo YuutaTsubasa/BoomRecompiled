@@ -2,11 +2,6 @@
 
   <PropertyGroup>
     <YtsBitHelperType>Boom.Launcher.BitHelper</YtsBitHelperType>
-    <BinkRoot>$(MSBuildProjectDirectory)/../../__work__/bink/tools</BinkRoot>
-    <BinkRid>$(RuntimeIdentifier)</BinkRid>
-    <BinkRid Condition="'$(BinkRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</BinkRid>
-    <Bink Condition="'$(BinkRid)' == 'linux-x64' Or '$(BinkRid)' == 'linux-arm64'">$(BinkRoot)/$(BinkRid)/boom-bink-video</Bink>
-    <Bink Condition="'$(BinkRid)' == 'win-x64'">$(BinkRoot)/release/boom-bink-video.exe</Bink>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -21,7 +16,7 @@
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
     <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />
     <ProjectReference Include="../Boom.Titles/Boom.Titles.csproj" />
-    <Content Include="$(Bink)" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="'$(Bink)' != '' And Exists('$(Bink)')" />
+    <ProjectReference Include="../Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
     <Content Include="Fonts\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

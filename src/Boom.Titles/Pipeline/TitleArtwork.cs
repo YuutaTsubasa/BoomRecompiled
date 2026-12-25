@@ -13,7 +13,7 @@ internal static class TitleArtwork
         SurfaceMap Atlas(string page)
         {
             var selector = ATLAS_PREFIX + page + EXTENSION;
-            return MediaConvert.Atlas(archive.Value.Single(e => e.Name == selector));
+            return DdsAtlas.Decode(archive.Value.Single(e => e.Name == selector).Decode());
         }
 
         return (Atlas(MAIN_PAGE), Atlas(SECOND_PAGE));

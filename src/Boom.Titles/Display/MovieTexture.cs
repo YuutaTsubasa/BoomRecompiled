@@ -16,8 +16,7 @@ internal static unsafe class MovieTexture
             SDL_SetNumberProperty(settings, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER, (long)SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING);
             SDL_SetNumberProperty(settings, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER, movie.Width);
             SDL_SetNumberProperty(settings, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER, movie.Height);
-            if (movie.FullRange)
-                SDL_SetNumberProperty(settings, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, (long)SDL_Colorspace.SDL_COLORSPACE_JPEG);
+            SDL_SetNumberProperty(settings, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER, (long)SDL_Colorspace.SDL_COLORSPACE_JPEG);
             texture = SDL_CreateTextureWithProperties(renderer, settings);
         }
         finally
