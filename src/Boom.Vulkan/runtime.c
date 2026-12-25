@@ -291,6 +291,21 @@ API void boomDevice(VkSurfaceKHR window)
     initLayouts();
 }
 
+#ifdef BOOM_IOS
+// The SDL Vulkan loader cannot see the private MoltenVK symbols in this framework.
+API void boomMetal(const CAMetalLayer *layer)
+{
+    const char *names[] = { VK_KHR_SURFACE_EXTENSION_NAME, VK_EXT_METAL_SURFACE_EXTENSION_NAME };
+    VkInstance created;
+    boomInstance(2, names, &created);
+    READY();
+    VkMetalSurfaceCreateInfoEXT info = { .sType = VK_STRUCTURE_TYPE_METAL_SURFACE_CREATE_INFO_EXT, .pLayer = layer };
+    VkSurfaceKHR window;
+    VK(vkCreateMetalSurfaceEXT(created, &info, NULL, &window));
+    boomDevice(window);
+}
+#endif
+
 API const char *boomGetString(U name) { return name == 0x1F02 ? "Vulkan 1.3" : properties.deviceName; }
 API U boomGetError(void) { return error[0] ? 1 : 0; }
 

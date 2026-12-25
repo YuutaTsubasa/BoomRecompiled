@@ -8,10 +8,11 @@ namespace Boom.Ctr.Gpu;
 internal static unsafe class Vulkan
 {
     private const string OPTION = "--vulkan-3ds", DLL = "boom_vulkan.dll", SO = "libboom_vulkan.so";
+    private const string FRAMEWORK = "BoomCtr";
     private const string DYLIB = "libboom_vulkan.dylib";
     private const string INSTANCE = "boomInstance", DEVICE = "boomDevice", ERROR = "boomError", CLOSE = "boomClose";
     private const string RESIZE = "boomResize", PRESENT = "boomPresent", LCD = "boomLcd";
-    internal static bool Requested { get; } = OperatingSystem.IsAndroid() ||
+    internal static bool Requested { get; } = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() ||
         (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         || Environment.GetCommandLineArgs().Contains(OPTION);
     private static nint _library;
@@ -27,7 +28,7 @@ internal static unsafe class Vulkan
             : OperatingSystem.IsWindows()
                 ? DLL
                 : SO;
-        _library = NativeLibrary.Load(OperatingSystem.IsAndroid() ? SO : Path.Combine(AppContext.BaseDirectory, module));
+        _library = VulkanWindow.Load(module, FRAMEWORK);
         try
         {
             nint Bind(string name) => NativeLibrary.GetExport(_library, name);
@@ -37,6 +38,13 @@ internal static unsafe class Vulkan
             _resize = (delegate* unmanaged<int, int, void>)Bind(RESIZE);
             _lcd = (delegate* unmanaged<uint, void>)Bind(LCD);
             Gl.LoadVulkan(_library);
+            if (OperatingSystem.IsIOS())
+            {
+                VulkanWindow.OpenMetal(window, _library);
+                Check();
+                return;
+            }
+
             var create = (delegate* unmanaged<uint, byte**, VkInstance_T**, void>)Bind(INSTANCE);
             var device = (delegate* unmanaged<VkSurfaceKHR_T*, void>)Bind(DEVICE);
             uint count;
@@ -84,6 +92,7 @@ internal static unsafe class Vulkan
     internal static void Close()
     {
         if (_close != null) _close();
+        if (OperatingSystem.IsIOS()) VulkanWindow.CloseMetal();
         NativeLibrary.Free(_library);
     }
 }
