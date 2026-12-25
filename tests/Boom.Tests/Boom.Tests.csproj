@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <Compile Include="../../src/Boom.Ctr.Runtime/LcdShaders.cs" Link="LcdShaders.cs" />
+    <Compile Include="../vulkan/LcdHistory.cs" Link="LcdHistory.cs" />
     <Compile Include="../vulkan/LcdTransfer.cs" Link="LcdTransfer.cs" />
     <Compile Include="../vulkan/LcdReplay.cs" Link="LcdReplay.cs" />
     <Compile Include="../../src/ShaderPrelude.cs" Link="ShaderPrelude.cs" />

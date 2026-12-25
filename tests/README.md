@@ -83,6 +83,13 @@ overlay with rounded corners. A narrow subtitle strip places two samples
 on opposite sides of the green outline threshold. A CPU calculation checks the position,
 orientation, overlap and black margins independently of the shaders.
 
+A separate 320 × 240 striped pattern scales to 912 × 684, the size of
+the touch map in Single Screen mode. The CPU reference uses integer
+weights and rounds after both dimensions. The Vulkan shader samples
+four neighbors and keeps intermediate values in floating point to
+avoid accumulating rounding errors on sharp edges. OpenGL continues
+to use hardware filtering for the main image.
+
 Two more cases use a queue supporting both graphics and compute. They
 convert asymmetric RGBA patterns to the two screens via BGR8 and RGB565.
 Each screen must exactly match the CPU reference, including the area
@@ -155,8 +162,27 @@ rows and expands packed color to opaque RGBA8. The runner uses the two
 screen images in `lcd.bin` only as byte-for-byte references. A difference
 on either screen fails the test even if the final layout hides it. Only
 the scaled composite allows one level of RGB rounding per channel.
-These captures test a single displayed frame. They do not replay memory
-writes between the transfer and the display refresh.
+For each requested display tick, the diagnostic pairs each screen with
+the transfer that had completed when that screen started reading its
+framebuffer. The two transfers can finish on different ticks. It saves
+the source pixels at display read time so a later write to the same
+address cannot replace the captured input before composition.
+
+Look for `[lcd]` in the local runtime log. A `Matched` line gives the
+display tick, screen index (0 for top, 1 for touch) and transfer completion
+tick. The capture skips the pair if either screen fails a check.
+
+| Result | Meaning |
+| --- | --- |
+| `Missing` | No compatible source is available for this framebuffer. |
+| `Writing` | A transfer is still in progress. |
+| `Replaced` | A different transfer finished during the screen read. |
+| `Changed` | The packed framebuffer bytes differ from the completed transfer. |
+
+The comparison uses the packed guest bytes before any Vulkan work. It
+cannot detect a temporary change that was undone before the check. The
+runner still checks the generated screens against the displayed pixels
+independently. It does not replay intermediate guest writes.
 
 ### Local PICA draw comparison
 

@@ -249,6 +249,9 @@ public static unsafe partial class Display
     private static readonly (uint, uint, uint)[] LAST_INFO = new (uint, uint, uint)[2];
     private static int _infoLogged;
 
+    static partial void _BeginLcdRead(int screen, uint address, ref long ticket);
+    static partial void _EndLcdRead(int screen, long ticket);
+
     private static void _Latch(Gsp gsp, int screen, uint[] pixels, int width)
     {
         var info = gsp.CurrentFramebuffer(screen);
@@ -258,6 +261,9 @@ public static unsafe partial class Display
             if (_infoLogged++ < MAX_LOGS) Runtime.Log(string.Format(FRAMEBUFFER_LOG, screen, info.Address, info.Stride, info.Format));
         }
 
+        const long noTransfer = 0;
+        long ticket = noTransfer;
+        _BeginLcdRead(screen, info.Address, ref ticket);
         if (info.Address == 0 || M.Region(info.Address).Size == 0) return;
 
         var format = Mask(info.Format, FORMAT_MASK);
@@ -266,6 +272,7 @@ public static unsafe partial class Display
         var wide = screen == 0 && HasAny(info.Format, WIDE_FLAG);
         var columns = new Columns(info.Address, pixels, width, format, stride, bpp, wide);
         PixelTraversal.Apply(ref columns, FIRST_ITEM, width);
+        _EndLcdRead(screen, ticket);
     }
 
     private static uint _Expand5(uint v) => Combine(ShiftLeft(v, EXPAND_FIVE), ShiftRight(v, REPEAT_FIVE));

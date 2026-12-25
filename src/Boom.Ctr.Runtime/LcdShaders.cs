@@ -44,16 +44,20 @@ internal static class LcdShaders
             return round(texelFetch(lcd,clamp(p,ivec2(0),last),0).rgb*255.);
         }
 
-        bool subtitleInk(vec2 tc,vec3 filtered,bool greenOnly){
-            float value=greenOnly ? filtered.g : max(max(filtered.r,filtered.g),filtered.b);
-            if(abs(value-.1)>.01) return value>=.1;
-            // A one-level filtering difference must not toggle the entire pixel.
+        vec3 filteredBytes(vec2 tc){
             vec2 pos=tc*textureSize(lcd,0)-.5;
             ivec2 p=ivec2(floor(pos));
             vec2 weight=round(fract(pos)*256.)/256.;
             vec3 a=mix(texelBytes(p),texelBytes(p+ivec2(1,0)),weight.x);
             vec3 b=mix(texelBytes(p+ivec2(0,1)),texelBytes(p+ivec2(1,1)),weight.x);
-            vec3 c=mix(a,b,weight.y);
+            return mix(a,b,weight.y);
+        }
+
+        bool subtitleInk(vec2 tc,vec3 filtered,bool greenOnly){
+            float value=greenOnly ? filtered.g : max(max(filtered.r,filtered.g),filtered.b);
+            if(abs(value-.1)>.01) return value>=.1;
+            // A one-level filtering difference must not toggle the entire pixel.
+            vec3 c=filteredBytes(tc);
             return (greenOnly ? c.g : max(max(c.r,c.g),c.b))>=25.5;
         }
 
@@ -62,7 +66,12 @@ internal static class LcdShaders
             vec2 span=vec2(sw,sh);
             vec2 tc=(vec2(sx,sy)+clamp(uv*span,vec2(.5),span-.5))/textureSize(lcd,0);
             if(rotated==1) tc=1.-uv.yx;
+            #ifdef VULKAN
+            // Keep both interpolation stages in float until the final UNORM store.
+            vec3 rgb=filteredBytes(tc)/255.;
+            #else
             vec3 rgb=texture(lcd,tc).rgb;
+            #endif
             if(style==1){
                 vec3 blur=vec3(0);
                 for(int y=-2;y<=2;y++)
