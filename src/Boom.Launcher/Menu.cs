@@ -11,7 +11,8 @@ internal static unsafe partial class Program
         private const int SCALE_COUNT = 4;
         private const string SETTINGS_ERROR = "Cannot save display settings.", IMAGE_DIRECTORY = "__ROMs__";
         private const string IMAGE_ERROR = "Cannot open the game. Check the image, keys and file permissions.";
-        private const string EMPTY_MESSAGE = "";
+        private const string EMPTY_MESSAGE = "", INCOMPLETE = "Game build incomplete. See START-HERE.txt.";
+        private const string FAILURE_SEPARATOR = " - ";
         private const int FRAME_DELAY_MS = 6;
 
         private readonly GameFiles?[] _files = Game.All.Select(library.Load).ToArray();
@@ -25,12 +26,14 @@ internal static unsafe partial class Program
         private bool _suspended;
         private MenuAction _action;
         private readonly LocalBuild _build = new();
+        private readonly Queue<int> _pending = new();
 
         public void Dispose() => _build.Dispose();
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
         {
             if (_files[i] == null) return;
+
             view.NeedsBuild[i] = !MobileHost.Active && !library.HasBuild(Game.All[i]);
             view.LoadPreview(i, library.Preview(Game.All[i]));
         });
@@ -54,25 +57,44 @@ internal static unsafe partial class Program
             _Draw();
             if (shot != null) return true;
 
-            if (_build.Index == null && view.Page is Page.Games or Page.Title) preloads.Update(_files, _selected);
+            if (_build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
             SDL_Delay(FRAME_DELAY_MS);
             return false;
         }
 
         private void _PollBuild()
         {
-            if (_build.Index is not { } index) return;
+            if (_build.Index is not { } index)
+            {
+                _NextBuild();
+                return;
+            }
+
             view.BuildStage = _build.Stage;
             if (!_build.Finished(out var error)) return;
 
             view.BuildIndex = null;
             if (error != null || !library.HasBuild(Game.All[index]))
             {
-                _message = error ?? "Game build incomplete. See START-HERE.txt.";
+                _message = Game.All[index].Name + FAILURE_SEPARATOR + (error ?? INCOMPLETE);
                 return;
             }
 
             _Built(index);
+        }
+
+        private void _NextBuild()
+        {
+            if (!_pending.TryDequeue(out var index)) return;
+
+            view.Queued[index] = false;
+            try
+            {
+                _build.Start(index, _files[index]!);
+                view.BuildIndex = index;
+                view.BuildStage = _build.Stage;
+            }
+            catch (InvalidOperationException ex) { _message = ex.Message; }
         }
 
         private void _Built(int index)
@@ -80,10 +102,9 @@ internal static unsafe partial class Program
             view.NeedsBuild[index] = false;
             preloads.Reset(index);
             view.Rebind(index);
-            _message = EMPTY_MESSAGE;
         }
 
-        private void _Prepare(Game game, GameFiles files)
+        private void _Prepare(Game game)
         {
             if (library.HasBuild(game))
             {
@@ -92,9 +113,8 @@ internal static unsafe partial class Program
             }
 
             view.NeedsBuild[_selected] = true;
-            _build.Start(_selected, files);
-            view.BuildIndex = _selected;
-            view.BuildStage = _build.Stage;
+            view.Queued[_selected] = true;
+            _pending.Enqueue(_selected);
         }
 
         private void _Draw()
@@ -270,7 +290,8 @@ internal static unsafe partial class Program
 
         private void _OpenGame(bool replace)
         {
-            if (_build.Index == _selected) return;
+            if (_build.Index == _selected || view.Queued[_selected]) return;
+
             var game = Game.All[_selected];
             try
             {
@@ -282,7 +303,7 @@ internal static unsafe partial class Program
                 }
 
                 if (replace || current == null) _BindGame(game);
-                else if (view.NeedsBuild[_selected]) _Prepare(game, current);
+                else if (view.NeedsBuild[_selected]) _Prepare(game);
                 else if (view.Page == Page.Games) view.Open(Page.Title);
                 else _StartGame(game, current);
             }
@@ -305,7 +326,15 @@ internal static unsafe partial class Program
             view.Rebind(_selected);
             if (MobileHost.Active) view.LoadPreview(_selected, library.Preview(game));
             view.Open(Page.Games);
-            if (!MobileHost.Active) _Prepare(game, current);
+            if (MobileHost.Active) return;
+
+            if (!LocalBuild.Available)
+            {
+                view.NeedsBuild[_selected] = !library.HasBuild(game);
+                return;
+            }
+
+            _Prepare(game);
         }
 
         private void _StartGame(Game game, GameFiles current)

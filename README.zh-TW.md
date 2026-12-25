@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> 請先按照[建置指南](docs/building.md)在本機建置各款遊戲。啟動器的選檔功能只會將映像檔連結到已建置的遊戲。
+> 含 `scripts/build.zip` 的 Windows 預覽版需要 PowerShell 7 和 .NET 11 SDK。選取映像檔後，請讓啟動器保持開啟，等候驗證和建置完成。已選過檔案時可按 **Prepare**。v0.1.1 等其他桌面版請依照[本機建置步驟](docs/local-games.md)手動準備遊戲。
 
 ## 目前進度
 
@@ -35,7 +35,7 @@ v0.1.0 下載包只支援 Windows。
 
 首次啟動時，Rise of Lyric 會視需要建立 File 1，兩款 3DS 遊戲則預設關閉 StreetPass。測試期間建議先備份存檔。
 
-## 開始遊玩
+## 從原始碼開始遊玩
 
 1. 在 Windows x64 安裝 .NET 11 SDK，確認顯示卡驅動程式支援 OpenGL 4.5。先[建置啟動器](docs/building.md#build-the-tools)，再依照[本機建置步驟](docs/local-games.md)準備想玩的遊戲。
 2. 執行 `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`。選擇灰色的 **No File** 欄位，再指定映像檔。Wii U 版可能會提示選取兩份金鑰檔。選好後會回到三款遊戲的選單。

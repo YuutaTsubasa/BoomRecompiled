@@ -8,7 +8,8 @@ Windows x64
    image and, if prompted, the two Wii U keys. If you already linked an
    image but have no game build, press Enter on its panel.
 2. Leave the launcher open while it prepares your game locally. The first
-   build can take a while. Select the panel again to play.
+   build can take a while. If you choose more images, they wait in a queue.
+   Select the panel again to play after preparation finishes.
 3. OpenGL 4.5 is the default. To use Vulkan, choose Settings → Renderer
    → Vulkan on a compatible driver. For Rise of Lyric in two windows or
    on separate displays, keep OpenGL.
@@ -46,7 +47,7 @@ Windows x64
    Wii U 如有提示，請再指定兩個金鑰檔。若先前已指定映像檔但尚未建置，
    在該遊戲上按 Enter 即可開始準備。
 2. 啟動器會在電腦上自動建置遊戲。首次建置需要一些時間，請保持啟動器開啟，
-   完成後再選一次遊戲即可遊玩。
+   連續選取其他映像檔時會依序準備。完成後再選一次遊戲即可遊玩。
 3. 預設使用 OpenGL 4.5。顯示卡驅動支援 Vulkan 時，可以直接在
    Settings → Renderer 選 Vulkan。Rise of Lyric 的雙視窗與雙螢幕請使用 OpenGL。
 

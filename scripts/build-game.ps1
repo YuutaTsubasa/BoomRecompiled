@@ -108,5 +108,13 @@ if ($Game -eq 'rol') {
     }
 }
 
-Invoke-LocalDotnet build (Join-Path $gen 'Boom.Generated.csproj') -c Release '-m:1'
+# The generated translation can contain hundreds of MB of C#. Keep it out
+# of the persistent compiler server and limit concurrent compiler work.
+$processors = $env:DOTNET_PROCESSOR_COUNT
+try {
+    $env:DOTNET_PROCESSOR_COUNT = [Math]::Min([Environment]::ProcessorCount, 6)
+    Invoke-LocalDotnet build (Join-Path $gen 'Boom.Generated.csproj') -c Release '-m:1' '-p:UseSharedCompilation=false' '-p:RunAnalyzers=false'
+} finally {
+    $env:DOTNET_PROCESSOR_COUNT = $processors
+}
 Write-Host "Built $($profile.assembly) locally. Select the same image in the launcher."

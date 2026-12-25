@@ -31,7 +31,9 @@ internal sealed unsafe partial class Picker : IDisposable
     partial void _ResetMedia(int index);
 
     public void Pause(bool release = false) => _PauseMedia(release);
+    private const string PREPARE = "Prepare", WAIT = "Wait";
     public bool[] NeedsBuild { get; } = new bool[Game.All.Length];
+    public bool[] Queued { get; } = new bool[Game.All.Length];
     public int? BuildIndex { get; set; }
     public string BuildStage { get; set; } = string.Empty;
 
@@ -241,7 +243,9 @@ internal sealed unsafe partial class Picker : IDisposable
     {
         _Text(center, NAME_TOP, focus ? FOCUS_SIZE : IDLE_SIZE, Game.All[i].Name, WHITE, width - TITLE_MARGIN, Face.BlackItalic);
         _Text(center, PLATFORM_TOP, PLATFORM_SIZE, PLATFORMS[i], QUIET);
-        if (!NeedsBuild[i]) _Badge(i, center, ready ? READY_LABEL : UNBOUND_LABEL, ready ? _Accent(i) : WHITE);
+        if (ready && NeedsBuild[i]) return;
+
+        _Badge(i, center, ready ? READY_LABEL : UNBOUND_LABEL, ready ? _Accent(i) : WHITE);
     }
 
     private void _Badge(int index, float center, string label, uint color)
@@ -253,7 +257,7 @@ internal sealed unsafe partial class Picker : IDisposable
         const int thickness = 3, duration = 1400;
         var progress = (float)(SDL_GetTicks() % duration) / duration;
         var segment = BADGE_WIDTH / HALVES;
-        _Box(center - HALF_BADGE + segment * Math.Abs(2 * progress - 1), BADGE_TOP + BADGE_HEIGHT,
+        _Box(center - HALF_BADGE + segment * Math.Abs(HALVES * progress - 1), BADGE_TOP + BADGE_HEIGHT,
             segment, thickness, color);
     }
 
@@ -335,11 +339,20 @@ internal sealed unsafe partial class Picker : IDisposable
         if (Page == Page.Games && files[i] != null && NeedsBuild[i] && width >= MIN_PANEL_WIDTH)
         {
             _Viewport(ORIGIN, _layout.Top, _layout.Width);
-            _Badge(i, x + width / HALVES, BuildIndex == i ? BuildStage : "Prepare", _Accent(i));
+            _Badge(i, x + width / HALVES, _PreparationLabel(i), _Accent(i));
             SDL_SetRenderViewport(_r, null);
         }
+
         if (i != selected) _Box(x, HIDDEN_WIDTH, width, _layout.Height, HIDDEN_WIDTH, INACTIVE_SHADE);
         return right;
+    }
+
+    private string _PreparationLabel(int index)
+    {
+        const string queued = "Queued";
+        if (Queued[index]) return queued;
+
+        return BuildIndex == index ? BuildStage : PREPARE;
     }
 
     private static readonly int[] RING_SEGMENTS = Enumerable.Range(0, 12).ToArray();

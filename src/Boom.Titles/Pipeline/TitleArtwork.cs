@@ -4,13 +4,26 @@ namespace Boom.Titles.Assets;
 
 internal static class TitleArtwork
 {
+    private readonly struct BottomUpBgr(byte[] data, byte[] pixels, int header, int width, int height) : IPixelVisitor
+    {
+        public void Visit(int index)
+        {
+            const int channels = 3, rgba = 4, red = 2;
+            int source = header + ((height - index / width - 1) * width + index % width) * channels;
+            int target = index * rgba;
+            pixels[target++] = data[source + red];
+            pixels[target++] = data[source + 1];
+            pixels[target++] = data[source];
+            pixels[target] = byte.MaxValue;
+        }
+    }
+
     private const string ATLAS_PREFIX = "libs/ui/gfx/start_views_";
     private const string EXTENSION = ".dds";
     private const string MAIN_PAGE = "i1";
     private const string SECOND_PAGE = "i5";
 
-    // The US disc carries a bottom-up, uncompressed 24-bit TV image. Reading this
-    // small, fixed-format file does not require the recompiled movie decoder.
+    private static readonly byte[] TGA = "\0\0\u0002"u8.ToArray();
     internal static SurfaceMap BootImage(DiscAsset asset)
     {
         const int width = 1280, height = 720, header = 18, footer = 26, channels = 3, rgba = 4;
@@ -22,26 +35,16 @@ internal static class TitleArtwork
         var data = new byte[size + footer];
         using var stream = new MemoryStream(data);
         asset.Copy(stream);
-        if (stream.Position != data.Length || !data.AsSpan().StartsWith("\0\0\u0002"u8) ||
+        if (stream.Position != data.Length || !data.AsSpan().StartsWith(TGA) ||
             BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(widthOffset)) != width ||
             BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(heightOffset)) != height ||
             BinaryPrimitives.ReadUInt16LittleEndian(data.AsSpan(depthOffset)) != bits)
             throw new InvalidDataException(invalid);
 
         var pixels = new byte[width * height * rgba];
-        for (int y = 0; y < height; y++)
-        {
-            int source = header + (height - y - 1) * width * channels;
-            int target = y * width * rgba;
-            for (int x = 0; x < width; x++)
-            {
-                pixels[target++] = data[source + 2];
-                pixels[target++] = data[source + 1];
-                pixels[target++] = data[source];
-                pixels[target++] = byte.MaxValue;
-                source += channels;
-            }
-        }
+        const int first = 0;
+        var visitor = new BottomUpBgr(data, pixels, header, width, height);
+        PixelTraversal.Apply(ref visitor, first, width * height);
         return new(width, height, pixels);
     }
 

@@ -54,45 +54,55 @@ internal static class TitleTests
     {
         const int width = 1280, height = 720, header = 18, footer = 26, bgr = 3;
         var bytes = new byte[header + width * height * bgr + footer];
-        byte[] tga = [0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 208, 2, 24, 0];
-        tga.CopyTo(bytes, 0);
-        byte[] color = [10, 20, 30];
+        const int type = 2, uncompressed = 2, compressed = 10, widthOffset = 12, heightOffset = 14, depthOffset = 16, bits = 24;
+        const byte red = 30, green = 20, blue = 10;
+        const string assetName = "boot";
+        bytes[type] = uncompressed;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(widthOffset), width);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(heightOffset), height);
+        bytes[depthOffset] = bits;
+        byte[] color = [blue, green, red];
         color.CopyTo(bytes, header + (height - 1) * width * bgr);
-        var asset = new DiscAsset("boot", bytes.Length, output => output.Write(bytes));
+        var asset = new DiscAsset(assetName, bytes.Length, output => output.Write(bytes));
         var frame = TitleArtwork.BootImage(asset);
         Equal(width, frame.Width);
         Equal(height, frame.Height);
-        Equal(true, frame.Rgba.AsSpan().StartsWith(new byte[] { 30, 20, 10, 255 }));
-        bytes[2] = 10; // RLE is not a valid input for this fixed-format reader.
+        Equal(true, frame.Rgba.AsSpan().StartsWith(new byte[] { red, green, blue, byte.MaxValue }));
+        bytes[type] = compressed;
+        var rejected = false;
         try { TitleArtwork.BootImage(asset); }
-        catch (InvalidDataException) { return; }
-        throw new InvalidOperationException("Invalid boot image was accepted.");
+        catch (InvalidDataException) { rejected = true; }
+
+        Equal(true, rejected);
     }
 
     internal static void LocalGameImport()
     {
         const string shell = "pwsh.exe", script = "build-game.ps1", scripts = "scripts";
+        const string guide = "START-HERE.txt", image = "US [one] & two.wux", disc = "disc key", common = "common key";
+        const string profile = "-NoProfile", batch = "-NonInteractive", file = "-File", id = "-Game";
+        const string path = "-Image", discKey = "-DiscKey", commonKey = "-CommonKey";
         var root = Directory.CreateTempSubdirectory();
         try
         {
             var builder = Path.Combine(root.CreateSubdirectory(scripts).FullName, script);
             File.WriteAllText(builder, string.Empty);
             Equal(false, LocalBuild.Package(root.FullName));
-            File.WriteAllText(Path.Combine(root.FullName, "START-HERE.txt"), string.Empty);
+            File.WriteAllText(Path.Combine(root.FullName, guide), string.Empty);
             Equal(true, LocalBuild.Package(root.FullName));
             var library = new Library(root.FullName);
-            var files = new GameFiles("US [one] & two.wux", "disc key", "common key");
-            foreach (var game in Game.All)
+            var files = new GameFiles(image, disc, common);
+            Array.ForEach(Game.All, game =>
             {
                 Equal(false, library.HasBuild(game));
                 var info = LocalBuild.Command(root.FullName, shell, game, files);
                 Equal(false, info.UseShellExecute);
                 Equal(true, info.CreateNoWindow);
                 Equal(root.FullName, info.WorkingDirectory);
-                string[] args = ["-NoProfile", "-NonInteractive", "-File", builder, "-Game", game.Id, "-Image", files.Image];
-                if (game.WiiU) args = [..args, "-DiscKey", files.DiscKey!, "-CommonKey", files.CommonKey!];
+                string[] args = [profile, batch, file, builder, id, game.Id, path, files.Image];
+                if (game.WiiU) args = [..args, discKey, files.DiscKey!, commonKey, files.CommonKey!];
                 Equal(true, args.SequenceEqual(info.ArgumentList));
-            }
+            });
         }
         finally { root.Delete(true); }
     }

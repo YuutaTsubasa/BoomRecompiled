@@ -9,7 +9,8 @@ internal sealed unsafe partial class Picker
     {
         if (Page == Page.Settings) return CONFIRM_LABEL;
 
-        if (ready && NeedsBuild[selected]) return BuildIndex == selected ? "Wait" : "Prepare";
+        if (ready && NeedsBuild[selected]) return BuildIndex == selected || Queued[selected] ? WAIT : PREPARE;
+
         if (ready) return PLAY_LABEL;
 
         return MobileHost.Active ? IMPORT_LABEL : CHOOSE_ROM_LABEL;
