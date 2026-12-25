@@ -26,7 +26,7 @@ public static unsafe partial class Display
 
             DeltaX += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX) / AXIS_MAX;
             DeltaY += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY) / AXIS_MAX;
-            Tap = SDL_GetGamepadButton(pad, SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK) || Tap;
+            Tap = GameOverlay.Stick(pad, left: true) || Tap;
         }
     }
 

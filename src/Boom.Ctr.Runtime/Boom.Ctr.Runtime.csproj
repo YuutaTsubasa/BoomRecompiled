@@ -16,6 +16,8 @@
     <Compile Include="../../tests/vulkan/LcdTransfer.cs;../../tests/vulkan/LcdHistory.cs;../../tests/vulkan/Pica.Transfer.cs;../../tests/vulkan/Display.Transfer.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
+    <Compile Include="..\GameMenu.cs" />
+    <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />

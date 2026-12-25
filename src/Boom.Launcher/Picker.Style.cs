@@ -34,7 +34,7 @@ internal sealed unsafe partial class Picker
     private const float SNAP_THRESHOLD = .25f;
     private const int MIN_WIDTH = 1;
     private const float EXPANSION_RANGE = .58f;
-    private const int INACTIVE_SHADE = 80, FADE_TOP = 455, FADE_HEIGHT = 265, FADE_ALPHA = 182;
+    private const int INACTIVE_SHADE = 80, FADE_HEIGHT = 265, FADE_ALPHA = 182;
     private const float ARROW_TRAVEL = 3.5f, ARROW_SPEED = .006f;
     private const int PROMPT_LEFT = 459, PROMPT_TOP = 549, PROMPT_WIDTH = 382, PROMPT_HEIGHT = 60;
     private const int PROMPT_LEAN = 20, PROMPT_ALPHA = 215, UNDERLINE_LEFT = 488, UNDERLINE_TOP = 604;
@@ -158,7 +158,7 @@ internal sealed unsafe partial class Picker
     private const int DISPLAY_X = 972;
     private const string DISPLAY_HEADING = "DISPLAY";
     private const int CONTROLS_RULE_LEFT = 736, CONTROLS_RULE_TOP = 311, RULE_THICKNESS = 1;
-    private const int CONTROLS_RULE_LENGTH = 233, RULE_OPACITY = 85, LINE_TOP = 368, LINE_STEP = 49;
+    private const int CONTROLS_RULE_LENGTH = 233, RULE_OPACITY = 85, LINE_TOP = 364, LINE_STEP = 43;
     private const int KEY_OFFSET = 107, LABEL_OFFSET = 64, LABEL_RISE = 14, LABEL_SIZE = 22;
     private const int CONTROLS_LABEL_LIMIT = 245, KEY_COLUMN = 494, MOVEMENT_ROW = 0;
     private const string MOVEMENT_KEYS = "WASD", ARROW_KEYS = "Arrows", MOVE_LABEL = "Move";
@@ -166,7 +166,9 @@ internal sealed unsafe partial class Picker
     private const int SHOULDER_ROW = 2;
     private const string TV_SHOULDERS = "Q / E", CTR_SHOULDERS = "Q / W";
     private const string SHOULDERS_LABEL = "Left / Right shoulder";
-    private const int START_ROW = 3;
+    private const int START_ROW = 3, LAST_ROW = 4;
+    private const string OVERLAY_KEYS = "F1 / L3 + R3", OVERLAY_LABEL = "Recompiled Settings";
+    private const string MINUS_KEY = "Tab", SELECT_KEY = "Backspace", MINUS_ACTION = "Minus", SELECT_ACTION = "Select";
     private const string START_KEYS = "Esc / Enter", PLUS_LABEL = "Plus";
     private const int DISPLAY_COLUMN = 968;
     private const string TOGGLE_PAD = "Toggle GamePad", TOGGLE_TOUCH = "Toggle touch screen";
@@ -202,6 +204,10 @@ internal sealed unsafe partial class Picker
     private const int STRIP_WIDTH = 170, STRIP_HEIGHT = 27, WORD_X = 134, WORD_SIZE = 21;
     private const string PORT_NAME = "RECOMPILED";
     private const int WORD_LIMIT = 154;
+    private const string RESUME = "RESUME", RESUME_LABEL = "Resume", EXIT_GAME = "Return to Games";
+    private const string CONFIRM_EXIT = "Leave without saving?", EXIT_NOTE = "Confirm to leave. Press Back to cancel.";
+    private const string NEXT_START = "Takes effect next time you launch the game.";
+    private const string RETURN_NOTE = "Close the current game and return to the picker.";
     private const string GAMES_TAB = "GAMES";
     private const int SETTINGS_INDEX = 1;
     private const string SETTINGS_TAB = "SETTINGS", EXTRAS_TAB = "EXTRAS";

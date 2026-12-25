@@ -9,8 +9,9 @@ internal sealed unsafe partial class Picker
     {
         if (Page != Page.Games)
         {
-            _Box(BLACK, BLACK, WIDTH, HEIGHT, BLACK, SHADE_ALPHA);
-            _Plate(BLACK, BLACK, WIDTH, HEADER_HEIGHT, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Box(BLACK, BLACK, _layout.Width, _layout.Height, BLACK, SHADE_ALPHA);
+            _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
+            _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected);
             _Heading(selected);
             if (Page == Page.Settings)
@@ -38,7 +39,7 @@ internal sealed unsafe partial class Picker
         {
             int cx = TAB_LEFT + TAB_WIDTH*i + TAB_WIDTH/HALVES;
             bool on = i == (int)Page;
-            string label = i switch { 0 => GAMES_TAB, SETTINGS_INDEX => SETTINGS_TAB, _ => EXTRAS_TAB };
+            string label = i switch { 0 => InGame ? RESUME : GAMES_TAB, SETTINGS_INDEX => SETTINGS_TAB, _ => EXTRAS_TAB };
             _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, TAB_LIMIT, Face.BlackItalic);
             if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
         });
@@ -120,6 +121,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
+                MenuAction.Bind when InGame => (ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME, string.Empty),
                 _ when MobileHost.Active => (bound ? REFRESH_LABEL : IMPORT_LABEL, string.Empty),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
@@ -147,6 +149,10 @@ internal sealed unsafe partial class Picker
 
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
+
+        if (InGame && action is MenuAction.Scale or MenuAction.Renderer) return NEXT_START;
+
         if (MobileHost.Active) return action switch
         {
             MenuAction.Layout => MobileHost.Ios ? IOS_NOTE : ANDROID_NOTE,
@@ -379,17 +385,11 @@ internal sealed unsafe partial class Picker
         Line(KEY_COLUMN, RULE_THICKNESS, tv ? TV_ACTIONS : CTR_ACTIONS, ACTIONS_LABEL);
         Line(KEY_COLUMN, SHOULDER_ROW, tv ? TV_SHOULDERS : CTR_SHOULDERS, SHOULDERS_LABEL);
         Line(KEY_COLUMN, START_ROW, START_KEYS, tv ? PLUS_LABEL : START_LABEL);
-        Line(DISPLAY_COLUMN, MOVEMENT_ROW, TOUCH_SHORTCUT, tv ? TOGGLE_PAD : TOGGLE_TOUCH);
-        Line(DISPLAY_COLUMN, RULE_THICKNESS, CYCLE_SHORTCUT, CYCLE_HELP);
-        Line(DISPLAY_COLUMN, SHOULDER_ROW, MOUSE_LABEL, TOUCH_HELP);
-        Line(DISPLAY_COLUMN, START_ROW, CLOSE_KEYS, CLOSE_LABEL);
-    }
-
-    private void _Keycap(float x, float y, string label, uint fill = WHITE)
-    {
-        float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Max(KEYCAP_MIN_WIDTH, PADDING + label.Length * CHAR_WIDTH);
-        float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
-        _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
-        _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);
+        Line(KEY_COLUMN, LAST_ROW, tv ? MINUS_KEY : SELECT_KEY, tv ? MINUS_ACTION : SELECT_ACTION);
+        Line(DISPLAY_COLUMN, MOVEMENT_ROW, OVERLAY_KEYS, OVERLAY_LABEL);
+        Line(DISPLAY_COLUMN, RULE_THICKNESS, TOUCH_SHORTCUT, tv ? TOGGLE_PAD : TOGGLE_TOUCH);
+        Line(DISPLAY_COLUMN, SHOULDER_ROW, CYCLE_SHORTCUT, CYCLE_HELP);
+        Line(DISPLAY_COLUMN, START_ROW, MOUSE_LABEL, TOUCH_HELP);
+        Line(DISPLAY_COLUMN, LAST_ROW, CLOSE_KEYS, CLOSE_LABEL);
     }
 }

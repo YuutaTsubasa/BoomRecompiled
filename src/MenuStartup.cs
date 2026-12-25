@@ -36,7 +36,39 @@ internal static unsafe class MenuStartup
     private static volatile bool _parked;
     private static bool _notified;
     private static long _parkedAt, _pausedTicks;
-    public static long PausedTicks => _parked
+    internal static MenuPipe? Settings { get; private set; }
+    private static volatile MenuPipe.Notice _reply;
+    internal static bool Request(ScreenMode mode)
+    {
+        _reply = MenuPipe.Notice.Cancel;
+        return Settings?.Send(MenuPipe.Layout(mode)) == true;
+    }
+
+    internal static bool Resumed(out ScreenMode mode) => MenuPipe.TryLayout(_reply, out mode);
+    private static readonly ManualResetEventSlim PLAYING = new(true);
+    private static long _pauseOffset;
+
+    internal static void PauseGame(bool pause)
+    {
+        if (pause) PLAYING.Reset();
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var offset = Volatile.Read(ref _pauseOffset);
+        Volatile.Write(ref _pauseOffset, pause ? offset - now : offset + now);
+        if (pause) return;
+
+        PLAYING.Set();
+    }
+
+    public static long PausedTicks
+    {
+        get
+        {
+            var offset = Volatile.Read(ref _pauseOffset);
+            return _PreloadTicks + (offset < 0 ? System.Diagnostics.Stopwatch.GetTimestamp() + offset : offset);
+        }
+    }
+
+    private static long _PreloadTicks => _parked
         ? System.Diagnostics.Stopwatch.GetTimestamp() - _parkedAt : Volatile.Read(ref _pausedTicks);
     private static readonly ManualResetEventSlim RESUME = new(false);
     private static EventWaitHandle? _activate;
@@ -84,9 +116,10 @@ internal static unsafe class MenuStartup
 
     public static void WaitIfParked()
     {
-        if (!_parked) return;
+        if (_parked) RESUME.Wait();
+        if (PLAYING.IsSet) return;
 
-        RESUME.Wait();
+        PLAYING.Wait();
     }
 
     public static int Speed => Waiting ? BOOT_SPEED : PLAY_SPEED;
@@ -124,7 +157,18 @@ internal static unsafe class MenuStartup
         _session = args[i + 1];
         if (PRELOADING && !EventWaitHandle.TryOpenExisting(_session + ACTIVATION_SUFFIX, out _activate))
             Environment.Exit(LOST_LAUNCHER);
+
+        if (Environment.GetEnvironmentVariable(MenuPipe.SETTINGS) == _session) _ConnectSettings(_session, handle);
         return handle;
+    }
+
+    private static void _ConnectSettings(string name, EventWaitHandle handle)
+    {
+        _pipe = Settings = MenuPipe.Connect(name, notice =>
+        {
+            if (notice == MenuPipe.Notice.Cancel) handle.Set();
+            else _reply = notice;
+        });
     }
 
     private static EventWaitHandle _Connect(string name)
@@ -135,7 +179,9 @@ internal static unsafe class MenuStartup
         {
             if (notice == MenuPipe.Notice.Cancel) cancel.Set();
             if (notice == MenuPipe.Notice.Activate) _activate?.Set();
+            if (MenuPipe.TryLayout(notice, out _)) _reply = notice;
         });
+        if (Environment.GetEnvironmentVariable(MenuPipe.SETTINGS) == name) Settings = _pipe;
         return cancel;
     }
 
@@ -143,7 +189,7 @@ internal static unsafe class MenuStartup
 
     private static void _Notify(string suffix)
     {
-        if (_pipe != null)
+        if (MenuPipe.UseForLauncher && _pipe != null)
         {
             _pipe.Send(suffix switch
             {
@@ -222,7 +268,7 @@ internal static unsafe class MenuStartup
             _height = rect.Bottom;
         }
 
-        if (_GetFocus() == PARENT) _SetFocus(_child);
+        if (PLAYING.IsSet && _GetFocus() == PARENT) _SetFocus(_child);
         return true;
     }
 

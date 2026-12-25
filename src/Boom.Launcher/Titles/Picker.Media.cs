@@ -81,7 +81,7 @@ internal sealed unsafe partial class Picker
 
             _scenes[i]?.Update(_r, shot);
         });
-        if (shot) return;
+        if (shot || InGame) return;
 
         _Music(selected, Game.All[selected].WiiU && MobileHost.Active ? null : files[selected]);
     }

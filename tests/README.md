@@ -34,6 +34,10 @@ a display or an audio device.
   the touch image accepts input, excluding its letterbox bars. Test automatic
   and explicit assignments, conflicts, swaps, unavailable monitors, a third
   monitor and independent settings across game launches.
+- **Recompiled menu** — exercise both stick press orders, held buttons,
+  separate controllers, standalone stick actions and repeated layout
+  exchanges between the game and the launcher. Check that normal pause
+  navigation and confirmation inputs do not trigger the shortcut.
 - **Platform integration** — check overlapping 3DS and Wii U memory mappings,
   title and preload notifications, activation, disconnects and cancellation
   before the game connects. These tests need a 64-bit process and local pipes.

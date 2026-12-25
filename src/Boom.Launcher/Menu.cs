@@ -5,7 +5,7 @@ namespace Boom.Launcher;
 
 internal static unsafe partial class Program
 {
-    private sealed class Menu(SDL_Window* window, SDL_Renderer* renderer, nint parent, string root,
+    private sealed partial class Menu(SDL_Window* window, SDL_Renderer* renderer, nint parent, string root,
         Library library, Picker view, Preloads preloads, string? shot, string message)
     {
         private const int SCALE_COUNT = 4;
@@ -45,14 +45,19 @@ internal static unsafe partial class Program
                 return false;
             }
 
-            view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
-            view.Displays = _displays[_selected];
-            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _renderers[_selected]);
+            _Draw();
             if (shot != null) return true;
 
             if (view.Page is Page.Games or Page.Title) preloads.Update(_files, _selected);
             SDL_Delay(FRAME_DELAY_MS);
             return false;
+        }
+
+        private void _Draw()
+        {
+            view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
+            view.Displays = _displays[_selected];
+            view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _renderers[_selected]);
         }
 
         private bool _EventsDrained()
@@ -69,11 +74,21 @@ internal static unsafe partial class Program
             if (MobileHost.Active && _Suspended((SDL_EventType)e.type)) return false;
 
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
+            if (view.InGame && _shortcut.Handle(e, true, out _))
+            {
+                _action = MenuAction.Resume;
+                return true;
+            }
+
             var key = _Key(e);
+            if (view.InGame && view.Page == Page.Games) return true;
+
             if (key == SDL_Scancode.SDL_SCANCODE_UNKNOWN) return false;
 
             _message = EMPTY_MESSAGE;
             _action = view.Navigate(key, ref _selected, out int delta);
+            if (view.InGame && _LeaveGame()) return true;
+
             if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or
                 MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
 
@@ -135,7 +150,8 @@ internal static unsafe partial class Program
             if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
             {
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                view.Hover(e.motion.x, e.motion.y, _selected);
+                var (x, y) = view.Pointer(e.motion.x, e.motion.y);
+                view.Hover(x, y, _selected);
             }
 
             if (type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)
@@ -143,6 +159,7 @@ internal static unsafe partial class Program
                 _controller = false;
                 _message = EMPTY_MESSAGE;
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                (e.button.x, e.button.y) = view.Pointer(e.button.x, e.button.y);
                 key = _Click(e.button.x, e.button.y);
             }
 
@@ -152,6 +169,8 @@ internal static unsafe partial class Program
         private SDL_Scancode _Click(float x, float y)
         {
             var layouts = Game.All[_selected].Layouts(_renderers[_selected]);
+            if (view.ConfirmLeave) return view.ConfirmClick(x, y, _selected);
+
             if (view.ClickLayout(x, y, layouts) is not { } layout) return view.Click(x, y, ref _selected);
 
             if (layout != _layouts[_selected]) _ApplySetting(MenuAction.Layout, (int)layout - (int)_layouts[_selected]);
@@ -258,7 +277,7 @@ internal static unsafe partial class Program
                 return;
             }
 
-            _message = _Launch(window, parent, view, _selected, info, preloads.Take(_selected));
+            _message = _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected));
             _displays[_selected] = library.Displays(game);
             view.RefreshDisplays();
             view.Open(Page.Games);
