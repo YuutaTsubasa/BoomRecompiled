@@ -27,29 +27,15 @@ internal sealed unsafe partial class Picker
         SDL_SetRenderViewport(_r, &rect);
     }
 
-    private void _SaveScreenshot(string path, bool fromCanvas)
+    private void _SaveScreenshot(string path)
     {
         var pixels = SDL_RenderReadPixels(_r, null);
         if (pixels == null) throw new IOException(SDL_GetError());
 
-        SDL_Surface* scaled = null;
         try
         {
-            if (fromCanvas)
-            {
-                int w, h;
-                if (!SDL_GetRenderOutputSize(_r, &w, &h)) throw new IOException(SDL_GetError());
-
-                scaled = SDL_ScaleSurface(pixels, w, h, SDL_ScaleMode.SDL_SCALEMODE_LINEAR);
-                if (scaled == null) throw new IOException(SDL_GetError());
-            }
-
-            if (!SDL_SaveBMP(fromCanvas ? scaled : pixels, path)) throw new IOException(SDL_GetError());
+            if (!SDL_SaveBMP(pixels, path)) throw new IOException(SDL_GetError());
         }
-        finally
-        {
-            if (scaled != null) SDL_DestroySurface(scaled);
-            SDL_DestroySurface(pixels);
-        }
+        finally { SDL_DestroySurface(pixels); }
     }
 }

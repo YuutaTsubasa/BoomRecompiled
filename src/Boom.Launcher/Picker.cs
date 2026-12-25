@@ -292,15 +292,13 @@ internal sealed unsafe partial class Picker : IDisposable
         }
 
         SDL_SetRenderViewport(_r, null);
-        var captureCanvas = scaled && MobileHost.Android && shot != null;
-        if (captureCanvas) _SaveScreenshot(shot!, true);
         if (scaled)
         {
             SDL_SetRenderTarget(_r, null);
             SDL_RenderTexture(_r, _canvas, null, null);
         }
 
-        if (shot != null && !captureCanvas) _SaveScreenshot(shot, false);
+        if (shot != null) _SaveScreenshot(shot);
 
         SDL_RenderPresent(_r);
     }
