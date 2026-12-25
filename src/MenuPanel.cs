@@ -132,7 +132,7 @@ internal static unsafe partial class MenuPanel
         }
     }
 
-    internal static uint Texture()
+    internal static uint Texture(bool sampled)
     {
         if (_visible == Art.Hidden) return ORIGIN;
 
@@ -145,8 +145,12 @@ internal static unsafe partial class MenuPanel
                 uint texture;
                 Gl.CreateTextures(Gl.TEXTURE_2D, TEXTURE_COUNT, &texture);
                 Gl.TextureStorage2D(texture, LEVELS, Gl.RGBA8, W, H);
-                Gl.TextureParameteri(texture, Gl.TEXTURE_MIN_FILTER, (int)Gl.LINEAR);
-                Gl.TextureParameteri(texture, Gl.TEXTURE_MAG_FILTER, (int)Gl.LINEAR);
+                if (sampled)
+                {
+                    Gl.TextureParameteri(texture, Gl.TEXTURE_MIN_FILTER, (int)Gl.LINEAR);
+                    Gl.TextureParameteri(texture, Gl.TEXTURE_MAG_FILTER, (int)Gl.LINEAR);
+                }
+
                 _texture = texture;
             }
 

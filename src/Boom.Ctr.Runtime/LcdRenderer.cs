@@ -119,7 +119,7 @@ internal static unsafe partial class LcdRenderer
 
     internal static void DrawMenu(int width, int height)
     {
-        var texture = MenuPanel.Texture();
+        var texture = MenuPanel.Texture(sampled: true);
         if (texture == 0) return;
 
         var (x, y, scale) = ScreenLayout.Fit(width, height);

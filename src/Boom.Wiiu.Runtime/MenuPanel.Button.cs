@@ -63,11 +63,11 @@ internal static unsafe partial class MenuPanel
 
         lock (GATE)
         {
-            if (_visible == Art.Button && tv.w > ORIGIN) return (Texture(), _Button(tv), BUTTON_W, BUTTON_H);
+            if (_visible == Art.Button && tv.w > ORIGIN) return (Texture(sampled: false), _Button(tv), BUTTON_W, BUTTON_H);
 
             if (_visible != Art.Settings || !primary) return default;
 
-            return (Texture(), new SDL_Rect { x = GameMenu.X, y = GameMenu.Y, w = W, h = H }, W, H);
+            return (Texture(sampled: false), new SDL_Rect { x = GameMenu.X, y = GameMenu.Y, w = W, h = H }, W, H);
         }
     }
 }
