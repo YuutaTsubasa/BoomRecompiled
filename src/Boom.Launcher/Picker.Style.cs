@@ -109,6 +109,9 @@ internal sealed unsafe partial class Picker
     private const string VULKAN_LABEL = "Vulkan", OPEN_GL_LABEL = "OpenGL";
     private const string NATIVE_NOTE = "Native Vulkan 1.3   /   Experimental";
     private const string SETUP_NOTE = "Vulkan setup   /   tools/install-vulkan.ps1";
+    private const string TAP = "Tap", IMPORT_LABEL = "Use Import", REFRESH_LABEL = "Reload Import";
+    private const string ANDROID_NOTE = "Vulkan   /   Android uses one window.";
+    private const string LAYOUT_HINT = "Tap a layout to switch.";
     private const string MAC_WINDOW_NOTE = "MoltenVK   /   Wii U uses one window.";
     private const string SINGLE_WINDOW_NOTE = "Two windows and dual fullscreen require OpenGL.";
     private const string ZINK_NOTE = "Zink requires Mesa and a Vulkan driver.";

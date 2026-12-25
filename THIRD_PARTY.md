@@ -23,6 +23,14 @@ and [glslang](https://github.com/KhronosGroup/glslang). The build also uses
 [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers).
 These dependencies are installed separately.
 
+The local Android developer build uses the Android native library and Java
+classes from the same ppy.SDL3-CS package, plus Microsoft's
+[.NET 11 Android arm64 runtime](https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.android-arm64/11.0.0).
+Its license and notices are copied to `assets/notices/dotnet` in the local APK.
+The native host uses the [.NET 11 hosting contract](https://github.com/dotnet/runtime/blob/v11.0.0/src/native/corehost/host_runtime_contract.h).
+The Android NDK supplies Shaderc, glslang, SPIRV-Tools and the static C++
+runtime for the local Vulkan modules. No NDK sources or binaries are checked in.
+
 ## Title library
 
 [Boom.Titles](src/Boom.Titles) adapts the title readers, software renderer,

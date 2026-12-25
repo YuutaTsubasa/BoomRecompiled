@@ -35,6 +35,10 @@ hides when the game opens and reappears when you close the game window.
 experimental source build using MoltenVK. The launcher and synthetic graphics
 tests have run on M1. Gameplay on macOS is unverified.
 
+An [Android arm64 development build](docs/building.md#android-arm64) runs
+the picker on Android 13 with Vulkan 1.3. Build the APK locally and import
+each game separately from a PC. Only synthetic game sessions have been tested.
+
 The v0.1.0 download only supports Windows.
 
 | Game | Your copy | First menu |

@@ -20,6 +20,8 @@ Windows x64 可在本機[安裝原生 Vulkan 後端](docs/building.md#native-vul
 
 [Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 可從原始碼建置實驗版，遊戲透過 MoltenVK 使用 Metal。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
 
+[Android arm64 開發版](docs/building.md#android-arm64) 需要 Android 13 以上與 Vulkan 1.3。請在電腦上自行建置 APK，再透過 USB 個別匯入遊戲。已在 AYN Thor 測試啟動器與合成畫面，尚未驗證實際遊玩。
+
 v0.1.0 下載包只支援 Windows。
 
 | 遊戲 | 需自行準備 | 啟動後的選單 |

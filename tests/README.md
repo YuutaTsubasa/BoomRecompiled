@@ -78,6 +78,21 @@ It also measures the bytes staged for 32 draws sharing one 512 KiB vertex
 buffer and checks invalidation after writes, readback and arena rollover.
 No ROM or window is needed.
 
+### Android arm64
+
+With the [Android prerequisites](../docs/building.md#android-arm64), run
+`./tools/build-android-vulkan.ps1 -Test` in PowerShell. This generates
+`ctr-smoke` and `gx2-smoke` in `__work__/android-vulkan/out`. Run these
+executables on your own arm64 device using ADB from a writable executable
+test directory. They need no APK or game files. Both exercise unscaled
+depth copies and nearest-neighbor scaling with a vertical flip. The latter
+uses CPU staging on drivers without depth blits. On GX2, the destination
+stencil must remain intact.
+
+For the picker, install the developer APK on an empty profile. Tap Settings,
+switch between the three layouts, press Android Back and tap a gray panel.
+The import instruction should appear and no game should launch.
+
 ### Apple Silicon
 
 With the [macOS prerequisites](../docs/building.md#macos-on-apple-silicon),

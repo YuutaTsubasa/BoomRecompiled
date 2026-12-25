@@ -48,6 +48,7 @@ static bool compiler;
 static shaderc_compiler_t compiler;
 #endif
 static VkFormat packedDepth;
+static bool packedBlit;
 static bool recording;
 static U draws;
 static uint64_t stagingBatch = 1;
@@ -97,7 +98,7 @@ static void choose(void)
         VkFormat format = VK_FORMAT_D24_UNORM_S8_UINT;
         vkGetPhysicalDeviceFormatProperties(devices[i], format, &depth);
         VkFormatFeatureFlags flags = VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT |
-            VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+            VK_FORMAT_FEATURE_TRANSFER_SRC_BIT | VK_FORMAT_FEATURE_TRANSFER_DST_BIT;
         if ((depth.optimalTilingFeatures & flags) != flags) {
             format = VK_FORMAT_D32_SFLOAT_S8_UINT;
             vkGetPhysicalDeviceFormatProperties(devices[i], format, &depth);
@@ -112,13 +113,17 @@ static void choose(void)
             if (!(q[j].queueFlags & VK_QUEUE_GRAPHICS_BIT)) continue;
             VkBool32 ok = VK_TRUE;
             if (surface) VK(vkGetPhysicalDeviceSurfaceSupportKHR(devices[i], j, surface, &ok));
-            if (ok) { gpu = devices[i]; family = j; properties = p; packedDepth = format; best = score; }
+            if (ok) {
+                VkFormatFeatureFlags blit = VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_BLIT_DST_BIT;
+                packedBlit = (depth.optimalTilingFeatures & blit) == blit;
+                gpu = devices[i]; family = j; properties = p; packedDepth = format; best = score;
+            }
         }
     }
 #ifdef GX2
-    if (!gpu) fault("Need Vulkan 1.3, dynamic rendering, D24S8 or D32S8 blits, BC textures, independent blending, depth clamp, anisotropy and mirror clamp",0);
+    if (!gpu) fault("Need Vulkan 1.3, dynamic rendering, D24S8 or D32S8 transfers, BC textures, independent blending, depth clamp, anisotropy and mirror clamp",0);
 #else
-    if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 or D32S8 blits", 0);
+    if (!gpu) fault("Need Vulkan 1.3 dynamic rendering and D24S8 or D32S8 transfers", 0);
 #endif
 }
 

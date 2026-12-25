@@ -21,7 +21,9 @@ static void openWindow(U w,U h)
     VkSurfaceCapabilitiesKHR caps;
     VK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu,surface,&caps));
     REQUIRE(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
-    REQUIRE(caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR);
+    VkCompositeAlphaFlagBitsKHR surfaceAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    if (!(caps.supportedCompositeAlpha & surfaceAlpha)) surfaceAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+    REQUIRE(caps.supportedCompositeAlpha & surfaceAlpha);
     extent = caps.currentExtent;
     if (extent.width == UINT32_MAX) {
         extent.width = w < caps.minImageExtent.width ? caps.minImageExtent.width : w;
@@ -48,7 +50,7 @@ static void openWindow(U w,U h)
     VkSwapchainCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = surface,
         .minImageCount = count, .imageFormat = formats[i].format, .imageColorSpace = formats[i].colorSpace,
         .imageExtent = extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
-        .preTransform = caps.currentTransform, .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+        .preTransform = caps.currentTransform, .compositeAlpha = surfaceAlpha,
         .presentMode = VK_PRESENT_MODE_FIFO_KHR, .clipped = VK_TRUE };
     VK(vkCreateSwapchainKHR(device,&info,NULL,&chain));
     n = 16;

@@ -91,6 +91,18 @@ trace_*.txt
 dump_*.bin
 shaders_failed/
 
+# Local Android packages and signing material
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+*.aar
+*.jar
+*.keystore
+*.jks
+*.so
+
 # Build output
 bin/
 obj/

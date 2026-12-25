@@ -10,7 +10,8 @@ internal static class ScreenLayout
     private const string WINDOWS_LABEL = "Two Windows", DUAL_LABEL = "Dual Fullscreen";
     private const int FORWARD = 1;
     private const float HALF = .5f;
-    private static readonly int MODE_COUNT = Enum.GetValues<ScreenMode>().Length;
+    private static readonly int MODE_COUNT = OperatingSystem.IsAndroid()
+        ? (int)ScreenMode.Windows : Enum.GetValues<ScreenMode>().Length;
 
     public static ScreenMode Parse(string? value, ScreenMode fallback = ScreenMode.Single) =>
         Enum.TryParse<ScreenMode>(value, true, out var mode) && Enum.IsDefined(mode) ? mode : fallback;

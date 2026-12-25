@@ -18,7 +18,7 @@ LAYOUT = "src/Boom.Titles/Display/LyricTitleLayout.json"
 SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
-    "tests/metal/Readback.swift",
+    "tests/metal/Readback.swift", "src/Boom.Android/AndroidManifest.xml", "src/Boom.Android/BoomActivity.java",
     LAYOUT,
 }
 FORBIDDEN = {
@@ -28,6 +28,7 @@ FORBIDDEN = {
 }
 BAD_SUFFIX = re.compile(
     r"\.(?:3ds|3dz|cci|cia|cxi|cfa|ncch|ncsd|rom|iso|wux|wud|wua|wup|tik|tmd|rpx|rpl|"
+    r"apk|aab|apks|idsig|dex|aar|jar|keystore|jks|so|"
     r"bin|keys?|disckey|sav|romfs|exefs|exe|dll|zip|7z|rar|bk2|bmp|wav)(?:\.|$)", re.I
 )
 # Signatures are matched at the start of a line so emitter templates remain valid.

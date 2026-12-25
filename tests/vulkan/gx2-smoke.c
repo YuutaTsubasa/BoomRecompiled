@@ -1,6 +1,7 @@
 // Exercise the live GX2 ABI without a game executable or a display server.
 #define GX2 1
 #include "../../src/Boom.Vulkan/runtime.c"
+#include "depth-copy.h"
 
 static U stage(U type,const char *text)
 {
@@ -88,6 +89,8 @@ static void check(void)
     boomTextureSubImage2D(depth,0,0,0,2,2,0x84F9,0x84FA,packed);
     boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
     REQUIRE(!memcmp(read,packed,sizeof read));
+    checkDepthCopy(target,packed);
+    READY();
     boomClearNamedFramebufferfi(target,0x84F9,0,1,39);
     boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xffffff27);

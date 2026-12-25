@@ -58,10 +58,20 @@ internal static unsafe partial class Program
 
     internal static int Main(string[] args)
     {
-        var root = _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
+        var root = AndroidHost.Active ? Directory.GetCurrentDirectory() :
+            _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
         var library = new Library(Path.Combine(root, WORK_DIRECTORY));
         if (args.FirstOrDefault() == TitleWorker.Option) return TitleWorker.Run(library, args);
+
         var shot = args.SkipWhile(a => a != SCREENSHOT_OPTION).Skip(ARGUMENT_SKIP).FirstOrDefault();
+
+        if (AndroidHost.Active)
+        {
+            const string enabled = "1";
+            SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, enabled);
+            SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, enabled);
+        }
+
         if (!SDL_Init(BitHelper.PickerDevices())) return FAILURE;
 
         try
@@ -78,7 +88,7 @@ internal static unsafe partial class Program
                 SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX);
             using var view = new Picker(renderer);
             var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
-            var disabled = args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !MenuPipe.UseForLauncher;
+            var disabled = AndroidHost.Active || args.Contains(PRELOAD_OPTION) || parent == NO_PARENT && !MenuPipe.UseForLauncher;
             using var preloads = new Preloads(parent, library.Start, disabled);
             var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot);
             menu.LoadPreviews();

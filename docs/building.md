@@ -77,6 +77,68 @@ GPU readback and presentation for both runtimes. Local recompilation from
 game images, gameplay, audio and multi-display behavior still need testing.
 This is a development build without an app bundle or distribution signing.
 
+## Android arm64
+
+This is a local developer build for Android 13 or later with Vulkan 1.3.
+It uses SDL3, .NET 11 CoreCLR and a separate Android process for each game
+session. The launcher and both runtimes share a single APK. No game images,
+keys, recompiled games or generated game code belong in it.
+
+### Build the developer APK
+
+Use a short checkout path without spaces on Windows x64. The build uses
+PowerShell 7, Python 3.12, .NET 11 SDK, JDK 17, Android SDK platform 35,
+Build Tools 36.0.0 and NDK 29.0.13599879. Use the standard SDK and JDK
+locations configured through `ANDROID_HOME` and `JAVA_HOME`. The build
+expects the standard Android debug keystore at `~/.android/debug.keystore`.
+The .NET Android workload and Gradle are not needed.
+
+```powershell
+python tools/build-android.py
+adb devices
+adb -s SERIAL install -r ./__work__/android/Boom-dev.apk
+```
+
+Replace `SERIAL` with your own USB device. The first build downloads a
+pinned Microsoft runtime pack, checks its SHA-256 and compiles the NDK's
+Shaderc libraries locally. The debug APK is for personal testing only.
+It requests no network or shared-storage permissions. Keep USB debugging
+limited to computers you trust. Do not redistribute the APK or its data.
+
+### Import from your computer
+
+Close the launcher and game before importing. Run one command per game,
+using the matching [US image and local keys](local-games.md) you own.
+
+```powershell
+./tools/install-android-game.ps1 -Serial SERIAL -Game sc -Image "./__ROMs__/sc.cci"
+./tools/install-android-game.ps1 -Serial SERIAL -Game fi -Image "./__ROMs__/fi.3ds"
+./tools/install-android-game.ps1 -Serial SERIAL -Game rol -Image "./__ROMs__/rol.wux"
+```
+
+This runs the existing local verification and recompilation script. The
+importer streams only that game's inputs and assembly into private app
+storage using ADB, then checks each file's SHA-256 before replacing the
+installed inputs. For Wii U the two local key files are included in this
+private transfer. Keep enough free space for a second copy during updates.
+The importer leaves the `play` and `run` save directories alone. Uninstalling
+the app or clearing its data removes imports, settings and saves.
+
+Open **Boom Recompiled Dev** and tap the matching **No File** panel to
+validate and bind the import. Select the panel again to enter the title
+screen. The picker pauses while a game is open. Use Android Back to return.
+The three layouts are Single Screen, Picture in Picture and Side by Side.
+3DS starts at 1×. Use a gamepad for game controls. The touch interface
+covers the picker and existing touch-screen actions. There is no virtual
+gamepad, separate display or background game preload. Rise of Lyric uses
+a static preview without launcher music because its desktop title worker
+needs a separate desktop process.
+
+Testing on an AYN Thor covered touch navigation, Android Back, the private
+transfer with synthetic data, guest memory, GPU readback, presentation and
+return from both synthetic game processes. Real game imports, gameplay,
+audio, controllers and other Android GPUs are unverified.
+
 ## Trying Vulkan
 
 Pass `--vulkan-launcher` on Windows or Linux to request SDL's Vulkan renderer
@@ -136,7 +198,7 @@ optional and use isolated save folders.
 
 On Windows x64, install the Visual Studio C++ build tools and a Vulkan SDK
 with Shaderc. Use a Vulkan 1.3 driver supporting dynamic rendering, D24S8 or D32S8
-attachments and blits, and an RGBA8 or BGRA8 UNORM presentation surface.
+attachments and transfers, and an RGBA8 or BGRA8 UNORM presentation surface.
 Run the [synthetic test](../tests/README.md#native-3ds-runtime) first.
 
 ```powershell
