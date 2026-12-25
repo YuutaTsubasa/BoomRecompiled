@@ -23,7 +23,7 @@ if (!(Test-Path "$cache/revision.txt") -or (Get-Content "$cache/revision.txt" -R
 
 # Use the individual archives. Shaderc's combined archive recipe expects a POSIX shell.
 $names = 'glslang','OGLCompiler','OSDependent','shaderc','shaderc_util','SPIRV','HLSL','SPIRV-Tools','SPIRV-Tools-opt'
-& "$Ndk/ndk-build.cmd" -j4 NDK_PROJECT_PATH=null "APP_BUILD_SCRIPT=$shader/Android.mk" APP_PLATFORM=android-33 APP_ABI=arm64-v8a APP_STL=c++_static "NDK_OUT=$cache/obj" "NDK_LIBS_OUT=$cache/libs" APP_OPTIM=release APP_SHORT_COMMANDS=true @names
+& "$Ndk/ndk-build.cmd" -j4 NDK_PROJECT_PATH=null "APP_BUILD_SCRIPT=$shader/Android.mk" APP_PLATFORM=android-33 APP_ABI=arm64-v8a APP_STL=c++_static "APP_CPPFLAGS=-ffile-prefix-map=$shader=shaderc" "NDK_OUT=$cache/obj" "NDK_LIBS_OUT=$cache/libs" APP_OPTIM=release APP_SHORT_COMMANDS=true @names
 if ($LASTEXITCODE) { throw 'NDK Shaderc build failed.' }
 
 $flags = @('--target=aarch64-linux-android33', '-std=c11', '-O2', '-Wall', '-Wextra', '-Werror',
