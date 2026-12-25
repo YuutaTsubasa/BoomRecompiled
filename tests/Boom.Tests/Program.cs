@@ -12,6 +12,7 @@ Action[] tests =
     PowerPcTests.RelativeAndAbsoluteBranches,
     PowerPcTests.ConditionalBranches,
     PowerPcTests.IndirectTransfers,
+    PowerPcTests.PartitionedCalls,
     CpuTests.ArithmeticFlags,
     CpuTests.ShiftBoundaries,
     CpuTests.RegisterAliasing,

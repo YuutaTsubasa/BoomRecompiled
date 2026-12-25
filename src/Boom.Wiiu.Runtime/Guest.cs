@@ -28,6 +28,9 @@ public static unsafe class Guest
 
     public static bool HasFunction(uint address) => Array.BinarySearch(_addresses, address) >= 0;
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void InvokeCompiled(Cpu cpu, int index) => _entries[index](cpu);
+
     internal static uint MovieAdvance, FlashAdvance;
 
     public static volatile System.Collections.Concurrent.ConcurrentDictionary<uint, int>? DispatchCounts;

@@ -7,6 +7,7 @@ const string rpx = "rpx";
 const string symbols = "sym";
 const string ppcScan = "ppc-scan";
 const string ppcEmit = "ppc-emit";
+const string splitBuild = "--split-build";
 const string rpl = "rpl";
 const string wuxList = "wux-ls";
 const string wuxGet = "wux-get";
@@ -28,7 +29,7 @@ return args[0] switch
     rpx => WiiuCommands.RpxLoad(args[input]),
     symbols => WiiuCommands.Symbols(args[input], args[secondary..]),
     ppcScan => WiiuCommands.PpcScan(args[input]),
-    ppcEmit => WiiuCommands.PpcEmit(args[input], args[secondary]),
+    ppcEmit => WiiuCommands.PpcEmit(args[input], args[secondary], args.Contains(splitBuild)),
     rpl => WiiuCommands.RplInfo(args[input]),
     wuxList => WiiuCommands.List(args[input], args[secondary], args[third], args.Length > fourth ? args[fourth] : null),
     wuxGet => WiiuCommands.Extract(args[input], args[secondary], args[third], args[fourth], args[fifth]),

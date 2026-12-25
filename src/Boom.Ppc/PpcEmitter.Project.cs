@@ -78,14 +78,19 @@ public sealed partial class PpcEmitter
     private const string IMPORT_NAME = "        \"{0}\",\n";
     private const string TABLE_ENDING = "    ];\n}\n";
 
-    public static void EmitProject(string dir, string runtimeProject)
+    public void EmitProject(string dir, string runtimeProject)
     {
-        File.WriteAllText(Path.Combine(dir, PROJECT_FILE), Format(PROJECT, runtimeProject));
+        var project = Format(PROJECT, System.Security.SecurityElement.Escape(runtimeProject));
+        if (_slots != null) project = _EmitParts(dir, project);
+        File.WriteAllText(Path.Combine(dir, PROJECT_FILE), project);
         File.WriteAllText(Path.Combine(dir, ENTRY_FILE), ENTRY);
     }
 
     public (long Bytes, int Files) EmitAll(string dir, int functionsPerFile = DEFAULT_CHUNK_SIZE)
     {
+        if (_slots != null && functionsPerFile != DEFAULT_CHUNK_SIZE)
+            throw new ArgumentOutOfRangeException(nameof(functionsPerFile));
+
         Directory.CreateDirectory(dir);
         var chunks = _CountChunks(functionsPerFile);
         var imports = Enumerable.Range(0, chunks).Select(c => Format(CHUNK_IMPORT, c));
@@ -116,6 +121,14 @@ public sealed partial class PpcEmitter
         var sb = new StringBuilder(CHUNK_HEADER).AppendFormat(CHUNK_CLASS, chunk);
         _Indices(chunk, size).Aggregate(sb, (builder, i) =>
             builder.Append(EmitFunction(program.Functions[i])).Append(NEW_LINE));
+        if (_slots != null)
+        {
+            sb.Append(INSTALL_HEADER);
+            _Indices(chunk, size).Aggregate(sb, (builder, i) =>
+                builder.AppendFormat(FILL_SLOT, i, Name(program.Functions[i].Start)));
+            sb.Append(FUNCTION_END);
+        }
+
         return sb.Append(CHUNK_END).ToString();
     }
 
@@ -133,10 +146,10 @@ public sealed partial class PpcEmitter
         program.Functions.Aggregate(table, (builder, f) => builder.AppendFormat(ADDRESS, f.Start));
         table.Append(ARRAY_END).AppendFormat(ENTRIES_HEADER, program.Functions.Count);
 
-        var parts = Enumerable.Range(0, _CountChunks(ENTRIES_PER_PART));
-        parts.Aggregate(table, (builder, p) => builder.AppendFormat(FILL_CALL, p));
+        var parts = Enumerable.Range(0, _CountChunks(_slots == null ? ENTRIES_PER_PART : DEFAULT_CHUNK_SIZE));
+        parts.Aggregate(table, (builder, p) => builder.AppendFormat(_slots == null ? FILL_CALL : INSTALL_CALL, p));
         table.Append(ENTRIES_END);
-        parts.Aggregate(table, _AppendPart);
+        if (_slots == null) parts.Aggregate(table, _AppendPart);
         table.Append(IMPORTS_HEADER);
         _importIds.OrderBy(k => k.Value)
             .Aggregate(table, (builder, pair) => builder.AppendFormat(IMPORT_NAME, pair.Key));

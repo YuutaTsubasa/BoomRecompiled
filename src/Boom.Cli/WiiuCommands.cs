@@ -138,18 +138,18 @@ internal static class WiiuCommands
         return SUCCESS;
     }
 
-    public static int PpcEmit(string path, string dir)
+    public static int PpcEmit(string path, string dir, bool splitBuild)
     {
         var sw = System.Diagnostics.Stopwatch.StartNew();
         var rpx = File.ReadAllBytes(path);
         var image = new RpxImage(new Rpl(rpx));
         var program = new Boom.Ppc.PpcProgram(image);
-        var emitter = new Boom.Ppc.PpcEmitter(program);
+        var emitter = new Boom.Ppc.PpcEmitter(program, splitBuild);
         var (bytes, files) = emitter.EmitAll(dir);
         const int bytesPerMiB = 1048576;
         const string runtimeProject = "../../../../Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj";
         var runtime = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, runtimeProject));
-        Boom.Ppc.PpcEmitter.EmitProject(dir, runtime);
+        emitter.EmitProject(dir, runtime);
         TitleImage.Prepare(path, rpx, image);
         Console.WriteLine($"{files} files, {bytes / bytesPerMiB} MiB of C#, {emitter.ImportIds.Count} imports used, {sw.ElapsedMilliseconds} ms");
         return SUCCESS;
