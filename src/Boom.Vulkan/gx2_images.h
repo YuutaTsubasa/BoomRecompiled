@@ -60,6 +60,8 @@ static Storage storage(U format)
     }
 }
 
+#include "gx2_bc.h"
+
 typedef struct View {
     VkImageView handle;
     VkComponentMapping mapping;
@@ -77,6 +79,7 @@ typedef struct {
     VkImageLayout layout;
     VkFormatFeatureFlags features;
     U target, width, height, layers, bytes, block, internal;
+    B *blocks;
     View *views;
 } Image;
 typedef struct { U color[8], slice[8], depth, depthSlice; } Framebuffer;
@@ -98,6 +101,11 @@ static VkImageViewType imageType(const Image *t)
     case 0x8513: return VK_IMAGE_VIEW_TYPE_CUBE;
     default: return VK_IMAGE_VIEW_TYPE_2D;
     }
+}
+
+static size_t bcSliceBytes(const Image *t)
+{
+    return (size_t)((t->width+3)/4)*((t->height+3)/4)*t->bytes;
 }
 
 static U arraySize(Image *t) { return t->target == 0x806F ? 1 : t->layers; }
@@ -161,6 +169,7 @@ static void destroy(Image *t)
     }
     vkDestroyImage(device,t->image,NULL);
     vkFreeMemory(device,t->memory,NULL);
+    free(t->blocks);
     memset(t,0,sizeof *t);
 }
 static void closeImages(void)
@@ -269,7 +278,14 @@ API void boomTextureStorage3D(U id,int levels,U format,int w,int h,int layers)
     t->block = desc.block;
     t->internal = format;
     t->layers = layers;
-    createImage(t,desc.format,w,h);
+    bool decode = !nativeBC && desc.block == 4;
+    createImage(t,decode ? bcDecodedFormat(desc.format) : desc.format,w,h);
+    READY();
+    if (decode) {
+        // A compressed readback must preserve the exact guest representation.
+        t->blocks = calloc(t->layers,bcSliceBytes(t));
+        REQUIRE(t->blocks);
+    }
 }
 API void boomTextureStorage2D(U id,int levels,U format,int w,int h)
 {

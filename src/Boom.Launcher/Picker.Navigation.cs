@@ -77,7 +77,7 @@ internal sealed unsafe partial class Picker
 
     private MenuAction _Back()
     {
-        if (Page == Page.Games) return MenuAction.Quit;
+        if (Page == Page.Games) return MobileHost.Ios ? MenuAction.None : MenuAction.Quit;
 
         Open(Page.Games);
         return MenuAction.None;

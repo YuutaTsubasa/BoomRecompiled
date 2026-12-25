@@ -88,11 +88,11 @@ public static unsafe partial class Runtime
 
         SystemHeap.Initialize(SYSTEM_AREA_START, SYSTEM_AREA_END);
         Coreinit.Initialize();
-        var args = Environment.GetCommandLineArgs();
+        var args = GameLaunch.Arguments;
         var heapArg = Array.IndexOf(args, HEAP_OPTION);
         if (heapArg >= 0) Hle.HeapCheck = Convert.ToUInt32(args[heapArg + 1], HEX_BASE);
 
-        Enumerable.Range(0, args.Length - 1).ToList().ForEach(i => _Configure(args, i));
+        GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
         return Threads.RunMain(Image.Rpl.Entry);
     }

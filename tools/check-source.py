@@ -19,7 +19,7 @@ SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
     "tests/metal/Readback.swift", "src/Boom.Android/AndroidManifest.xml", "src/Boom.Android/BoomActivity.java",
-    LAYOUT,
+    "platforms/ios/Info.plist", LAYOUT,
 }
 FORBIDDEN = {
     "private", "__rom__", "__roms__", "roms", "__work__", "game", "generated",
@@ -28,6 +28,7 @@ FORBIDDEN = {
 }
 BAD_SUFFIX = re.compile(
     r"\.(?:3ds|3dz|cci|cia|cxi|cfa|ncch|ncsd|rom|iso|wux|wud|wua|wup|tik|tmd|rpx|rpl|"
+    r"ipa|app|xcarchive|framework|xcframework|mobileprovision|p12|pfx|sha256|"
     r"apk|aab|apks|idsig|dex|aar|jar|keystore|jks|so|"
     r"bin|keys?|disckey|sav|romfs|exefs|exe|dll|zip|7z|rar|bk2|bmp|wav)(?:\.|$)", re.I
 )
@@ -84,7 +85,7 @@ def check_path(path, mode):
         raise ValueError("links, submodules and unresolved entries are not allowed")
     if not parts or any(part.lower() in FORBIDDEN for part in parts):
         raise ValueError("local or generated path")
-    if BAD_SUFFIX.search(path) or re.fullmatch(r"Functions_\d+\.cs", parts[-1], re.I):
+    if any(BAD_SUFFIX.search(part) for part in parts) or re.fullmatch(r"Functions_\d+\.cs", parts[-1], re.I):
         raise ValueError("game, key, generated or binary filename")
     if path not in SPECIAL and path not in FONT_BLOBS and PurePosixPath(path).suffix not in TEXT:
         raise ValueError("unreviewed file type")

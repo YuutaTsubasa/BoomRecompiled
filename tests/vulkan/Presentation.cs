@@ -6,6 +6,11 @@ using static SDL.SDL3;
 using Vulkan = Boom.Ctr.Gpu.Vulkan;
 #endif
 
+const string session = "Boom.GameArguments", layout = "SideBySide";
+if (OperatingSystem.IsIOS() && (AppContext.GetData(session) is not string[] forwarded ||
+    !args.SequenceEqual(forwarded) || !args.Contains(layout)))
+    throw new InvalidOperationException("Missing iOS session options.");
+
 if (!Vulkan.Requested) throw new InvalidOperationException("Select the native backend.");
 
 if (!SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException(SDL_GetError());

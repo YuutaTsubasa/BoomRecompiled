@@ -42,7 +42,7 @@ internal sealed unsafe partial class Picker
             _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, TAB_LIMIT, Face.BlackItalic);
             if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
         });
-        if (AndroidHost.Active && !controller)
+        if (MobileHost.Active && !controller)
         {
             _Chevron(PREV_X, TAB_MIDLINE, -ADVANCE, WHITE);
             _Chevron(NEXT_X, TAB_MIDLINE, ADVANCE, WHITE);
@@ -120,7 +120,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
-                _ when AndroidHost.Active => (bound ? REFRESH_LABEL : IMPORT_LABEL, string.Empty),
+                _ when MobileHost.Active => (bound ? REFRESH_LABEL : IMPORT_LABEL, string.Empty),
                 _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
             };
             _Option(selected, row++, action, label, value);
@@ -147,10 +147,10 @@ internal sealed unsafe partial class Picker
 
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
-        if (AndroidHost.Active) return action switch
+        if (MobileHost.Active) return action switch
         {
-            MenuAction.Layout => ANDROID_NOTE,
-            MenuAction.Bind => AndroidHost.IMPORT,
+            MenuAction.Layout => MobileHost.Ios ? IOS_NOTE : ANDROID_NOTE,
+            MenuAction.Bind => MobileHost.ImportMessage(Game.All[selected]),
             _ => RENDER_NOTE
         };
 
@@ -217,7 +217,7 @@ internal sealed unsafe partial class Picker
         var layouts = Game.All[selected].Layouts(renderer);
         Array.ForEach(layouts, i => _LayoutIcon(mode, accent, i, layouts.Length));
         _Box(RULE_LEFT, RULE_TOP, RULE_LENGTH, RULE_HEIGHT, QUIET, RULE_ALPHA);
-        if (AndroidHost.Active)
+        if (MobileHost.Active)
         {
             _Text(x + PREVIEW_WIDTH / HALVES, LABEL_TOP, SMALL_SIZE, LAYOUT_HINT);
             return;

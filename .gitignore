@@ -103,6 +103,16 @@ shaders_failed/
 *.jks
 *.so
 
+# Local iOS builds and provisioning
+*.ipa
+*.xcarchive/
+*.framework/
+*.xcframework/
+*.mobileprovision
+*.p12
+*.pfx
+*.sha256
+
 # Build output
 bin/
 obj/

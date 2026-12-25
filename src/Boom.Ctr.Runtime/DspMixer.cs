@@ -162,7 +162,7 @@ public static unsafe partial class DspMixer
         long frames = EMPTY;
         EventPump.RunUntil(() =>
         {
-            if (!_running) return true;
+            if (!_running || Runtime.Exiting) return true;
 
             MenuStartup.WaitIfParked();
             var due = (long)(clock.Elapsed.TotalSeconds * RATE / FRAME_SAMPLES);
@@ -286,7 +286,7 @@ public static unsafe partial class DspMixer
     private static long _dumpSamples;
     private static BinaryWriter? _DumpArg()
     {
-        var a = Environment.GetCommandLineArgs();
+        var a = GameLaunch.Arguments;
         var i = Array.IndexOf(a, DUMP_OPTION);
         if (i < 0 || i + 1 >= a.Length) return null;
 

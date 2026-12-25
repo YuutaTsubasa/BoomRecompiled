@@ -6,7 +6,7 @@ namespace Boom.Launcher;
 internal static unsafe partial class Program
 {
     private sealed class Menu(SDL_Window* window, SDL_Renderer* renderer, nint parent, string root,
-        Library library, Picker view, Preloads preloads, string? shot)
+        Library library, Picker view, Preloads preloads, string? shot, string message)
     {
         private const int SCALE_COUNT = 4;
         private const string SETTINGS_ERROR = "Cannot save display settings.", IMAGE_DIRECTORY = "__ROMs__";
@@ -20,7 +20,7 @@ internal static unsafe partial class Program
         private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
         private readonly GameRenderer[] _renderers = Game.All.Select(library.Renderer).ToArray();
         private int _selected;
-        private string _message = EMPTY_MESSAGE;
+        private string _message = message;
         private bool _controller;
         private bool _suspended;
         private MenuAction _action;
@@ -37,6 +37,8 @@ internal static unsafe partial class Program
             if (_action == MenuAction.Quit) return true;
 
             if (_action is MenuAction.Play or MenuAction.Bind) _OpenGame(_action == MenuAction.Bind);
+            if (PendingGame != null) return true;
+
             if (_suspended)
             {
                 SDL_Delay(FRAME_DELAY_MS);
@@ -64,7 +66,7 @@ internal static unsafe partial class Program
                 return true;
             }
 
-            if (AndroidHost.Active && _Suspended((SDL_EventType)e.type)) return false;
+            if (MobileHost.Active && _Suspended((SDL_EventType)e.type)) return false;
 
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             var key = _Key(e);
@@ -229,24 +231,27 @@ internal static unsafe partial class Program
         private void _BindGame(Game game)
         {
             view.Pause();
-            var current = AndroidHost.Active ? library.Import(game) : _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
+            var current = MobileHost.Active ? library.Import(game) : _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
             if (current == null) return;
 
             library.Bind(game, current);
             preloads.Reset(_selected);
             _files[_selected] = current;
             view.Rebind(_selected);
-            if (AndroidHost.Active) view.LoadPreview(_selected, library.Preview(game));
+            if (MobileHost.Active) view.LoadPreview(_selected, library.Preview(game));
             view.Open(Page.Games);
         }
 
         private void _StartGame(Game game, GameFiles current)
         {
             var info = library.Start(game, current);
-            if (AndroidHost.Active)
+            if (MobileHost.Active)
             {
+                if (MobileHost.Ios) QueueGame(info);
                 view.Loading(_selected, false);
                 view.Pause(release: true);
+                if (MobileHost.Ios) return;
+
                 _suspended = AndroidHost.Launch(game, info);
                 if (!_suspended) _message = STARTUP_ERROR;
                 view.Open(Page.Games);

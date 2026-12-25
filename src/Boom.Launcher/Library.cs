@@ -54,7 +54,7 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
     private static readonly ScreenMode[] MODES = Enum.GetValues<ScreenMode>();
     private static readonly ScreenMode[] COMBINED = MODES.Where(mode => !mode.Separate()).ToArray();
     public ScreenMode[] Layouts(GameRenderer renderer) =>
-        AndroidHost.Active || WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
+        MobileHost.Active || WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
 
     public static Game[] All => GAMES;
     public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();
@@ -139,6 +139,7 @@ internal sealed class Library(string work)
 {
     private const string SETTINGS_DIRECTORY = "launcher", TEMPORARY_EXTENSION = ".tmp";
     private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play";
+    private const string IOS_IMPORT_MARKER = "{}";
     private const string TITLE_FILE = "launcher-title.bmp", GENERATED_DIRECTORY = "gen";
     private const string BINARY_DIRECTORY = "bin", BUILD_TYPE = "Release", FRAMEWORK = "net11.0";
     private const string EXE_EXTENSION = ".exe", READY_DIRECTORY = "ready", COMPLETION_FILE = "complete.txt";
@@ -176,17 +177,17 @@ internal sealed class Library(string work)
     public ScreenMode Layout(Game game)
     {
         var mode = ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
-        return mode.Separate() && (AndroidHost.Active || RequiresVulkan && game.WiiU) ? ScreenMode.Single : mode;
+        return mode.Separate() && (MobileHost.Active || RequiresVulkan && game.WiiU) ? ScreenMode.Single : mode;
     }
 
-    private static int DefaultScale => AndroidHost.Active ? MIN_SCALE : DEFAULT_SCALE;
+    private static int DefaultScale => MobileHost.Active ? MIN_SCALE : DEFAULT_SCALE;
     public int Resolution(Game game) =>
         int.TryParse(_ReadSetting(game, SCALE_EXTENSION), out var n) && n is >= MIN_SCALE and <= MAX_SCALE ? n : DefaultScale;
     public void SaveLayout(Game game, ScreenMode mode) => _SaveSetting(game, LAYOUT_EXTENSION, mode.ToString());
     public void SaveResolution(Game game, int scale) => _SaveSetting(game, SCALE_EXTENSION, scale.ToString());
-    internal static bool RequiresVulkan => AndroidHost.Active || OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
+    internal static bool RequiresVulkan => MobileHost.Active || OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64;
     internal static bool NativePlatform => OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64;
-    internal static bool RendererSetting => !AndroidHost.Active && (NativePlatform || OperatingSystem.IsLinux());
+    internal static bool RendererSetting => !MobileHost.Active && (NativePlatform || OperatingSystem.IsLinux());
     internal static GameRenderer Alternative => NativePlatform ? GameRenderer.Vulkan : GameRenderer.Zink;
 
     internal static ScreenMode NextLayout(Game game, GameRenderer renderer, ScreenMode current, int delta)
@@ -220,7 +221,7 @@ internal sealed class Library(string work)
 
     private static void _CheckVulkan(Game game, string exe, ScreenMode layout)
     {
-        if (AndroidHost.Active) return;
+        if (MobileHost.Active) return;
 
         if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
@@ -268,32 +269,28 @@ internal sealed class Library(string work)
         {
             if (!File.Exists(_Binding(game))) return null;
 
-            var files = AndroidHost.Active ? Import(game) : JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
+            var files = MobileHost.Active ? Import(game) : JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
             files?.Validate(game);
             return files;
         }
         catch (Exception) { return null; }
     }
 
-    public GameFiles Import(Game game)
-    {
-        _CheckBuild(game);
-        return AndroidHost.Imported(work, game);
-    }
+    public GameFiles Import(Game game) => MobileHost.Imported(_CheckBuild(game).Directory, game);
 
     public void Bind(Game game, GameFiles files)
     {
         files.Validate(game);
         var path = _Binding(game);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path + TEMPORARY_EXTENSION, JsonSerializer.Serialize(files));
+        File.WriteAllText(path + TEMPORARY_EXTENSION, MobileHost.Ios ? IOS_IMPORT_MARKER : JsonSerializer.Serialize(files));
         File.Move(path + TEMPORARY_EXTENSION, path, true);
     }
 
     private static string _GameExecutable(string dir, string assembly)
     {
         var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
-        if (AndroidHost.Active) return Path.Combine(bin, assembly + ASSEMBLY_EXTENSION);
+        if (MobileHost.Active) return Path.Combine(bin, assembly + ASSEMBLY_EXTENSION);
 
         if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) return Path.Combine(bin, assembly);
 
@@ -329,7 +326,7 @@ internal sealed class Library(string work)
     public (string Assembly, string Rpx) TitleBuild()
     {
         var game = Game.All.Single(g => g.WiiU);
-        var dir = Path.Combine(work, game.Id);
+        var dir = MobileHost.GameDirectory(work, game);
         var assembly = Path.ChangeExtension(_GameExecutable(dir, game.Assembly), ASSEMBLY_EXTENSION);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
         if (!File.Exists(assembly) || !File.Exists(rpx))
@@ -340,12 +337,12 @@ internal sealed class Library(string work)
 
     private (string Directory, string Executable, string Rpx) _CheckBuild(Game game)
     {
-        var dir = Path.Combine(work, game.Id);
+        var dir = MobileHost.GameDirectory(work, game);
         var exe = _GameExecutable(dir, game.Assembly);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
         if (!File.Exists(exe) || !(game.WiiU ? File.Exists(rpx) :
             File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE))))
-            throw new InvalidOperationException(AndroidHost.Active ? AndroidHost.IMPORT : $"Missing local build for {game.Name}. See README.");
+            throw new InvalidOperationException(MobileHost.Active ? MobileHost.ImportMessage(game) : $"Missing local build for {game.Name}. See README.");
 
         return (dir, exe, rpx);
     }
@@ -356,7 +353,7 @@ internal sealed class Library(string work)
         var run = _RunDirectory(game);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
-        if (!AndroidHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
+        if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
             : [dir, CCI_OPTION, files.Image];

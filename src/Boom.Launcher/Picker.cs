@@ -251,6 +251,13 @@ internal sealed unsafe partial class Picker : IDisposable
         ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE, GameRenderer renderer = GameRenderer.Default)
     {
         _UpdateMedia(files, selected, shot != null);
+        if (OperatingSystem.IsIOS())
+        {
+            const byte black = 0;
+            SDL_SetRenderDrawColor(_r, black, black, black, OPAQUE);
+            SDL_RenderClear(_r);
+        }
+
         bool scaled = _canvas != null && SDL_SetRenderTarget(_r, _canvas);
         if (scaled) SDL_SetRenderScale(_r, SUPERSAMPLE, SUPERSAMPLE);
         var now = SDL_GetTicks();
@@ -334,7 +341,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _Box(BAR_LEFT, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, INK);
         var offset = TRAVEL - TRAVEL * MathF.Cos(SDL_GetTicks() * SPEED);
         _Box(BAR_LEFT + offset, BAR_TOP, MARKER_WIDTH, BAR_HEIGHT, _Accent(selected));
-        if (!AndroidHost.Active)
+        if (!MobileHost.Active)
         {
             _Keycap(BACK_KEY_X, KEY_Y, ESCAPE_KEY);
             _Text(CANCEL_X, HINT_TOP, HINT_SIZE, CANCEL_LABEL);
@@ -349,14 +356,14 @@ internal sealed unsafe partial class Picker : IDisposable
 
         if (ready) return PLAY_LABEL;
 
-        return AndroidHost.Active ? IMPORT_LABEL : CHOOSE_ROM_LABEL;
+        return MobileHost.Active ? IMPORT_LABEL : CHOOSE_ROM_LABEL;
     }
 
     private static string _KeyLabel(bool controller, string button, string key)
     {
         if (controller) return button;
 
-        return AndroidHost.Active ? TAP : key;
+        return MobileHost.Active ? TAP : key;
     }
 
     private void _FooterBar(int selected, bool controller, bool ready)
@@ -373,6 +380,8 @@ internal sealed unsafe partial class Picker : IDisposable
         if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
         if (Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
         if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(ready), true);
+        if (Page == Page.Games && MobileHost.Ios) return;
+
         Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games ? QUIT_LABEL : BACK_LABEL);
     }
 }

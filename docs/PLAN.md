@@ -29,7 +29,7 @@
 
 3DS 分別以 400×240 和 320×240 為基準縮放。以 AYN Thor 的橫向尺寸為例，上屏 1920×1080 的左右各留 60 像素，下屏 1240×1080 的上下各留 75 像素。測試以這組尺寸檢查觸控範圍。
 
-目前沒有 Android 執行階段。移植時可透過 Android 的 [Presentation](https://developer.android.com/reference/android/app/Presentation) 找到能接收副畫面的顯示器，將下螢幕繪製到獨立的 Surface，依該視窗的位置換算觸控。顯示器編號應在執行時查詢，副螢幕停用或系統拒絕顯示時應退回單一視窗。
+Android 與 iOS 開發版目前只支援單一視窗。Android 之後可透過 Android 的 [Presentation](https://developer.android.com/reference/android/app/Presentation) 找到能接收副畫面的顯示器，將下螢幕繪製到獨立的 Surface，依該視窗的位置換算觸控。顯示器編號應在執行時查詢，副螢幕停用或系統拒絕顯示時應退回單一視窗。
 
 ## 仍待驗證
 

@@ -26,6 +26,8 @@ internal sealed class GameSession : IDisposable
 
     public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
     {
+        if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
+
         var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
         EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset,
             MenuPipe.UseForLauncher ? null : name + suffix);
@@ -79,9 +81,17 @@ internal sealed class GameSession : IDisposable
         else _pipe.Send(MenuPipe.Notice.Cancel);
     }
 
+    internal void Terminate()
+    {
+        if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
+
+        Process.Kill();
+        Process.WaitForExit();
+    }
+
     private void _StopProcess()
     {
-        if (Process.HasExited) return;
+        if (OperatingSystem.IsIOS() || Process.HasExited) return;
 
         Cancel();
         if (!NeedsActivation && Process.WaitForExit(SHUTDOWN_TIMEOUT_MS)) return;
