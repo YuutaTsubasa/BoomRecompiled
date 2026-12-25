@@ -5,25 +5,26 @@ using static SDL.SDL3;
 
 namespace Boom;
 
-internal static unsafe class MenuPanel
+internal static unsafe partial class MenuPanel
 {
+    private enum Art { Hidden, Settings, Button }
     private readonly record struct Metrics(int Em, int Cell, int Columns, int Pad, int Baseline, string Letters, float[] Advance);
     private const int W = GameMenu.WIDTH, H = GameMenu.HEIGHT;
     private const uint INK = 0x081933, ROW = 0x142e51, CYAN = 0x54deff, GOLD = 0xffde49,
         PAPER = 0xfffaf0, MUTED = 0xb8d1ed, ALERT = 0xff836d;
     private const int RED = 16, GREEN = 8, BYTE_MASK = 255, OPAQUE = 255, TEXTURE_COUNT = 1, LEVELS = 1, ORIGIN = 0;
-    private const int SEMIBOLD = 0, BOLD = 1, ITALIC = 2, HALVES = 2, STRIPE = 6;
-    private const int NAME_X = 31, NAME_Y = 39, NAME_SIZE = 17, TITLE_X = 28, TITLE_Y = 81, TITLE_SIZE = 42;
-    private const int STATE_X = 502, STATE_Y = 66, STATE_SIZE = 20, CENTER = W / HALVES;
+    private const int SEMIBOLD = 0, BOLD = 1, HALVES = 2, STRIPE = 6;
+    private const int TITLE_Y = 69, TITLE_SIZE = 42;
+    private const int CENTER = W / HALVES;
     private const int LABEL_X = 42, BASELINE = 35, LABEL_SIZE = 23, VALUE_SIZE = 21;
     private const int LEFT_X = 290, VALUE_X = 423, RIGHT_X = 546;
     private const int HELP_Y = 491, HELP_SIZE = 18, SHORTCUT_Y = 526, SHORTCUT_SIZE = 19;
-    private const string SERIES = "SONIC BOOM", TITLE = "RECOMPILED", PAUSED = "PAUSED", LEFT = "<", RIGHT = ">";
+    private const string TITLE = "Recompiled Settings", BACK = "Back to pause menu", LEFT = "<", RIGHT = ">";
     private const string RESUME = "Resume", LAYOUT = "Screen layout", TOUCH = "Zoom touch screen", PAD = "Enlarge GamePad";
     private const string ON = "On", OFF = "Off", VOLUME = "Volume", ZONE = "Stick dead zone", PERCENT = "{0}%";
     private const string WARNING = "Leave without saving?   Confirm to exit", RETURN = "Return to launcher", EXIT = "Exit game";
     private const string CANCEL = "Esc / B   Cancel", HELP = "Arrows / D-pad   Move & adjust      Enter / A   Select";
-    private const string SHORTCUT = "F1   /   L3 + R3     Resume";
+    private const string SHORTCUT = "F1   /   L3 + R3     Back";
     private const string ATLAS = "Boom.UiFont.png", DATA = "Boom.UiFont.json";
     private static readonly object GATE = new();
     private static SDL_Surface* _surface;
@@ -31,7 +32,7 @@ internal static unsafe class MenuPanel
     private static SDL_Texture* _font;
     private static Metrics _metrics;
     private static uint _texture;
-    private static volatile bool _visible;
+    private static volatile Art _visible;
     private static bool _dirty;
 
     private static Stream _Resource(string name) => typeof(MenuPanel).Assembly.GetManifestResourceStream(name)!;
@@ -103,11 +104,10 @@ internal static unsafe class MenuPanel
     private static void _Draw(GameMenu menu, bool handheld)
     {
         _Box(ORIGIN, ORIGIN, W, H, INK);
-        _Box(ORIGIN, ORIGIN, W, STRIPE, CYAN);
-        _Text(SERIES, NAME_X, NAME_Y, NAME_SIZE, CYAN, BOLD);
-        _Text(TITLE, TITLE_X, TITLE_Y, TITLE_SIZE, PAPER, ITALIC);
-        _Text(PAUSED, STATE_X, STATE_Y, STATE_SIZE, GOLD, BOLD);
-        _Item(menu, MenuRow.Resume, RESUME);
+        var accent = handheld ? GOLD : CYAN;
+        _Box(ORIGIN, ORIGIN, W, STRIPE, accent);
+        _Text(TITLE, CENTER, TITLE_Y, TITLE_SIZE, accent, BOLD, true);
+        _Item(menu, MenuRow.Resume, GameOverlay.NativePause ? BACK : RESUME);
         _Item(menu, MenuRow.Layout, LAYOUT, menu.Mode.Label());
         _Item(menu, MenuRow.Enlarge, handheld ? TOUCH : PAD, menu.Expanded ? ON : OFF);
         _Item(menu, MenuRow.Volume, VOLUME, string.Format(PERCENT, menu.Volume));
@@ -118,7 +118,7 @@ internal static unsafe class MenuPanel
         _Text(SHORTCUT, CENTER, SHORTCUT_Y, SHORTCUT_SIZE, CYAN, BOLD, true);
     }
 
-    internal static void Hide() => _visible = false;
+    internal static void Hide() => _visible = Art.Hidden;
 
     internal static void Update(GameMenu menu, bool handheld)
     {
@@ -127,17 +127,18 @@ internal static unsafe class MenuPanel
             if (_surface == null) _Init();
             _Draw(menu, handheld);
             SDL_RenderPresent(_renderer);
-            _dirty = _visible = true;
+            _dirty = true;
+            _visible = Art.Settings;
         }
     }
 
     internal static uint Texture()
     {
-        if (!_visible) return ORIGIN;
+        if (_visible == Art.Hidden) return ORIGIN;
 
         lock (GATE)
         {
-            if (!_visible) return ORIGIN;
+            if (_visible == Art.Hidden) return ORIGIN;
 
             if (_texture == ORIGIN)
             {

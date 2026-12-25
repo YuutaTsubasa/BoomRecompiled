@@ -23,7 +23,7 @@ public static unsafe partial class Display
         _secondaryFrame = frame;
         lock (GATE)
         {
-            fixed (uint* pixels = upper ? TOP : BOTTOM)
+            fixed (uint* pixels = upper ? TOP : _TouchPixels())
                 if (!SDL_UpdateTexture(_secondaryTexture, null, (nint)pixels, width * PIXEL_SIZE)) return false;
         }
 

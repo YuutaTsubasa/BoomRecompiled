@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\GameMenu.cs" />
+    <Compile Include="..\PauseNavigation.cs" />
     <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\MenuPanel.cs" />
     <EmbeddedResource Include="..\Boom.Launcher\Fonts\UiFont.png" LogicalName="Boom.UiFont.png" />

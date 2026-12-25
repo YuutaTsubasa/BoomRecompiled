@@ -153,7 +153,7 @@ internal static unsafe partial class Renderer
         _Blit(src, t.Slice, _drc, EMPTY);
     }
 
-    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad, uint menu = EMPTY)
+    private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad, bool primary = false)
     {
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
         Gl.Disable(Gl.SCISSOR_TEST);
@@ -182,11 +182,11 @@ internal static unsafe partial class Renderer
             Blit(pad, DRC_WIDTH, DRC_HEIGHT);
         }
 
+        var (menu, target, width, height) = MenuPanel.Artwork(primary, tv);
         if (menu != 0)
         {
             Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);
-            Blit(new SDL_Rect { x = GameMenu.X, y = GameMenu.Y, w = GameMenu.WIDTH, h = GameMenu.HEIGHT },
-                GameMenu.WIDTH, GameMenu.HEIGHT);
+            Blit(target, width, height);
         }
 
         Gl.Enable(Gl.SCISSOR_TEST);
@@ -213,8 +213,8 @@ internal static unsafe partial class Renderer
         SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
         var swapped = TouchWindow.Swapped;
         var (tv, pad) = Display.Screens();
-        if (swapped) _DrawScreens(ww, wh, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT }, MenuPanel.Texture());
-        else _DrawScreens(ww, wh, tv, pad, MenuPanel.Texture());
+        if (swapped) _DrawScreens(ww, wh, default, new SDL_Rect { w = Display.WIDTH, h = Display.HEIGHT }, primary: true);
+        else _DrawScreens(ww, wh, tv, pad, primary: true);
         SDL_GL_SwapWindow(GpuThread.Window);
         TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
     }
@@ -251,11 +251,11 @@ internal static unsafe partial class Renderer
         var (tv, pad) = Display.Screens();
         BlitSurface(_tv, tv);
         BlitSurface(_drc, pad);
-        var menu = MenuPanel.Texture();
+        var (menu, target, sourceW, sourceH) = MenuPanel.Artwork(true, tv);
         if (menu != 0)
         {
             Gl.NamedFramebufferTexture(_readFbo, Gl.COLOR_ATTACHMENT0, menu, EMPTY);
-            Blit(GameMenu.WIDTH, GameMenu.HEIGHT, new SDL_Rect { x = GameMenu.X, y = GameMenu.Y, w = GameMenu.WIDTH, h = GameMenu.HEIGHT });
+            Blit(sourceW, sourceH, target);
         }
 
         Vulkan.Present();

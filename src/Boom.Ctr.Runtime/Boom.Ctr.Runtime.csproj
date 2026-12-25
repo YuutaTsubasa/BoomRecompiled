@@ -16,6 +16,7 @@
     <Compile Include="../../tests/vulkan/LcdTransfer.cs;../../tests/vulkan/LcdHistory.cs;../../tests/vulkan/Pica.Transfer.cs;../../tests/vulkan/Display.Transfer.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\GameMenu.cs" />
+    <Compile Include="..\PauseNavigation.cs" />
     <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\MenuPanel.cs" />
     <EmbeddedResource Include="..\Boom.Launcher\Fonts\UiFont.png" LogicalName="Boom.UiFont.png" />

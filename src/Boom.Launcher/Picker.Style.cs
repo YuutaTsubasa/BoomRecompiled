@@ -158,7 +158,7 @@ internal sealed unsafe partial class Picker
     private const string TV_SHOULDERS = "Q / E", CTR_SHOULDERS = "Q / W";
     private const string SHOULDERS_LABEL = "Left / Right shoulder";
     private const int START_ROW = 3, LAST_ROW = 4;
-    private const string OVERLAY_KEYS = "F1 / L3 + R3", OVERLAY_LABEL = "Recompiled menu";
+    private const string OVERLAY_KEYS = "F1 / L3 + R3", OVERLAY_LABEL = "Recompiled Settings";
     private const string MINUS_KEY = "Tab", SELECT_KEY = "Backspace", MINUS_ACTION = "Minus", SELECT_ACTION = "Select";
     private const string START_KEYS = "Esc / Enter", PLUS_LABEL = "Plus";
     private const int DISPLAY_COLUMN = 968;

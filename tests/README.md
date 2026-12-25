@@ -35,7 +35,8 @@ a display or an audio device.
   and explicit assignments, conflicts, swaps, unavailable monitors, a third
   monitor and independent settings across game launches.
 - **Recompiled menu** — exercise both stick press orders, held buttons,
-  separate controllers, standalone stick actions, menu navigation, value
+  separate controllers, standalone stick actions, native pause detection,
+  navigation between original rows, tabs and Recompiled Settings, value
   limits and exit confirmation with keyboard, controller and mouse actions.
 - **Platform integration** — check overlapping 3DS and Wii U memory mappings,
   title and preload notifications, activation, disconnects and cancellation

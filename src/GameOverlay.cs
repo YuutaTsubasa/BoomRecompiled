@@ -10,13 +10,44 @@ internal static unsafe class GameOverlay
 {
     private static readonly Dictionary<SDL_JoystickID, StickPress> STICKS = new();
     private static readonly GameMenu MENU = new();
+    internal static readonly PauseNavigation NAVIGATION = new();
     private static bool _draining, _changed;
     private static ulong _redrawAt;
     private const int EXIT_NORMAL = 0;
     private const ulong IMMEDIATE = 0;
     private const ulong REDRAW_MS = 32;
+    private const float AXIS = .5f;
     internal static float DeadZone => MENU.DeadZone;
     internal static bool Open => MENU.Open;
+    internal static bool NativePause { get; set; }
+
+    internal static bool RoutePause(int row, bool handheld, bool up, bool down, float axis, bool accept, bool back, bool click)
+    {
+        int count;
+        var enter = SDL_GetKeyboardState(&count)[(int)SDL_SCANCODE_RETURN];
+        var action = NAVIGATION.Route(row, handheld, up || axis > AXIS, down || axis < -AXIS,
+            accept || enter, back && !enter, click);
+        if (action == PauseAction.Settings) _EnterSettings();
+        return action != PauseAction.Forward;
+    }
+
+    private static void _EnterSettings()
+    {
+        if (Open) return;
+
+        MENU.Key(MenuKey.Toggle);
+        _Transition();
+    }
+
+    private static void _Transition()
+    {
+        STICKS.Values.ToList().ForEach(s => s.Consume());
+        _draining = !Open;
+        _changed = Open;
+        _redrawAt = IMMEDIATE;
+        MenuPanel.Hide();
+        MenuStartup.PauseGame(Open);
+    }
 
     internal static bool Stick(SDL_Gamepad* pad, bool left) =>
         STICKS.TryGetValue(SDL_GetGamepadID(pad), out var state) && state.Pressed(left, SDL_GetTicks());
@@ -32,6 +63,15 @@ internal static unsafe class GameOverlay
         SDL_SCANCODE_ESCAPE => MenuKey.Back,
         _ => MenuKey.None
     };
+
+    private static MenuKey _SettingsKey(SDL_Scancode key, bool handheld)
+    {
+        if (key == SDL_SCANCODE_X) return handheld ? MenuKey.Accept : MenuKey.Back;
+
+        if (key == SDL_SCANCODE_Z) return handheld ? MenuKey.Back : MenuKey.Accept;
+
+        return _Key(key);
+    }
 
     private static MenuKey _Button(SDL_GamepadButton button) => button switch
     {
@@ -58,7 +98,7 @@ internal static unsafe class GameOverlay
 
     private static void _Input(SDL_Event e, SDL_EventType type, SDL_Window* window, bool handheld)
     {
-        if (type == SDL_EVENT_KEY_DOWN && !e.key.repeat) MENU.Key(_Key(e.key.scancode));
+        if (type == SDL_EVENT_KEY_DOWN && !e.key.repeat) MENU.Key(_SettingsKey(e.key.scancode, handheld));
         if (type is SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EVENT_GAMEPAD_BUTTON_UP)
         {
             MENU.Key(_Pad(e.gbutton, type == SDL_EVENT_GAMEPAD_BUTTON_DOWN, out var expand));
@@ -94,15 +134,8 @@ internal static unsafe class GameOverlay
         if (!wasOpen && !Open) return false;
 
         if (oldVolume != MENU.Volume) volume((float)MENU.Volume / GameMenu.PERCENT);
-        if (wasOpen != Open)
-        {
-            STICKS.Values.ToList().ForEach(s => s.Consume());
-            _draining = !Open;
-            MenuStartup.PauseGame(Open);
-        }
-
+        if (wasOpen != Open) _Transition();
         _changed = Open;
-        if (!Open) MenuPanel.Hide();
         _redrawAt = IMMEDIATE;
         if (MENU.Exit) exit(EXIT_NORMAL);
         return true;
@@ -141,7 +174,7 @@ internal static unsafe class GameOverlay
         int count;
         var keys = SDL_GetKeyboardState(&count);
         bool K(SDL_Scancode code) => keys[(int)code];
-        if (K(SDL_SCANCODE_RETURN) || K(SDL_SCANCODE_ESCAPE) || K(SDL_SCANCODE_UP) ||
+        if (K(SDL_SCANCODE_X) || K(SDL_SCANCODE_Z) || K(SDL_SCANCODE_RETURN) || K(SDL_SCANCODE_ESCAPE) || K(SDL_SCANCODE_UP) ||
             K(SDL_SCANCODE_DOWN) || K(SDL_SCANCODE_LEFT) || K(SDL_SCANCODE_RIGHT)) return true;
 
         if (BitHelper.HasAny((uint)SDL_GetMouseState(null, null), SDL_BUTTON_LMASK)) return true;

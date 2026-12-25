@@ -100,12 +100,19 @@ its touch buttons. Click **−** to collapse it. **F2** or **R3** enlarges
 the touch screen, and **F3** switches layouts without leaving the game.
 Some menus still show both screens, and transitions can switch layouts briefly.
 
-## Recompiled menu
+## Recompiled Settings
 
-Press **F1** or click **L3 + R3** together on one controller to pause any
-of the three games. Repeat the shortcut to resume. Use the arrow keys or
-D-pad to move and adjust, **Enter / A** to select and **Esc / B** to go
-back. You can also click a row or its arrows.
+- **Shattered Crystal** and **Fire & Ice** — press **Start** and select
+  **Recompiled Settings** just below **Options** on the touch screen.
+- **Rise of Lyric** — press **+**, then **Down** and **A** on the main
+  pause screen. Press **Up** to return to the tabs. You can also click
+  the settings button.
+
+In all three games, press **F1** or click **L3 + R3** together on one
+controller to open settings directly. Repeat the shortcut or press
+**Esc / B** to return to the screen you came from. Use the arrow keys
+or D-pad to move and adjust, **Enter / A** to select, or click a row
+or its arrows.
 
 Change the screen layout, enlarge the touch screen, adjust the volume or
 set the stick dead zone for this session. **Return to launcher** asks for
