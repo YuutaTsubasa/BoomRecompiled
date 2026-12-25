@@ -108,7 +108,7 @@ internal sealed unsafe partial class Picker
     private const string RENDERER_LABEL = "Renderer", ZINK_LABEL = "Vulkan (Zink)", DEFAULT_LABEL = "Default";
     private const string VULKAN_LABEL = "Vulkan", OPEN_GL_LABEL = "OpenGL";
     private const string NATIVE_NOTE = "Native Vulkan 1.3   /   Experimental";
-    private const string SETUP_NOTE = "Vulkan setup   /   tools/install-vulkan.ps1";
+    private const string SETUP_NOTE = "Vulkan requires a Vulkan 1.3 driver.";
     private const string TAP = "Tap", IMPORT_LABEL = "Use Import", REFRESH_LABEL = "Reload Import";
     private const string IOS_NOTE = "Vulkan   /   iOS uses one window.";
     private const string ANDROID_NOTE = "Vulkan   /   Android uses one window.";

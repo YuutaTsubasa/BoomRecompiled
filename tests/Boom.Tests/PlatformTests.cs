@@ -182,7 +182,11 @@ internal static class PlatformTests
 
         Equal(DefaultRenderer, reopened.Renderer(Game.All.First(other => other != game)));
         File.Delete(Path.Combine(bin, shaderc));
-        if (Library.NativePlatform) Reject(() => reopened.Start(game, files));
+        if (Library.NativePlatform)
+        {
+            Reject(() => reopened.Start(game, files));
+            _CheckPackagedRenderer(root, game, exe, files);
+        }
 
         reopened.SaveRenderer(game, GameRenderer.Default);
         Equal(Library.RequiresVulkan, Library.RequestsVulkan(library.Start(game, files)));
@@ -190,6 +194,36 @@ internal static class PlatformTests
 
         File.Delete(Path.Combine(bin, game.VulkanModule));
         Reject(() => reopened.Start(game, files));
+    }
+
+    private static void _CheckPackagedRenderer(string root, Game game, string exe, GameFiles files)
+    {
+        const string preview = "preview", vulkan = "Vulkan", shaderc = "shaderc_shared.dll";
+        var app = Path.Combine(root, game.Id, preview);
+        var bundle = Directory.CreateDirectory(Path.Combine(app, vulkan)).FullName;
+        var library = new Library(root, app);
+        var bin = Path.GetDirectoryName(exe)!;
+        var driver = Path.Combine(bin, game.VulkanModule);
+        var compiler = Path.Combine(bin, shaderc);
+        File.WriteAllBytes(Path.Combine(bundle, game.VulkanModule), [VALUE]);
+        File.WriteAllBytes(Path.Combine(bundle, shaderc), [VALUE]);
+        File.WriteAllBytes(driver, [EMPTY]);
+        library.SaveRenderer(game, GameRenderer.Default);
+        Equal(false, Library.RequestsVulkan(library.Start(game, files)));
+        File.Delete(exe);
+        library.SaveRenderer(game, GameRenderer.Vulkan);
+        Equal(false, File.Exists(compiler));
+        Equal(EMPTY, File.ReadAllBytes(driver).Single());
+
+        File.WriteAllBytes(exe, []);
+        var reopened = new Library(root, app);
+        Equal(true, Library.RequestsVulkan(reopened.Start(game, files)));
+        Equal(VALUE, File.ReadAllBytes(driver).Single());
+        Equal(VALUE, File.ReadAllBytes(compiler).Single());
+        using var locked = File.OpenRead(driver);
+        File.Delete(compiler);
+        Equal(true, Library.RequestsVulkan(reopened.Start(game, files)));
+        Equal(VALUE, File.ReadAllBytes(compiler).Single());
     }
 
     private static void _CheckMacLayout(Game game, Library library)

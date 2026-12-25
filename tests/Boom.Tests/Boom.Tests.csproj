@@ -35,6 +35,7 @@
     <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.cs" Link="Library.cs" />
     <Compile Include="../../src/Boom.Launcher/LocalBuild.cs" Link="LocalBuild.cs" />
+    <Compile Include="../../src/Boom.Launcher/WindowsVulkan.cs" Link="WindowsVulkan.cs" />
     <Compile Include="../../src/Boom.Launcher/PickerLayout.cs" Link="PickerLayout.cs" />
   </ItemGroup>
 </Project>

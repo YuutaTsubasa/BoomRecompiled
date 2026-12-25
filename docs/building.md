@@ -232,7 +232,15 @@ and full gameplay remain untested.
 
 ### Native Vulkan in the launcher
 
-On Windows x64, build the launcher and your games from the same checkout.
+If your Windows x64 download includes a `Vulkan` folder, extract it next
+to the launcher. With a compatible Vulkan 1.3 driver, you can select
+**Settings → Renderer → Vulkan** before building the game. On the next
+game launch or preload, the launcher installs the matching native backend
+and Shaderc beside the selected game executable, including ReadyToRun builds.
+Keep the folder in place for new builds or repairs. The launcher works
+offline without Visual Studio or the Vulkan SDK.
+
+For a Windows x64 **source build**, build the launcher and your games from the same checkout.
 Install the C++ tools and Vulkan SDK with Shaderc described under
 [3DS](#native-vulkan-for-3ds) and check the additional [Wii U requirements](#native-vulkan-for-wii-u).
 Close the launcher and games, including background preloads. From the repository root run
@@ -245,7 +253,7 @@ Use `-Game sc,fi` or `-Game rol` to install only selected games. The script
 skips unbuilt games, builds and tests each required backend once, then copies
 the module and Shaderc into the local game directories, including existing
 ReadyToRun copies. Run it again after cleaning game outputs or updating the
-native code. The SDK files stay out of Git and the launcher package.
+native code. The SDK files stay out of Git.
 
 In **Settings**, choose a game, highlight **Renderer** and press Left or Right
 to switch between **OpenGL** and **Vulkan**. The launcher remembers the choice
@@ -335,7 +343,7 @@ Check `play.log` for `[gpu] Vulkan 1.3`. The switch applies to the game
 executable only. Omit it to use OpenGL. An explicit request fails with
 graphics error 4 if initialization fails. A desktop session is required
 even for hidden-window tests. This module is separate from launcher
-rendering, Zink and the release package.
+rendering and Zink.
 
 The backend translates GX2 draws, samples textures, renders into multiple
 targets and blits the TV and GamePad surfaces into one window. Its shader
