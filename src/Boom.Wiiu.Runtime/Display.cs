@@ -119,10 +119,9 @@ internal static unsafe partial class Display
     public static string? ScreenshotPath;
     public static readonly List<(int From, int To, uint Buttons)> PRESSES = new();
 
-    private static volatile ScreenMode _mode = _SupportedLayout(ScreenLayout.FromArguments(ScreenMode.Single));
+    private static volatile ScreenMode _mode = _ConstrainVulkanLayout(ScreenLayout.FromArguments(ScreenMode.Single));
 
-    // This Vulkan backend owns one surface for both displays.
-    private static ScreenMode _SupportedLayout(ScreenMode mode) =>
+    private static ScreenMode _ConstrainVulkanLayout(ScreenMode mode) =>
         !Vulkan.Requested || mode is ScreenMode.Single or ScreenMode.Inset or ScreenMode.SideBySide
             ? mode : ScreenMode.Single;
     private static volatile bool _expand;

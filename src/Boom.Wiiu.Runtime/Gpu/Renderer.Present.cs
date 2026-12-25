@@ -213,17 +213,16 @@ internal static unsafe partial class Renderer
         if (ww <= 0 || wh <= 0) return;
 
         Vulkan.Resize(ww, wh);
-        // Named transfers into the presentation image leave guest draw state intact.
         var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
         Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
         var (x, y, scale) = ScreenLayout.Fit(ww, wh);
         var height = wh;
         var (tv, pad) = Display.Screens();
-        Blit(_tv, tv);
-        Blit(_drc, pad);
+        BlitSurface(_tv, tv);
+        BlitSurface(_drc, pad);
         Vulkan.Present();
 
-        void Blit(GlSurface? source, SDL_Rect rect)
+        void BlitSurface(GlSurface? source, SDL_Rect rect)
         {
             if (source is null || rect.w <= 0 || rect.h <= 0) return;
 
