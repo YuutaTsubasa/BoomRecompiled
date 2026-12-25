@@ -223,6 +223,7 @@ internal static unsafe partial class Renderer
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
+        NativePause.Observe(_tv?.Tex ?? EMPTY);
         Redraw();
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
         Display.FrameShown(drc =>
