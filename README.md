@@ -12,16 +12,19 @@ PowerPC code and the 3DS's ARM and Thumb code into C# on your computer. Two
 runtimes handle graphics, audio, input and system services using .NET 11,
 SDL3 and OpenGL.
 
-On Windows x64, [install the optional native Vulkan backends](docs/building.md#native-vulkan-in-the-launcher)
-locally and choose **Settings → Renderer → Vulkan** for each game.
+Windows x64 previews with a `Vulkan` folder include both native backends.
+Choose **Settings → Renderer → Vulkan** for each game. If building from
+source, [install the backends locally](docs/building.md#native-vulkan-in-the-launcher).
 OpenGL remains the default. For *Rise of Lyric*, use OpenGL for two windows
 or dual fullscreen.
 
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
 > want to play. No ROMs, keys, game assets or translated game code are included.
-> [Build each game locally](docs/building.md) before selecting it in the launcher.
-> Choosing a file in the launcher only links it to an existing build.
+> In Windows previews containing `scripts/build.zip`, install PowerShell 7 and
+> the .NET 11 SDK. Select the image and leave the launcher open while it verifies
+> and prepares the game. For an existing link, select **Prepare**. Other desktop
+> builds, including v0.1.1, require [manual preparation](docs/local-games.md).
 
 ## What works
 
@@ -53,7 +56,7 @@ The v0.1.0 download only supports Windows.
 On first use, *Rise of Lyric* creates File 1 if needed. The 3DS games leave
 StreetPass off. Keep a backup of your saves while testing.
 
-## Getting started
+## Getting started from source
 
 1. On Windows x64, install the .NET 11 SDK and use a graphics driver with
    OpenGL 4.5 support. [Build the launcher](docs/building.md#build-the-tools)

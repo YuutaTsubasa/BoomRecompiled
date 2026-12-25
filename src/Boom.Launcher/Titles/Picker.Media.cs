@@ -73,17 +73,26 @@ internal sealed unsafe partial class Picker
         {
             if (Game.All[i].WiiU && MobileHost.Active) return;
 
-            if (_scenes[i]?.Files != files[i])
-            {
-                _scenes[i]?.Dispose();
-                _scenes[i] = files[i] is { } source ? new TitleScene(source, TitleWorker.Start) : null;
-            }
-
-            _scenes[i]?.Update(_r, shot);
+            _UpdateScene(i, files[i], shot);
         });
         if (shot || InGame) return;
 
         _Music(selected, Game.All[selected].WiiU && MobileHost.Active ? null : files[selected]);
+    }
+
+    private void _UpdateScene(int i, GameFiles? files, bool shot)
+    {
+        if (_scenes[i]?.Files != files)
+        {
+            _scenes[i]?.Dispose();
+            _scenes[i] = files == null ? null : new TitleScene(files, NeedsBuild[i] ? null : TitleWorker.Start);
+        }
+
+        _scenes[i]?.Update(_r, shot);
+        if (!Game.All[i].WiiU || _scenes[i] is not { Error: not null, Still: false } failed) return;
+
+        _scenes[i] = new TitleScene(failed.Files);
+        _scenes[i]!.Update(_r, shot);
     }
 
     partial void _DrawMedia(int index, SDL_FRect panel, ref bool rendered, bool scenery, float expansion)

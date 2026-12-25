@@ -22,7 +22,11 @@ MANAGED = (
     "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll", "SDL3-CS.dll",
 )
 FONTS = ("Fonts/OFL.txt", "Fonts/UiFont.png", "Fonts/UiFont.json")
-NOTICES = ("LICENSE", "LEGAL.md", "THIRD_PARTY.md", "README.md", "README.zh-TW.md")
+LICENSES = ("LICENSE", "LEGAL.md", "THIRD_PARTY.md")
+NOTICES = (*LICENSES, "README.md", "README.zh-TW.md")
+WINDOWS_VULKAN = ("Vulkan/boom_gx2.dll", "Vulkan/boom_vulkan.dll", "Vulkan/shaderc_shared.dll")
+BUILD_PROJECTS = ("Boom.Arm", "Boom.Ppc", "Boom.Cli", "Boom.Formats", "Boom.Ctr.Runtime", "Boom.Wiiu.Runtime")
+BUILD_KIT = "scripts/build.zip"
 MAX_FILE = 32 * 1024 * 1024
 
 
@@ -31,10 +35,13 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def inventory(rid):
+def inventory(rid, preview=False):
     host, sdl = TARGETS[rid]
+    extras = NOTICES
+    if preview:
+        extras = (*WINDOWS_VULKAN, "Vulkan/NOTICES.txt") if rid == "win-x64" else ()
     return {name: stat.S_IFREG | (0o755 if name == host else 0o644)
-            for name in (host, sdl, *MANAGED, *FONTS, *NOTICES)}
+            for name in (host, sdl, *MANAGED, *FONTS, *extras)}
 
 
 def native_matches(rid, data):
@@ -47,7 +54,7 @@ def native_matches(rid, data):
 
 
 def inspect_file(rid, name, data):
-    if name in TARGETS[rid]:
+    if name in TARGETS[rid] or name in WINDOWS_VULKAN:
         require(native_matches(rid, data), f"Wrong native architecture for {name}")
     if name == "BoomRecompiled.deps.json":
         target = json.loads(data)["runtimeTarget"]["name"]
@@ -67,13 +74,35 @@ def package_name(rid, version):
     return f"BoomRecompiled-{version}-{rid}.zip"
 
 
-def preview_sources(revision, modes):
+def build_kit(tree):
+    """The local CLI and emitted projects reference just these six projects."""
+    names = {"Directory.Build.props", "config/games.json"}
+    for project in BUILD_PROJECTS:
+        names.add(f"src/{project}/{project}.csproj")
+    require(names <= tree.keys(), "Missing game build input")
+    for name in tree:
+        if name.startswith("src/") and name.endswith(".cs"):
+            if name.count("/") == 1 or name.split("/")[1] in BUILD_PROJECTS:
+                names.add(name)
+    # Only the outer ZIP needs compression. Fixed metadata and stored bytes
+    # allow the verifier to reproduce every byte independently of zlib.
+    result = io.BytesIO()
+    with zipfile.ZipFile(result, "w") as archive:
+        for name in sorted(names):
+            item = zipfile.ZipInfo(name)
+            item.create_system = 3
+            item.external_attr = (stat.S_IFREG | 0o644) << 16
+            archive.writestr(item, tree[name])
+    return result.getvalue()
+
+
+def preview_sources(revision, rid, modes):
     # Work in the maintainer checkout, never in an extracted package or a player's install.
     subprocess.run([sys.executable, "tools/check-source.py", "--ref", revision], check=True)
     raw = subprocess.check_output(["git", "--no-replace-objects", "-c", "core.autocrlf=false",
                                    "archive", "--format=tar", revision])
-    sources = {}
-    seen = {name.casefold() for name in modes if name not in NOTICES}
+    tree = {}
+    seen = {name.casefold() for name in modes} | {"start-here.txt", BUILD_KIT}
     with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
         for member in archive:
             if member.isdir() or member.name.startswith(".github/"):
@@ -84,14 +113,25 @@ def preview_sources(revision, modes):
                     f"Invalid source path: {name}")
             require(name.casefold() not in seen, f"Source collision: {name}")
             seen.add(name.casefold())
-            modes[name] = stat.S_IFREG | (0o755 if member.mode & 0o111 else 0o644)
-            sources[name] = archive.extractfile(member).read()
-    require(set(NOTICES) <= sources.keys() and "docs/start-here.md" in sources, "Missing preview documentation")
-    require("start-here.txt" not in seen, "Duplicate quick start")
-    sources["START-HERE.txt"] = sources["docs/start-here.md"]
-    modes["START-HERE.txt"] = stat.S_IFREG | 0o644
+            tree[name] = archive.extractfile(member).read()
+
+    # Ship only player-facing files. Do not carry the rest of the checkout
+    # (mobile platforms, tests, packaging tools or duplicate launcher sources).
+    sources = {"notices/" + name: tree[name] for name in LICENSES}
+    sources["START-HERE.txt"] = tree["docs/start-here.md"]
+    sources["scripts/build-game.ps1"] = tree["scripts/build-game.ps1"]
+    sources[BUILD_KIT] = build_kit(tree)
+    if rid == "win-x64":
+        sources["precompile.ps1"] = tree["precompile.ps1"]
+    if rid == "osx-arm64":
+        sources["tools/build-macos.sh"] = tree["tools/build-macos.sh"]
+        sources["src/Boom.Vulkan/runtime.c"] = tree["src/Boom.Vulkan/runtime.c"]
+        sources.update((name, data) for name, data in tree.items()
+                       if name.startswith("src/Boom.Vulkan/") and name.endswith(".h"))
+    for name in sources:
+        modes[name] = stat.S_IFREG | (0o755 if name.endswith(".sh") else 0o644)
     for name in FONTS:
-        sources[name] = sources["src/Boom.Launcher/" + name]
+        sources[name] = tree["src/Boom.Launcher/" + name]
     return sources
 
 
@@ -101,8 +141,8 @@ def verify(path):
     require(rid in TARGETS and path.name == package_name(rid, manifest.get("version")), "Unexpected ZIP name")
     require(re.fullmatch("[0-9a-f]{40}", manifest["revision"]), "Invalid source revision")
     require(path.with_suffix(".zip.sha256").read_text(encoding="ascii") == checksum(path), "ZIP checksum mismatch")
-    modes = inventory(rid)
-    sources = preview_sources(manifest["revision"], modes) if "version" in manifest else {}
+    modes = inventory(rid, "version" in manifest)
+    sources = preview_sources(manifest["revision"], rid, modes) if "version" in manifest else {}
     require(manifest["files"].keys() == modes.keys(), "Unexpected manifest files")
     with zipfile.ZipFile(path) as archive:
         require(sorted(archive.namelist()) == sorted(modes), "Missing, extra or duplicate ZIP files")
@@ -129,9 +169,9 @@ def stage(work, rid, revision, compress, version=None):
     source = work / "source"
     require(source == Path(__file__).resolve().parents[1], "Use scripts/package-launcher.ps1 from a checked revision")
     publish = out / "publish"
-    modes = inventory(rid)
+    modes = inventory(rid, version is not None)
     path = out / package_name(rid, version)
-    sources = preview_sources(revision, modes) if version else {}
+    sources = preview_sources(revision, rid, modes) if version else {}
     staged = out / "launcher"
     staged.mkdir()
     files = {}

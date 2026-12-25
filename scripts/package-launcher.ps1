@@ -35,6 +35,9 @@ try {
     foreach ($rid in $targets) {
         dotnet publish "$source/src/Boom.Launcher/Boom.Launcher.csproj" -c Release -m:1 -r $rid --self-contained false -p:UseAppHost=true -p:DebugType=None -p:DebugSymbols=false -o "$work/$rid/publish"
         if ($LASTEXITCODE -ne 0) { throw "Launcher build failed for $rid." }
+        if ($PreviewVersion -and $rid -eq 'win-x64') {
+            & "$source/scripts/stage-windows-vulkan.ps1" -Stage "$work/$rid"
+        }
         python "$source/tools/launcher-package.py" $action $work $rid $revision @options
         if ($LASTEXITCODE -ne 0) { throw "Launcher validation failed for $rid." }
     }

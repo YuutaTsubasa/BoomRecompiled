@@ -5,9 +5,11 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    private string _ActionCaption(bool ready)
+    private string _ActionCaption(int selected, bool ready)
     {
         if (Page == Page.Settings) return CONFIRM_LABEL;
+
+        if (ready && NeedsBuild[selected]) return BuildIndex == selected || Queued[selected] ? WAIT : PREPARE;
 
         if (ready) return PLAY_LABEL;
 
@@ -34,7 +36,7 @@ internal sealed unsafe partial class Picker
         if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, SETTINGS_BUTTON, FOOTER_BAR_TAB_KEY), TAB_LABEL, SETTINGS_LABEL);
         if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
         if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
-        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(ready), true);
+        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
 
         Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games

@@ -33,13 +33,43 @@ function Invoke-LocalDotnet {
     if ($LASTEXITCODE -ne 0) { throw "Local build step failed (exit $LASTEXITCODE)." }
 }
 
+# Desktop previews keep only the build inputs. Read the profile directly
+# so -VerifyOnly and rejected images still leave no files behind.
+function Get-GameProfiles {
+    if (!(Test-Path -LiteralPath $kit -PathType Leaf)) {
+        return Get-Content -LiteralPath (Join-Path $root 'config/games.json') -Raw
+    }
+    $archive = [IO.Compression.ZipFile]::OpenRead($kit)
+    try {
+        $reader = [IO.StreamReader]::new($archive.GetEntry('config/games.json').Open())
+        try { return $reader.ReadToEnd() }
+        finally { $reader.Dispose() }
+    } finally { $archive.Dispose() }
+}
+
+function Get-BuildSource {
+    if (!(Test-Path -LiteralPath $kit -PathType Leaf)) { return $root }
+    # Keep generated projects and saves at their usual paths. Publish the
+    # kit only after a complete extraction, and never overwrite old sources.
+    $id = (Get-FileHash -LiteralPath $kit -Algorithm SHA256).Hash.Substring(0, 16)
+    $cache = Join-Path $root '__work__/build'
+    $target = Join-Path $cache $id
+    if (!(Test-Path -LiteralPath $target -PathType Container)) {
+        $temp = Join-Path $cache ([guid]::NewGuid().ToString('N'))
+        [IO.Compression.ZipFile]::ExtractToDirectory($kit, $temp)
+        [IO.Directory]::Move($temp, $target)
+    }
+    return $target
+}
+
 $root = Split-Path -Parent $PSScriptRoot
+$kit = Join-Path $PSScriptRoot 'build.zip'
 $Game = $Game.ToLowerInvariant()
-$games = Get-Content -LiteralPath (Join-Path $root 'config/games.json') -Raw | ConvertFrom-Json
+$games = Get-GameProfiles | ConvertFrom-Json
 $profile = $games.$Game
 $source = Get-Item -LiteralPath $Image
 if ($source -isnot [System.IO.FileInfo] -or $source.Length -ne $profile.imageSize) {
-    throw "Unexpected image size for $Game. See docs/local-games.md."
+    throw "Unexpected image size for $Game. Check the US version and image format."
 }
 Assert-FileDigest $source.FullName $profile.imageSha256 $Game
 Write-Host "Verified $($profile.assembly) ($($profile.region)) image."
@@ -54,8 +84,9 @@ if ($Game -eq 'rol') {
 
 $dir = Join-Path $root "__work__/$Game"
 $gen = Join-Path $dir 'gen'
-$cli = Join-Path $root 'src/Boom.Cli/bin/Release/net11.0/Boom.Cli.dll'
-Invoke-LocalDotnet build (Join-Path $root 'src/Boom.Cli/Boom.Cli.csproj') -c Release '-m:1'
+$build = Get-BuildSource
+$cli = Join-Path $build 'src/Boom.Cli/bin/Release/net11.0/Boom.Cli.dll'
+Invoke-LocalDotnet build (Join-Path $build 'src/Boom.Cli/Boom.Cli.csproj') -c Release '-m:1'
 if ($Game -eq 'rol') {
     $rpx = Join-Path $dir 'code/WiiULauncher.rpx'
     Invoke-LocalDotnet $cli wux-get $source.FullName $DiscKey $CommonKey '/code/WiiULauncher.rpx' $dir
@@ -77,5 +108,13 @@ if ($Game -eq 'rol') {
     }
 }
 
-Invoke-LocalDotnet build (Join-Path $gen 'Boom.Generated.csproj') -c Release '-m:1'
+# The generated translation can contain hundreds of MB of C#. Keep it out
+# of the persistent compiler server and limit concurrent compiler work.
+$processors = $env:DOTNET_PROCESSOR_COUNT
+try {
+    $env:DOTNET_PROCESSOR_COUNT = [Math]::Min([Environment]::ProcessorCount, 6)
+    Invoke-LocalDotnet build (Join-Path $gen 'Boom.Generated.csproj') -c Release '-m:1' '-p:UseSharedCompilation=false' '-p:RunAnalyzers=false'
+} finally {
+    $env:DOTNET_PROCESSOR_COUNT = $processors
+}
 Write-Host "Built $($profile.assembly) locally. Select the same image in the launcher."

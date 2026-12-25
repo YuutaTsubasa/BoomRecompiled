@@ -1,6 +1,12 @@
 # Local game builds
 
-Build the [launcher and tools](building.md#build-the-tools) first. Run one
+Windows previews that include `scripts/build.zip` run these steps when you
+choose an image. Install PowerShell 7 and the .NET 11 SDK first. Let the
+launcher finish verifying and building. For an already linked game, select
+**Prepare**. To troubleshoot, close the launcher and run the matching command
+below in the extracted folder. Keep the local output private.
+
+For source checkouts, build the [launcher and tools](building.md#build-the-tools) first. Run one
 command below for a game you own. Use PowerShell 7 on Windows or follow
 the [Linux x64](building.md#linux-x64-preview) or
 [Apple Silicon](building.md#macos-on-apple-silicon) instructions.

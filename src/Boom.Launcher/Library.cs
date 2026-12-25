@@ -135,7 +135,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
     }
 }
 
-internal sealed class Library(string work)
+internal sealed class Library(string work, string? appDirectory = null)
 {
     private const string SETTINGS_DIRECTORY = "launcher", TEMPORARY_EXTENSION = ".tmp";
     private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play";
@@ -152,9 +152,9 @@ internal sealed class Library(string work)
     private const string LOG_OPTION = "--log", LOG_FILE = "play.log", BINDING_EXTENSION = ".json";
     private const string LAYOUT_EXTENSION = ".layout", SCALE_EXTENSION = ".scale";
     private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default";
-    private const string NATIVE = "vulkan", SHADERC = "shaderc_shared.dll";
+    private const string NATIVE = "vulkan";
     private const string VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
-    private const string INSTALL_NATIVE = "Run tools/install-vulkan.ps1 for this game, or choose OpenGL.";
+    private const string INSTALL_NATIVE = "Vulkan files missing. Extract the full Windows preview or use OpenGL.";
     private const string INSTALL_MAC = "Run ./tools/build-macos.sh install to install the MoltenVK renderer.";
     private const string REBUILD_MAC = "Rebuild the game runtime for MoltenVK.";
     private const string REBUILD_NATIVE = "Rebuild the game runtime for Vulkan, or choose OpenGL.";
@@ -208,7 +208,7 @@ internal sealed class Library(string work)
         if (renderer == GameRenderer.Vulkan)
         {
             var exe = _GameExecutable(Path.Combine(work, game.Id), game.Assembly);
-            _CheckVulkan(game, exe, Layout(game));
+            _CheckVulkan(game, exe, Layout(game), launching: false);
         }
 
         _SaveSetting(game, RENDERER_EXTENSION, renderer switch
@@ -219,15 +219,18 @@ internal sealed class Library(string work)
         });
     }
 
-    private static void _CheckVulkan(Game game, string exe, ScreenMode layout)
+    private void _CheckVulkan(Game game, string exe, ScreenMode layout, bool launching)
     {
         if (MobileHost.Active) return;
 
         if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
+        var bundle = WindowsVulkan.Bundle(appDirectory ?? AppContext.BaseDirectory, game);
+        if (bundle != null && !launching && !File.Exists(exe)) return;
+
         var bin = Path.GetDirectoryName(exe)!;
-        if (!File.Exists(Path.Combine(bin, game.VulkanModule)) || (!RequiresVulkan && !File.Exists(Path.Combine(bin, SHADERC))))
-            throw new InvalidOperationException(RequiresVulkan ? INSTALL_MAC : INSTALL_NATIVE);
+        var installed = RequiresVulkan ? File.Exists(Path.Combine(bin, game.VulkanModule)) : WindowsVulkan.Installed(bin, game);
+        if (bundle == null && !installed) throw new InvalidOperationException(RequiresVulkan ? INSTALL_MAC : INSTALL_NATIVE);
 
         var rebuild = RequiresVulkan ? REBUILD_MAC : REBUILD_NATIVE;
 
@@ -236,6 +239,10 @@ internal sealed class Library(string work)
             if (!game.RuntimeSupports(exe, VULKAN_TYPE, OPEN_METHOD)) throw new InvalidOperationException(rebuild);
         }
         catch (BadImageFormatException ex) { throw new InvalidOperationException(rebuild, ex); }
+
+        if (!launching || bundle == null) return;
+
+        WindowsVulkan.Deploy(bundle, bin, game);
     }
 
     internal static bool RequestsVulkan(ProcessStartInfo info) =>
@@ -250,7 +257,7 @@ internal sealed class Library(string work)
         if (renderer == GameRenderer.Zink) info.Environment[MESA_DRIVER] = ZINK;
         if (renderer != GameRenderer.Vulkan) return;
 
-        _CheckVulkan(game, info.FileName, Layout(game));
+        _CheckVulkan(game, info.FileName, Layout(game), launching: true);
         info.ArgumentList.Add(game.VulkanOption);
     }
     private void _SaveSetting(Game game, string extension, string value)
@@ -321,6 +328,16 @@ internal sealed class Library(string work)
         }
         catch (IOException) { return exe; }
         catch (UnauthorizedAccessException) { return exe; }
+    }
+
+    public bool HasBuild(Game game)
+    {
+        try
+        {
+            var build = _CheckBuild(game);
+            return File.Exists(Path.ChangeExtension(build.Executable, ASSEMBLY_EXTENSION));
+        }
+        catch (InvalidOperationException) { return false; }
     }
 
     public (string Assembly, string Rpx) TitleBuild()

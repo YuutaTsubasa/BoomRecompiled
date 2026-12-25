@@ -19,7 +19,8 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
     private const string SECONDARY_ATLAS = "i5", LAYOUT_RESOURCE = "LyricTitleLayout.json";
     private const string WORLD_MAP = "/Levels/WorldMap/Frontend/All_Combined.asan.cooked";
     private const int FIRST_FRAME = 0, BYTES_PER_PIXEL = 4;
-    private const double SECONDS = 1.0;
+    private const double SECONDS = 1.0, MAX_BACKLOG = .25;
+    private const int WORKER_TIMEOUT = 30;
     private const float HANDHELD_FPS = PoseClip.FRAME_RATE;
     private const double CAMERA_SPEED = 1.5;
 
@@ -33,6 +34,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
     public ITitleSource Files => files;
     public bool Ready => _background != null;
+    public bool Still => files.DiscKey != null && startWorker == null;
     public TitleTheme? Music => Ready ? _movie?.Music : null;
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = new();
@@ -52,8 +54,14 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
             if (files.DiscKey != null)
             {
                 (_logo, _secondPage) = TitleArtwork.Lyric(disc);
-                if (startWorker == null) throw new InvalidOperationException("Missing RoL title worker.");
-                _stop.CancelAfter(TimeSpan.FromSeconds(30));
+                if (startWorker == null)
+                {
+                    const string image = "/meta/bootTvTex.tga";
+                    _frame = TitleArtwork.BootImage(disc.Assets.Single(asset => asset.Path == image));
+                    return;
+                }
+
+                _stop.CancelAfter(TimeSpan.FromSeconds(WORKER_TIMEOUT));
                 _movie = new(startWorker(files), _stop.Token);
             }
             else _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP));
@@ -66,7 +74,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
         }
         else
         {
-            _stop.CancelAfter(TimeSpan.FromSeconds(30));
+            _stop.CancelAfter(TimeSpan.FromSeconds(WORKER_TIMEOUT));
             _movie!.Frame();
             _stop.CancelAfter(Timeout.Infinite);
         }
@@ -74,7 +82,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
     public void Update(SDL_Renderer* renderer, bool wait)
     {
-        if (_disposed) return;
+        if (_disposed || Still && Ready) return;
 
         try
         {
@@ -94,10 +102,10 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
                         throw new IOException(SDL_GetError());
             }
 
-            // Keep the movie on its original timeline across short scheduling
-            // delays, but do not replay a long backlog after a paused picker.
+            if (Still) return;
+
             var now = _clock.Elapsed.TotalSeconds;
-            _due = _movie != null ? Math.Max(now - .25, _due + _movie.FrameSeconds)
+            _due = _movie != null ? Math.Max(now - MAX_BACKLOG, _due + _movie.FrameSeconds)
                 : Math.Max(now, _due + SECONDS / HANDHELD_FPS);
             var time = _due;
             _next = Task.Run(() => _Decode(time));
@@ -129,6 +137,24 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
     public bool Draw(SDL_Renderer* renderer, SDL_FRect panel, bool scenery, float expansion, bool crystal)
     {
         if (!Ready) return false;
+
+        if (Still && !scenery && panel.w < panel.h)
+        {
+            const float fraction = .70f, inset = .07f, logoTop = .47f, logoWidth = .55f;
+            const float fullWidth = 1, maxHeight = .66f;
+            const byte black = 0;
+            var imageHeight = Math.Min(panel.w / fraction * _background->h / _background->w, panel.h * maxHeight);
+            var imageWidth = imageHeight * _background->w / _background->h * fraction;
+            var source = new SDL_FRect { x = _background->w * (fullWidth - fraction) / HALVES,
+                w = _background->w * fraction, h = _background->h };
+            var destination = new SDL_FRect { x = panel.x + (panel.w - imageWidth) / HALVES, y = panel.y + inset * panel.h, w = imageWidth, h = imageHeight };
+            SDL_SetRenderDrawColor(renderer, black, black, black, byte.MaxValue);
+            SDL_RenderFillRect(renderer, &panel);
+            SDL_RenderTexture(renderer, _background, &source, &destination);
+            var size = Math.Min(panel.w * MAX_RATIO, panel.h * logoWidth);
+            DrawLogo(renderer, panel.x + (panel.w - size) / HALVES, panel.y + panel.h * logoTop, size);
+            return true;
+        }
 
         var scale = Math.Max(panel.w / _background->w, panel.h / _background->h);
         var w = panel.w / scale;
@@ -173,6 +199,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
     public void Dispose()
     {
         if (_disposed) return;
+
         _disposed = true;
         _stop.Cancel();
         try { _next?.GetAwaiter().GetResult(); }

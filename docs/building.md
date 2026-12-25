@@ -232,7 +232,15 @@ and full gameplay remain untested.
 
 ### Native Vulkan in the launcher
 
-On Windows x64, build the launcher and your games from the same checkout.
+If your Windows x64 download includes a `Vulkan` folder, extract it next
+to the launcher. With a compatible Vulkan 1.3 driver, you can select
+**Settings → Renderer → Vulkan** before building the game. On the next
+game launch or preload, the launcher installs the matching native backend
+and Shaderc beside the selected game executable, including ReadyToRun builds.
+Keep the folder in place for new builds or repairs. The launcher works
+offline without Visual Studio or the Vulkan SDK.
+
+For a Windows x64 **source build**, build the launcher and your games from the same checkout.
 Install the C++ tools and Vulkan SDK with Shaderc described under
 [3DS](#native-vulkan-for-3ds) and check the additional [Wii U requirements](#native-vulkan-for-wii-u).
 Close the launcher and games, including background preloads. From the repository root run
@@ -245,7 +253,7 @@ Use `-Game sc,fi` or `-Game rol` to install only selected games. The script
 skips unbuilt games, builds and tests each required backend once, then copies
 the module and Shaderc into the local game directories, including existing
 ReadyToRun copies. Run it again after cleaning game outputs or updating the
-native code. The SDK files stay out of Git and the launcher package.
+native code. The SDK files stay out of Git.
 
 In **Settings**, choose a game, highlight **Renderer** and press Left or Right
 to switch between **OpenGL** and **Vulkan**. The launcher remembers the choice
@@ -335,7 +343,7 @@ Check `play.log` for `[gpu] Vulkan 1.3`. The switch applies to the game
 executable only. Omit it to use OpenGL. An explicit request fails with
 graphics error 4 if initialization fails. A desktop session is required
 even for hidden-window tests. This module is separate from launcher
-rendering, Zink and the release package.
+rendering and Zink.
 
 The backend translates GX2 draws, samples textures, renders into multiple
 targets and blits the TV and GamePad surfaces into one window. Its shader
@@ -527,10 +535,17 @@ python tests/test_launcher_package.py
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`
 for the other targets. Without `-PreviewVersion` the picker contains only
 the version-independent list of launcher files, fonts and notices. The
-versioned preview also includes the checked source tree for local builds,
-excluding GitHub workflows, and a bilingual `START-HERE.txt`. The build
-uses a fresh export of HEAD under `__work__/packaging/`. Never package an
-existing installation or a player's build directory.
+versioned preview adds a bilingual `START-HERE.txt`, the game build script
+and `scripts/build.zip`. The script reads game profiles from that ZIP and
+unpacks the local CLI, recompilers and runtimes under `__work__/build/`
+after validating the player's input. Games and saves keep their normal
+paths. The kit excludes mobile platforms, tests and maintainer tools.
+
+Windows previews include the precompile script and native rendering
+libraries with their notices under `Vulkan/`. Only the Mac preview needs
+the native source and `tools/build-macos.sh` for the install step.
+The build uses a fresh export of HEAD under `__work__/packaging/`.
+Never package an existing installation or a player's build directory.
 
 Omit `-CheckOnly` to create and verify local ZIPs. Keep each ZIP with its
 `.manifest.json` and `.zip.sha256` files. From the trusted checkout run
@@ -538,8 +553,9 @@ Omit `-CheckOnly` to create and verify local ZIPs. Keep each ZIP with its
 The manifest records the commit, target, lengths and hashes. Verification
 checks entries, modes, native formats, runtime target and checksums. For
 versioned previews the original commit must be available to compare source
-files byte for byte. A checksum detects changes. It does not authenticate
-the publisher.
+files and reproduce the build kit byte for byte. When checking older
+previews, use the verifier from their original revision. A checksum
+detects changes. It does not authenticate the publisher.
 
 Use the [regression checklist](../tests/README.md#desktop-and-mobile-previews)
 before considering distribution. Keep the desktop archives separate from

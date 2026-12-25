@@ -4,7 +4,9 @@ import io
 import json
 import os
 import runpy
+import shutil
 import stat
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -103,10 +105,13 @@ class PackageChecks(unittest.TestCase):
             with self.subTest(version=value), self.assertRaises(ValueError):
                 name("linux-x64", value)
 
-    def sources(self, *extra):
+    def sources(self, *extra, rid="osx-arm64"):
         raw = io.BytesIO()
         names = [*tool["NOTICES"], *("src/Boom.Launcher/" + f for f in tool["FONTS"]),
-                 ".github/workflows/checks.yml", "docs/start-here.md", "tools/build-macos.sh", *extra]
+                 ".github/workflows/checks.yml", "docs/start-here.md", "tools/build-macos.sh",
+                 "precompile.ps1", "scripts/build-game.ps1", "Directory.Build.props", "config/games.json",
+                 "src/Boom.Vulkan/runtime.c", "src/Boom.Vulkan/mac_shader.h",
+                 *(f"src/{p}/{p}.csproj" for p in tool["BUILD_PROJECTS"]), *extra]
         with tarfile.open(fileobj=raw, mode="w") as archive:
             for name in names:
                 data = name.encode()
@@ -114,9 +119,9 @@ class PackageChecks(unittest.TestCase):
                 item.mode = 0o755 if name.endswith(".sh") else 0o644
                 item.size = len(data)
                 archive.addfile(item, io.BytesIO(data))
-        modes = tool["inventory"]("osx-arm64")
+        modes = tool["inventory"](rid, True)
         with patch("subprocess.run") as guard, patch("subprocess.check_output", return_value=raw.getvalue()):
-            sources = tool["preview_sources"]("a"*40, modes)
+            sources = tool["preview_sources"]("a"*40, rid, modes)
             guard.assert_called_once()
             self.assertTrue(guard.call_args.kwargs["check"])
         return modes, sources
@@ -125,8 +130,72 @@ class PackageChecks(unittest.TestCase):
         modes, sources = self.sources()
         self.assertNotIn(".github/workflows/checks.yml", modes)
         self.assertEqual(modes["tools/build-macos.sh"], stat.S_IFREG | 0o755)
-        self.assertEqual(sources["START-HERE.txt"], sources["docs/start-here.md"])
-        self.assertEqual(sources["Fonts/UiFont.png"], sources["src/Boom.Launcher/Fonts/UiFont.png"])
+        self.assertEqual(sources["START-HERE.txt"], b"docs/start-here.md")
+        self.assertEqual(sources["Fonts/UiFont.png"], b"src/Boom.Launcher/Fonts/UiFont.png")
+        self.assertIn("scripts/build-game.ps1", modes)
+        for name in tool["LICENSES"]:
+            self.assertEqual(sources["notices/" + name], name.encode())
+
+    def test_platform_specific_files(self):
+        for rid in HEADERS:
+            modes, _ = self.sources(rid=rid)
+            for name in (*tool["WINDOWS_VULKAN"], "Vulkan/NOTICES.txt", "precompile.ps1"):
+                self.assertEqual(name in modes, rid == "win-x64", name)
+            for name in ("tools/build-macos.sh", "src/Boom.Vulkan/runtime.c", "src/Boom.Vulkan/mac_shader.h"):
+                self.assertEqual(name in modes, rid == "osx-arm64", name)
+        with self.assertRaisesRegex(ValueError, "architecture"):
+            tool["inspect_file"]("win-x64", "Vulkan/boom_gx2.dll", HEADERS["linux-x64"])
+
+    def test_preview_build_inputs(self):
+        unused = ("tests/Boom.Tests/Test.cs", "tools/build-android.py", "scripts/package-launcher.ps1",
+                  "src/Boom.Android/Host.cs", "src/Boom.Launcher/Program.cs", "src/Boom.Titles/Title.cs",
+                  "platforms/ios/Info.plist")
+        needed = ("src/BitHelper.cs", "src/Boom.Cli/Program.cs", "src/Boom.Wiiu.Runtime/Gpu/Gl.cs")
+        modes, sources = self.sources(*unused, *needed, rid="win-x64")
+        self.assertTrue(modes.keys().isdisjoint((*unused, "README.md", "docs/start-here.md", "src/Boom.Vulkan/runtime.c")))
+        self.assertTrue(modes.keys().isdisjoint(needed))
+        kit = sources["scripts/build.zip"]
+        self.assertEqual(kit, self.sources(*needed, rid="linux-x64")[1]["scripts/build.zip"])
+        with zipfile.ZipFile(io.BytesIO(kit)) as archive:
+            expected = {"Directory.Build.props", "config/games.json", *needed,
+                        *(f"src/{p}/{p}.csproj" for p in tool["BUILD_PROJECTS"])}
+            self.assertEqual(archive.namelist(), sorted(expected))
+            for name in expected:
+                self.assertEqual(archive.read(name), name.encode())
+
+    def test_missing_build_input(self):
+        with self.assertRaisesRegex(ValueError, "game build input"):
+            tool["build_kit"]({"config/games.json": b"{}"})
+
+    @unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell 7")
+    @unittest.skipIf(any(os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "TF_BUILD", "JENKINS_URL")),
+                     "the game preparation script is local only")
+    def test_local_kit_extraction(self):
+        # Exercise the extraction helper with plain text, without calling a compiler.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp, "desktop preview")
+            scripts = root / "scripts"
+            scripts.mkdir(parents=True)
+            script = scripts / "build-game.ps1"
+            shutil.copyfile(Path(__file__).resolve().parents[1] / "scripts" / script.name, script)
+            image = Path(tmp, "test.txt")
+            data = b"synthetic input"
+            image.write_bytes(data)
+            profile = {"region": "US", "assembly": "Test", "imageSize": len(data),
+                       "imageSha256": hashlib.sha256(data).hexdigest()}
+            with zipfile.ZipFile(scripts / "build.zip", "w") as kit:
+                kit.writestr("config/games.json", json.dumps({"sc": profile}))
+                kit.writestr("src/Boom.Cli/Boom.Cli.csproj", "test")
+            command = """
+                $ErrorActionPreference = 'Stop'
+                . './desktop preview/scripts/build-game.ps1' -Game sc -Image ./test.txt -VerifyOnly
+                if (Test-Path './desktop preview/__work__') { throw 'Verification wrote files' }
+                $first = Get-BuildSource
+                if (!(Test-Path -LiteralPath "$first/src/Boom.Cli/Boom.Cli.csproj")) { throw 'Missing CLI' }
+                if ((Get-BuildSource) -ne $first) { throw 'Cache not reused' }
+            """
+            subprocess.run(["pwsh", "-NoProfile", "-NonInteractive", "-Command", command], cwd=tmp, check=True)
+            self.assertEqual(len(list((root / "__work__/build").iterdir())), 1)
 
     def test_preview_path_collision(self):
         for path in ("../outside", "BoomRecompiled", "BoomRecompiled.DLL", "start-here.txt", "a:b"):
@@ -136,7 +205,7 @@ class PackageChecks(unittest.TestCase):
     def test_guard_stops_export(self):
         with patch("subprocess.run", side_effect=RuntimeError), patch("subprocess.check_output") as archive:
             with self.assertRaises(RuntimeError):
-                tool["preview_sources"]("a"*40, {})
+                tool["preview_sources"]("a"*40, "linux-x64", {})
             archive.assert_not_called()
 
     def test_incorrect_filename(self):
