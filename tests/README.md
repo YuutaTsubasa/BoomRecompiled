@@ -26,7 +26,8 @@ a display or an audio device.
   arithmetic, then check shifts, floating-point register aliases and
   condition register updates.
 - **Animated titles** — load the embedded layout and create a scene without
-  opening a game image or initializing a display.
+  opening a game image or initializing a display. Check RoL frame timing,
+  PCM samples and loop bounds, silent playback and malformed stream rejection.
 - **Formats and display** — exercise bounded reads, overlapping BLZ copies,
   layout cycling, centering on square and ultrawide monitors, and 3DS stage
   hint previews, expansion and touch mapping.

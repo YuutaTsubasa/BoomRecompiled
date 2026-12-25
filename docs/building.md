@@ -22,11 +22,8 @@ Choose it on the gray panel and select the panel again to play. The launcher
 hides while the game window is open. Close the game to return to the picker.
 Use `--no-preload` to disable background loading.
 
-For the optional Rise of Lyric title video, install Git, GCC, Make and the
-standard C build tools. Run `bash tools/bink-video/build.sh`
-from a clean Linux checkout before building the launcher. This builds the
-helper in `__work__/bink/tools/linux-x64/`. Install FFmpeg on PATH for audio
-and texture conversion. Neither tool is included.
+The [Rise of Lyric title](#animated-titles) uses your local game build.
+The new decoder path has been tested on Windows x64 only.
 
 Testing used Ubuntu 22.04 under WSL, an isolated X11 display, Mesa software
 rendering and existing locally generated game assemblies. All three games
@@ -222,19 +219,17 @@ It includes the 3DS readers and software renderer, and shares the texture
 decoder with the 3DS runtime. This build needs no other checkout, game
 image or media helper.
 
-For Rise of Lyric, install FFmpeg on PATH for audio and texture conversion.
-The title video needs the Bink 2 decoder. With Git, MSYS2 and
-`mingw-w64-x86_64-gcc` installed, run these steps from this repository.
+Rise of Lyric plays its movie and music with the original Bink and HCA
+routines from your local game build. No separate media tools are required.
+Keep the game DLL, RPX and linked image available. The launcher runs the
+decoders in a background process and reads both logo pages directly as DDS.
 
-```powershell
-./tools/setup-bink.ps1
-dotnet build src/Boom.Launcher/Boom.Launcher.csproj -c Release
-```
+The PowerPC build writes a local cache beside `WiiULauncher.rpx` (about
+21 MiB). Existing builds create it on first use, so the first preview can
+take a few seconds. If the local build is missing, the panel keeps its
+static preview. See [local game builds](local-games.md) to build the game.
+Keep the cache private with the rest of `__work__`.
 
-Use `-MsysRoot <path>` for a custom MSYS2 installation. Setup fetches
-the pinned decoder source and, if needed, a verified Make package. The
-build copies the local helper from `__work__/bink/tools/release/` beside the
-launcher. Without that helper the Wii U panel cannot play its movie.
 No title images, video or music are bundled. See [component credits](../THIRD_PARTY.md).
 
 ## Development checks
@@ -276,7 +271,7 @@ The check includes the title library and counts shared sources once.
 On the maintainer desktop, `./scripts/package-launcher.ps1 -CheckOnly`
 builds a clean export of HEAD and stages an explicit list of Windows x64
 launcher files under `__work__/packaging/`. Omitting `-CheckOnly` makes a
-local test ZIP. It contains no compiled games, Bink helper or FFmpeg.
+local test ZIP. It contains no compiled games or game-derived caches.
 There is no publish step.
 
 The launcher includes a [Rubik font atlas](../src/Boom.Launcher/Fonts/OFL.txt).

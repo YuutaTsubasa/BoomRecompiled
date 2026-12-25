@@ -69,7 +69,7 @@ internal static partial class Fs
         });
 
         _disc = disc;
-        Directory.CreateDirectory(SaveRoot);
+        if (Runtime.Image != null) Directory.CreateDirectory(SaveRoot); // The title worker has no game or save volume.
         Log.Write(string.Format(DISC_LOG, _files.Count));
     }
 
