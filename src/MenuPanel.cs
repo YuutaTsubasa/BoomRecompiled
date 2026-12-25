@@ -118,12 +118,12 @@ internal static unsafe class MenuPanel
         _Text(SHORTCUT, CENTER, SHORTCUT_Y, SHORTCUT_SIZE, CYAN, BOLD, true);
     }
 
-    internal static void Update(GameMenu? menu, bool handheld)
+    internal static void Hide() => _visible = false;
+
+    internal static void Update(GameMenu menu, bool handheld)
     {
         lock (GATE)
         {
-            if (menu == null) { _visible = false; return; }
-
             if (_surface == null) _Init();
             _Draw(menu, handheld);
             SDL_RenderPresent(_renderer);

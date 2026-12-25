@@ -10,7 +10,7 @@ internal static unsafe class GameOverlay
 {
     private static readonly Dictionary<SDL_JoystickID, StickPress> STICKS = new();
     private static readonly GameMenu MENU = new();
-    private static bool _draining;
+    private static bool _draining, _changed;
     private static ulong _redrawAt;
     private const int EXIT_NORMAL = 0;
     private const ulong IMMEDIATE = 0;
@@ -101,16 +101,25 @@ internal static unsafe class GameOverlay
             MenuStartup.PauseGame(Open);
         }
 
-        MenuPanel.Update(Open ? MENU : null, handheld);
+        _changed = Open;
+        if (!Open) MenuPanel.Hide();
         _redrawAt = IMMEDIATE;
         if (MENU.Exit) exit(EXIT_NORMAL);
         return true;
     }
 
-    internal static bool Capture(List<nint> pads, Action redraw)
+    internal static bool Capture(List<nint> pads, Action redraw, ScreenMode mode, bool expanded, bool handheld)
     {
         if (Open)
         {
+            if (_changed || MENU.Mode != mode || MENU.Expanded != expanded)
+            {
+                MENU.Mode = mode;
+                MENU.Expanded = expanded;
+                MenuPanel.Update(MENU, handheld);
+                _changed = false;
+            }
+
             var now = SDL_GetTicks();
             if (now >= _redrawAt)
             {

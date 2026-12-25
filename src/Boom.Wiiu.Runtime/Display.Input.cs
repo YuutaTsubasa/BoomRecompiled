@@ -136,7 +136,7 @@ internal static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
-        if (GameOverlay.Capture(pads, GpuThread.PostMenu))
+        if (GameOverlay.Capture(pads, GpuThread.PostMenu, _mode, _expand, handheld: false))
         {
             Misc.HostButtons = NO_INPUT;
             Misc.SetSticks(NO_INPUT, NO_INPUT, NO_INPUT, NO_INPUT);

@@ -132,26 +132,28 @@ public static unsafe partial class Display
 
             if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
             EventPump.RunUntil(drained);
-            if (!headless && !waiting)
-            {
-                ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true, openGl: !Gpu.Vulkan.Requested);
-                if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
-                    ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
-
-                if (GameOverlay.Capture(pads, Gpu.GpuThread.PostPresent))
-                {
-                    mouseDown = false;
-                    Hid.Keys = NO_INPUT;
-                    Hid.SetCircle(IDLE, IDLE);
-                    Hid.Touching = false;
-                    LcdRenderer.Pointer = POINTER_OFF;
-                }
-                else _ReadInput(pads, mouseDown);
-            }
+            if (!headless && !waiting) _PollInput(window, pads, ref mouseDown);
 
             Thread.Sleep(INPUT_DELAY_MS);
             return false;
         });
+    }
+
+    private static void _PollInput(SDL_Window* window, List<nint> pads, ref bool mouseDown)
+    {
+        ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true, openGl: !Gpu.Vulkan.Requested);
+        if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
+            ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
+
+        if (GameOverlay.Capture(pads, Gpu.GpuThread.PostPresent, ScreenComposition.Mode, ScreenComposition.Expand, handheld: true))
+        {
+            mouseDown = false;
+            Hid.Keys = NO_INPUT;
+            Hid.SetCircle(IDLE, IDLE);
+            Hid.Touching = false;
+            LcdRenderer.Pointer = POINTER_OFF;
+        }
+        else _ReadInput(pads, mouseDown);
     }
 
     private static void _StartWithoutDisplay(ManualResetEventSlim exited, Thread main)
