@@ -12,6 +12,12 @@
 - .NET 11 SDK and runtime, [Microsoft and contributors](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT).
   The optional ReadyToRun step uses the matching Microsoft Crossgen2 package.
 
+Self-contained Windows x64 previews bundle the .NET 11 runtime and the
+[Roslyn C# compiler](https://github.com/dotnet/roslyn/blob/main/License.txt)
+from the build SDK. Both use the MIT license, copyright .NET Foundation
+and Contributors. See `notices/dotnet/LICENSE.TXT` for the shared license
+and `notices/dotnet/THIRD-PARTY-NOTICES.TXT` for the runtime notices.
+
 Windows x64 previews with a `Vulkan` folder include the 3DS and Wii U
 backends and the unmodified [Shaderc](https://github.com/google/shaderc/tree/v2026.4)
 shared library from Vulkan SDK 1.4.363.0. See `Vulkan/NOTICES.txt` in the

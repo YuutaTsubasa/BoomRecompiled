@@ -1,4 +1,4 @@
-"""Stage a framework-dependent desktop picker. Verify ZIPs without extracting them."""
+"""Stage a desktop picker. Verify ZIPs without extracting them."""
 import argparse
 import hashlib
 import io
@@ -6,6 +6,7 @@ import json
 import os
 import re
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -25,6 +26,12 @@ FONTS = ("Fonts/OFL.txt", "Fonts/UiFont.png", "Fonts/UiFont.json")
 LICENSES = ("LICENSE", "LEGAL.md", "THIRD_PARTY.md")
 NOTICES = (*LICENSES, "README.md", "README.zh-TW.md")
 WINDOWS_VULKAN = ("Vulkan/boom_gx2.dll", "Vulkan/boom_vulkan.dll", "Vulkan/shaderc_shared.dll")
+DOTNET_NOTICES = ("notices/dotnet/LICENSE.TXT", "notices/dotnet/THIRD-PARTY-NOTICES.TXT")
+WINDOWS_BUNDLE = {*MANAGED, "SDL3.dll", "Boom.Compiler.dll", "Boom.Cli.dll", "Boom.Ppc.dll",
+                  "Boom.Arm.dll", "Boom.Ctr.Runtime.dll", "Microsoft.CodeAnalysis.dll",
+                  "Microsoft.CodeAnalysis.CSharp.dll"}
+# .NET apphost marker. The eight preceding bytes point at the single-file manifest.
+BUNDLE_MARKER = bytes.fromhex("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae")
 BUILD_PROJECTS = ("Boom.Arm", "Boom.Ppc", "Boom.Cli", "Boom.Formats", "Boom.Ctr.Runtime", "Boom.Wiiu.Runtime")
 BUILD_KIT = "scripts/build.zip"
 MAX_FILE = 32 * 1024 * 1024
@@ -37,11 +44,16 @@ def require(ok, message):
 
 def inventory(rid, preview=False):
     host, sdl = TARGETS[rid]
-    extras = NOTICES
-    if preview:
-        extras = (*WINDOWS_VULKAN, "Vulkan/NOTICES.txt") if rid == "win-x64" else ()
+    if preview and rid == "win-x64":
+        files = (*WINDOWS_VULKAN, "Vulkan/NOTICES.txt", *DOTNET_NOTICES)
+    else:
+        files = (sdl, *MANAGED) if preview else (sdl, *MANAGED, *NOTICES)
     return {name: stat.S_IFREG | (0o755 if name == host else 0o644)
-            for name in (host, sdl, *MANAGED, *FONTS, *extras)}
+            for name in (host, *FONTS, *files)}
+
+
+def size_limit(name, preview):
+    return 192 * 1024 * 1024 if preview and name == "BoomRecompiled.exe" else MAX_FILE
 
 
 def native_matches(rid, data):
@@ -53,9 +65,54 @@ def native_matches(rid, data):
     return data.startswith(b"\xcf\xfa\xed\xfe\x0c\0\0\x01")
 
 
-def inspect_file(rid, name, data):
+def inspect_bundle(data):
+    """Check the .NET 11 Windows bundle without running it or extracting its contents."""
+    marker = data.find(BUNDLE_MARKER)
+    require(marker >= 8, "Missing .NET single-file marker")
+    header = int.from_bytes(data[marker-8:marker], "little")
+    require(marker < header <= len(data) - 13, "Invalid bundle header")
+    major, minor, count, id_length = struct.unpack_from("<IIiB", data, header)
+    require((major, minor) == (6, 0) and 0 < count <= 512 and id_length < 128, "Unsupported .NET bundle")
+    # The v6 header ends with two offset/size pairs and a flags field.
+    cursor = header + 13 + id_length + 40
+    entries = {}
+    kinds = {"SDL3.dll": 2, "BoomRecompiled.deps.json": 3, "BoomRecompiled.runtimeconfig.json": 4}
+    for _ in range(count):
+        require(cursor + 26 <= len(data), "Truncated bundle manifest")
+        offset, size, compressed, kind, length = struct.unpack_from("<QQQBB", data, cursor)
+        cursor += 26
+        # All expected paths fit a one-byte .NET length prefix and are uncompressed.
+        require(0 < length < 128 and cursor + length <= len(data), "Invalid bundle filename")
+        name = data[cursor:cursor+length].decode("ascii")
+        cursor += length
+        require(name not in entries and kind == kinds.get(name, 1) and not compressed and 0 < size <= MAX_FILE
+                and marker < offset <= header - size, f"Invalid bundle entry: {name}")
+        entries[name] = memoryview(data)[offset:offset+size]
+    require(cursor == len(data) and WINDOWS_BUNDLE <= entries.keys(), "Incomplete or invalid Windows bundle")
+    require(native_matches("win-x64", entries["SDL3.dll"].tobytes()), "Wrong native architecture for SDL3.dll")
+    deps = json.loads(entries["BoomRecompiled.deps.json"].tobytes())
+    target = deps["runtimeTarget"]["name"]
+    require(target.endswith("/win-x64"), "Wrong bundled dependency target")
+    libraries = deps["targets"][target]
+    packs = [lib["runtime"] for key, lib in libraries.items()
+             if key.startswith("runtimepack.Microsoft.NETCore.App.Runtime.win-x64/11.")]
+    require(len(packs) == 1 and "System.Private.CoreLib.dll" in packs[0], "Missing .NET 11 runtime")
+    runtime = set(packs[0])
+    require(all(re.fullmatch(r"(?:(?:Microsoft|System)(?:\.[\w.]+)?|WindowsBase|mscorlib|netstandard)\.dll", name)
+                for name in runtime), "Unexpected .NET runtime file")
+    resources = {file for key, lib in libraries.items()
+                 if key.startswith(("Microsoft.CodeAnalysis/", "Microsoft.CodeAnalysis.CSharp/"))
+                 for file in lib.get("resources", {})}
+    require(all(re.fullmatch(r"[a-z]{2}(?:-[A-Za-z]+)?/Microsoft\.CodeAnalysis(?:\.CSharp)?\.resources\.dll", name)
+                for name in resources), "Unexpected Roslyn resource")
+    require(entries.keys() == WINDOWS_BUNDLE | runtime | resources, "Unexpected or missing bundle files")
+
+
+def inspect_file(rid, name, data, preview=False):
     if name in TARGETS[rid] or name in WINDOWS_VULKAN:
         require(native_matches(rid, data), f"Wrong native architecture for {name}")
+    if preview and name == "BoomRecompiled.exe":
+        inspect_bundle(data)
     if name == "BoomRecompiled.deps.json":
         target = json.loads(data)["runtimeTarget"]["name"]
         require(target.endswith("/" + rid), f"Wrong dependency target: {target}")
@@ -119,10 +176,9 @@ def preview_sources(revision, rid, modes):
     # (mobile platforms, tests, packaging tools or duplicate launcher sources).
     sources = {"notices/" + name: tree[name] for name in LICENSES}
     sources["START-HERE.txt"] = tree["docs/start-here.md"]
-    sources["scripts/build-game.ps1"] = tree["scripts/build-game.ps1"]
-    sources[BUILD_KIT] = build_kit(tree)
-    if rid == "win-x64":
-        sources["precompile.ps1"] = tree["precompile.ps1"]
+    if rid != "win-x64":
+        sources["scripts/build-game.ps1"] = tree["scripts/build-game.ps1"]
+        sources[BUILD_KIT] = build_kit(tree)
     if rid == "osx-arm64":
         sources["tools/build-macos.sh"] = tree["tools/build-macos.sh"]
         sources["src/Boom.Vulkan/runtime.c"] = tree["src/Boom.Vulkan/runtime.c"]
@@ -141,8 +197,9 @@ def verify(path):
     require(rid in TARGETS and path.name == package_name(rid, manifest.get("version")), "Unexpected ZIP name")
     require(re.fullmatch("[0-9a-f]{40}", manifest["revision"]), "Invalid source revision")
     require(path.with_suffix(".zip.sha256").read_text(encoding="ascii") == checksum(path), "ZIP checksum mismatch")
-    modes = inventory(rid, "version" in manifest)
-    sources = preview_sources(manifest["revision"], rid, modes) if "version" in manifest else {}
+    preview = "version" in manifest
+    modes = inventory(rid, preview)
+    sources = preview_sources(manifest["revision"], rid, modes) if preview else {}
     require(manifest["files"].keys() == modes.keys(), "Unexpected manifest files")
     with zipfile.ZipFile(path) as archive:
         require(sorted(archive.namelist()) == sorted(modes), "Missing, extra or duplicate ZIP files")
@@ -151,11 +208,11 @@ def verify(path):
             name = item.filename
             require(item.orig_filename == name and not item.extra and not item.comment, "Unexpected ZIP metadata")
             require(item.create_system == 3 and item.external_attr == modes[name] << 16, f"Wrong mode: {name}")
-            require(0 < item.file_size <= MAX_FILE, f"Invalid size: {name}")
+            require(0 < item.file_size <= size_limit(name, preview), f"Invalid size: {name}")
             data = archive.read(item)
             if name in sources:
                 require(data == sources[name], f"Source differs from revision: {name}")
-            record = inspect_file(rid, name, data)
+            record = inspect_file(rid, name, data, preview)
             require(record == manifest["files"][name], f"Content mismatch: {name}")
     print(f"Verified {len(modes)} files at {manifest['revision']}: {checksum(path).strip()}")
 
@@ -181,11 +238,11 @@ def stage(work, rid, revision, compress, version=None):
         else:
             item = (source if name in NOTICES else publish) / name
             require(item.resolve() == item.absolute() and item.is_file(), f"Missing or linked file: {name}")
-            require(0 < item.stat().st_size <= MAX_FILE, f"Invalid size: {name}")
+            require(0 < item.stat().st_size <= size_limit(name, version is not None), f"Invalid size: {name}")
             data = item.read_bytes()
             if name in FONTS:
                 require(data == (source / "src/Boom.Launcher" / name).read_bytes(), f"Changed font: {name}")
-        files[name] = inspect_file(rid, name, data)
+        files[name] = inspect_file(rid, name, data, version is not None)
         dest = staged / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(data)
