@@ -92,6 +92,33 @@ static void attach(U id,U slice,VkExtent2D *size,VkRenderingAttachmentInfo *info
     if (size->height > t->height) size->height = t->height;
 }
 
+static VkRect2D drawArea;
+
+static void beginDrawPass(const Framebuffer *f,DrawState key)
+{
+    // GX2 can mutate the attachments of a bound FBO. Compare the image and
+    // layer snapshot, not its handle, before continuing the current pass.
+    static Framebuffer targets;
+    if (drawPassOpen && !memcmp(f,&targets,sizeof targets)) return;
+    endRendering();
+    VkExtent2D size = {UINT32_MAX,UINT32_MAX};
+    VkRenderingAttachmentInfo color[COLORS], depth;
+    for (U i = 0; i < key.targets; ++i) {
+        color[i] = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
+        if (f->color[i]) attach(f->color[i],f->slice[i],&size,&color[i]);
+        READY();
+    }
+    if (key.depth) attach(f->depth,f->depthSlice,&size,&depth);
+    READY();
+    VkRenderingInfo info = { .sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .layerCount = 1, .renderArea.extent = size,
+        .colorAttachmentCount = key.targets, .pColorAttachments = color,
+        .pDepthAttachment = key.depth ? &depth : NULL, .pStencilAttachment = key.stencilFormat ? &depth : NULL };
+    vkCmdBeginRendering(cmd,&info);
+    targets = *f;
+    drawArea = info.renderArea;
+    drawPassOpen = true;
+}
+
 static void draw(U mode,int count,int first,int instances,bool indexed)
 {
     REQUIRE(state.program && framebuffer && framebuffer < MAX_FBO && mode <= 6);
@@ -136,26 +163,14 @@ static void draw(U mode,int count,int first,int instances,bool indexed)
         vkCmdBindIndexBuffer(cmd,staging,cursor,VK_INDEX_TYPE_UINT32);
         cursor += aligned(n*sizeof(U));
     }
-    VkExtent2D size = {UINT32_MAX,UINT32_MAX};
-    VkRenderingAttachmentInfo color[COLORS], depth;
-    for (U i = 0; i < key.targets; ++i) {
-        color[i] = (VkRenderingAttachmentInfo){ .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO };
-        if (f->color[i]) attach(f->color[i],f->slice[i],&size,&color[i]);
-        READY();
-    }
-    if (key.depth) attach(f->depth,f->depthSlice,&size,&depth);
+    beginDrawPass(f,key);
     READY();
-    VkRenderingInfo info = { .sType = VK_STRUCTURE_TYPE_RENDERING_INFO, .layerCount = 1, .renderArea.extent = size,
-        .colorAttachmentCount = key.targets, .pColorAttachments = color,
-        .pDepthAttachment = key.depth ? &depth : NULL, .pStencilAttachment = key.stencilFormat ? &depth : NULL };
     vkCmdSetViewport(cmd,0,1,&viewport);
-    vkCmdSetScissor(cmd,0,1,clipped ? &clip : &info.renderArea);
+    vkCmdSetScissor(cmd,0,1,clipped ? &clip : &drawArea);
     vkCmdSetBlendConstants(cmd,constants);
     vkCmdSetDepthBias(cmd,unitsBias,0,slope);
-    vkCmdBeginRendering(cmd,&info);
     if (indexed || loop) vkCmdDrawIndexed(cmd,(U)n,instances,0,first,0);
     else vkCmdDraw(cmd,count,instances,first,0);
-    vkCmdEndRendering(cmd);
 }
 
 API void boomDrawArraysInstanced(U mode,int first,int count,int instances)

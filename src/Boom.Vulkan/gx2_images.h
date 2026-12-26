@@ -251,8 +251,11 @@ static void createImage(Image *t,VkFormat format,U w,U h)
 
 static void transition(Image *t,VkImageLayout layout)
 {
-    if (layout == t->layout && (layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL ||
-        layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL)) return;
+    // Already-readable textures can be bound during a draw pass. Barriers and
+    // transfer commands, even consecutive reads of the same image, must be outside it.
+    if (layout == t->layout && layout == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL) return;
+    endRendering();
+    if (layout == t->layout && layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) return;
     VkImageMemoryBarrier b = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .oldLayout = t->layout,
         .newLayout = layout, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .image = t->image, .subresourceRange = {t->aspect,0,1,0,VK_REMAINING_ARRAY_LAYERS},
