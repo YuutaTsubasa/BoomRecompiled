@@ -264,7 +264,7 @@ internal static unsafe partial class Gl
         fixed (byte* p = bytes) return GetUniformLocation(program, p);
     }
 
-    public static uint Compile(uint stage, string source, out string log)
+    private static uint _StartShader(uint stage, string source)
     {
         var shader = CreateShader(stage);
         var bytes = Encoding.UTF8.GetBytes(source);
@@ -276,6 +276,12 @@ internal static unsafe partial class Gl
         }
 
         CompileShader(shader);
+        return shader;
+    }
+
+    public static uint Compile(uint stage, string source, out string log)
+    {
+        var shader = _StartShader(stage, source);
         int ok;
         GetShaderiv(shader, COMPILE_STATUS, &ok);
         log = EMPTY_LOG;
