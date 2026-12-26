@@ -83,6 +83,34 @@ To try Vulkan for the launcher, pass `--vulkan-launcher`. On Linux you can
 also choose **Settings → Renderer → Vulkan (Zink)** separately for each
 game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
 
+## Widescreen and frame interpolation
+
+During play, the desktop window title shows the main game's output rate
+once per second, for example `[60 FPS]`. It includes interpolated frames
+submitted for display and excludes the separate touch screen. The monitor
+may show fewer frames. Older Vulkan modules count presentation attempts.
+
+Choose these options in **Settings** for each game. Changes made from the
+in-game menu take effect the next time you start the game.
+
+- **Aspect Ratio → 16:9** keeps the existing composition. **Widescreen**
+  adapts the 3D camera to the window in supported gameplay scenes. The HUD
+  follows the left, center and right anchors along the top and bottom.
+  Try Single Screen for the largest play area. Movies, menus and the
+  separate touch image keep their own proportions. Rise of Lyric also keeps
+  the original Side by Side layout. Objects can pop in at the edges where
+  the original game stops drawing them. Render Scale is independent.
+- **Interpolation → Native** preserves normal presentation. **60 FPS** and
+  **120 FPS** estimate motion between frames on the GPU. The game and
+  audio clocks keep their original speed. Interpolation adds up to about
+  one source frame of latency and can produce artifacts around fast
+  motion or overlays. Choose Native for the lowest latency.
+- The targets depend on GPU headroom and display refresh rate. Use a
+  120 Hz or faster screen for 120 FPS. Update the launcher, game runtimes
+  and native Vulkan modules together. Older Vulkan modules fall back to
+  native presentation. OpenGL interpolates the main game image and keeps
+  a separate touch window at its original rate.
+
 ## Playing on two displays
 
 In **Settings → Screen Layout**, choose a layout for each game.

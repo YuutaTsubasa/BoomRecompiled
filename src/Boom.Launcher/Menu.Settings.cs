@@ -112,6 +112,13 @@ internal static unsafe partial class Program
             {
                 if (action is MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap)
                     _AssignDisplay(game, action, delta);
+                else if (action is MenuAction.Aspect or MenuAction.Interpolation)
+                {
+                    var current = _video[_selected];
+                    var next = action == MenuAction.Aspect ? current with { Wide = !current.Wide } : current.ChangeRate(delta);
+                    library.SaveVideo(game, next);
+                    _video[_selected] = next;
+                }
                 else if (action == MenuAction.Renderer)
                 {
                     var next = _renderers[_selected] == GameRenderer.Default ? Library.Alternative : GameRenderer.Default;

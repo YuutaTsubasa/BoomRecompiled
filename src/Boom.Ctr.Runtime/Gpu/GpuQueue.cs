@@ -15,10 +15,12 @@ internal sealed class GpuQueue(Action present, Action<Exception> report)
     private Thread? _worker;
     private bool _presentQueued;
 
-    public void Run()
+    public void Run() => Run(null);
+
+    public void Run(Action? tick)
     {
         _worker = Thread.CurrentThread;
-        try { _pending.GetConsumingEnumerable().All(_Dispatch); }
+        try { FramePacer.Consume(_pending, _Dispatch, tick); }
         finally { _worker = null; }
     }
 

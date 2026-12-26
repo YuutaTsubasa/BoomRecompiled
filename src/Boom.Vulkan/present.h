@@ -1,4 +1,7 @@
+#include "interpolation.h"
+
 typedef struct {
+    History history;
     VkSurfaceKHR surface;
     VkSwapchainKHR chain;
     VkSemaphore acquired, finished[16];
@@ -9,7 +12,6 @@ typedef struct {
 
 static Output primary, *active = &primary;
 
-#ifdef GX2
 static Output secondary;
 static Image inactiveImage;
 
@@ -24,22 +26,24 @@ API U boomAttachWindow(VkSurfaceKHR window)
     return 1;
 }
 
-// The GX2 draw interface addresses the default framebuffer as image zero.
+// Both draw interfaces address the default framebuffer as image zero.
 // Keep both back buffers alive across frames and only exchange their metadata.
 API void boomSelectWindow(U second)
 {
     Output *next = second ? &secondary : &primary;
     if (active == next) return;
+#ifdef GX2
     endRendering();
+#endif
     Image previous = images[0];
     images[0] = inactiveImage;
     inactiveImage = previous;
     active = next;
 }
-#endif
 
 static void closeWindow(Output *out)
 {
+    closeHistory(&out->history);
     vkDestroySemaphore(device,out->acquired,NULL);
     out->acquired = VK_NULL_HANDLE;
     for (U i = 0; i < 16; ++i) {
@@ -48,6 +52,25 @@ static void closeWindow(Output *out)
     }
     if (out->chain) vkDestroySwapchainKHR(device,out->chain,NULL);
     out->chain = VK_NULL_HANDLE;
+}
+
+static bool interpolateOutput;
+API void boomEnableInterpolation(void) { interpolateOutput = true; }
+
+// In FIFO mode a slower compositor can leave the entire queue full even on a
+// high-refresh monitor. Mailbox retires superseded samples without tearing.
+static VkPresentModeKHR presentMode(VkSurfaceKHR window)
+{
+    if (interpolateOutput) {
+        VkPresentModeKHR modes[16];
+        U n = 16;
+        VkResult result = vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,window,&n,modes);
+        if (result == VK_SUCCESS || result == VK_INCOMPLETE) {
+            for (U i = 0; i < n; ++i)
+                if (modes[i] == VK_PRESENT_MODE_MAILBOX_KHR) return modes[i];
+        }
+    }
+    return VK_PRESENT_MODE_FIFO_KHR;
 }
 
 static void openWindow(Output *out,U w,U h)
@@ -85,7 +108,7 @@ static void openWindow(Output *out,U w,U h)
         .minImageCount = count, .imageFormat = formats[i].format, .imageColorSpace = formats[i].colorSpace,
         .imageExtent = out->extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         .preTransform = caps.currentTransform, .compositeAlpha = surfaceAlpha,
-        .presentMode = VK_PRESENT_MODE_FIFO_KHR, .clipped = VK_TRUE };
+        .presentMode = presentMode(out->surface), .clipped = VK_TRUE };
     VK(vkCreateSwapchainKHR(device,&info,NULL,&out->chain));
     n = 16;
     VK(vkGetSwapchainImagesKHR(device,out->chain,&n,out->targets));
@@ -112,9 +135,17 @@ API void boomResize(U w,U h)
     if (out->surface) openWindow(out,w,h);
 }
 
-API void boomPresent(void)
+API void boomCaptureFrame(void)
 {
-    Output *out = active;
+    captureFrame(&active->history,images);
+}
+
+// Read by the GPU thread immediately after either presentation entry point.
+static U didPresent;
+API U boomDidPresent(void) { return didPresent; }
+
+static void presentFrame(Output *out, bool generated, float fraction)
+{
     READY();
     if (!out->chain) { flush(); return; }
 #ifdef GX2_PIPELINED_PRESENT
@@ -124,14 +155,20 @@ API void boomPresent(void)
 #endif
     U index;
     // Do not let an occluded or slower secondary display stall the main window.
-    uint64_t timeout = out == &primary ? UINT64_MAX : 0;
+    uint64_t timeout = !generated && out == &primary ? UINT64_MAX : 0;
     VkResult status = vkAcquireNextImageKHR(device,out->chain,timeout,out->acquired,VK_NULL_HANDLE,&index);
     if (status == VK_NOT_READY || status == VK_TIMEOUT) { flush(); return; }
     if (status == VK_ERROR_OUT_OF_DATE_KHR) { out->recreate = true; flush(); return; }
     if (status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
     Image target = { .image = out->targets[index], .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .layers = 1 };
-    Image *t = images;
+    History *history = &out->history;
+    Image *t = generated ? &history->current : images;
+    if (generated && fraction < 1.0f && history->ready) {
+        interpolate(history,fraction);
+        READY();
+        t = &history->result;
+    }
     begin();
     READY();
     transition(t,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -145,6 +182,20 @@ API void boomPresent(void)
     VkPresentInfoKHR info = { .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1,
         .pWaitSemaphores = &out->finished[index], .swapchainCount = 1, .pSwapchains = &out->chain, .pImageIndices = &index };
     status = vkQueuePresentKHR(queue,&info);
+    didPresent = status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR;
     if (status == VK_ERROR_OUT_OF_DATE_KHR || status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
+}
+
+API void boomPresent(void)
+{
+    didPresent = 0;
+    presentFrame(active,false,1.0f);
+}
+
+API void boomInterpolate(U second,float fraction)
+{
+    didPresent = 0;
+    Output *out = second ? &secondary : &primary;
+    if (out->history.current.image && !out->recreate) presentFrame(out,true,fraction);
 }

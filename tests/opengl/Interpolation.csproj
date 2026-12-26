@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/Gl.cs" />
+    <Compile Include="../../src/ScreenLayout.cs;../../src/VideoOptions.cs;../../src/FramePacer.cs" />
+    <Compile Include="../../src/GlInterpolation.cs;../../src/MotionShaders.cs" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+  </ItemGroup>
+</Project>

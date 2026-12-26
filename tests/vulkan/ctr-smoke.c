@@ -1,6 +1,7 @@
 // Exercise the runtime backend offscreen without a window, ROM or game shaders.
 #include "../../src/Boom.Vulkan/runtime.c"
 #include "depth-copy.h"
+#include "interpolation.h"
 
 static U stage(U type,const char *text)
 {
@@ -97,11 +98,27 @@ static void check(void)
     boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xffffff00);
     boomPresent();
+
+    // Selecting the touch window must leave the first LCD's image intact.
+    boomSelectWindow(1);
+    boomResize(3,2);
+    boomResize(1,2);
+    float magenta[] = {1,0,1,1};
+    boomClearNamedFramebufferfv(0,0x1800,0,magenta);
+    boomPresent();
+    boomSelectWindow(0);
+    boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xffffff00);
+    boomSelectWindow(1);
+    boomGetTextureImage(0,0,0x80E1,0x1401,2*sizeof(U),read);
+    REQUIRE(read[0] == 0xffff00ff && read[1] == 0xffff00ff);
+    boomSelectWindow(0);
 }
 
 int main(void)
 {
     check();
+    if (!boomError()) checkInterpolation();
     boomClose();
     if (boomError()) { fprintf(stderr,"%s\n",boomError()); return 1; }
     puts("CTR Vulkan depth/stencil, indexed draw, LCD composition and readback passed");

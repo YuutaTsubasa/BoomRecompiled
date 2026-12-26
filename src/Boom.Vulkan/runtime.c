@@ -428,17 +428,16 @@ API void boomClose(void)
         vkDeviceWaitIdle(device);
         closeBatch();
         vkDestroyQueryPool(device, query, NULL);
+        closeInterpolation();
         closeWindow(&primary);
 #ifdef GX2_PIPELINED_PRESENT
         swapBatch();
         closeBatch();
         vkDestroyFence(device, presentFence, NULL);
 #endif
-#ifdef GX2
         closeWindow(&secondary);
         destroy(&inactiveImage);
         if (secondary.surface) vkDestroySurfaceKHR(instance,secondary.surface,NULL);
-#endif
         closePipelines();
         closeImages();
         vkDestroyDevice(device, NULL);

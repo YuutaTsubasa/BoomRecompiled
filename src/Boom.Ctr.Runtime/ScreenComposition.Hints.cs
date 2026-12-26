@@ -49,7 +49,7 @@ internal static partial class ScreenComposition
         var layers = Current;
         if (layers != _brief && layers != _detail) return false;
 
-        var r = HINT_STRIP;
+        var r = FillStage ? Anchor(HINT_STRIP, ViewWidth) : HINT_STRIP;
         float localX = x - r.X + (y - r.Y - BAR_CENTER) * BAR_SLOPE;
         if (localX < BAR_LEFT || localX >= BAR_RIGHT || y < r.Y + BAR_TOP || y >= r.Y + r.H) return false;
 

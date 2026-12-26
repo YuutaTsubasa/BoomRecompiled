@@ -120,6 +120,9 @@ internal sealed unsafe partial class Picker
         _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
     }
 
+    private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
+    private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
+    private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
     private void _Options(int selected, ScreenMode mode, int scale, bool bound, GameRenderer renderer)
     {
         var rows = _Rows(selected);
@@ -128,7 +131,9 @@ internal sealed unsafe partial class Picker
         {
             var (label, value) = action switch
             {
-                MenuAction.WindowMode => (WINDOW_LABEL, Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL),
+                MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
+                MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
+                MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
@@ -160,6 +165,10 @@ internal sealed unsafe partial class Picker
         return renderer == GameRenderer.Vulkan ? NATIVE_NOTE : SETUP_NOTE;
     }
 
+    private const string ASPECT_LABEL = "Aspect Ratio", WIDE_LABEL = "Widescreen", FIXED_LABEL = "16:9";
+    private const string INTERPOLATION_LABEL = "Interpolation", ORIGINAL_LABEL = "Native", RATE_SUFFIX = " FPS";
+    private const string RATE_NOTE = "Generates intermediate frames. Adds display latency.";
+    private const string WIDE_NOTE = "Expand the 3D view on supported stages.";
     private const string MOBILE_EXPORT = "Mobile Export", EXPORT_NOTE = "Choose a target, then confirm to select a file.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
@@ -167,17 +176,21 @@ internal sealed unsafe partial class Picker
 
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
-        if (InGame && action is MenuAction.Scale or MenuAction.Renderer) return NEXT_START;
+        if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation) return NEXT_START;
 
-        if (MobileHost.Active) return action switch
+        if (action == MenuAction.Aspect) return WIDE_NOTE;
+
+        if (action == MenuAction.Interpolation) return RATE_NOTE;
+
+        return MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer);
+    }
+
+    private static string _MobileSettingNote(int selected, MenuAction action) => action switch
         {
             MenuAction.Layout => MobileHost.Ios ? IOS_NOTE : ANDROID_NOTE,
             MenuAction.Bind => MobileHost.ImportMessage(Game.All[selected]),
             _ => RENDER_NOTE
         };
-
-        return _DesktopSettingNote(selected, action, mode, renderer);
-    }
 
     private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {

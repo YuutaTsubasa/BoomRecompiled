@@ -4,17 +4,18 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Controls, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
 
 internal sealed unsafe partial class Picker
 {
     public Page Page { get; private set; }
+    internal VideoOptions Video { private get; set; }
     internal bool Fullscreen { get; set; }
     internal bool InGame { get; set; }
     internal bool ConfirmLeave { get; set; }
     private int _row;
     private bool _TitleReady(int selected) => _widths[selected] >= WIDTH - TITLE_TOLERANCE;
-    private const int ROW_TOP = 294, ROW_STEP = 78, ROW_HEIGHT = 63;
+    private const int ROW_TOP = 294, ROW_STEP = 67, ROW_HEIGHT = 63;
     private const int SIDE_TOP = 212, SIDE_STEP = 88;
     private const int PREVIEW_X = 810, PREVIEW_Y = 183;
     private const int TAB_LEFT = 393, TAB_WIDTH = 184;
@@ -31,11 +32,11 @@ internal sealed unsafe partial class Picker
     }
 
     private static readonly MenuAction[] TV_OPTIONS = Library.RendererSetting
-        ? [MenuAction.Layout, MenuAction.Renderer, MenuAction.Bind]
-        : [MenuAction.Layout, MenuAction.Bind];
+        ? [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Renderer, MenuAction.Bind]
+        : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Bind];
     private static readonly MenuAction[] HANDHELD_OPTIONS = Library.RendererSetting
-        ? [MenuAction.Layout, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
-        : [MenuAction.Layout, MenuAction.Scale, MenuAction.Bind];
+        ? [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
+        : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Bind];
 
     private static MenuAction[] _DualRows(MenuAction[] rows) =>
         [MenuAction.Layout, MenuAction.MainDisplay, MenuAction.TouchDisplay, MenuAction.Swap, .. rows[STEP..]];
@@ -46,7 +47,7 @@ internal sealed unsafe partial class Picker
     private static readonly MenuAction[] TV_WINDOW = _WindowRows(TV_OPTIONS), HANDHELD_WINDOW = _WindowRows(HANDHELD_OPTIONS);
 
     private bool _CanExport => LocalBuild.Available && !InGame;
-    private const int EXPORT_STEP = 53, EXPORT_HEIGHT = 44, COMPACT_STEP = 40, COMPACT_HEIGHT = 34;
+    private const int EXPORT_STEP = 40, EXPORT_HEIGHT = 34, COMPACT_STEP = 32, COMPACT_HEIGHT = 28;
     private const int EXPORT_EDGE = 440;
     private static readonly string[] TARGETS = ["Android", "iOS", "Make IPA"];
     public int ExportTarget { get; private set; }
@@ -128,8 +129,8 @@ internal sealed unsafe partial class Picker
         return action == MenuAction.Bind && !confirm ? MenuAction.None : action;
     }
 
-    private const int DESKTOP_STEP = 63, DESKTOP_HEIGHT = 53;
-    private const int DUAL_STEP = 45, DUAL_HEIGHT = 38;
+    private const int DESKTOP_STEP = 46, DESKTOP_HEIGHT = 39;
+    private const int DUAL_STEP = 36, DUAL_HEIGHT = 31;
     private int _RowStep => _CanExport
         ? Dual
             ? COMPACT_STEP

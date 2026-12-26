@@ -44,7 +44,12 @@ public static partial class PicaShader
     private const string ZERO_FLOAT = "0.0";
     private const string UNIT_FLOAT = "1.0";
     private const string POSITION = "    vec4 pos = vec4({0}, {1}, {2}, {3});\n";
-    private const string PROJECT = "    gl_Position = vec4(pos.x, pos.y * projection.x, -pos.z, pos.w);\n";
+    private const string PROJECT = """
+                // The top LCD is rotated. Its horizontal axis is clip Y.
+                float shift = abs(pos.y) > pos.w / 3.0 ? sign(pos.y) * projection.y : 0.0;
+                gl_Position = vec4(pos.x, pos.y * projection.x + shift * pos.w, -pos.z, pos.w);
+
+            """;
     private const string COLOR = "    vColor = min(abs(vec4({0}, {1}, {2}, {3})), 1.0);\n";
     private const string TEX_COORDS = "    vTc01 = vec4({0}, {1}, {2}, {3});\n";
     private const string TEX_COORDS_EXTRA = "    vTc2 = vec4({0}, {1}, {2}, 0.0);\n";

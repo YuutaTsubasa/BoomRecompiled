@@ -1,0 +1,116 @@
+using Boom.Launcher;
+using System.Diagnostics;
+using static Boom.Tests.Check;
+
+namespace Boom.Tests;
+
+internal static class VideoTests
+{
+    internal static void Preferences()
+    {
+        var work = Directory.CreateTempSubdirectory("Boom-Video-");
+        try
+        {
+            var library = new Library(work.FullName);
+            var game = Game.All.First();
+            VideoOptions original = default;
+            Equal(original, library.Video(game));
+            var wide = new VideoOptions(true, VideoOptions.STANDARD);
+            library.SaveVideo(game, wide);
+            var reopened = new Library(work.FullName);
+            Equal(wide, reopened.Video(game));
+            Equal(original, reopened.Video(Game.All.Last()));
+            const int next = 1, back = -1;
+            Equal(VideoOptions.HIGH, original.ChangeRate(back).Rate);
+            Equal(original, original.ChangeRate(next).ChangeRate(next).ChangeRate(next));
+            Equal(original, VideoOptions.Parse(["--interpolate", "240"]));
+            Equal(original, VideoOptions.Parse(["--interpolate"]));
+            library.SaveVideo(game, original);
+            Equal(original, reopened.Video(game));
+        }
+        finally { work.Delete(true); }
+    }
+
+    internal static void Geometry()
+    {
+        const int width = 1680, height = 720, margin = 200, standard = 1280;
+        const float start = 0, unit = 1;
+        Equal(new WideView(margin, start, unit, standard, height), WideView.Fit(width, height, false));
+        Equal(new WideView(start, start, unit, width, height), WideView.Fit(width, height, true));
+    }
+
+    internal static void Subtitles()
+    {
+        const uint caption = 1, tutorial = 2, glyph = 8, panel = 20, slices = 52;
+        const uint width = 128, height = 64, bc3 = 0x33, rgba = 0x1A;
+        var batch = new Wiiu.Gpu.SubtitleBatch();
+        Equal(false, batch.Continue(caption, glyph));
+        Equal(true, Wiiu.Gpu.SubtitleBatch.Panel(panel, slices));
+        Equal(false, Wiiu.Gpu.SubtitleBatch.Panel(glyph, slices));
+        Equal(true, batch.Begin(caption, width, height, bc3));
+        Equal(true, batch.Continue(caption, glyph));
+        Equal(true, batch.Continue(caption, glyph));
+        Equal(false, batch.Continue(tutorial, glyph));
+        Equal(false, batch.Continue(caption, glyph));
+
+        Equal(true, batch.Begin(caption, width, height, bc3));
+        Equal(false, batch.Begin(tutorial, 1024, 512, rgba));
+        Equal(false, batch.Continue(tutorial, glyph));
+        Equal(false, batch.Begin(caption, width, height, rgba));
+        Equal(true, batch.Begin(caption, width, height, bc3));
+        Equal(false, batch.Continue(caption, panel));
+        Equal(false, batch.Continue(caption, glyph));
+    }
+
+    internal static void FrameTitle()
+    {
+        var rate = new FrameRate();
+        long second = Stopwatch.Frequency;
+        rate.Presented(true);
+        Equal<int?>(null, rate.Sample(0));
+        Array.ForEach(Enumerable.Range(0, 120).ToArray(), _ => rate.Presented(true));
+        rate.Presented(false);
+        Equal<int?>(null, rate.Sample(second - 1));
+        Equal<int?>(120, rate.Sample(second));
+        Equal<int?>(0, rate.Sample(2 * second));
+        Array.ForEach(Enumerable.Range(0, 120).ToArray(), _ => rate.Presented(true));
+        Equal<int?>(60, rate.Sample(4 * second));
+        Equal("Boom [60 FPS]", MenuPipe.WithRate("Boom", 60));
+        Array.ForEach(Enum.GetValues<MenuPipe.Notice>(), notice => Equal<int?>(null, MenuPipe.ReadRate(notice)));
+        Array.ForEach(new[] { 0, 30, 60, 120 }, fps =>
+        {
+            var notice = MenuPipe.Rate(fps);
+            Equal<int?>(fps, MenuPipe.ReadRate(notice));
+            Equal(false, MenuPipe.TryLayout(notice, out _));
+        });
+    }
+
+    internal static void Cadence()
+    {
+        const int source = 30, second = 1;
+        const float full = 1;
+        Array.ForEach(new[] { VideoOptions.STANDARD, VideoOptions.HIGH }, fps =>
+        {
+            var clock = new FramePacer(fps);
+            long At(int i) => (long)Math.Round((double)i * Stopwatch.Frequency / fps);
+            var ratio = fps / source;
+            clock.Push(At(0));
+            Equal(true, clock.Due(At(0), out var first));
+            Equal(full, first);
+            clock.Push(At(ratio));
+            Array.ForEach(Enumerable.Range(0, ratio).ToArray(), i =>
+            {
+                long now = At(ratio + i);
+                Equal(true, clock.Due(now, out var phase));
+                Equal((i + second) / (float)ratio, phase);
+                Equal(false, clock.Due(now, out _));
+            });
+            Equal(false, clock.Due(At(fps), out _));
+            clock.Push(At(fps));
+            Equal(true, clock.Due(At(fps), out var resumed));
+            Equal(full, resumed);
+            clock.Reset();
+            Equal(false, clock.Due(At(fps), out _));
+        });
+    }
+}

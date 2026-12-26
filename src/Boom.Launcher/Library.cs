@@ -371,6 +371,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(MENU_OPTION);
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
+        Video(game).Append(info.ArgumentList);
         if (!game.WiiU)
         {
             info.ArgumentList.Add(RESOLUTION_OPTION);

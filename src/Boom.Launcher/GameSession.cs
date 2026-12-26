@@ -16,6 +16,9 @@ internal sealed class GameSession : IDisposable
     private volatile MenuPipe.Notice _request;
     private int _toggles;
     private volatile bool _separate;
+    private const int NO_SAMPLE = -1;
+    private int _fps = NO_SAMPLE;
+    internal int TakeRate() => Interlocked.Exchange(ref _fps, NO_SAMPLE);
     internal bool Separate => _separate;
     private const int NO_TOGGLES = 0, TOGGLE_PAIR = 2;
     internal bool TakeToggle() => Interlocked.Exchange(ref _toggles, NO_TOGGLES) % TOGGLE_PAIR != NO_TOGGLES;
@@ -73,6 +76,12 @@ internal sealed class GameSession : IDisposable
 
     private void _Receive(MenuPipe.Notice signal)
     {
+        if (MenuPipe.ReadRate(signal) is int fps)
+        {
+            Interlocked.Exchange(ref _fps, fps);
+            return;
+        }
+
         if (MenuPipe.TryLayout(signal, out _)) _request = signal;
         switch (signal)
         {

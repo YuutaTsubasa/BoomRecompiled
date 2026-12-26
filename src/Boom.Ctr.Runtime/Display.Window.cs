@@ -149,8 +149,18 @@ public static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads, ref bool mouseDown)
     {
-        ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true, openGl: !Gpu.Vulkan.Requested);
-        if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
+        MenuStartup.UpdateTitle(window);
+        ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true,
+            openGl: !Gpu.Vulkan.Requested, dualVulkan: Gpu.Vulkan.DualOutput);
+        if (VideoOptions.Widescreen)
+        {
+            int width, height;
+            var upper = TouchWindow.Swapped ? TouchWindow.Window : window;
+            if (SDL_GetWindowSizeInPixels(upper, &width, &height) && width > 0 && height > 0)
+                ScreenComposition.ViewWidth = (int)MathF.Round(WideView.Fit(width, height).Width);
+        }
+
+        if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_SecondaryReady())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
         if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static mode =>
@@ -167,6 +177,9 @@ public static unsafe partial class Display
         }
         else _ReadInput(pads, mouseDown);
     }
+
+    private static bool _SecondaryReady() => Gpu.Vulkan.DualOutput
+        ? Gpu.Vulkan.AttachWindow(TouchWindow.Window) : _DrawSecondary();
 
     private static void _StartWithoutDisplay(ManualResetEventSlim exited, Thread main)
     {
@@ -215,7 +228,7 @@ public static unsafe partial class Display
 
                 int width, height;
                 SDL_GetWindowSize(_window, &width, &height);
-                var (left, top, scale) = ScreenLayout.Fit(width, height);
+                var (left, top, scale) = ScreenComposition.Fit(width, height, ScreenComposition.Current);
                 lock (GATE)
                     mouseDown = scale > 0 && !ScreenComposition.ToggleHint((e.button.x - left) / scale, (e.button.y - top) / scale);
                 break;
@@ -257,6 +270,61 @@ public static unsafe partial class Display
     private static void _DrawMain(int width, int height) => LcdRenderer.Draw(width, height, ScreenComposition.Current);
     private static void _DrawLower(int width, int height) => LcdRenderer.Draw(width, height, ScreenComposition.LOWER);
 
+    private static uint[]? _lastUpper, _lastLower;
+    private static ScreenComposition.Layer[]? _lastLayers;
+    private static long _lastChanged;
+    private static int _lastSource;
+    private static bool _RepeatedFrame(int source)
+    {
+        const int refresh = 20;
+        if (VideoOptions.TargetFps == 0 || ScreenComposition.Expand || !ScreenComposition.Widen) return false;
+
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        lock (GATE)
+        {
+            _lastUpper ??= new uint[TOP.Length];
+            _lastLower ??= new uint[BOTTOM.Length];
+            if (now - _lastChanged < System.Diagnostics.Stopwatch.Frequency / refresh &&
+                source == _lastSource && _lastLayers == ScreenComposition.Current &&
+                TOP.AsSpan().SequenceEqual(_lastUpper) && BOTTOM.AsSpan().SequenceEqual(_lastLower)) return true;
+
+            _lastSource = source;
+            _lastLayers = ScreenComposition.Current;
+            TOP.CopyTo(_lastUpper, FIRST_ITEM);
+            BOTTOM.CopyTo(_lastLower, FIRST_ITEM);
+            _lastChanged = now;
+            return false;
+        }
+    }
+
+    private static void _PresentOther(bool swapped, ScreenComposition.Layer[] layers, int source)
+    {
+        int width, height;
+        if (!SDL_GetWindowSizeInPixels(TouchWindow.Window, &width, &height) || width <= 0 || height <= 0) return;
+
+        Gpu.Vulkan.SelectWindow(secondary: true);
+        try
+        {
+            Gpu.Vulkan.Resize(width, height);
+            LcdRenderer.Draw(width, height, swapped ? layers : ScreenComposition.LOWER);
+            Gpu.Vulkan.Present(source, game: swapped);
+        }
+        finally { Gpu.Vulkan.SelectWindow(secondary: false); }
+    }
+
+    private static void _PresentVulkan(int w, int h, bool swapped, int source)
+    {
+        if (w <= 0 || h <= 0) return;
+
+        Gpu.Vulkan.Resize(w, h);
+        var layers = _Upload();
+        LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
+        Gpu.Vulkan.Present(source, game: !swapped);
+        if (!Gpu.Vulkan.Attached || !TouchWindow.Visible) return;
+
+        _PresentOther(swapped, layers, source);
+    }
+
     internal static void Present()
     {
         if (Gpu.GpuThread.Headless && !Gpu.Vulkan.Requested) return;
@@ -264,20 +332,20 @@ public static unsafe partial class Display
         int w, h;
         SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
         var swapped = TouchWindow.Swapped && !ScreenComposition.Expand;
+        var source = HashCode.Combine(ScreenComposition.Mode, ScreenComposition.Expand, swapped, ScreenComposition.Widen);
+        if (_RepeatedFrame(source)) return;
+
         if (Gpu.Vulkan.Requested)
         {
-            if (w <= 0 || h <= 0) return;
-
-            Gpu.Vulkan.Resize(w, h);
-            var layers = _Upload();
-            LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
-            Gpu.Vulkan.Present();
+            _PresentVulkan(w, h, swapped, source);
             return;
         }
 
         var current = _Upload();
         LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : current);
-        SDL_GL_SwapWindow(Gpu.GpuThread.Window);
-        TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context, swapped ? _DrawMain : _DrawLower);
+        if (swapped) SDL_GL_SwapWindow(Gpu.GpuThread.Window);
+        else GlInterpolation.Submit(Gpu.GpuThread.Window, w, h, source);
+        TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context, swapped ? _DrawMain : _DrawLower,
+            swapped ? source : null);
     }
 }

@@ -71,7 +71,7 @@ internal static unsafe class GpuThread
         }
 
         READY.Set();
-        QUEUE.GetConsumingEnumerable().All(w =>
+        FramePacer.Consume(QUEUE, w =>
         {
             var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
             try { w.Action!(); }
@@ -81,7 +81,13 @@ internal static unsafe class GpuThread
             BusyTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
             w.Done.Set();
             return true;
-        });
+        }, Headless || VideoOptions.TargetFps == 0 ? null : _Tick);
+    }
+
+    private static void _Tick()
+    {
+        if (Vulkan.Requested) Vulkan.Tick();
+        else GlInterpolation.Tick(Window, Context);
     }
 
     private static void _CheckVulkan()

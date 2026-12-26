@@ -35,17 +35,24 @@ static unsafe void Present()
         {
             Draw(width, height);
             Draw(width * doubleSize, height * doubleSize);
-#if GX2
-            if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
+            if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, null);
+            var dual = !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS();
+#if !GX2
+            if (dual && Vulkan.DualOutput != (VideoOptions.TargetFps > 0))
+                throw new InvalidOperationException("Unexpected 3DS dual Vulkan mode.");
+
+            dual &= Vulkan.DualOutput;
+#endif
+            if (dual)
             {
                 secondary = VulkanWindow.Create(title, height, width, flags);
                 if (secondary == null || !Vulkan.AttachWindow(secondary)) throw new InvalidOperationException(SDL_GetError());
 
                 DrawPair(secondary, width, height);
                 DrawPair(secondary, height, width);
-                Console.WriteLine("PASS Wii U independent Vulkan swapchains");
+                if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, secondary);
+                Console.WriteLine($"PASS {typeof(Vulkan).FullName} independent Vulkan swapchains");
             }
-#endif
             Console.WriteLine($"PASS {typeof(Vulkan).FullName} presentation and resize");
         }
         finally { Vulkan.Close(); }
@@ -57,7 +64,6 @@ static unsafe void Present()
     }
 }
 
-#if GX2
 static unsafe void DrawPair(SDL_Window* secondary, int width, int height)
 {
     if (!SDL_SetWindowSize(secondary, width, height) || !SDL_SyncWindow(secondary))
@@ -69,15 +75,41 @@ static unsafe void DrawPair(SDL_Window* secondary, int width, int height)
 
     Draw(height, width);
 }
-#endif
 
-static unsafe void Draw(int width, int height)
+static unsafe void ExercisePacer(int width, int height, SDL_Window* second)
+{
+    const int sourceFps = 30, samples = 31, pollMs = 1;
+    var timer = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < samples; ++i)
+    {
+        var swapped = i >= samples / 2;
+        Draw(width, height, swapped);
+        if (second != null)
+        {
+            Vulkan.SelectWindow(secondary: true);
+            try { Draw(height, width, !swapped); }
+            finally { Vulkan.SelectWindow(secondary: false); }
+        }
+
+        while (timer.Elapsed.TotalSeconds < (double)(i + 1) / sourceFps)
+        {
+            Vulkan.Tick();
+            Vulkan.Check();
+            SDL_PumpEvents();
+            Thread.Sleep(pollMs);
+        }
+    }
+
+    Console.WriteLine($"PASS {VideoOptions.TargetFps} FPS presentation loop");
+}
+
+static unsafe void Draw(int width, int height, bool lower = false)
 {
     const uint framebuffer = 0, color = 0x1800;
     const int attachment = 0;
     const float red = 0.25f, green = 0.5f, blue = 1, opaque = 1;
-    float* pixel = stackalloc float[] { red, green, blue, opaque };
+    float* pixel = stackalloc float[] { lower ? blue : red, green, lower ? red : blue, opaque };
     Vulkan.Resize(width, height);
     Gl.ClearNamedFramebufferfv(framebuffer, color, attachment, pixel);
-    Vulkan.Present();
+    Vulkan.Present(lower ? 1 : 0);
 }

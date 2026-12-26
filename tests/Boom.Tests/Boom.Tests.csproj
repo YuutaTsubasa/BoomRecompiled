@@ -13,6 +13,7 @@
     <Compile Include="../vulkan/PicaReplay.cs" Link="PicaReplay.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ShaderDecompiler*.cs" Link="Gpu/%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ProgramCache.cs" Link="Gpu/ProgramCache.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SubtitleBatch.cs" Link="Gpu/SubtitleBatch.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -29,6 +30,8 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPerformance.cs" Link="EmbeddedPerformance.cs" />
     <Compile Include="../../src/ControlMap.cs" Link="ControlMap.cs" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
+    <Compile Include="../../src/VideoOptions.cs" Link="VideoOptions.cs" />
+    <Compile Include="../../src/FramePacer.cs" Link="FramePacer.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />

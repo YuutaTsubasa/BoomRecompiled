@@ -6,6 +6,7 @@ static unsigned passCount;
 #include "../../src/Boom.Vulkan/runtime.c"
 #undef vkCmdBeginRendering
 #include "depth-copy.h"
+#include "interpolation.h"
 
 static U stage(U type,const char *text)
 {
@@ -268,6 +269,7 @@ static void check(void)
 int main(void)
 {
     check();
+    if (!boomError()) checkInterpolation();
     boomClose();
     if (boomError()) { fprintf(stderr,"%s\n",boomError()); return 1; }
     puts("GX2 Vulkan BC1, swizzle, depth/stencil, indexed instancing, MRT, slice and blit passed");

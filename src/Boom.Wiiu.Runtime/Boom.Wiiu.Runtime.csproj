@@ -13,8 +13,13 @@
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\VideoOptions.cs" />
+    <Compile Include="..\FramePacer.cs" />
+    <Compile Include="../Boom.Vulkan/VulkanInterpolation.cs" />
     <Compile Include="..\DisplayPair.cs" />
     <Compile Include="..\DisplayList.cs" />
+    <Compile Include="..\GlInterpolation.cs" />
+    <Compile Include="..\MotionShaders.cs" />
     <Compile Include="..\TouchWindow.cs" />
     <Compile Include="..\ShaderPrelude.cs" />
     <Compile Include="..\EventPump.cs" />
