@@ -36,6 +36,10 @@ internal static class StoryTests
         var step = PadStep.Parse("3 A,B -1 0.5 0 1 *", _Key);
         Equal(new PadStep(3, 3, -1, 0.5f, 0, 1, true), step);
         Equal(new PadStep(1, 0, 0, 0, 0, 0, false), PadStep.Parse("1 .", _Key));
+        Equal(new PadStep(4, 0, 0, 0, 0, 0, true, CapturePad: true, Touch: (0, 0.75f)),
+            PadStep.Parse("4 touch 0 0.75 **", _Key));
+        Equal(true, PadStep.Parse("2 @pad.movie **", _Key).CapturePad);
+        Equal(true, PadStep.Parse("3 A **", _Key).CapturePad);
         var clock = new StepClock();
         clock.Begin(24, step);
         clock.Opened("unrelated");
@@ -43,7 +47,8 @@ internal static class StoryTests
         Equal(true, clock.Done(27, step));
 
         string[] invalid = ["", "*", "0 A", "-1 B", "1 Bad", "2 A,", "1 . 1", "1 . NaN 0",
-            "5 B 1.1 0", "1 . 1,0 1", "1 @", "1 @foo/bar", "1 @file 1 1"];
+            "5 B 1.1 0", "1 . 1,0 1", "1 @", "1 @foo/bar", "1 @file 1 1",
+            "3 touch", "3 touch 1 0", "3 touch 0 -0.1", "3 touch 0 0 0 0"];
         foreach (string line in invalid)
         {
             try { PadStep.Parse(line, _Key); }

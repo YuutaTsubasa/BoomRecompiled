@@ -44,18 +44,19 @@ internal sealed class StoryInput
         return true;
     }
 
-    internal void Advance(int frame, Action capture)
+    internal void Advance(int frame, Action<bool> capture)
     {
         try
         {
             if (!_clock.Done(frame, _current)) return;
-            if (_current.Capture) capture();
+            if (_current.Capture) capture(_current.CapturePad);
             if (_steps.Count == 0 && !_ReadBatch(frame)) return;
 
             var step = _steps.Dequeue();
             _current = step with { Capture = step.Capture || _steps.Count == 0 };
             _clock.Begin(frame, step);
             Misc.ScriptButtons = step.Buttons;
+            Misc.Touch = step.Touch is { } point ? Display.PackTouch(point.X, point.Y) : 0;
             Misc.SetSticks(step.Lx, step.Ly, step.Rx, step.Ry);
         }
         catch (Exception ex)

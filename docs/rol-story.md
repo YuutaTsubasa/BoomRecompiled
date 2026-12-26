@@ -23,7 +23,14 @@ desktop is mixed in. Use `.` for no buttons, comma-separated button names
 for chords and optional floating-point stick axes in [-1, 1] in the order
 left X, left Y, right X, right Y. Positive Y moves up. Unspecified axes
 are reset. Append `*` for a TV capture immediately after that interval.
-A line with `---` ends a batch. Its last frame is always captured.
+Use `**` to capture both the TV and GamePad. The two images have the same
+frame number and separate `story-` and `pad-` prefixes. A line with `---`
+ends a batch. Its last TV frame is always captured.
+
+Use `4 touch 0.5 0.25` to hold a touch halfway across and a quarter down
+the GamePad for four frames. Coordinates start at the top left, with zero
+included and one excluded. A touch releases buttons and sticks. Follow
+it with `8 . **` to release and inspect both screens.
 
 ```text
 # Example inputs only
@@ -54,8 +61,9 @@ python tools/rol-story.py step $run stop
 The runtime pauses the guest clock while waiting, for at most five minutes.
 The overall timeout is 1800 seconds by default. Set `--seconds` for longer
 runs. Without `--interactive` the runner queues a stop after the last batch.
-Keep one writer per run. To replay, join the numbered input files in order
-with `---` lines, excluding the final stop. Retain the original evidence.
+Keep one writer per run. After stopping, use `python tools/rol-story.py export $run`
+to save the submitted batches logged as applied to `applied.route`. Retain
+the original evidence. The last batch can be partial after a crash.
 Timing, enemy movement and the camera can diverge. Inspect the first
 differing capture before changing a route.
 

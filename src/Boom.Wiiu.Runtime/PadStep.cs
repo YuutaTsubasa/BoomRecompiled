@@ -5,12 +5,13 @@ namespace Boom.Wiiu;
 // Inputs last for the specified number of presentations. An event wait ends
 // early on the next matching open and fails closed on timeout.
 internal readonly record struct PadStep(int Frames, uint Buttons, float Lx, float Ly, float Rx, float Ry,
-    bool Capture, string? Until = null)
+    bool Capture, string? Until = null, bool CapturePad = false, (float X, float Y)? Touch = null)
 {
     internal static PadStep Parse(string line, Func<string, uint> resolve)
     {
         var fields = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var capture = fields.Length > 0 && fields[^1] == "*";
+        var capture = fields.Length > 0 && fields[^1] is "*" or "**";
+        bool pad = capture && fields[^1] == "**";
         int count = fields.Length - (capture ? 1 : 0);
         if (count is not (2 or 4 or 6) ||
             !int.TryParse(fields[0], NumberStyles.None, CultureInfo.InvariantCulture, out int frames) || frames <= 0)
@@ -21,7 +22,7 @@ internal readonly record struct PadStep(int Frames, uint Buttons, float Lx, floa
             string name = fields[1][1..];
             if (count != 2 || name.Length == 0 || name.Contains('/') || name.Contains('\\'))
                 throw new FormatException("Expected @filename without a directory.");
-            return new(frames, 0, 0, 0, 0, 0, capture, name);
+            return new(frames, 0, 0, 0, 0, 0, capture, name, pad);
         }
 
         float Axis(int index)
@@ -31,11 +32,18 @@ internal readonly record struct PadStep(int Frames, uint Buttons, float Lx, floa
             return value is >= -1 and <= 1 ? value : throw new FormatException("Invalid stick axis.");
         }
 
+        if (fields[1] == "touch")
+        {
+            if (count != 4 || Axis(2) is < 0 or >= 1 || Axis(3) is < 0 or >= 1)
+                throw new FormatException("Expected touch x y with coordinates in [0, 1).");
+            return new(frames, 0, 0, 0, 0, 0, capture, CapturePad: pad, Touch: (Axis(2), Axis(3)));
+        }
+
         uint mask = 0;
         if (fields[1] != ".")
             foreach (string name in fields[1].Split(',')) mask |= resolve(name);
 
-        return new(frames, mask, Axis(2), Axis(3), Axis(4), Axis(5), capture);
+        return new(frames, mask, Axis(2), Axis(3), Axis(4), Axis(5), capture, CapturePad: pad);
     }
 }
 
