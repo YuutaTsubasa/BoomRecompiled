@@ -15,6 +15,11 @@ internal static unsafe class Vulkan
     internal static bool Requested { get; } = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() ||
         (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         || Environment.GetCommandLineArgs().Contains(OPTION);
+    private const string ATTACH = "boomAttachWindow", SELECT = "boomSelectWindow";
+    private static VkInstance_T* _instance;
+    private static delegate* unmanaged<VkSurfaceKHR_T*, uint> _attach;
+    private static delegate* unmanaged<int, void> _select;
+    private static volatile bool _attached;
     private static nint _library;
     private static delegate* unmanaged<nint> _error;
     private static delegate* unmanaged<void> _close, _present;
@@ -58,6 +63,14 @@ internal static unsafe class Vulkan
             VkSurfaceKHR_T* surface;
             if (!SDL_Vulkan_CreateSurface(window, instance, null, &surface)) throw new InvalidOperationException(SDL_GetError());
 
+            _instance = instance;
+            if (VideoOptions.TargetFps > 0 && NativeLibrary.TryGetExport(_library, ATTACH, out var attach) &&
+                NativeLibrary.TryGetExport(_library, SELECT, out var select))
+            {
+                _attach = (delegate* unmanaged<VkSurfaceKHR_T*, uint>)attach;
+                _select = (delegate* unmanaged<int, void>)select;
+            }
+
             device(surface);
             Check();
         }
@@ -66,6 +79,33 @@ internal static unsafe class Vulkan
             Close();
             throw;
         }
+    }
+
+    internal static bool DualOutput => VideoOptions.TargetFps > 0 && _attach != null;
+    internal static bool Attached => _attached;
+
+    internal static bool AttachWindow(SDL_Window* window)
+    {
+        if (_attached) return true;
+
+        VkSurfaceKHR_T* surface;
+        if (!DualOutput || !SDL_Vulkan_CreateSurface(window, _instance, null, &surface)) return false;
+
+        if (_attach(surface) == 0)
+        {
+            SDL_Vulkan_DestroySurface(_instance, surface, null);
+            return false;
+        }
+
+        _attached = true;
+        return true;
+    }
+
+    internal static void SelectWindow(bool secondary)
+    {
+        const int first = 0, second = 1;
+        _select(secondary ? second : first);
+        VulkanInterpolation.Select(secondary);
     }
 
     internal static void Check()
@@ -95,6 +135,9 @@ internal static unsafe class Vulkan
 
     internal static void Close()
     {
+        _attached = false;
+        _attach = null;
+        _select = null;
         if (_close != null) _close();
         if (OperatingSystem.IsIOS()) VulkanWindow.CloseMetal();
         NativeLibrary.Free(_library);

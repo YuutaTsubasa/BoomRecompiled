@@ -435,11 +435,9 @@ API void boomClose(void)
         closeBatch();
         vkDestroyFence(device, presentFence, NULL);
 #endif
-#ifdef GX2
         closeWindow(&secondary);
         destroy(&inactiveImage);
         if (secondary.surface) vkDestroySurfaceKHR(instance,secondary.surface,NULL);
-#endif
         closePipelines();
         closeImages();
         vkDestroyDevice(device, NULL);
