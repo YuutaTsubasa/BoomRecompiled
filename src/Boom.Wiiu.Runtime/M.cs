@@ -42,6 +42,15 @@ public static unsafe class M
         MAPPED.AsSpan(first, last - first + 1).Fill(true);
     }
 
+    internal static bool IsMapped(uint address, uint size)
+    {
+        if (size == 0 || size - 1 > uint.MaxValue - address) return false;
+
+        var first = (int)ShiftRight(address, PAGE_SHIFT);
+        var last = (int)ShiftRight(address + size - 1, PAGE_SHIFT);
+        return !MAPPED.AsSpan(first, last - first + 1).Contains(false);
+    }
+
     public static readonly bool CHECKED = GameLaunch.Arguments.Contains("--checked-memory");
     private static readonly bool[] MAPPED = new bool[0x10000];
 

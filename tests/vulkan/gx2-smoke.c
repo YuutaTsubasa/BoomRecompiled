@@ -95,6 +95,34 @@ static void checkPresent(U color,U value)
 }
 #endif
 
+static void checkCubeMips(void)
+{
+    U cube = 0;
+    boomCreateTextures(0x8513,1,&cube);
+    REQUIRE(boomSupportsCubeMips());
+    boomTextureStorage2D(cube,4,0x83F3,8,8);
+    boomTextureParameteri(cube,0x813D,3);
+    B blocks[4][6*64], read[6*64];
+    for (int i = 0; i < 4; ++i) {
+        int w = 8>>i, n = i ? 6*16 : 6*64;
+        for (int j = 0; j < n; ++j) blocks[i][j] = (B)(i*29+j);
+        // +X is black at the base and green only at LOD 2.
+        memset(blocks[i],0,16);
+        if (i == 2) { blocks[i][8] = 0xe0; blocks[i][9] = 0x07; }
+        boomCompressedTextureSubImage3D(cube,i,0,0,0,w,w,6,0x83F3,n,blocks[i]);
+    }
+    for (int i = 0; i < 4; ++i) {
+        int w = 8>>i, n = i ? 6*16 : 6*64;
+        boomGetCompressedTextureSubImage(cube,i,0,0,0,w,w,6,n,read);
+        REQUIRE(!memcmp(read,blocks[i],n));
+    }
+    U sampler = 0;
+    boomCreateSamplers(1,&sampler);
+    boomSamplerParameteri(sampler,0x2801,0x2703);
+    boomBindSampler(4,sampler);
+    boomBindTextureUnit(4,cube);
+}
+
 static void checkBC(void)
 {
     B pixels[64];
@@ -134,6 +162,7 @@ static void check(void)
     boomDevice(VK_NULL_HANDLE);
     READY();
     checkBC();
+    checkCubeMips();
     READY();
     boomResize(4,4);
     boomResize(2,2);
@@ -175,15 +204,17 @@ static void check(void)
         "void main(){gl_Position=vec4(pt[gl_VertexIndex*stride[0]+base[0]],0.25,1.0);}");
     U fragment = stage(0x8B30,"#version 450\n"
         "layout(set=1,binding=3) uniform sampler2D tex;"
+        "layout(set=1,binding=4) uniform samplerCube env;"
         "layout(set=2,binding=1) uniform Alpha { int func; float ref; };"
         "layout(location=0) out vec4 c; layout(location=1) out vec4 d;"
-        "void main(){c=texture(tex,vec2(.5));d=vec4(float(func),ref,0,1);}");
+        "void main(){c=texture(tex,vec2(.5))*textureLod(env,vec3(1,0,0),2.0).g;d=vec4(float(func),ref,0,1);}");
     U p = boomCreateProgram();
     boomAttachShader(p,vertex);
     boomAttachShader(p,fragment);
     boomLinkProgram(p);
     boomBinding(p,0,40,-1);
     boomBinding(p,1,3,0);
+    boomBinding(p,1,4,3);
     boomUseProgram(p);
     int stride[16] = {1};
     boomProgramUniform1iv(p,boomGetUniformLocation(p,"vbStride"),16,stride);

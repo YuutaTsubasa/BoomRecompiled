@@ -13,7 +13,7 @@ internal sealed class GlSurface
     public GlFormat Fmt;
     public bool GpuWritten;
     public bool Dirty = true;
-    public uint ByteSize;
+    public uint ByteSize, MipAddress, MipBytes;
     public long LastUse, CheckedFrame = UNCHECKED_FRAME;
     public ulong ContentHash;
 }
@@ -22,7 +22,7 @@ internal static unsafe partial class Surfaces
 {
     private struct Invalidation(uint address, uint size, bool all) : IPixelVisitor
     {
-        private Dictionary<(uint, uint, uint, uint, uint, bool), GlSurface>.ValueCollection.Enumerator _entries = CACHE.Values.GetEnumerator();
+        private Dictionary<(uint, uint, uint, uint, uint, bool, int), GlSurface>.ValueCollection.Enumerator _entries = CACHE.Values.GetEnumerator();
 
         public void Visit(int index)
         {
@@ -32,7 +32,8 @@ internal static unsafe partial class Surfaces
             if (surface.GpuWritten) return;
 
             var end = surface.Address + Math.Max(surface.ByteSize, surface.Width * surface.Height * (uint)surface.Fmt.Bits / BITS_PER_BYTE);
-            if (!all && (address >= end || address + size <= surface.Address)) return;
+            var mipOverlap = surface.MipBytes != 0 && address < (ulong)surface.MipAddress + surface.MipBytes && (ulong)address + size > surface.MipAddress;
+            if (!all && !mipOverlap && (address >= end || address + size <= surface.Address)) return;
 
             surface.Dirty = true;
         }
@@ -71,7 +72,7 @@ internal static unsafe partial class Surfaces
     private const string TEXTURE_FORMAT = "unsupported texture format 0x{0:X}";
     private const string TILE_MODE = "texture tile mode {0} treated as 2D thin1";
 
-    private static readonly Dictionary<(uint Addr, uint W, uint H, uint Layers, uint Fmt, bool Depth), GlSurface> CACHE = new();
+    private static readonly Dictionary<(uint Addr, uint W, uint H, uint Layers, uint Fmt, bool Depth, int Levels), GlSurface> CACHE = new();
     private static readonly HashSet<string> WARNED = new();
     private static readonly Dictionary<(uint, uint, uint), GlSurface> ALIAS_BY_ADDRESS = new();
     private static readonly Dictionary<(uint, uint, uint), GlSurface> GPU_WRITTEN_AT = new();
@@ -106,15 +107,15 @@ internal static unsafe partial class Surfaces
         _ => TexKind.Tex2D,
     };
 
-    private static GlSurface _Create(uint addr, uint w, uint h, uint layers, uint dim, uint format, bool depth, GlFormat fmt)
+    private static GlSurface _Create(uint addr, uint w, uint h, uint layers, uint dim, uint format, bool depth, GlFormat fmt, int levels = MIP_LEVELS)
     {
         var s = new GlSurface { Address = addr, Width = w, Height = h, Layers = layers, Format = format, IsDepth = depth, Fmt = fmt, Target = _GlTarget(dim) };
         uint tex;
         Gl.CreateTextures(s.Target, TEXTURE_COUNT, &tex);
         s.Tex = tex;
         if (s.Target is Gl.TEXTURE_2D_ARRAY or Gl.TEXTURE_3D) Gl.TextureStorage3D(tex, MIP_LEVELS, fmt.Internal, (int)w, (int)h, (int)layers);
-        else Gl.TextureStorage2D(tex, MIP_LEVELS, fmt.Internal, (int)w, (int)h);
-        Gl.TextureParameteri(tex, Gl.TEXTURE_MAX_LEVEL, BASE_MIP);
+        else Gl.TextureStorage2D(tex, levels, fmt.Internal, (int)w, (int)h);
+        Gl.TextureParameteri(tex, Gl.TEXTURE_MAX_LEVEL, levels - 1);
         return s;
     }
 
@@ -128,7 +129,7 @@ internal static unsafe partial class Surfaces
         var h = Math.Max(MIN_SIZE, ShiftRight(d.Height, (int)t.Mip));
         var addr = t.Mip == 0 ? d.Image : d.MipPtr + d.MipOffset(t.Struct, (int)t.Mip);
         var layers = _Layers(d);
-        var key = (addr, w, h, layers, Mask(d.Format, FORMAT_MASK), t.IsDepth);
+        var key = (addr, w, h, layers, Mask(d.Format, FORMAT_MASK), t.IsDepth, MIP_LEVELS);
         if (!CACHE.TryGetValue(key, out var s))
         {
             s = _Create(addr, w, h, layers, d.Dim, d.Format, t.IsDepth, fmt.Value);
@@ -147,7 +148,7 @@ internal static unsafe partial class Surfaces
     {
         var d = SurfaceDesc.Read(texStruct);
         kind = Kind(d.Dim);
-        return _FromMemory(d);
+        return _FromMemory(d, texStruct);
     }
 
     public static GlSurface? TextureOrTarget(uint surfStruct, SurfaceDesc d, uint mip, bool depth)
@@ -165,7 +166,7 @@ internal static unsafe partial class Surfaces
 
     public static void Alias(uint addr, uint w, uint h, uint format, GlSurface s)
     {
-        CACHE[(addr, w, h, SINGLE_LAYER, Combine(Mask(format, FORMAT_MASK), ALIAS_KEY), false)] = s;
+        CACHE[(addr, w, h, SINGLE_LAYER, Combine(Mask(format, FORMAT_MASK), ALIAS_KEY), false, MIP_LEVELS)] = s;
         ALIAS_BY_ADDRESS[(addr, w, h)] = s;
     }
 
@@ -187,7 +188,7 @@ internal static unsafe partial class Surfaces
         return null;
     }
 
-    private static GlSurface? _FromMemory(SurfaceDesc d, bool alwaysCheck = false)
+    private static GlSurface? _FromMemory(SurfaceDesc d, uint texture = NO_ADDRESS, bool alwaysCheck = false)
     {
         var layers = _Layers(d);
         var fmt = GlFormat.From(d.Format, false);
@@ -200,10 +201,12 @@ internal static unsafe partial class Surfaces
 
         if (fmt is null) { _Warn(string.Format(TEXTURE_FORMAT, d.Format)); return null; }
 
-        var tkey = (d.Image, d.Width, d.Height, layers, Mask(d.Format, FORMAT_MASK), false);
+        Span<SurfaceDesc> mips = _HasCubeMips(d, texture) ? stackalloc SurfaceDesc[(int)d.Mips] : [];
+        var levels = _CubeLevels(d, fmt.Value, texture, mips, MIP_LEVELS, BASE_MIP);
+        var tkey = (d.Image, d.Width, d.Height, layers, Mask(d.Format, FORMAT_MASK), false, levels);
         if (!CACHE.TryGetValue(tkey, out var s))
         {
-            s = _Create(d.Image, d.Width, d.Height, layers, d.Dim, d.Format, false, fmt.Value);
+            s = _Create(d.Image, d.Width, d.Height, layers, d.Dim, d.Format, false, fmt.Value, levels);
             s.ByteSize = d.ImageSize;
             CACHE[tkey] = s;
         }
@@ -213,12 +216,20 @@ internal static unsafe partial class Surfaces
         {
             s.CheckedFrame = Frame;
             var h = _SampleHash(d);
+            if (levels > MIP_LEVELS)
+            {
+                s.MipAddress = d.MipPtr;
+                s.MipBytes = d.MipSize;
+                h = Xor(h * HASH_PRIME, _SampleHash(d with { Image = d.MipPtr, ImageSize = d.MipSize }));
+            }
+
             if (h != s.ContentHash) { s.Dirty = true; s.ContentHash = h; }
         }
 
         if (s.Dirty && !s.GpuWritten)
         {
-            _Upload(s, d);
+            _Upload(s, d, BASE_MIP);
+            if (levels > MIP_LEVELS) _UploadCubeMips(s, mips[..levels], MIP_LEVELS);
             s.Dirty = false;
         }
 
