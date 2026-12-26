@@ -10,9 +10,10 @@ internal sealed unsafe partial class Picker
     private static readonly (float Sin, float Cos)[] CIRCLE = Enumerable.Range(STEP, SEGMENTS)
         .Select(i => MathF.SinCos(MathF.Tau * i / SEGMENTS)).ToArray();
 
-    private void _Symbol(float x, float y, string label, uint color)
+    private void _Symbol(float x, float y, string label, uint color, float scale)
     {
-        const int size = 8, stroke = 3, diameter = size * 2;
+        const int extent = 8, thickness = 3;
+        float size = extent * scale, stroke = thickness * scale, diameter = size * HALVES;
 
         switch (label)
         {
@@ -41,17 +42,6 @@ internal sealed unsafe partial class Picker
                 break;
         }
     }
-
-    private const string PROFILE_COMMAND = "   Profile", NEXT_COMMAND = "   Next", PREVIOUS_COMMAND = "   Previous";
-    private const string BACK_COMMAND = "   Back", RESET_COMMAND = "   Reset";
-    private string[] _PadCommands() =>
-    [
-        Prompts.Label(SDL_GAMEPAD_BUTTON_NORTH) + PROFILE_COMMAND,
-        Prompts.Label(ControlMap.LT) + PREVIOUS_COMMAND,
-        Prompts.Label(ControlMap.RT) + NEXT_COMMAND,
-        Prompts.Label(SDL_GAMEPAD_BUTTON_WEST) + RESET_COMMAND,
-        Prompts.Label(MenuControls.DefaultBack) + BACK_COMMAND
-    ];
 
     private string _GameShortcut(bool controller, ControlId id) =>
         controller && GameControls.Pad(id) != SDL_GAMEPAD_BUTTON_INVALID ? _GameLabel(id) : KeyName(GameControls.Key(id));
