@@ -54,6 +54,25 @@ static void closeWindow(Output *out)
     out->chain = VK_NULL_HANDLE;
 }
 
+static bool interpolateOutput;
+API void boomEnableInterpolation(void) { interpolateOutput = true; }
+
+// In FIFO mode a slower compositor can leave the entire queue full even on a
+// high-refresh monitor. Mailbox retires superseded samples without tearing.
+static VkPresentModeKHR presentMode(VkSurfaceKHR window)
+{
+    if (interpolateOutput) {
+        VkPresentModeKHR modes[16];
+        U n = 16;
+        VkResult result = vkGetPhysicalDeviceSurfacePresentModesKHR(gpu,window,&n,modes);
+        if (result == VK_SUCCESS || result == VK_INCOMPLETE) {
+            for (U i = 0; i < n; ++i)
+                if (modes[i] == VK_PRESENT_MODE_MAILBOX_KHR) return modes[i];
+        }
+    }
+    return VK_PRESENT_MODE_FIFO_KHR;
+}
+
 static void openWindow(Output *out,U w,U h)
 {
     VkSurfaceCapabilitiesKHR caps;
@@ -89,7 +108,7 @@ static void openWindow(Output *out,U w,U h)
         .minImageCount = count, .imageFormat = formats[i].format, .imageColorSpace = formats[i].colorSpace,
         .imageExtent = out->extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         .preTransform = caps.currentTransform, .compositeAlpha = surfaceAlpha,
-        .presentMode = VK_PRESENT_MODE_FIFO_KHR, .clipped = VK_TRUE };
+        .presentMode = presentMode(out->surface), .clipped = VK_TRUE };
     VK(vkCreateSwapchainKHR(device,&info,NULL,&out->chain));
     n = 16;
     VK(vkGetSwapchainImagesKHR(device,out->chain,&n,out->targets));

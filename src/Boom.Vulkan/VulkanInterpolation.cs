@@ -5,6 +5,7 @@ namespace Boom;
 
 internal sealed unsafe class VulkanInterpolation
 {
+    private const string ENABLE = "boomEnableInterpolation";
     private const string CAPTURE = "boomCaptureFrame", PRESENT = "boomInterpolate";
     private const string OLD_BACKEND = "[display] Frame interpolation requires updated Vulkan modules. Using native presentation.";
     private const int PRIMARY = 0, SECONDARY = 1;
@@ -26,13 +27,15 @@ internal sealed unsafe class VulkanInterpolation
         OTHER._pacer.Reset();
         if (VideoOptions.TargetFps == VideoOptions.NATIVE) return;
 
-        if (!NativeLibrary.TryGetExport(module, CAPTURE, out var capture) ||
+        if (!NativeLibrary.TryGetExport(module, ENABLE, out var enable) ||
+            !NativeLibrary.TryGetExport(module, CAPTURE, out var capture) ||
             !NativeLibrary.TryGetExport(module, PRESENT, out var present))
         {
             Console.Error.WriteLine(OLD_BACKEND);
             return;
         }
 
+        ((delegate* unmanaged<void>)enable)();
         _capture = (delegate* unmanaged<void>)capture;
         _present = (delegate* unmanaged<int, float, void>)present;
     }
