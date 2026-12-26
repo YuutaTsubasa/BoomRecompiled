@@ -21,7 +21,7 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
 > want to play. No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.4 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.5 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
@@ -265,7 +265,8 @@ keys, saves and generated code out of issues, commits and build artifacts.
 Thank you to everyone who has opened an issue or submitted a pull request.
 
 - [@CEOofBoomSonic](https://x.com/CEOofBoomSonic) shared the concept that inspired
-  the game icons and logos in Settings and suggested making Wii U key entry easier.
+  the game icons and logos in Settings. They also suggested easier Wii U key
+  entry, game-specific heading fonts and a second screen in Layout Preview.
 - [@arielxhxrdfg](https://github.com/arielxhxrdfg) reported a
   [crash](https://github.com/YuutaTsubasa/BoomRecompiled/issues/36) and
   [misaligned GamePad touch input](https://github.com/YuutaTsubasa/BoomRecompiled/issues/73)

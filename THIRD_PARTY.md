@@ -2,6 +2,11 @@
 
 ## Launcher and runtimes
 
+The launcher reads optional heading fonts and secondary screen artwork from
+the player's own imports. Release packages do not include these game assets.
+Thanks to [@CEOofBoomSonic](https://x.com/CEOofBoomSonic) for suggesting
+these Settings improvements.
+
 - [ZstdSharp.Port](https://github.com/oleg-st/ZstdSharp) 0.9.1, MIT, decompresses
   Zstandard blocks. The managed WUA reader implements the
   [ZArchive format](https://github.com/Exzap/ZArchive).
