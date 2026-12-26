@@ -65,6 +65,8 @@ Action[] tests =
     PlatformTests.PerGameDisplays,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
+    ShaderTests.Gx2CubeLevels,
+    ShaderTests.Gx2CubeFace,
     ShaderTests.Gx2ProgramCache,
     ShaderTests.Gx2Variants,
     ShaderTests.LcdComposition,

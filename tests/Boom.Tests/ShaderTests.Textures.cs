@@ -7,6 +7,48 @@ internal static partial class ShaderTests
 {
     private static readonly byte[] TEXTURE_MAGIC = "PIC2"u8.ToArray();
 
+    internal static void Gx2CubeLevels()
+    {
+        const uint macro = 4, micro = 2, bits = 128, edge = 512, smallEdge = 128;
+        const uint first = 1, third = 3, last = 5, largePitch = 64, smallPitch = 16, paddedPitch = 8;
+        const ulong firstBytes = 393216, thirdBytes = 24576, paddedBytes = 6144;
+        var large = Wiiu.Gpu.AddrLib.CubeLevel(macro, bits, edge, first, true);
+        Check.Equal(macro, large.TileMode);
+        Check.Equal(largePitch, large.Pitch);
+        Check.Equal(firstBytes, large.Size);
+        var small = Wiiu.Gpu.AddrLib.CubeLevel(macro, bits, edge, third, true);
+        Check.Equal(micro, small.TileMode);
+        Check.Equal(smallPitch, small.Pitch);
+        Check.Equal(thirdBytes, small.Size);
+        Check.Equal(small, Wiiu.Gpu.AddrLib.CubeLevel(macro, bits, smallEdge, first, true));
+        var tail = Wiiu.Gpu.AddrLib.CubeLevel(macro, bits, smallEdge, last, true);
+        Check.Equal(paddedPitch, tail.Pitch);
+        Check.Equal(paddedBytes, tail.Size);
+    }
+
+    internal static void Gx2CubeFace()
+    {
+        const int faceBytes = 1024, faces = 6, invalidFace = 6, face = 4, padding = 29, blockBytes = 16;
+        const uint sourcePitch = 1, pitch = 8, edge = 4, bits = 128, tile = 2, swizzle = 0, oversized = 16384;
+        const int total = faces * faceBytes, missing = 1;
+        var storage = new byte[total + padding + padding];
+        var expected = new byte[storage.Length];
+        var source = new byte[blockBytes];
+        const byte marker = 0xAB;
+        Array.Fill(source, marker);
+        var target = storage.AsSpan(padding, total);
+        Check.Equal(false, Wiiu.Gpu.CubeFace.Copy(source, sourcePitch, target, pitch, edge, bits, tile, swizzle, invalidFace));
+        Check.Equal(false, Wiiu.Gpu.CubeFace.Copy(source.AsSpan(missing), sourcePitch, target, pitch, edge, bits, tile, swizzle, face));
+        Check.Equal(false, Wiiu.Gpu.CubeFace.Copy(source, sourcePitch, target[missing..], pitch, edge, bits, tile, swizzle, face));
+        Check.Equal(false, Wiiu.Gpu.CubeFace.Copy(source, pitch, target, pitch, edge, bits, tile, swizzle, face));
+        Check.Equal(false, Wiiu.Gpu.CubeFace.Copy(source, sourcePitch, target, sourcePitch, edge, bits, tile, swizzle, face));
+        Check.Equal(false, Wiiu.Gpu.CubeFace.Copy(source, sourcePitch, target, pitch, oversized, bits, tile, swizzle, face));
+        Check.Equal(true, storage.AsSpan().SequenceEqual(expected));
+        Check.Equal(true, Wiiu.Gpu.CubeFace.Copy(source, sourcePitch, target, pitch, edge, bits, tile, swizzle, face));
+        source.CopyTo(expected, padding + faceBytes * face);
+        Check.Equal(true, storage.AsSpan().SequenceEqual(expected));
+    }
+
     internal static void TextureBindings() => _CheckPayload(TEXTURE_MAGIC, null);
 
     private static void _CheckPayload(byte[] magic, ReplayLighting? lighting)

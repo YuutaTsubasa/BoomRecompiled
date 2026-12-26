@@ -10,7 +10,7 @@ API void boomBindTextureUnit(U unit,U id)
 }
 API void boomTextureParameteri(U id,U name,int value)
 {
-    REQUIRE(id && id < nextImage && name == 0x813D && !value);
+    REQUIRE(id && id < nextImage && name == 0x813D && (U)value == images[id].levels-1);
 }
 static VkComponentSwizzle swizzle(int c)
 {
@@ -73,6 +73,7 @@ static void textureSampler(U id,bool shadow,bool linear,VkSampler *out)
             .magFilter = linear && (s->mag & 1) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
             .minFilter = linear && (s->min & 1) ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
             .mipmapMode = linear && s->min >= 0x2702 ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST,
+            .maxLod = s->min >= 0x2700 ? VK_LOD_CLAMP_NONE : 0.0f,
             .addressModeU = wrap(s->s), .addressModeV = wrap(s->t), .addressModeW = wrap(s->r),
             .anisotropyEnable = linear && s->aniso > 1, .maxAnisotropy = s->aniso,
             .compareEnable = shadow, .compareOp = (VkCompareOp)s->compare };

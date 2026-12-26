@@ -78,7 +78,7 @@ typedef struct {
     VkImageAspectFlags aspect;
     VkImageLayout layout;
     VkFormatFeatureFlags features;
-    U target, width, height, layers, bytes, block, internal;
+    U target, width, height, layers, levels, bytes, block, internal;
     B *blocks;
     View *views;
 } Image;
@@ -103,9 +103,16 @@ static VkImageViewType imageType(const Image *t)
     }
 }
 
-static size_t bcSliceBytes(const Image *t)
+static size_t bcSliceBytes(const Image *t,U level)
 {
-    return (size_t)((t->width+3)/4)*((t->height+3)/4)*t->bytes;
+    return (size_t)(((t->width>>level)+3)/4)*(((t->height>>level)+3)/4)*t->bytes;
+}
+
+static size_t bcLevelOffset(const Image *t,U level)
+{
+    size_t offset = 0;
+    for (U i = 0; i < level; ++i) offset += t->layers*bcSliceBytes(t,i);
+    return offset;
 }
 
 static U arraySize(Image *t) { return t->target == 0x806F ? 1 : t->layers; }
@@ -208,7 +215,7 @@ static VkImageView imageView(Image *t, VkImageViewType type, U layer, bool rende
     U count = type == VK_IMAGE_VIEW_TYPE_2D ? 1 : arraySize(t);
     VkImageViewCreateInfo view = { .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
         .image = t->image, .viewType = type, .format = render ? t->format : t->sampled, .components = mapping,
-        .subresourceRange = {aspect,0,1,layer,count} };
+        .subresourceRange = {aspect,0,render ? 1 : t->levels,layer,count} };
     VkResult result = vkCreateImageView(device,&view,NULL,&v->handle);
     if (result) fault("vkCreateImageView",result);
     return v->handle;
@@ -221,6 +228,7 @@ static VkImageView attachmentView(Image *t,U slice)
 static void createImage(Image *t,VkFormat format,U w,U h)
 {
     REQUIRE(w && h && t->layers && !t->image && format);
+    if (!t->levels) t->levels = 1;
     if (t == images) { t->bytes = 4; t->block = 1; }
     bool depth = format == VK_FORMAT_D16_UNORM || format == VK_FORMAT_D32_SFLOAT ||
         format == VK_FORMAT_D24_UNORM_S8_UINT || format == VK_FORMAT_D32_SFLOAT_S8_UINT;
@@ -242,7 +250,7 @@ static void createImage(Image *t,VkFormat format,U w,U h)
     else if (t->features & VK_FORMAT_FEATURE_COLOR_ATTACHMENT_BIT) usage |= VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT;
     VkImageCreateInfo info = { .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, .flags = flags,
         .imageType = volume ? VK_IMAGE_TYPE_3D : VK_IMAGE_TYPE_2D, .format = format, .extent = {w,h,volume ? t->layers : 1},
-        .mipLevels = 1, .arrayLayers = arraySize(t), .samples = VK_SAMPLE_COUNT_1_BIT, .usage = usage };
+        .mipLevels = t->levels, .arrayLayers = arraySize(t), .samples = VK_SAMPLE_COUNT_1_BIT, .usage = usage };
     VK(vkCreateImage(device,&info,NULL,&t->image));
     bindImage(t);
     READY();
@@ -258,7 +266,7 @@ static void transition(Image *t,VkImageLayout layout)
     if (layout == t->layout && layout == VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL) return;
     VkImageMemoryBarrier b = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .oldLayout = t->layout,
         .newLayout = layout, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-        .image = t->image, .subresourceRange = {t->aspect,0,1,0,VK_REMAINING_ARRAY_LAYERS},
+        .image = t->image, .subresourceRange = {t->aspect,0,t->levels,0,VK_REMAINING_ARRAY_LAYERS},
         .srcAccessMask = t->layout == VK_IMAGE_LAYOUT_UNDEFINED ? 0 : VK_ACCESS_MEMORY_WRITE_BIT,
         .dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT };
     vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,VK_PIPELINE_STAGE_ALL_COMMANDS_BIT,
@@ -274,8 +282,10 @@ API void boomCreateTextures(U type,int count,U *out)
 }
 API void boomTextureStorage3D(U id,int levels,U format,int w,int h,int layers)
 {
-    REQUIRE(id && id < nextImage && levels == 1 && layers > 0 && w > 0 && h > 0);
+    REQUIRE(id && id < nextImage && levels > 0 && levels <= 31 && layers > 0 && w > 0 && h > 0);
     Image *t = images+id;
+    REQUIRE(levels == 1 || (t->target == 0x8513 && w == h && (w >> (levels-1))));
+    t->levels = levels;
     Storage desc = storage(format);
     t->bytes = desc.bytes;
     t->block = desc.block;
@@ -286,10 +296,12 @@ API void boomTextureStorage3D(U id,int levels,U format,int w,int h,int layers)
     READY();
     if (decode) {
         // A compressed readback must preserve the exact guest representation.
-        t->blocks = calloc(t->layers,bcSliceBytes(t));
+        t->blocks = calloc(1,bcLevelOffset(t,t->levels));
         REQUIRE(t->blocks);
     }
 }
+API int boomSupportsCubeMips(void) { return 1; }
+
 API void boomTextureStorage2D(U id,int levels,U format,int w,int h)
 {
     REQUIRE(id && id < nextImage);
