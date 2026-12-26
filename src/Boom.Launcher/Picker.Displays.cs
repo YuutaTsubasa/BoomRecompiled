@@ -7,7 +7,7 @@ internal sealed unsafe partial class Picker
     public bool Dual { private get; set; }
     public DisplayPair Displays { private get; set; }
     private const string AUTO_LABEL = "Auto", MISSING_DISPLAY = " (offline)";
-    private const string RESOLUTION_FORMAT = "#{0}   {1}×{2}", SWAP_SHORTCUT = "F4";
+    private const string RESOLUTION_FORMAT = "#{0}   {1}×{2}";
     private const string MAIN_DISPLAY = "Main Display", TOUCH_DISPLAY = "Touch Display", SWAP_LABEL = "Swap Screens";
     private const string SINGLE_DISPLAY_NOTE = "Connect a second display for dual fullscreen.";
     private string[] _displayLabels = _DisplayLabels();

@@ -140,6 +140,24 @@ Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
 ## Controls
 
+On desktop, open **Settings → Controls** or press **F6** in the launcher or
+pause menu. Each game and the launcher have separate profiles. Keyboard and
+controller bindings are saved independently.
+
+1. Press **Tab** or the top face button to switch profiles. Use **Q / E** or
+   the shoulder buttons to turn pages.
+2. Click a binding, or use the arrows or D-pad and press **Enter** or the right
+   face button. Press the new key, button or trigger. If another action uses it,
+   press it again to confirm the swap or replacement.
+3. Press **F6** or click to cancel capture. Press **R** twice to reset just the
+   current profile. **Esc** returns to Settings.
+
+The editor keeps its own fixed navigation. **F1**, **F6**, **F11** and the
+**L3 + R3** pause shortcut stay reserved. In-game changes take effect when you
+resume. Analog sticks still work alongside digital movement bindings.
+
+### Default controls
+
 Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow
 keys to move, **A / Enter** to confirm and **B / Esc** to go back.
 **X / Tab** opens Settings. **LB / RB** or **Q / E** switches tabs.

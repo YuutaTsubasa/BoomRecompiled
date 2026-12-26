@@ -16,6 +16,7 @@
     <Compile Include="..\EventPump.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GameMenu.cs" />
+    <Compile Include="..\ControlMap.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
     <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />
     <ProjectReference Include="../Boom.Titles/Boom.Titles.csproj" />

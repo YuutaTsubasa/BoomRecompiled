@@ -11,9 +11,9 @@ internal sealed class SettingsShortcut
     internal bool Pressed(SDL_JoystickID id, bool left, ulong now) =>
         _sticks.TryGetValue(id, out var state) && state.Pressed(left, now);
 
-    internal bool Handle(SDL_Event e, bool inMenu, out bool expand)
+    internal bool Handle(SDL_Event e, bool inMenu, out bool released)
     {
-        expand = false;
+        released = false;
         var type = (SDL_EventType)e.type;
         if (type == SDL_EVENT_KEY_DOWN) return !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F1;
 
@@ -26,7 +26,7 @@ internal sealed class SettingsShortcut
         var id = e.gbutton.which;
         if (!_sticks.TryGetValue(id, out var state)) _sticks[id] = state = new();
         return state.Change(button == SDL_GAMEPAD_BUTTON_LEFT_STICK, type == SDL_EVENT_GAMEPAD_BUTTON_DOWN,
-            e.gbutton.timestamp / NANOS_PER_MS, inMenu, out expand);
+            e.gbutton.timestamp / NANOS_PER_MS, inMenu, out released);
     }
 
     private const ulong NANOS_PER_MS = 1000000;
@@ -38,9 +38,9 @@ internal sealed class StickPress
     private bool _left, _right, _consumed;
     private ulong _leftAt, _rightAt, _leftTap, _rightTap;
 
-    internal bool Change(bool left, bool down, ulong now, bool inMenu, out bool expand)
+    internal bool Change(bool left, bool down, ulong now, bool inMenu, out bool released)
     {
-        expand = false;
+        released = false;
         ref var held = ref (left ? ref _left : ref _right);
         ref var start = ref (left ? ref _leftAt : ref _rightAt);
         ref var tap = ref (left ? ref _leftTap : ref _rightTap);
@@ -57,7 +57,7 @@ internal sealed class StickPress
         if (inMenu && !down) _Consume();
         if (!inMenu && !down && !_consumed)
         {
-            expand = !left;
+            released = true;
             if (now - start < GRACE_MS) tap = now + TAP_MS;
         }
 

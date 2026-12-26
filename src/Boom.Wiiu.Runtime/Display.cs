@@ -33,7 +33,7 @@ internal static unsafe partial class Display
     private const int NO_PALETTE = 0, PIXELS_PER_METER = 2835, UNCOMPRESSED = 0;
     internal const int DISPLAY_ERROR = 4;
     private const int GL_MAJOR = 4, GL_MINOR = 5, DOUBLE_BUFFER = 1, WINDOW_TIMEOUT = 40000, EXIT_OK = 0;
-    private const int POLL = 0, LEFT_MOUSE = 1, POLL_INTERVAL = 4, TRIGGER_THRESHOLD = 16000;
+    private const int POLL = 0, LEFT_MOUSE = 1, POLL_INTERVAL = 4;
     private const double BOOT_STEP = 0.4;
     private const string LOGOS = "/sonic_boom_boot_logos.bk2";
     private const string TITLE_MOVIE = "/start_press_a_view_bg.bk2", SAVE_PATH = "/vol/save/game_03.sav";

@@ -190,6 +190,7 @@ internal static unsafe partial class Program
         private bool _TimedOut() => _timer.ElapsedMilliseconds > STARTUP_TIMEOUT_MS ||
             _cancelledAt >= 0 && _timer.ElapsedMilliseconds - _cancelledAt > SHUTDOWN_TIMEOUT_MS;
 
+        private readonly ControlEvents _controls = new();
         private bool _EventsDrained()
         {
             SDL_Event e;
@@ -199,9 +200,10 @@ internal static unsafe partial class Program
             if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F11)
                 _ToggleWindow();
             if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
-            if (type == SDL_EventType.SDL_EVENT_QUIT ||
-                !_playing && type == SDL_EventType.SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE ||
-                !_playing && type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN && (SDL_GamepadButton)e.gbutton.button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH)
+            var action = type == SDL_EventType.SDL_EVENT_KEY_DOWN
+                ? view.MenuControls.Keyboard(e.key.scancode)
+                : view.MenuControls.Controller(_controls.Press(e));
+            if (type == SDL_EventType.SDL_EVENT_QUIT || !_playing && action is ControlId.Back or ControlId.AltBack)
             {
                 if (_cancelledAt < 0) _cancelledAt = _timer.ElapsedMilliseconds;
                 session.Cancel();

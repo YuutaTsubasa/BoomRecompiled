@@ -14,28 +14,77 @@ internal static unsafe class GameOverlay
     private static bool Available => MenuStartup.Settings != null;
     private static bool _open;
 
+    private static readonly ControlEvents EVENTS = new();
+    private static readonly SDL_GamepadButton[] PHYSICAL = Enum.GetValues<SDL_GamepadButton>()
+        .Where(pad => pad > SDL_GAMEPAD_BUTTON_INVALID && pad < SDL_GAMEPAD_BUTTON_COUNT).ToArray();
+    private static ControlMap _controls = null!;
+
+    internal static void Configure(bool tv)
+    {
+        _controls = ControlMap.Gameplay(tv);
+        Reload();
+    }
+
+    internal static void Reload() => _controls.Load(Environment.GetEnvironmentVariable(ControlMap.SETTING));
+
+    internal static bool Key(SDLBool* keys, int count, ControlId id)
+    {
+        var code = _controls.Key(id);
+        return code != SDL_SCANCODE_UNKNOWN && (int)code < count && keys[(int)code];
+    }
+
+    internal static bool Button(SDL_Gamepad* pad, ControlId id) => _controls.Pad(id) switch
+    {
+        SDL_GAMEPAD_BUTTON_INVALID => false,
+        SDL_GAMEPAD_BUTTON_LEFT_STICK => Stick(pad, true),
+        SDL_GAMEPAD_BUTTON_RIGHT_STICK => Stick(pad, false),
+        ControlMap.LT => SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > ControlEvents.TRIGGER,
+        ControlMap.RT => SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > ControlEvents.TRIGGER,
+        var button => SDL_GetGamepadButton(pad, button)
+    };
+
+    internal static SDL_Scancode Shortcut(SDL_Event e, bool released)
+    {
+        var button = EVENTS.Press(e);
+        if (Available && button is SDL_GAMEPAD_BUTTON_LEFT_STICK or SDL_GAMEPAD_BUTTON_RIGHT_STICK)
+            return SDL_SCANCODE_UNKNOWN;
+
+        if (Available && released) button = (SDL_GamepadButton)e.gbutton.button;
+
+        var action = (SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat
+            ? _controls.Keyboard(e.key.scancode) : _controls.Controller(button);
+        return action switch
+        {
+            ControlId.Expand => SDL_SCANCODE_F2,
+            ControlId.Cycle => SDL_SCANCODE_F3,
+            ControlId.Swap => SDL_SCANCODE_F4,
+            _ => SDL_SCANCODE_UNKNOWN
+        };
+    }
+
     internal static bool Stick(SDL_Gamepad* pad, bool left) =>
         Available ? SHORTCUT.Pressed(SDL_GetGamepadID(pad), left, SDL_GetTicks()) :
         SDL_GetGamepadButton(pad, left ? SDL_GAMEPAD_BUTTON_LEFT_STICK : SDL_GAMEPAD_BUTTON_RIGHT_STICK);
 
-    internal static bool Handle(SDL_Event e, out bool expand)
+    internal static bool Handle(SDL_Event e, out bool released)
     {
         var type = (SDL_EventType)e.type;
         if (!Available)
         {
-            expand = type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && (SDL_GamepadButton)e.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK;
+            released = false;
             return false;
         }
 
         if (!_open && type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F11)
         {
-            expand = false;
+            released = false;
             if (!TouchWindow.Visible) MenuStartup.Settings!.Send(MenuPipe.Notice.ToggleWindow);
             return true;
         }
 
-        if (SHORTCUT.Handle(e, _open || _draining, out expand) && !_open && !_draining) _requested = true;
-        return (_open || _requested || _draining) && type is SDL_EVENT_KEY_DOWN or SDL_EVENT_MOUSE_BUTTON_DOWN;
+        if (SHORTCUT.Handle(e, _open || _draining, out released) && !_open && !_draining) _requested = true;
+        return (_open || _requested || _draining) && type is SDL_EVENT_KEY_DOWN or SDL_EVENT_MOUSE_BUTTON_DOWN
+            or SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EVENT_GAMEPAD_BUTTON_UP or SDL_EVENT_GAMEPAD_AXIS_MOTION;
     }
 
     internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current, Action<ScreenMode> apply)
@@ -54,6 +103,7 @@ internal static unsafe class GameOverlay
             if (!MenuStartup.Resumed(out var mode)) return true;
 
             TouchWindow.ReloadDisplays();
+            Reload();
             if (mode != current) apply(mode);
             _Restore(window);
         }
@@ -80,20 +130,13 @@ internal static unsafe class GameOverlay
     {
         int count;
         var keys = SDL_GetKeyboardState(&count);
-        bool K(SDL_Scancode code) => keys[(int)code];
-        if (K(SDL_SCANCODE_X) || K(SDL_SCANCODE_Z) || K(SDL_SCANCODE_RETURN) || K(SDL_SCANCODE_ESCAPE) || K(SDL_SCANCODE_UP) ||
-            K(SDL_SCANCODE_DOWN) || K(SDL_SCANCODE_LEFT) || K(SDL_SCANCODE_RIGHT)) return true;
+        var limit = count;
+        if (Array.Exists(_controls.Actions, id => Key(keys, limit, id))) return true;
 
         if (BitHelper.HasAny((uint)SDL_GetMouseState(null, null), SDL_BUTTON_LMASK)) return true;
 
-        return pads.Exists(p =>
-        {
-            bool Held(SDL_GamepadButton b) => SDL_GetGamepadButton((SDL_Gamepad*)p, b);
-            return Held(SDL_GAMEPAD_BUTTON_LEFT_STICK) || Held(SDL_GAMEPAD_BUTTON_RIGHT_STICK) ||
-                Held(SDL_GAMEPAD_BUTTON_EAST) || Held(SDL_GAMEPAD_BUTTON_SOUTH) ||
-                Held(SDL_GAMEPAD_BUTTON_START) || Held(SDL_GAMEPAD_BUTTON_BACK) ||
-                Held(SDL_GAMEPAD_BUTTON_DPAD_LEFT) || Held(SDL_GAMEPAD_BUTTON_DPAD_RIGHT) ||
-                Held(SDL_GAMEPAD_BUTTON_DPAD_UP) || Held(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        });
+        return pads.Exists(p => Array.Exists(PHYSICAL, b => SDL_GetGamepadButton((SDL_Gamepad*)p, b)) ||
+            SDL_GetGamepadAxis((SDL_Gamepad*)p, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > ControlEvents.TRIGGER ||
+            SDL_GetGamepadAxis((SDL_Gamepad*)p, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > ControlEvents.TRIGGER);
     }
 }

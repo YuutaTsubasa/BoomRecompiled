@@ -1,0 +1,263 @@
+using SDL;
+using static SDL.SDL_GamepadButton;
+using static SDL.SDL_Scancode;
+using static Boom.ControlId;
+
+namespace Boom;
+
+internal enum ControlId
+{
+    None, Up, Down, Left, Right, A, B, X, Y, L, R, ZL, ZR, Start, Select, LeftStick, RightStick,
+    MoveUp, MoveDown, MoveLeft, MoveRight, Expand, Cycle, Swap, Confirm, Back, Settings, Previous,
+    Next, Game, Controls, AltUp, AltDown, AltLeft, AltRight, AltA, AltB, AltConfirm, AltStart, AltBack
+}
+
+internal readonly record struct Binding(ControlId Id, string Name, SDL_Scancode Key = SDL_SCANCODE_UNKNOWN,
+    SDL_GamepadButton Pad = SDL_GAMEPAD_BUTTON_INVALID);
+
+internal sealed class ControlMap
+{
+    internal const string SETTING = "BOOM_CONTROLS", EXTENSION = ".controls";
+    internal const SDL_GamepadButton LT = (SDL_GamepadButton)100, RT = (SDL_GamepadButton)101;
+    private const string TEMP = ".tmp";
+    private const char SEPARATOR = ' ';
+    private const int FIELDS = 3, KEY_FIELD = 1, PAD_FIELD = 2;
+    private readonly Binding[] _defaults;
+    private readonly Dictionary<ControlId, Binding> _rows;
+    internal ControlId[] Actions { get; }
+    internal Binding this[ControlId id] => _rows[id];
+    internal SDL_Scancode Key(ControlId id) => _rows[id].Key;
+    internal SDL_GamepadButton Pad(ControlId id) => _rows[id].Pad;
+    internal string PadLabel(ControlId id) => PadName(Pad(id));
+
+    private ControlMap(Binding[] defaults)
+    {
+        _defaults = defaults;
+        Actions = defaults.Select(row => row.Id).ToArray();
+        _rows = defaults.ToDictionary(row => row.Id);
+    }
+
+    private const string LABEL_D_PAD_UP = "D-pad up", LABEL_D_PAD_DOWN = "D-pad down";
+    private const string LABEL_D_PAD_LEFT = "D-pad left", LABEL_D_PAD_RIGHT = "D-pad right";
+    private const string LABEL_NEXT_GAME = "Next game", LABEL_PREVIOUS_TAB = "Previous tab";
+    private const string LABEL_NEXT_TAB = "Next tab", LABEL_SWAP_SCREENS = "Swap screens";
+    private const string LABEL_UP_ALT = "Up (alt)", LABEL_DOWN_ALT = "Down (alt)";
+    private const string LABEL_LEFT_ALT = "Left (alt)", LABEL_RIGHT_ALT = "Right (alt)";
+    private const string LABEL_CONFIRM_ALT = "Confirm (alt)", LABEL_CONFIRM_EXTRA = "Confirm (extra)";
+    private const string LABEL_BACK_ALT = "Back (alt)", LABEL_MOVE_UP = "Move up";
+    private const string LABEL_MOVE_DOWN = "Move down", LABEL_MOVE_LEFT = "Move left";
+    private const string LABEL_MOVE_RIGHT = "Move right", LABEL_PLUS = "Plus";
+    private const string LABEL_MINUS = "Minus", LABEL_LEFT_STICK_CLICK = "Left stick click";
+    private const string LABEL_TAP_TOUCH_SCREEN = "Tap touch screen", LABEL_ENLARGE_TOUCH = "Enlarge touch";
+    private const string LABEL_CYCLE_LAYOUT = "Cycle layout", LABEL_PLUS_ALT = "Plus (alt)";
+    private const string LABEL_START_ALT = "Start (alt)", LABEL_RIGHT_STICK_CLICK = "Right stick click";
+    private const string LABEL_A_ALT = "A (alt)", LABEL_B_ALT = "B (alt)";
+    private const string UNBOUND = "-", LABEL_EAST = "East";
+    private const string LABEL_SOUTH = "South", LABEL_NORTH = "North";
+    private const string LABEL_WEST = "West", LABEL_LB = "LB";
+    private const string LABEL_RB = "RB", LABEL_L3 = "L3";
+    private const string LABEL_R3 = "R3", LABEL_D_UP = "D-up";
+    private const string LABEL_D_DOWN = "D-down", LABEL_D_LEFT = "D-left";
+    private const string LABEL_D_RIGHT = "D-right", LABEL_LT = "LT";
+    private const string LABEL_RT = "RT", BUTTON_PREFIX = "SDL_GAMEPAD_BUTTON_";
+
+    private static readonly Binding[] DIRECTIONS =
+    [
+        new(Up, LABEL_D_PAD_UP, SDL_SCANCODE_UP, SDL_GAMEPAD_BUTTON_DPAD_UP),
+        new(Down, LABEL_D_PAD_DOWN, SDL_SCANCODE_DOWN, SDL_GAMEPAD_BUTTON_DPAD_DOWN),
+        new(Left, LABEL_D_PAD_LEFT, SDL_SCANCODE_LEFT, SDL_GAMEPAD_BUTTON_DPAD_LEFT),
+        new(Right, LABEL_D_PAD_RIGHT, SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
+    ];
+
+    internal static ControlMap Launcher() => new([
+        .. DIRECTIONS,
+        new(Confirm, nameof(Confirm), SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_EAST),
+        new(Back, nameof(Back), SDL_SCANCODE_ESCAPE, SDL_GAMEPAD_BUTTON_SOUTH),
+        new(Settings, nameof(Settings), SDL_SCANCODE_TAB, SDL_GAMEPAD_BUTTON_NORTH),
+        new(Game, LABEL_NEXT_GAME, SDL_SCANCODE_C, SDL_GAMEPAD_BUTTON_WEST),
+        new(Previous, LABEL_PREVIOUS_TAB, SDL_SCANCODE_Q, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER),
+        new(Next, LABEL_NEXT_TAB, SDL_SCANCODE_E, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
+        new(Swap, LABEL_SWAP_SCREENS, SDL_SCANCODE_F4),
+        new(Controls, nameof(Controls), Pad: SDL_GAMEPAD_BUTTON_RIGHT_STICK),
+        new(AltUp, LABEL_UP_ALT, SDL_SCANCODE_W),
+        new(AltDown, LABEL_DOWN_ALT, SDL_SCANCODE_S),
+        new(AltLeft, LABEL_LEFT_ALT, SDL_SCANCODE_A),
+        new(AltRight, LABEL_RIGHT_ALT, SDL_SCANCODE_D),
+        new(AltConfirm, LABEL_CONFIRM_ALT, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_START),
+        new(AltStart, LABEL_CONFIRM_EXTRA, SDL_SCANCODE_Z),
+        new(AltBack, LABEL_BACK_ALT, Pad: SDL_GAMEPAD_BUTTON_BACK)
+    ]);
+
+    private static Binding[] _Movement(bool tv) => [
+        new(MoveUp, LABEL_MOVE_UP, tv ? SDL_SCANCODE_W : SDL_SCANCODE_UP),
+        new(MoveDown, LABEL_MOVE_DOWN, tv ? SDL_SCANCODE_S : SDL_SCANCODE_DOWN),
+        new(MoveLeft, LABEL_MOVE_LEFT, tv ? SDL_SCANCODE_A : SDL_SCANCODE_LEFT),
+        new(MoveRight, LABEL_MOVE_RIGHT, tv ? SDL_SCANCODE_D : SDL_SCANCODE_RIGHT),
+    ];
+
+    private static readonly Binding[] HANDHELD_DIRECTIONS =
+    [
+        new(Up, LABEL_D_PAD_UP, SDL_SCANCODE_I, SDL_GAMEPAD_BUTTON_DPAD_UP),
+        new(Down, LABEL_D_PAD_DOWN, SDL_SCANCODE_K, SDL_GAMEPAD_BUTTON_DPAD_DOWN),
+        new(Left, LABEL_D_PAD_LEFT, SDL_SCANCODE_J, SDL_GAMEPAD_BUTTON_DPAD_LEFT),
+        new(Right, LABEL_D_PAD_RIGHT, SDL_SCANCODE_L, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
+    ];
+
+    internal static ControlMap Gameplay(bool tv) => new([
+        .. _Movement(tv),
+        new(A, nameof(A), tv ? SDL_SCANCODE_Z : SDL_SCANCODE_X, SDL_GAMEPAD_BUTTON_EAST),
+        new(B, nameof(B), tv ? SDL_SCANCODE_X : SDL_SCANCODE_Z, SDL_GAMEPAD_BUTTON_SOUTH),
+        new(X, nameof(X), tv ? SDL_SCANCODE_C : SDL_SCANCODE_S, SDL_GAMEPAD_BUTTON_NORTH),
+        new(Y, nameof(Y), tv ? SDL_SCANCODE_V : SDL_SCANCODE_A, SDL_GAMEPAD_BUTTON_WEST),
+        new(L, nameof(L), SDL_SCANCODE_Q, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER),
+        new(R, nameof(R), tv ? SDL_SCANCODE_E : SDL_SCANCODE_W, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER),
+        new(ZL, nameof(ZL), tv ? SDL_SCANCODE_1 : SDL_SCANCODE_UNKNOWN, LT),
+        new(ZR, nameof(ZR), tv ? SDL_SCANCODE_3 : SDL_SCANCODE_UNKNOWN, RT),
+        new(Start, tv ? LABEL_PLUS : nameof(Start), SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_START),
+        new(Select, tv ? LABEL_MINUS : nameof(Select), tv ? SDL_SCANCODE_TAB : SDL_SCANCODE_BACKSPACE, SDL_GAMEPAD_BUTTON_BACK),
+        new(LeftStick, tv ? LABEL_LEFT_STICK_CLICK : LABEL_TAP_TOUCH_SCREEN, Pad: SDL_GAMEPAD_BUTTON_LEFT_STICK),
+        new(Expand, LABEL_ENLARGE_TOUCH, SDL_SCANCODE_F2, tv ? SDL_GAMEPAD_BUTTON_INVALID : SDL_GAMEPAD_BUTTON_RIGHT_STICK),
+        new(Cycle, LABEL_CYCLE_LAYOUT, SDL_SCANCODE_F3),
+        new(Swap, LABEL_SWAP_SCREENS, SDL_SCANCODE_F4),
+        new(AltStart, tv ? LABEL_PLUS_ALT : LABEL_START_ALT, SDL_SCANCODE_ESCAPE),
+        .. tv ? DIRECTIONS : HANDHELD_DIRECTIONS,
+        .. tv ? new Binding[] {
+            new(RightStick, LABEL_RIGHT_STICK_CLICK, Pad: SDL_GAMEPAD_BUTTON_RIGHT_STICK),
+            new(AltA, LABEL_A_ALT, SDL_SCANCODE_SPACE),
+            new(AltB, LABEL_B_ALT, SDL_SCANCODE_BACKSPACE) } : []
+    ]);
+
+    internal ControlId Keyboard(SDL_Scancode code) => code == SDL_SCANCODE_UNKNOWN ? None :
+        Array.Find(Actions, id => Key(id) == code);
+
+    internal ControlId Controller(SDL_GamepadButton button) => button == SDL_GAMEPAD_BUTTON_INVALID ? None :
+        Array.Find(Actions, id => Pad(id) == button);
+
+    internal static SDL_Scancode Navigation(ControlId id) => id switch
+    {
+        Up or AltUp => SDL_SCANCODE_UP,
+        Down or AltDown => SDL_SCANCODE_DOWN,
+        Left or AltLeft => SDL_SCANCODE_LEFT,
+        Right or AltRight => SDL_SCANCODE_RIGHT,
+        Confirm or AltConfirm or AltStart => SDL_SCANCODE_RETURN,
+        Back or AltBack => SDL_SCANCODE_ESCAPE,
+        Settings => SDL_SCANCODE_TAB,
+        Previous => SDL_SCANCODE_Q,
+        Next => SDL_SCANCODE_E,
+        Game => SDL_SCANCODE_C,
+        Swap => SDL_SCANCODE_F4,
+        Controls => SDL_SCANCODE_F6,
+        _ => SDL_SCANCODE_UNKNOWN
+    };
+
+    internal void Assign(ControlId action, SDL_Scancode code)
+    {
+        var other = Keyboard(code);
+        if (other != None) _rows[other] = this[other] with { Key = Key(action) };
+        _rows[action] = this[action] with { Key = code };
+    }
+
+    internal void Assign(ControlId action, SDL_GamepadButton pad)
+    {
+        var other = Controller(pad);
+        if (other != None) _rows[other] = this[other] with { Pad = Pad(action) };
+        _rows[action] = this[action] with { Pad = pad };
+    }
+
+    internal void Reset() => Array.ForEach(_defaults, row => _rows[row.Id] = row);
+
+    internal void Save(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllLines(path + TEMP, Actions.Select(id => string.Join(SEPARATOR, id, (int)Key(id), (int)Pad(id))));
+        File.Move(path + TEMP, path, true);
+    }
+
+    internal static bool Allowed(SDL_Scancode code) => code is > SDL_SCANCODE_UNKNOWN and < SDL_SCANCODE_COUNT
+        and not (SDL_SCANCODE_F1 or SDL_SCANCODE_F6 or SDL_SCANCODE_F11 or SDL_SCANCODE_AC_BACK);
+
+    private bool _Parse(string line)
+    {
+        var parts = line.Split(SEPARATOR);
+        if (parts.Length != FIELDS || !Enum.TryParse<ControlId>(parts[0], out var id) || !_rows.ContainsKey(id)
+            || !int.TryParse(parts[KEY_FIELD], out var key) || !int.TryParse(parts[PAD_FIELD], out var button)) return false;
+
+        var code = (SDL_Scancode)key;
+        var pad = (SDL_GamepadButton)button;
+        if (code != SDL_SCANCODE_UNKNOWN && !Allowed(code)) return false;
+
+        if (pad is not (LT or RT) && (pad < SDL_GAMEPAD_BUTTON_INVALID || pad >= SDL_GAMEPAD_BUTTON_COUNT)) return false;
+
+        _rows[id] = this[id] with { Key = code, Pad = pad };
+        return true;
+    }
+
+    internal void Load(string? path)
+    {
+        Reset();
+        if (!File.Exists(path)) return;
+
+        try
+        {
+            if (File.ReadAllLines(path).All(_Parse) &&
+                Actions.All(id => Keyboard(Key(id)) is None || Keyboard(Key(id)) == id) &&
+                Actions.All(id => Controller(Pad(id)) is None || Controller(Pad(id)) == id)) return;
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+
+        Reset();
+    }
+
+    internal static string PadName(SDL_GamepadButton pad) => pad switch
+    {
+        SDL_GAMEPAD_BUTTON_INVALID => UNBOUND,
+        SDL_GAMEPAD_BUTTON_EAST => LABEL_EAST,
+        SDL_GAMEPAD_BUTTON_SOUTH => LABEL_SOUTH,
+        SDL_GAMEPAD_BUTTON_NORTH => LABEL_NORTH,
+        SDL_GAMEPAD_BUTTON_WEST => LABEL_WEST,
+        SDL_GAMEPAD_BUTTON_LEFT_SHOULDER => LABEL_LB,
+        SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER => LABEL_RB,
+        SDL_GAMEPAD_BUTTON_LEFT_STICK => LABEL_L3,
+        SDL_GAMEPAD_BUTTON_RIGHT_STICK => LABEL_R3,
+        SDL_GAMEPAD_BUTTON_DPAD_UP => LABEL_D_UP,
+        SDL_GAMEPAD_BUTTON_DPAD_DOWN => LABEL_D_DOWN,
+        SDL_GAMEPAD_BUTTON_DPAD_LEFT => LABEL_D_LEFT,
+        SDL_GAMEPAD_BUTTON_DPAD_RIGHT => LABEL_D_RIGHT,
+        SDL_GAMEPAD_BUTTON_START => nameof(Start),
+        SDL_GAMEPAD_BUTTON_BACK => nameof(Back),
+        LT => LABEL_LT,
+        RT => LABEL_RT,
+        _ => pad.ToString().Replace(BUTTON_PREFIX, string.Empty)
+    };
+}
+
+internal sealed class ControlEvents
+{
+    internal const int TRIGGER = 16000;
+    private const int RELEASE = 8000;
+    private readonly HashSet<(SDL_JoystickID, SDL_GamepadButton)> _triggers = new();
+
+    internal SDL_GamepadButton Press(SDL_Event e)
+    {
+        var type = (SDL_EventType)e.type;
+        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED)
+            _triggers.RemoveWhere(entry => entry.Item1 == e.gdevice.which);
+
+        if (type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN) return (SDL_GamepadButton)e.gbutton.button;
+
+        if (type != SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION) return SDL_GAMEPAD_BUTTON_INVALID;
+
+        var button = (SDL_GamepadAxis)e.gaxis.axis switch
+        {
+            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER => ControlMap.LT,
+            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER => ControlMap.RT,
+            _ => SDL_GAMEPAD_BUTTON_INVALID
+        };
+        if (button == SDL_GAMEPAD_BUTTON_INVALID) return button;
+
+        var key = (e.gaxis.which, button);
+        if (e.gaxis.value < RELEASE) _triggers.Remove(key);
+        return e.gaxis.value > TRIGGER && _triggers.Add(key) ? button : SDL_GAMEPAD_BUTTON_INVALID;
+    }
+}

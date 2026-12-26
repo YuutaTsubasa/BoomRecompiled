@@ -16,6 +16,23 @@ internal sealed unsafe partial class Picker
         return MobileHost.Active ? IMPORT_LABEL : CHOOSE_ROM_LABEL;
     }
 
+    private string _KeyLabel(bool controller, ControlId id) =>
+        _KeyLabel(controller, MenuControls.PadLabel(id), KeyName(MenuControls.Key(id)));
+
+    private const string PAIR_SEPARATOR = " / ";
+    private const int MAX_KEY_WIDTH = 89;
+    private string _KeyPair(ControlId first, ControlId second) =>
+        KeyName(GameControls.Key(first)) + PAIR_SEPARATOR + KeyName(GameControls.Key(second));
+
+    private string _Movement(bool tv)
+    {
+        ControlId[] directions = [ControlId.MoveUp, ControlId.MoveLeft, ControlId.MoveDown, ControlId.MoveRight];
+        var defaults = ControlMap.Gameplay(tv);
+        if (directions.All(id => GameControls.Key(id) == defaults.Key(id))) return tv ? MOVEMENT_KEYS : ARROW_KEYS;
+
+        return string.Join(PAIR_SEPARATOR, directions.Select(id => KeyName(GameControls.Key(id))));
+    }
+
     private static string _KeyLabel(bool controller, string button, string key)
     {
         if (controller) return button;
@@ -33,13 +50,13 @@ internal sealed unsafe partial class Picker
         }
 
         Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAV_LABEL, Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
-        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, SETTINGS_BUTTON, FOOTER_BAR_TAB_KEY), TAB_LABEL, SETTINGS_LABEL);
+        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), TAB_LABEL, SETTINGS_LABEL);
         if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
-        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, CYCLE_BUTTON, FOOTER_BAR_GAME_KEY), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
-        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, START_BUTTON, ENTER_KEY), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(selected, ready), true);
+        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
+        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
 
-        Prompt(BACK_KEY, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY), FOOTER_BAR_BACK_LABEL, Page == Page.Games
+        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), FOOTER_BAR_BACK_LABEL, Page == Page.Games
             ? QUIT_LABEL
             : InGame
                 ? RESUME_LABEL
@@ -48,7 +65,7 @@ internal sealed unsafe partial class Picker
 
     private void _Keycap(float x, float y, string label, uint fill = WHITE)
     {
-        float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Max(KEYCAP_MIN_WIDTH, PADDING + label.Length * CHAR_WIDTH);
+        float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Clamp(PADDING + label.Length * CHAR_WIDTH, KEYCAP_MIN_WIDTH, MAX_KEY_WIDTH);
         float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
         _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
         _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);

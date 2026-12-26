@@ -23,6 +23,7 @@ internal static unsafe partial class Program
         private int _selected;
         private string _message = message;
         private bool _controller;
+        private readonly ControlEvents _controls = new();
         private bool _suspended;
         private MenuAction _action;
         private readonly LocalBuild _build = new();
@@ -185,7 +186,8 @@ internal static unsafe partial class Program
             if (MobileHost.Active && _Suspended((SDL_EventType)e.type)) return false;
 
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
-            if (view.InGame && _shortcut.Handle(e, true, out _))
+            bool released = false;
+            if (view.Editor == null && view.InGame && _shortcut.Handle(e, false, out released))
             {
                 _action = MenuAction.Resume;
                 return true;
@@ -193,7 +195,21 @@ internal static unsafe partial class Program
 
             if (Transferring) return false;
 
-            var key = _Key(e);
+            var key = _Key(e, released);
+            return _Navigate(key);
+        }
+
+        private bool _Navigate(SDL_Scancode key)
+        {
+            if (key == SDL_Scancode.SDL_SCANCODE_F6 && !MobileHost.Active && !view.ConfirmLeave)
+            {
+                view.Open(Page.Settings);
+                view.OpenControls(_selected);
+                _message = EMPTY_MESSAGE;
+                _shortcut.Reset();
+                return false;
+            }
+
             if (view.InGame && view.Page == Page.Games) return true;
 
             if (key == SDL_Scancode.SDL_SCANCODE_UNKNOWN) return false;
@@ -234,66 +250,49 @@ internal static unsafe partial class Program
         private static bool _AltF4(SDL_KeyboardEvent key) => key.scancode == SDL_Scancode.SDL_SCANCODE_F4 &&
             (key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LALT) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RALT));
 
-        private SDL_Scancode _Key(SDL_Event e)
+        private SDL_GamepadButton _Press(SDL_Event e, bool released)
+        {
+            if (view.InGame && view.Editor == null &&
+                (SDL_EventType)e.type is SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_UP &&
+                (SDL_GamepadButton)e.gbutton.button is SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_STICK)
+                return released
+                    ? (SDL_GamepadButton)e.gbutton.button : SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID;
+
+            return _controls.Press(e);
+        }
+
+        private SDL_Scancode _Key(SDL_Event e, bool released)
         {
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_DISPLAY_ADDED or SDL_EventType.SDL_EVENT_DISPLAY_REMOVED or
                 SDL_EventType.SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) view.RefreshDisplays();
             if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
-            var key = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
+            const SDL_Scancode none = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
+            var key = none;
+            var button = _Press(e, released);
             if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat)
             {
                 _controller = false;
                 if (!_AltF4(e.key)) key = e.key.scancode;
             }
 
-            if (type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+            if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID) _controller = true;
+            if (key == SDL_Scancode.SDL_SCANCODE_F11) return key;
+
+            if (view.Editor is { } editor)
             {
-                _controller = true;
-                key = (SDL_GamepadButton)e.gbutton.button switch
-                {
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT => SDL_Scancode.SDL_SCANCODE_LEFT,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT => SDL_Scancode.SDL_SCANCODE_RIGHT,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP => SDL_Scancode.SDL_SCANCODE_UP,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN => SDL_Scancode.SDL_SCANCODE_DOWN,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START => SDL_Scancode.SDL_SCANCODE_RETURN,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH or SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK => SDL_Scancode.SDL_SCANCODE_ESCAPE,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER => SDL_Scancode.SDL_SCANCODE_Q,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER => SDL_Scancode.SDL_SCANCODE_E,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST => SDL_Scancode.SDL_SCANCODE_C,
-                    SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH => SDL_Scancode.SDL_SCANCODE_TAB,
-                    _ => SDL_Scancode.SDL_SCANCODE_UNKNOWN
-                };
+                _EditControls(editor, e, key, button);
+                return none;
             }
 
-            if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
-            {
-                SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                var (x, y) = view.Pointer(e.motion.x, e.motion.y);
-                view.Hover(x, y, _selected);
-            }
+            if (key is SDL_Scancode.SDL_SCANCODE_F6 or SDL_Scancode.SDL_SCANCODE_AC_BACK) return key;
 
-            if (type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)
-            {
-                _controller = false;
-                _message = EMPTY_MESSAGE;
-                SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                (e.button.x, e.button.y) = view.Pointer(e.button.x, e.button.y);
-                key = _Click(e.button.x, e.button.y);
-            }
+            if (key != none) return ControlMap.Navigation(view.MenuControls.Keyboard(key));
 
-            return key;
-        }
+            if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID)
+                return ControlMap.Navigation(view.MenuControls.Controller(button));
 
-        private SDL_Scancode _Click(float x, float y)
-        {
-            var layouts = Game.All[_selected].Layouts(_renderers[_selected]);
-            if (view.ConfirmLeave) return view.ConfirmClick(x, y, _selected);
-
-            if (view.ClickLayout(x, y, layouts) is not { } layout) return view.Click(x, y, ref _selected);
-
-            if (layout != _layouts[_selected]) _ApplySetting(MenuAction.Layout, (int)layout - (int)_layouts[_selected]);
-            return SDL_Scancode.SDL_SCANCODE_UNKNOWN;
+            return _Pointer(e, type);
         }
 
         private void _AssignDisplay(Game game, MenuAction action, int delta)

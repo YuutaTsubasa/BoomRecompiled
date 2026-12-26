@@ -16,6 +16,7 @@ internal sealed unsafe partial class Picker
             _Heading(selected);
             if (Page == Page.Settings)
             {
+                if (!MobileHost.Active) _ControlsButton(selected, controller);
                 _Options(selected, mode, scale, files[selected] != null, renderer);
                 _Preview(selected, mode, files[selected] != null, renderer);
             }
@@ -50,8 +51,8 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        _Keycap(PREV_X, TAB_MIDLINE, _KeyLabel(controller, PREV_BUTTON, PREV_KEY));
-        _Keycap(NEXT_X, TAB_MIDLINE, _KeyLabel(controller, NEXT_BUTTON, NEXT_KEY));
+        _Keycap(PREV_X, TAB_MIDLINE, _KeyLabel(controller, ControlId.Previous));
+        _Keycap(NEXT_X, TAB_MIDLINE, _KeyLabel(controller, ControlId.Next));
     }
 
     private void _Crest(int i, float x, float y, float scale, bool on = true)
@@ -119,7 +120,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
-                MenuAction.Swap => (SWAP_LABEL, SWAP_SHORTCUT),
+                MenuAction.Swap => (SWAP_LABEL, KeyName(MenuControls.Key(ControlId.Swap))),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 MenuAction.Export => (MOBILE_EXPORT, TARGETS[ExportTarget]),
@@ -236,9 +237,9 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        _Keycap(TOUCH_KEY, KEY_TOP, TOUCH_SHORTCUT);
+        _Keycap(TOUCH_KEY, KEY_TOP, KeyName(GameControls.Key(ControlId.Expand)));
         _Text(TOUCH_X, LABEL_TOP, SMALL_SIZE, tv ? PAD_LABEL : TOUCH_LABEL);
-        _Keycap(CYCLE_KEY, KEY_TOP, CYCLE_SHORTCUT);
+        _Keycap(CYCLE_KEY, KEY_TOP, KeyName(GameControls.Key(ControlId.Cycle)));
         _Text(CYCLE_X, LABEL_TOP, SMALL_SIZE, CYCLE_LABEL);
     }
 
@@ -388,14 +389,14 @@ internal sealed unsafe partial class Picker
             _Text(x+LABEL_OFFSET, y-LABEL_RISE, LABEL_SIZE, label, WHITE, CONTROLS_LABEL_LIMIT);
         }
 
-        Line(KEY_COLUMN, MOVEMENT_ROW, tv ? MOVEMENT_KEYS : ARROW_KEYS, MOVE_LABEL);
-        Line(KEY_COLUMN, RULE_THICKNESS, tv ? TV_ACTIONS : CTR_ACTIONS, ACTIONS_LABEL);
-        Line(KEY_COLUMN, SHOULDER_ROW, tv ? TV_SHOULDERS : CTR_SHOULDERS, SHOULDERS_LABEL);
-        Line(KEY_COLUMN, START_ROW, START_KEYS, tv ? PLUS_LABEL : START_LABEL);
-        Line(KEY_COLUMN, LAST_ROW, tv ? MINUS_KEY : SELECT_KEY, tv ? MINUS_ACTION : SELECT_ACTION);
+        Line(KEY_COLUMN, MOVEMENT_ROW, _Movement(tv), MOVE_LABEL);
+        Line(KEY_COLUMN, RULE_THICKNESS, _KeyPair(ControlId.A, ControlId.B), ACTIONS_LABEL);
+        Line(KEY_COLUMN, SHOULDER_ROW, _KeyPair(ControlId.L, ControlId.R), SHOULDERS_LABEL);
+        Line(KEY_COLUMN, START_ROW, _KeyPair(ControlId.AltStart, ControlId.Start), tv ? PLUS_LABEL : START_LABEL);
+        Line(KEY_COLUMN, LAST_ROW, KeyName(GameControls.Key(ControlId.Select)), tv ? MINUS_ACTION : SELECT_ACTION);
         Line(DISPLAY_COLUMN, MOVEMENT_ROW, OVERLAY_KEYS, OVERLAY_LABEL);
-        Line(DISPLAY_COLUMN, RULE_THICKNESS, TOUCH_SHORTCUT, tv ? TOGGLE_PAD : TOGGLE_TOUCH);
-        Line(DISPLAY_COLUMN, SHOULDER_ROW, CYCLE_SHORTCUT, CYCLE_HELP);
+        Line(DISPLAY_COLUMN, RULE_THICKNESS, KeyName(GameControls.Key(ControlId.Expand)), tv ? TOGGLE_PAD : TOGGLE_TOUCH);
+        Line(DISPLAY_COLUMN, SHOULDER_ROW, KeyName(GameControls.Key(ControlId.Cycle)), CYCLE_HELP);
         Line(DISPLAY_COLUMN, START_ROW, MOUSE_LABEL, TOUCH_HELP);
         Line(DISPLAY_COLUMN, LAST_ROW, CLOSE_KEYS, CLOSE_LABEL);
     }
