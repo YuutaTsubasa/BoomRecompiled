@@ -71,6 +71,8 @@ def play(args):
         cmd.extend(["--disc-key", files["DiscKey"], "--common-key", files["CommonKey"]])
     if args.vulkan:
         cmd.append("--vulkan-wiiu")
+    if args.interactive:
+        cmd.append("--retry-step-input")
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")
     env.pop("BOOM_LAUNCHER_HWND", None)
     flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0

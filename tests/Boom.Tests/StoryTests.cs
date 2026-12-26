@@ -19,16 +19,46 @@ internal static class StoryTests
             File.WriteAllText(file, "5 B");
             int retries = 0;
             using var writer = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-            var lines = StepFile.Read(file, () =>
+            var steps = StepFile.Read(file, _Key, () =>
             {
                 retries++;
                 writer.Dispose();
             }, () => false);
             Equal(1, retries);
-            Equal("5 B", lines!.Single());
-            Equal(true, StepFile.Read(file, () => throw new InvalidOperationException(), () => true) == null);
+            Equal(PadStep.Parse("5 B", _Key), steps!.Single());
+            Equal(true, StepFile.Read(file, _Key, () => throw new InvalidOperationException(), () => true) == null);
         }
         finally { File.Delete(file); }
+    }
+
+    internal static void RetryInput()
+    {
+        var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        string invalid = "1 A\n101 . 1 0 * *";
+        try
+        {
+            int rejected = 0;
+            var steps = StepFile.Read(file, _Key, () => File.WriteAllText(file, invalid), () => false, _ =>
+            {
+                Equal(false, File.Exists(file));
+                rejected++;
+                File.WriteAllText(file, "6 B");
+            });
+            Equal(1, rejected);
+            Equal(PadStep.Parse("6 B", _Key), steps!.Single());
+            File.WriteAllText(file, "stop");
+            Equal(0, StepFile.Read(file, _Key, () => { }, () => false)!.Count);
+            File.WriteAllText(file, invalid);
+            try { StepFile.Read(file, _Key, () => { }, () => false, _ => throw new InvalidOperationException()); }
+            catch (FormatException) { return; }
+            throw new InvalidOperationException("Invalid queued batch was accepted.");
+        }
+        finally
+        {
+            File.Delete(file);
+            foreach (var copy in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(file) + ".*.invalid"))
+                File.Delete(copy);
+        }
     }
 
     internal static void PadInputs()
