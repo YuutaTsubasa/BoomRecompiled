@@ -14,6 +14,20 @@ FONT_BLOBS = {
     FONT + "UiFont.json": "b5cead8c6d7fd5c66204b243f22a3f966d277e33",
 }
 TEXT = {".cs", ".csproj", ".targets", ".props", ".slnx", ".md", ".ps1", ".py", ".sh", ".c", ".h"}
+# Only individually reviewed captures of the launcher with no game data loaded.
+LAUNCHER_IMAGES = {
+    "docs/images/prepare.png": "1d408b3d82a2977e41dff0c73f8c5d66e352b3e5",
+    "docs/images/fullscreen.png": "4faf9b26c764b7c903f07ec5721f80a13438d757",
+    "docs/images/remap.png": "a854849283739d457be331f27c475c4e81f93b9c",
+    "docs/images/playstation.png": "ef516093af053d733b6f95540d5709c4f147c7e9",
+    "docs/images/xbox.png": "2e33d34eac13dcca2ed97bbfcc9ea316216aed23",
+    "docs/images/windows.png": "387e10efdb7f605179c0e1816a4691e58a53a501",
+    "docs/images/opengl.png": "09738745d476d5afb0f4f938ffccbe83044525dd",
+    "docs/images/widescreen.png": "985b248f8108d402a6842e122e34dbccf2ee9eee",
+    "docs/images/interpolation.png": "0bf2d619c253223da919102c01be23b81c5ae19c",
+    "docs/images/gamepad.png": "e46e8d7691e04c75ff67b5e30f47b901bfea0736",
+    "docs/images/notice.png": "bab3c307669c39fb035028b23a57efddcfca963e",
+}
 LAYOUT = "src/Boom.Titles/Display/LyricTitleLayout.json"
 SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
@@ -89,11 +103,15 @@ def check_path(path, mode):
         raise ValueError("local or generated path")
     if any(BAD_SUFFIX.search(part) for part in parts) or re.fullmatch(r"Functions_\d+\.cs", parts[-1], re.I):
         raise ValueError("game, key, generated or binary filename")
-    if path not in SPECIAL and path not in FONT_BLOBS and PurePosixPath(path).suffix not in TEXT:
+    if path not in SPECIAL and path not in FONT_BLOBS and path not in LAUNCHER_IMAGES and PurePosixPath(path).suffix not in TEXT:
         raise ValueError("unreviewed file type")
 
 
 def check_blob(path, oid, data):
+    if path in LAUNCHER_IMAGES:
+        if oid != LAUNCHER_IMAGES[path]:
+            raise ValueError("review the launcher screenshot and update its pinned blob ID")
+        return
     if path in FONT_BLOBS:
         if oid != FONT_BLOBS[path]:
             raise ValueError("review the font asset and update its pinned blob ID")
