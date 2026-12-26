@@ -8,8 +8,8 @@ internal static class Misc
 
     private const int SUCCESS = 0, IN_FOREGROUND = 0, NOT_SHUTTING_DOWN = 0, NO_SAMPLES = 0;
     private const int STATUS_SIZE = 0xAC, FIRST_READ = 1, HELD = 0x00, TRIGGERED = 0x04, RELEASED = 0x08;
-    private const int LEFT_Y = 0x10, LEFT_X = 0x0C, RIGHT_Y = 0x18, RIGHT_X = 0x14, TOUCH_MASK = 0x3fff;
-    private const int TOUCH_SHIFT = 16, TOUCH_X = 0x52, TOUCH_Y = 0x54, AVAILABLE = 1, PRESSED = 0x56;
+    private const int LEFT_Y = 0x10, LEFT_X = 0x0C, RIGHT_Y = 0x18, RIGHT_X = 0x14;
+    private const int TOUCH_X = 0x52, TOUCH_Y = 0x54, AVAILABLE = 1, PRESSED = 0x56;
     private const int DEVICE_STATUS = 0xC0, HEADPHONES = 0xA0, SAMPLE_COUNT = 1, TOUCH_BYTES = 8;
     private const int NO_CONTROLLER = 2, WORD_BYTES = 4, HANDLE = 1, SETTING_BYTES = 0x54;
     private const int KEY_LENGTH = 64, SETTING_SIZE = 0x4C, SETTING_DATA = 0x50, ENGLISH = 1;
@@ -34,6 +34,7 @@ internal static class Misc
 
     public static volatile uint HostButtons, ScriptButtons;
     public static volatile int Touch;
+    private static VpadTouch _touchState;
     private static uint GamePadButtons => Combine(HostButtons, ScriptButtons);
     private static uint _previous;
     private static float _lx, _ly, _rx, _ry;
@@ -61,13 +62,10 @@ internal static class Misc
         M.WF32(status + LEFT_X, _lx); M.WF32(status + LEFT_Y, _ly);
         M.WF32(status + RIGHT_X, _rx); M.WF32(status + RIGHT_Y, _ry);
 
-        var touch = Touch;
-        if (touch != 0)
-        {
-            M.W16(status + TOUCH_X, (ushort)Extract(touch, TOUCH_SHIFT, TOUCH_MASK));
-            M.W16(status + TOUCH_Y, (ushort)touch);
-            M.W16(status + PRESSED, AVAILABLE);
-        }
+        var touch = _touchState.Read(Touch);
+        M.W16(status + TOUCH_X, touch.X);
+        M.W16(status + TOUCH_Y, touch.Y);
+        if (touch.Pressed) M.W16(status + PRESSED, AVAILABLE);
 
         M.W8(status + HEADPHONES, DEVICE_STATUS);
         if (c.r6 != 0) M.W32(c.r6, SUCCESS);
