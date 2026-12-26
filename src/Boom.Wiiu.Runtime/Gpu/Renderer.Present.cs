@@ -222,7 +222,8 @@ internal static unsafe partial class Renderer
     {
         var tp = System.Diagnostics.Stopwatch.GetTimestamp();
         Surfaces.Frame++;
-        if (!Vulkan.Requested) Gl.WarmNextProgram();
+        if (Vulkan.Requested) Vulkan.WarmNextPipeline();
+        else Gl.WarmNextProgram();
         if (Vulkan.Requested && !MenuStartup.Waiting) _PresentVulkan();
         else if (!GpuThread.Headless && !MenuStartup.Waiting) _PresentGl();
 

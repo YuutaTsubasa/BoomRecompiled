@@ -11,6 +11,7 @@ internal sealed class ProgramCache
     private const string PATTERN = "*" + EXTENSION;
     private const int START = 0, DIGEST = SHA256.HashSizeInBytes, HEADER = DIGEST + sizeof(uint);
     private const long BUDGET = 256L * 1024 * 1024;
+    internal const int PIPELINE_LIMIT = 32 * 1024 * 1024;
     internal const int LIMIT = 4 * 1024 * 1024;
     private const int PRELOAD_COUNT = 160;
     private const long PRELOAD_BYTES = 12L * 1024 * 1024;
@@ -40,7 +41,6 @@ internal sealed class ProgramCache
 
     private static string _Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    // Raw GLSL literals inherit the checkout's line endings. Keep LF builds' existing keys.
     private string _Path(string source) => Path.Combine(_directory, _Hash(source) + EXTENSION);
 
     internal string Key(string vertex, string pixel) =>
@@ -61,7 +61,13 @@ internal sealed class ProgramCache
 
     private static bool _Unavailable(Exception e) => e is IOException or UnauthorizedAccessException or NotSupportedException;
 
-    internal static byte[]? Read(string path, out uint format)
+    internal static byte[]? ReadPipelines(string path, uint driver)
+    {
+        var data = Read(path, out var version, PIPELINE_LIMIT);
+        return version == driver ? data : null;
+    }
+
+    internal static byte[]? Read(string path, out uint format, int limit = LIMIT)
     {
         const uint noFormat = 0;
         format = noFormat;
@@ -70,7 +76,7 @@ internal sealed class ProgramCache
             if (!File.Exists(path)) return null;
 
             using var input = File.OpenRead(path);
-            if (input.Length is <= HEADER or > HEADER + LIMIT) return null;
+            if (input.Length <= HEADER || input.Length > HEADER + limit) return null;
 
             var bytes = new byte[input.Length];
             input.ReadExactly(bytes);
@@ -87,6 +93,15 @@ internal sealed class ProgramCache
     {
         if (binary.Length is <= 0 or > LIMIT || _remaining < HEADER + binary.Length) return;
 
+        if (!Store(path, format, binary)) return;
+
+        _remaining -= HEADER + binary.Length;
+    }
+
+    internal static bool Store(string path, uint format, byte[] binary)
+    {
+        if (binary.Length is <= 0 or > PIPELINE_LIMIT) return false;
+
         var temp = path + DOT + Guid.NewGuid().ToString() + TEMP;
         try
         {
@@ -98,10 +113,12 @@ internal sealed class ProgramCache
             {
                 File.WriteAllBytes(temp, bytes);
                 File.Move(temp, path, overwrite: true);
-                _remaining -= bytes.Length;
+                return true;
             }
             catch (Exception e) when (_Unavailable(e)) { File.Delete(temp); }
         }
         catch (Exception e) when (_Unavailable(e)) { }
+
+        return false;
     }
 }

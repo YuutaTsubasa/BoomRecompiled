@@ -17,6 +17,8 @@ game/
 *.frag
 *.glbin
 *.glbin.*.tmp
+*.vkcache
+*.vkcache.*.tmp
 *.spv
 *.metal
 *.air
