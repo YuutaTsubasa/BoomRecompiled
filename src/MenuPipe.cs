@@ -7,6 +7,11 @@ internal sealed class MenuPipe : IDisposable
     internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen, ToggleWindow, Windowed, Fullscreen, Joined, Separate }
 
     internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
+    // Keep frame samples in the unused range of the one-byte protocol.
+    private const int RATE_BASE = (int)Notice.Separate + 1, MAX_RATE = byte.MaxValue - RATE_BASE;
+    internal static Notice Rate(int fps) => (Notice)(RATE_BASE + Math.Clamp(fps, 0, MAX_RATE));
+    internal static int? ReadRate(Notice notice) => (int)notice >= RATE_BASE ? (int)notice - RATE_BASE : null;
+    internal static string WithRate(string title, int fps) => $"{title} [{fps} FPS]";
 
     internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;
     internal static bool TryLayout(Notice notice, out ScreenMode mode)

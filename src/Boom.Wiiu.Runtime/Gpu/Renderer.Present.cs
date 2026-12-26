@@ -274,6 +274,6 @@ internal static unsafe partial class Renderer
         Vulkan.Resize(width, height);
         if (pad) _DrawPad(width, height);
         else _DrawMain(width, height);
-        Vulkan.Present(Display.Source(pad));
+        Vulkan.Present(Display.Source(pad), game: !pad);
     }
 }

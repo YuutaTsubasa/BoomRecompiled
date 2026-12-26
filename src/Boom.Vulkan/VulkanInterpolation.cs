@@ -7,6 +7,9 @@ internal sealed unsafe class VulkanInterpolation
 {
     private const string ENABLE = "boomEnableInterpolation";
     private const string CAPTURE = "boomCaptureFrame", PRESENT = "boomInterpolate";
+    private const string DID_PRESENT = "boomDidPresent";
+    private static delegate* unmanaged<uint> _didPresent;
+    private bool _game;
     private const string OLD_BACKEND = "[display] Frame interpolation requires updated Vulkan modules. Using native presentation.";
     private const int PRIMARY = 0, SECONDARY = 1;
 
@@ -23,6 +26,7 @@ internal sealed unsafe class VulkanInterpolation
         _capture = null;
         _present = null;
         _selected = MAIN;
+        _didPresent = (delegate* unmanaged<uint>)(NativeLibrary.TryGetExport(module, DID_PRESENT, out var did) ? did : 0);
         MAIN._pacer.Reset();
         OTHER._pacer.Reset();
         if (VideoOptions.TargetFps == VideoOptions.NATIVE) return;
@@ -43,9 +47,15 @@ internal sealed unsafe class VulkanInterpolation
     internal static void Select(bool second) => _selected = second ? OTHER : MAIN;
     internal static void Resize(int width, int height) => _selected._size = (width, height);
 
-    internal static bool Capture(int source)
+    internal static void Present(int source, bool game, delegate* unmanaged<void> native)
     {
-        if (_capture == null) return false;
+        _selected._game = game;
+        if (_capture == null)
+        {
+            native();
+            _selected._Count();
+            return;
+        }
 
         _capture();
         var next = (_selected._size.Width, _selected._size.Height, source);
@@ -58,7 +68,11 @@ internal sealed unsafe class VulkanInterpolation
         var now = Stopwatch.GetTimestamp();
         _selected._pacer.Push(now);
         _selected._Tick(now, _selected == MAIN ? PRIMARY : SECONDARY);
-        return true;
+    }
+
+    private void _Count()
+    {
+        if (_game) FrameRate.Game.Presented(_didPresent == null || _didPresent() != 0);
     }
 
     internal static void Tick()
@@ -75,5 +89,6 @@ internal sealed unsafe class VulkanInterpolation
         if (!_pacer.Due(now, out var fraction)) return;
 
         _present(output, fraction);
+        _Count();
     }
 }

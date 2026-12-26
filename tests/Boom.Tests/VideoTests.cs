@@ -62,6 +62,29 @@ internal static class VideoTests
         Equal(false, batch.Continue(caption, glyph));
     }
 
+    internal static void FrameTitle()
+    {
+        var rate = new FrameRate();
+        long second = Stopwatch.Frequency;
+        rate.Presented(true);
+        Equal<int?>(null, rate.Sample(0));
+        Array.ForEach(Enumerable.Range(0, 120).ToArray(), _ => rate.Presented(true));
+        rate.Presented(false);
+        Equal<int?>(null, rate.Sample(second - 1));
+        Equal<int?>(120, rate.Sample(second));
+        Equal<int?>(0, rate.Sample(2 * second));
+        Array.ForEach(Enumerable.Range(0, 120).ToArray(), _ => rate.Presented(true));
+        Equal<int?>(60, rate.Sample(4 * second));
+        Equal("Boom [60 FPS]", MenuPipe.WithRate("Boom", 60));
+        Array.ForEach(Enum.GetValues<MenuPipe.Notice>(), notice => Equal<int?>(null, MenuPipe.ReadRate(notice)));
+        Array.ForEach(new[] { 0, 30, 60, 120 }, fps =>
+        {
+            var notice = MenuPipe.Rate(fps);
+            Equal<int?>(fps, MenuPipe.ReadRate(notice));
+            Equal(false, MenuPipe.TryLayout(notice, out _));
+        });
+    }
+
     internal static void Cadence()
     {
         const int source = 30, second = 1;

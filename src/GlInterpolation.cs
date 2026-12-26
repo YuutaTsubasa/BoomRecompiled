@@ -100,9 +100,8 @@ internal static unsafe partial class GlInterpolation
 
     internal static bool Submit(SDL_Window* window, int width, int height, int source)
     {
-        if (_failed || VideoOptions.TargetFps == 0 || width <= 0 || height <= 0) return SDL_GL_SwapWindow(window);
-
-        if (!_Ready()) return SDL_GL_SwapWindow(window);
+        if (_failed || VideoOptions.TargetFps == 0 || width <= 0 || height <= 0 || !_Ready())
+            return FrameRate.Game.Presented(SDL_GL_SwapWindow(window));
 
         if (_output != window || _source != source) CLOCK.Reset();
         if (width != _width || height != _height) _Resize(width, height);
@@ -167,7 +166,7 @@ internal static unsafe partial class GlInterpolation
         {
             if (phase < END) _Compute(phase);
             _Blit(phase < END ? _generated : _current, capture: false);
-            SDL_GL_SwapWindow(_output);
+            FrameRate.Game.Presented(SDL_GL_SwapWindow(_output));
         }
         finally
         {

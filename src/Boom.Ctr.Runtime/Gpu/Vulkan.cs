@@ -127,9 +127,9 @@ internal static unsafe class Vulkan
 
     internal static void Tick() => VulkanInterpolation.Tick();
 
-    internal static void Present(int source = 0)
+    internal static void Present(int source = 0, bool game = true)
     {
-        if (!VulkanInterpolation.Capture(source)) _present();
+        VulkanInterpolation.Present(source, game, _present);
         Check();
     }
 

@@ -149,6 +149,7 @@ public static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads, ref bool mouseDown)
     {
+        MenuStartup.UpdateTitle(window);
         ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true,
             openGl: !Gpu.Vulkan.Requested, dualVulkan: Gpu.Vulkan.DualOutput);
         if (VideoOptions.Widescreen)
@@ -306,7 +307,7 @@ public static unsafe partial class Display
         {
             Gpu.Vulkan.Resize(width, height);
             LcdRenderer.Draw(width, height, swapped ? layers : ScreenComposition.LOWER);
-            Gpu.Vulkan.Present(source);
+            Gpu.Vulkan.Present(source, game: swapped);
         }
         finally { Gpu.Vulkan.SelectWindow(secondary: false); }
     }
@@ -318,7 +319,7 @@ public static unsafe partial class Display
         Gpu.Vulkan.Resize(w, h);
         var layers = _Upload();
         LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
-        Gpu.Vulkan.Present(source);
+        Gpu.Vulkan.Present(source, game: !swapped);
         if (!Gpu.Vulkan.Attached || !TouchWindow.Visible) return;
 
         _PresentOther(swapped, layers, source);

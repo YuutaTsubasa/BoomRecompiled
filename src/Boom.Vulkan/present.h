@@ -140,6 +140,10 @@ API void boomCaptureFrame(void)
     captureFrame(&active->history,images);
 }
 
+// Read by the GPU thread immediately after either presentation entry point.
+static U didPresent;
+API U boomDidPresent(void) { return didPresent; }
+
 static void presentFrame(Output *out, bool generated, float fraction)
 {
     READY();
@@ -178,14 +182,20 @@ static void presentFrame(Output *out, bool generated, float fraction)
     VkPresentInfoKHR info = { .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1,
         .pWaitSemaphores = &out->finished[index], .swapchainCount = 1, .pSwapchains = &out->chain, .pImageIndices = &index };
     status = vkQueuePresentKHR(queue,&info);
+    didPresent = status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR;
     if (status == VK_ERROR_OUT_OF_DATE_KHR || status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
 }
 
-API void boomPresent(void) { presentFrame(active,false,1.0f); }
+API void boomPresent(void)
+{
+    didPresent = 0;
+    presentFrame(active,false,1.0f);
+}
 
 API void boomInterpolate(U second,float fraction)
 {
+    didPresent = 0;
     Output *out = second ? &secondary : &primary;
     if (out->history.current.image && !out->recreate) presentFrame(out,true,fraction);
 }

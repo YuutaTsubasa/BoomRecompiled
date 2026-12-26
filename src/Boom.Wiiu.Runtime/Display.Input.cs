@@ -143,6 +143,7 @@ internal static unsafe partial class Display
             EventPump.RunUntil(Drained);
             if (!headless && !waiting && !exited.IsSet)
             {
+                MenuStartup.UpdateTitle(window);
                 _ApplyLayout(window);
                 _PollInput(window, pads);
             }

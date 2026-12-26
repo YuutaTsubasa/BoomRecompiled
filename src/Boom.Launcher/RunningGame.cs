@@ -60,6 +60,8 @@ internal static unsafe partial class Program
             EventPump.RunUntil(_EventsDrained);
             if (_playing)
             {
+                var rate = session.TakeRate();
+                if (rate >= 0) SDL_SetWindowTitle(window, MenuPipe.WithRate(TITLE, rate));
                 _SyncFullscreen();
                 return false;
             }
@@ -139,6 +141,7 @@ internal static unsafe partial class Program
 
         public void RestoreWindow()
         {
+            SDL_SetWindowTitle(window, TITLE);
             _RestorePosition();
             menu.ApplyFullscreen(menu.Fullscreen);
         }

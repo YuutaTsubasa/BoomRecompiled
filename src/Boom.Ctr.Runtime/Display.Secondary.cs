@@ -34,8 +34,9 @@ public static unsafe partial class Display
                 if (!SDL_UpdateTexture(_secondaryTexture, null, (nint)pixels, width * PIXEL_SIZE)) return false;
         }
 
-        return SDL_RenderClear(_secondaryRenderer) && SDL_RenderTexture(_secondaryRenderer, _secondaryTexture, null, null)
+        var shown = SDL_RenderClear(_secondaryRenderer) && SDL_RenderTexture(_secondaryRenderer, _secondaryTexture, null, null)
             && SDL_RenderPresent(_secondaryRenderer);
+        return upper ? FrameRate.Game.Presented(shown) : shown;
     }
 
     private static bool _PrepareSecondary(int width)

@@ -224,6 +224,23 @@ internal static unsafe class MenuStartup
     [DllImport("user32", EntryPoint = "GetWindowRect")] private static extern bool _GetWindowRect(nint hwnd, out Rect rect);
 
     internal static bool Embedded => _child != 0;
+    private static string? _baseTitle;
+
+    internal static void UpdateTitle(SDL_Window* window)
+    {
+        if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) return;
+
+        if (FrameRate.Game.Sample(System.Diagnostics.Stopwatch.GetTimestamp()) is not int rate) return;
+
+        if (Embedded)
+        {
+            Settings?.Send(MenuPipe.Rate(rate));
+            return;
+        }
+
+        _baseTitle ??= SDL_GetWindowTitle(window) ?? string.Empty;
+        SDL_SetWindowTitle(window, MenuPipe.WithRate(_baseTitle, rate));
+    }
     internal static bool LauncherForeground => Embedded && PLAYING.IsSet && _GetForegroundWindow() == PARENT;
 
     internal static SDL_DisplayID MainDisplay(SDL_Window* window)

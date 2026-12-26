@@ -85,6 +85,11 @@ game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
 
 ## Widescreen and frame interpolation
 
+During play, the desktop window title shows the main game's output rate
+once per second, for example `[60 FPS]`. It includes interpolated frames
+submitted for display and excludes the separate touch screen. The monitor
+may show fewer frames. Older Vulkan modules count presentation attempts.
+
 Choose these options in **Settings** for each game. Changes made from the
 in-game menu take effect the next time you start the game.
 
