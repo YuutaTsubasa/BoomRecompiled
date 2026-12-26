@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> v0.1.4 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.5 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 從 v0.1.4 開始，啟動器會在每次開啟時向 GitHub 查詢一次新版（含預覽版）。選 **View release notes** 可用瀏覽器開啟發版頁面，選 **Later** 則本次不再提醒。下載和安裝都由你決定，離線也能玩。
 
@@ -63,6 +63,9 @@ v0.1.0 下載包只支援 Windows。
 ## 雙視窗與雙螢幕全螢幕
 
 在 **Settings → Screen Layout** 可分別為三款遊戲選擇版面。
+匯入後，**Layout Preview** 會顯示《Rise of Lyric》的 GamePad 啟動畫面，或兩款 3DS 遊戲的下螢幕開場畫面。桌面版遊玩時按 **F1** 或 **L3 + R3** 開啟啟動器設定，可預覽當下的雙畫面。快照只留在記憶體，離開設定時釋放。
+
+部分標題會使用你匯入的遊戲字型。《Rise of Lyric》使用英文字幕字型，兩款 3DS 遊戲使用美版選單的大寫字母。缺字或讀取失敗時會用回啟動器字型。選項小字與按鍵提示維持原樣。
 
 - **Two Windows（雙視窗）** 會把 3DS 下螢幕或 Wii U GamePad 拆成獨立視窗。兩個視窗都能移動、縮放，副視窗可以直接點選或拖曳。
 - **Dual Fullscreen（雙螢幕全螢幕）** 會展開 **Main Display**（3DS 上螢幕或 Wii U 電視）和 **Touch Display**（下螢幕或 GamePad）。可依編號和解析度分別指定螢幕。選 **Auto** 時，主畫面優先使用目前螢幕，觸控畫面使用另一台。若選到另一邊已指定的螢幕，兩邊會自動對調。
@@ -137,6 +140,8 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 回報問題時，請附上遊戲名稱、重現步驟、畫面配置與顯示卡型號。貼出紀錄片段前請移除個人路徑。請勿將遊戲檔、金鑰、存檔或產生的遊戲程式碼附在問題回報、Git 提交或分享的建置產物中。
 
 ## 致謝
+
+感謝所有回報問題或提交 PR 的參與者。[@CEOofBoomSonic](https://x.com/CEOofBoomSonic) 提供設定頁設計概念，並建議簡化 Wii U 金鑰輸入、顯示第二個畫面的預覽及使用各遊戲的字型。[@arielxhxrdfg](https://github.com/arielxhxrdfg) 回報《Rise of Lyric》的當機和 GamePad 觸控定位問題。
 
 《Sonic Boom》與角色的權利歸各權利人所有。本專案由愛好者獨立製作，與 SEGA 和任天堂無關。啟動器使用依 SIL Open Font License 授權的 [Rubik 字型](src/Boom.Launcher/Fonts/OFL.txt)，並與執行階段一同透過 `ppy.SDL3-CS` 使用 SDL3。
 

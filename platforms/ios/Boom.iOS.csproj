@@ -21,8 +21,8 @@
   <PropertyGroup Condition="'$(BoomIosPreview)' == 'true'">
     <ApplicationId>org.boomrecompiled.preview</ApplicationId>
     <ApplicationTitle>Boom Recompiled</ApplicationTitle>
-    <ApplicationDisplayVersion>0.1.4</ApplicationDisplayVersion>
-    <ApplicationVersion>104</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.5</ApplicationDisplayVersion>
+    <ApplicationVersion>105</ApplicationVersion>
     <OptimizePNGs>false</OptimizePNGs>
     <OptimizePropertyLists>false</OptimizePropertyLists>
     <DefineConstants>$(DefineConstants);BOOM_IOS_PREVIEW</DefineConstants>

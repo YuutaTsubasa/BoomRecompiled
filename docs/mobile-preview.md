@@ -1,4 +1,4 @@
-# Boom Recompiled v0.1.4 mobile previews
+# Boom Recompiled v0.1.5 mobile previews
 
 Starting with v0.1.4, the launcher checks GitHub for new releases, including pre-releases, once at startup. Choose **View release notes** to open the release page in your browser or **Later** to dismiss the notice for this session. Downloads and installation remain manual. You can still play offline.
 
