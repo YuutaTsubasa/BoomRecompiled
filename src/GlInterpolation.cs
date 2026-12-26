@@ -93,7 +93,9 @@ internal static unsafe partial class GlInterpolation
         Gl.BlitNamedFramebuffer(capture ? DEFAULT : _fbo, capture ? _fbo : DEFAULT,
             ORIGIN, ORIGIN, _width, _height, ORIGIN, ORIGIN, _width, _height, Gl.COLOR_BUFFER_BIT, Gl.NEAREST);
         if (srgb) Gl.Enable(Gl.FRAMEBUFFER_SRGB);
-        if (clip) Gl.Enable(Gl.SCISSOR_TEST);
+        if (!clip) return;
+
+        Gl.Enable(Gl.SCISSOR_TEST);
     }
 
     internal static bool Submit(SDL_Window* window, int width, int height, int source)

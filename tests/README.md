@@ -519,3 +519,13 @@ java -cp __work__/checks org.boomrecompiled.dev.ImportTests __work__/test-inputs
 
 This checks the per-game file order, hashes and interrupted updates. Test
 the USB transport separately on an idle, authorized Android device.
+
+## Widescreen and interpolation
+
+The main suite checks six HUD anchors, 3DS projection, touch bounds, independent
+preferences, deadlines at 60 and 120 Hz and restart after a long gap.
+On a desktop with OpenGL 4.5, run
+`dotnet run -c Release --project tests/opengl/Interpolation.csproj`
+for an offscreen motion, static HUD and cut test. Both native Vulkan smoke
+tests use the same moving stripe. Run the Vulkan presentation harness with
+`--interpolate 60` and `--interpolate 120` to exercise both swapchains.

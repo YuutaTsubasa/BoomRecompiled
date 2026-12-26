@@ -58,8 +58,9 @@ internal static unsafe partial class Renderer
             return (scale, EMPTY);
         }
 
-        if (!_projected || vs.UniformBanks is not [HUD_BANK] || state.VsUbSize[HUD_BANK] < MATRIX_BYTES ||
-            state.VsUbAddr[HUD_BANK] == 0) return (IDENTITY, EMPTY);
+        if (!_projected || vs.UniformBanks is not [HUD_BANK] ||
+            !_Valid(state.VsUbAddr[HUD_BANK], MATRIX_BYTES) || state.VsUbSize[HUD_BANK] < MATRIX_BYTES)
+            return (IDENTITY, EMPTY);
 
         var matrix = (float*)(M.Base + state.VsUbAddr[HUD_BANK]);
         var x = (matrix[TRANSLATE_X] + IDENTITY) * Display.WIDTH * HALF;

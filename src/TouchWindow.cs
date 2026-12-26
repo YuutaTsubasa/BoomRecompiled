@@ -74,17 +74,19 @@ internal static unsafe class TouchWindow
         return true;
     }
 
-    private static bool _Open(bool handheld, bool openGl)
+    private static bool _Open(bool handheld, bool openGl, bool nativeSurface)
     {
         var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
         if (openGl) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_OPENGL);
-        _window = !handheld && !openGl
-            ? VulkanWindow.Create(PAD_TITLE, WIDTH, PAD_HEIGHT, Combine(flags, SDL_WindowFlags.SDL_WINDOW_VULKAN))
-            : SDL_CreateWindow(handheld ? TOUCH_TITLE : PAD_TITLE, WIDTH, handheld ? TOUCH_HEIGHT : PAD_HEIGHT, flags);
+        var title = handheld ? TOUCH_TITLE : PAD_TITLE;
+        var height = handheld ? TOUCH_HEIGHT : PAD_HEIGHT;
+        _window = nativeSurface
+            ? VulkanWindow.Create(title, WIDTH, height, Combine(flags, SDL_WindowFlags.SDL_WINDOW_VULKAN))
+            : SDL_CreateWindow(title, WIDTH, height, flags);
         return _window != null;
     }
 
-    internal static ScreenMode Apply(SDL_Window* main, ScreenMode mode, bool handheld, bool openGl = true)
+    internal static ScreenMode Apply(SDL_Window* main, ScreenMode mode, bool handheld, bool openGl = true, bool dualVulkan = false)
     {
         if (_failed)
         {
@@ -121,7 +123,7 @@ internal static unsafe class TouchWindow
             return mode;
         }
 
-        if (_window == null && !_Open(handheld, openGl)) return _Fallback();
+        if (_window == null && !_Open(handheld, openGl, !openGl && (!handheld || dualVulkan))) return _Fallback();
 
         return _Show(main, mode);
     }

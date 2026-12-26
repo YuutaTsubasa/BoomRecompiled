@@ -23,7 +23,13 @@
 
 ## 分開輸出兩個畫面
 
-[TouchWindow](../src/TouchWindow.cs) 在遊戲準備完成後才開啟副視窗。桌面版在 GPU 執行緒上切換同一個 OpenGL context 的繪製目標，兩個畫面共用同一幀的紋理。離開雙視窗模式時先隱藏副視窗，避免 GPU 還在使用它時銷毀視窗。Windows 由啟動器控制主視窗的全螢幕狀態，Linux 由遊戲自行控制。3DS 原生 Vulkan 模式下，副視窗透過 SDL renderer 顯示已讀取的 LCD 像素。
+[TouchWindow](../src/TouchWindow.cs) 在遊戲準備完成後才開啟副視窗。桌面版在 GPU 執行緒上切換同一個 OpenGL context 的繪製目標，兩個畫面共用同一幀的紋理。離開雙視窗模式時先隱藏副視窗，避免 GPU 還在使用它時銷毀視窗。Windows 由啟動器控制主視窗的全螢幕狀態，Linux 由遊戲自行控制。3DS 原生 Vulkan 在原生幀率下透過 SDL renderer 顯示副視窗。啟用補幀時，兩個畫面各自使用 Vulkan swapchain，F4 換位時重設取樣歷史。
+
+## 寬螢幕與補幀
+
+啟動器在每款遊戲的設定目錄保存 .video 選項。單獨執行時可用 --widescreen 及 --interpolate 60 或 --interpolate 120。WideView 以 720 為邏輯高度，依比例計算寬度。3DS 在轉向後的 PICA 投影修正水平座標，Wii U 在相機矩陣及部分繪製指令修正。HUD 以左右和中央位置分組，保留到上下邊界的距離。這些規則依已測關卡建立，其他場景仍可能需要個別調整。
+
+FramePacer 使用單調時鐘，在 GPU 執行緒處理完指令及閒置時檢查顯示期限。兩個相鄰來源影格以 8×8 區塊估計位移，再依取樣時間反向查找兩端顏色。靜止區域沿用來源像素，畫面差異過大時直接顯示新影格。錯過期限會跳過該次輸出。OpenGL 使用運算著色器，Vulkan 使用獨立的圖像與管線。補出的影格不回寫遊戲畫面，也不增加遊戲的垂直同步或輸入次數。
 
 [DisplayPair](../src/DisplayPair.cs) 使用 SDL 顯示器清單的順序，0 表示自動，1 起對應設定頁的編號。F4 直接交換兩個視窗繪製的內容與觸控對應，保持兩個視窗原來的全螢幕狀態。啟動器將每款遊戲的配置存放在 `__work__/launcher/<id>.displays`。
 

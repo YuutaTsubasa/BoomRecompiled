@@ -16,6 +16,8 @@ internal static partial class ScreenComposition
         if (!_Fill(layers)) return layer.Destination;
 
         var width = ViewWidth;
+        if (layers == SIDE && layer.Touch) return layer.Destination with { X = width - BOTTOM.W };
+
         if (!layer.Touch)
             return new(EMPTY, EMPTY, layers == SIDE ? width - BOTTOM.W : width, ScreenLayout.CANVAS_HEIGHT);
 

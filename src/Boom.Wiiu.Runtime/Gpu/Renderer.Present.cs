@@ -224,18 +224,7 @@ internal static unsafe partial class Renderer
         Surfaces.Frame++;
         if (!Vulkan.Requested) Gl.WarmNextProgram();
         if (Vulkan.Requested && !MenuStartup.Waiting) _PresentVulkan();
-        else if (!GpuThread.Headless && !MenuStartup.Waiting)
-        {
-            int ww, wh;
-            SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
-            var swapped = TouchWindow.Swapped;
-            if (swapped) _DrawPad(ww, wh);
-            else _DrawMain(ww, wh);
-            if (swapped) SDL_GL_SwapWindow(GpuThread.Window);
-            else GlInterpolation.Submit(GpuThread.Window, ww, wh, Display.Source(false));
-            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad,
-                swapped ? Display.Source(true) : null);
-        }
+        else if (!GpuThread.Headless && !MenuStartup.Waiting) _PresentGl();
 
         WideTv = _projected;
         _projected = false;
@@ -249,6 +238,19 @@ internal static unsafe partial class Renderer
             fixed (uint* p = px) Gl.GetTextureImage(s.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, px.Length * WORD_BYTES, p);
             return (px, (int)s.Width, (int)s.Height);
         });
+    }
+
+    private static void _PresentGl()
+    {
+        int ww, wh;
+        SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
+        var swapped = TouchWindow.Swapped;
+        if (swapped) _DrawPad(ww, wh);
+        else _DrawMain(ww, wh);
+        if (swapped) SDL_GL_SwapWindow(GpuThread.Window);
+        else GlInterpolation.Submit(GpuThread.Window, ww, wh, Display.Source(false));
+        TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad,
+            swapped ? Display.Source(true) : null);
     }
 
     private static void _PresentVulkan()
