@@ -70,19 +70,23 @@ internal sealed unsafe partial class Picker
         _Text(right + HINT_GAP, HINT_TOP, HINT_SIZE, caption, alignLeft: true);
     }
 
-    private float _Keycap(float x, float y, string label, uint fill = WHITE)
+    private float _Keycap(float x, float y, string label, uint fill = WHITE, uint ink = INK,
+        float scale = 1, int maxWidth = MAX_KEY_WIDTH)
     {
+        float radius = ROUND_RADIUS * scale;
+        float height = KEY_HEIGHT * scale;
         if (Prompts.Style == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
         {
-            _Plate(x-ROUND_RADIUS, y-ROUND_RADIUS, KEY_HEIGHT, KEY_HEIGHT, fill, fill, radius: ROUND_RADIUS);
-            _Symbol(x, y, label, INK);
-            return x + ROUND_RADIUS;
+            _Plate(x-radius, y-radius, height, height, fill, fill, radius: radius);
+            _Symbol(x, y, label, ink, scale);
+            return x + radius;
         }
 
-        float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Clamp(PADDING + label.Length * CHAR_WIDTH, KEYCAP_MIN_WIDTH, MAX_KEY_WIDTH);
-        float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
-        _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
-        _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);
+        float w = scale * (label.Length == SINGLE_CHAR ? SINGLE_WIDTH :
+            Math.Clamp(PADDING + label.Length * CHAR_WIDTH, KEYCAP_MIN_WIDTH, maxWidth));
+        float r = label.Length == SINGLE_CHAR ? radius : CORNER_RADIUS * scale;
+        _Plate(x-w/HALVES, y-radius, w, height, fill, fill, radius: r);
+        _Text(x, y-CHAR_WIDTH*scale, KEYCAP_LABEL_SIZE*scale, label, ink, w-MARGIN*scale, Face.ExtraBold);
         return x + w / HALVES;
     }
 
