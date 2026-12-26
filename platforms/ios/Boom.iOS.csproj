@@ -40,6 +40,7 @@
     <Compile Include="../../src/ScreenLayout.cs;../../src/VideoOptions.cs;../../src/DisplayPair.cs;../../src/DisplayList.cs;../../src/EventPump.cs;../../src/MenuPipe.cs;../../src/GameMenu.cs" />
     <Compile Include="../../src/ControlMap.cs" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
+    <PackageReference Include="ZstdSharp.Port" Version="[0.9.1]" />
     <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />
     <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
