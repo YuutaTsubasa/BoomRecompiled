@@ -13,7 +13,6 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
     private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
     private const int MAIN_PARTITION = 0;
     private const string LYRIC_PRODUCT = "WUP-P-BSSE-";
-    private const int KEY_BYTES = 16;
     private const string DISC_LABEL = "disc key", COMMON_LABEL = "Wii U common key";
     private const string LAUNCHER_PATH = "/code/WiiULauncher.rpx";
 
@@ -70,10 +69,10 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
 
         static byte[] Key(string? file, string name)
         {
-            if (!File.Exists(file) || new FileInfo(file).Length != KEY_BYTES)
+            if (!KeyImport.Binary(file))
                 throw new InvalidDataException($"Choose a 16-byte {name}.");
 
-            return File.ReadAllBytes(file);
+            return File.ReadAllBytes(file!);
         }
 
         var disc = new WudDisc(image, Key(DiscKey, DISC_LABEL));
@@ -86,6 +85,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
 internal sealed partial class Library(string work, string? appDirectory = null)
 {
     private const string SETTINGS_DIRECTORY = "launcher", TEMPORARY_EXTENSION = ".tmp";
+    private const string KEY_DIRECTORY = "keys";
     private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play", IOS_IMPORT_MARKER = "{}";
     private const string TITLE_FILE = "launcher-title.bmp", GENERATED_DIRECTORY = "gen";
     private const string BINARY_DIRECTORY = "bin", BUILD_TYPE = "Release", FRAMEWORK = "net11.0";
@@ -113,6 +113,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     internal string ControlPath(Game? game) =>
         Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, (game?.Id ?? SETTINGS_DIRECTORY) + ControlMap.EXTENSION));
     private string _Binding(Game game) => Path.Combine(work, SETTINGS_DIRECTORY, game.Id + BINDING_EXTENSION);
+    internal KeyImport NewKeyImport() => new(Path.Combine(work, SETTINGS_DIRECTORY, KEY_DIRECTORY));
     private string _DisplaysPath(Game game) => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, game.Id + DisplayPair.EXTENSION));
     public DisplayPair Displays(Game game) => DisplayPair.Load(_DisplaysPath(game));
     public void SaveDisplays(Game game, DisplayPair pair) => pair.Save(_DisplaysPath(game));

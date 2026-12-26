@@ -36,6 +36,7 @@ internal static unsafe partial class Program
 #if BOOM_PORTABLE
             _export?.Dispose();
 #endif
+            _keys.Dispose();
         }
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
@@ -72,7 +73,7 @@ internal static unsafe partial class Program
             _Draw();
             if (shot != null) return true;
 
-            if (!_exporting && _importIndex == null && _build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
+            if (_selection == null && !_exporting && _importIndex == null && _build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
             SDL_Delay(FRAME_DELAY_MS);
             return false;
         }
@@ -162,6 +163,14 @@ internal static unsafe partial class Program
             }
 
             if (Transferring) return false;
+
+            if (_selection is { } selection)
+            {
+                if (_KeyChoice(e) is not { } choice) return false;
+
+                _SelectKey(selection, choice);
+                return true;
+            }
 
             var key = _Key(e, released);
             return _Navigate(key);
@@ -310,15 +319,14 @@ internal static unsafe partial class Program
             }
 
             view.Pause();
-            var current = MobileHost.Active ? library.Import(game) : _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
-            if (current == null) return;
-
-            _AcceptFiles(game, current);
+            if (MobileHost.Active) _AcceptFiles(game, library.Import(game));
+            else _ChooseFiles(game);
         }
 
         private void _AcceptFiles(Game game, GameFiles current)
         {
             library.Bind(game, current);
+            _keys.Keep();
             preloads.Reset(_selected);
             _files[_selected] = current;
             view.Rebind(_selected);

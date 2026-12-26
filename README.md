@@ -57,6 +57,14 @@ The v0.1.0 download only supports Windows.
 | **Shattered Crystal** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 
+For *Rise of Lyric*, choose your WUX on desktop. For each missing key
+(disc key, then Wii U common key), select a **16-byte binary file** or
+copy your own **32 hexadecimal digits** and click **Paste Key** (Ctrl+V,
+Cmd+V on Mac). Spaces, tabs and line breaks are accepted. This also works
+in **Mobile Export**. The launcher reads the clipboard only when you paste
+and leaves it unchanged. It stores pasted keys for linked games as local
+binary files under `__work__/launcher/keys/`. Keep this folder private.
+
 On first use, *Rise of Lyric* creates File 1 if needed. The 3DS games leave
 StreetPass off. Keep a backup of your saves while testing.
 

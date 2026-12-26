@@ -62,14 +62,7 @@ internal static unsafe partial class Program
                 }
 
                 var game = Game.All[_selected];
-                var files = _ChooseFiles(window, game, Path.Combine(root, IMAGE_DIRECTORY));
-                if (files == null) return;
-
-                files.Validate(game);
-                Array.ForEach(Game.Indices, preloads.Reset);
-                _export = new MobileJob(game, files, view.ExportTarget == ANDROID_TARGET);
-                _exporting = true;
-                _message = PREPARING;
+                _ChooseFiles(game, export: true);
             }
             catch (Exception ex) { _ExportResult(ex.Message); }
         }
@@ -82,6 +75,7 @@ internal static unsafe partial class Program
             if (!_export.Finished(out var result)) return;
 
             _export.Dispose();
+            _keys.Discard();
             _export = null;
             _exporting = false;
             _ExportResult(result ?? EXPORT_FAILED);
