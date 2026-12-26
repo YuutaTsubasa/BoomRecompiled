@@ -30,6 +30,7 @@ API void boomSelectWindow(U second)
 {
     Output *next = second ? &secondary : &primary;
     if (active == next) return;
+    endRendering();
     Image previous = images[0];
     images[0] = inactiveImage;
     inactiveImage = previous;

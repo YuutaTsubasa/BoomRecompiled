@@ -53,6 +53,15 @@ static bool packedBlit;
 static bool nativeBC, mirrorClamp;
 #endif
 static bool recording;
+#ifdef GX2
+static bool drawPassOpen;
+static void endRendering(void)
+{
+    if (!drawPassOpen) return;
+    vkCmdEndRendering(cmd);
+    drawPassOpen = false;
+}
+#endif
 static U draws;
 static uint64_t stagingBatch = 1;
 enum { DRAW_LIMIT = 2048, ARENA = 64 * 1024 * 1024 };
@@ -170,6 +179,9 @@ static void submit(VkSemaphore wait, VkSemaphore signal)
 {
     READY();
     if (!recording) return;
+#ifdef GX2
+    endRendering();
+#endif
     VK(vkEndCommandBuffer(cmd));
     VkPipelineStageFlags stage = VK_PIPELINE_STAGE_TRANSFER_BIT;
     VkSubmitInfo info = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cmd,

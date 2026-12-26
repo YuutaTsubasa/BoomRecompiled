@@ -1,6 +1,10 @@
 // Exercise the live GX2 ABI without a game executable or a display server.
+#include <vulkan/vulkan.h>
+static unsigned passCount;
+#define vkCmdBeginRendering(command,info) (++passCount, (vkCmdBeginRendering)(command,info))
 #define GX2 1
 #include "../../src/Boom.Vulkan/runtime.c"
+#undef vkCmdBeginRendering
 #include "depth-copy.h"
 
 static U stage(U type,const char *text)
@@ -26,12 +30,14 @@ static void checkStorage(U id,U target,U color,const float *vertices)
     boomNamedBufferSubData(id,0,sizeof collapsed,triangle);
     boomBindBufferBase(0x90D2,40,id);
     VkDeviceSize start = cursor;
+    unsigned before = passCount;
     for (U i = 0; i < repeats; ++i) boomDrawArraysInstanced(4,0,3,1);
     READY();
     VkDeviceSize overhead = repeats*(aligned(sizeof fetch)+aligned(sizeof alpha));
     VkDeviceSize bytes = cursor-start-overhead;
     printf("GX2 storage staging: %u bytes for %u draws of %u bytes\n",(U)bytes,repeats,size);
     REQUIRE(bytes == size);
+    REQUIRE(drawPassOpen && passCount == before+1);
 
     // Mutations must leave the draws on the left intact. Only the last
     // draw on the right has a non-degenerate triangle again.
@@ -44,6 +50,7 @@ static void checkStorage(U id,U target,U color,const float *vertices)
     boomDrawArraysInstanced(4,0,3,1);
     U pixels[4];
     boomGetTextureImage(color,0,0x1908,0x1401,sizeof pixels,pixels);
+    REQUIRE(!drawPassOpen);
     REQUIRE(pixels[0] == 0xffff0000 && !pixels[1] && pixels[2] == 0xffff0000 && pixels[3] == 0xffff0000);
     // The readback recycled the arena, so the same buffer needs a new upload.
     boomDisable(0x0C11);
@@ -177,6 +184,14 @@ static void check(void)
     float black[4] = {0};
     boomClearNamedFramebufferfv(target,0x1800,1,black);
     boomDrawElementsInstancedBaseVertex(5,4,0x1405,NULL,2,-7);
+    // Changing just the slice on a bound framebuffer must start a new pass.
+    boomDisable(0x0B71);
+    boomColorMaski(1,1,1,1,1);
+    boomNamedFramebufferTextureLayer(target,0x8CE1,second,0,0);
+    boomProgramUniform1f(p,boomGetUniformLocation(p,"alphaRef"),0);
+    boomDrawElementsInstancedBaseVertex(5,4,0x1405,NULL,2,-7);
+    boomGetTextureSubImage(second,0,0,0,0,2,2,1,0x1908,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomGetTextureSubImage(second,0,0,0,1,2,2,1,0x1908,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff00ffff);
     boomBlitNamedFramebuffer(target,0,0,0,2,2,0,2,2,0,0x4000,0x2600);
