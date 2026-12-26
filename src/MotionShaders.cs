@@ -1,7 +1,5 @@
 namespace Boom;
 
-// Match patches around their midpoint, so both inputs contribute equally.
-// Compute shaders only use image units, leaving game texture bindings alone.
 internal static class MotionShaders
 {
     private const string INPUTS = """
@@ -29,7 +27,6 @@ internal static class MotionShaders
         void main() {
             ivec2 block=ivec2(gl_GlobalInvocationID.xy);
             if(any(greaterThanEqual(block,imageSize(motion)))) return;
-            // One extra column contains a scene change estimate.
             if(block.x==imageSize(motion).x-1) {
                 if(block.y!=0) return;
                 float total=0.;
@@ -43,7 +40,7 @@ internal static class MotionShaders
             ivec2 p=block*8+4, best=ivec2(0);
             float error=cost(p,best), still=error;
             if(error>.006) {
-                for(int step=16;step>0;step/=2) {
+                for(int step=8;step>0;step/=2) {
                     ivec2 origin=best;
                     for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) {
                         if(i==0 && j==0) continue;
@@ -84,7 +81,6 @@ internal static class MotionShaders
                 v/=weight;
                 ivec2 shift=ivec2(round(v*phase));
                 vec3 left=prev(p-shift), right=curr(p+ivec2(round(v))-shift);
-                // Reject unreliable vectors at occlusions and moving HUD edges.
                 if(diff(left,right)<min(.16,diff(x,y)+.02))
                     color=mix(left,right,phase);
                 else color=phase<.5 ? x : y;

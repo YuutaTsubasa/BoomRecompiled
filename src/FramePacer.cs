@@ -3,12 +3,11 @@ using System.Collections.Concurrent;
 
 namespace Boom;
 
-// Sample the last pair one source interval behind real time. A late worker
-// skips missed deadlines instead of presenting several frames back to back.
 internal sealed class FramePacer(int fps)
 {
+    private const long FIRST_FRAME = 0;
     private const int GAP_LIMIT = 8, POLL_MS = 1;
-    private const double TOLERANCE = .125, ZERO = 0;
+    private const double TOLERANCE = .125, START_PHASE = 0;
     internal static void Consume<T>(BlockingCollection<T> queue, Func<T, bool> dispatch, Action? tick)
     {
         if (tick == null)
@@ -30,7 +29,7 @@ internal sealed class FramePacer(int fps)
 
     private const double ROUND = .5;
     private const float COMPLETE = 1;
-    private readonly double _period = fps > 0 ? (double)Stopwatch.Frequency / fps : 0;
+    private readonly double _period = fps > 0 ? (double)Stopwatch.Frequency / fps : START_PHASE;
     private long _last, _interval;
     private double _next;
     private bool _first = true, _pending;
@@ -46,7 +45,7 @@ internal sealed class FramePacer(int fps)
         _interval = now - _last;
         if (_first || _interval <= 0 || _interval > Stopwatch.Frequency / GAP_LIMIT)
         {
-            _interval = 0;
+            _interval = FIRST_FRAME;
             _next = now;
         }
 
@@ -65,10 +64,12 @@ internal sealed class FramePacer(int fps)
         _next = deadline + _period;
         if (_interval > _period)
         {
-            // Snap near-integral ratios to suppress tiny timing errors at 30/60 Hz.
             var steps = Math.Round(_interval / _period);
             var duration = Math.Abs(_interval - steps * _period) < _period * TOLERANCE ? steps * _period : _interval;
-            fraction = (float)Math.Clamp((Math.Max(ZERO, deadline - _last) + _period) / duration, ZERO, COMPLETE);
+            var elapsed = Math.Max(START_PHASE, deadline - _last);
+            var rounded = Math.Round(elapsed / _period) * _period;
+            if (Math.Abs(rounded - elapsed) < _period * TOLERANCE) elapsed = rounded;
+            fraction = (float)Math.Clamp((elapsed + _period) / duration, START_PHASE, COMPLETE);
         }
 
         _pending = fraction < COMPLETE;

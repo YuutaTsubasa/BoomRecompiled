@@ -5,14 +5,12 @@ using static SDL.SDL3;
 
 namespace Boom;
 
-// The GPU worker is the only owner. Keep the game's draw framebuffer, textures,
-// samplers and VAO intact even when a deadline falls between guest draws.
-internal static unsafe class GlInterpolation
+internal static unsafe partial class GlInterpolation
 {
     private const uint COMPUTE = 0x91B9, PROGRAM = 0x8B8D, READ = 0x88B8, WRITE = 0x88B9;
     private const uint IMAGE_BARRIER = 0x20, BLIT_BARRIER = 0x400, DEFAULT = 0;
     private const uint OLD = 0, CURRENT = 1, FLOW = 2, RESULT = 3;
-    private const int BLOCK = 8, ONE = 1, ORIGIN = 0, LEVEL = 0, PHASE = 0;
+    private const int BLOCK = 8, SINGLE = 1, ORIGIN = 0, LEVEL = 0, PHASE = 0;
     private const float END = 1;
     private static readonly FramePacer CLOCK = new(VideoOptions.TargetFps);
     private static SDL_Window* _output;
@@ -41,31 +39,36 @@ internal static unsafe class GlInterpolation
         return program;
     }
 
+    private const string BIND_IMAGE_TEXTURE_NAME = "glBindImageTexture";
+    private const string DISPATCH_COMPUTE_NAME = "glDispatchCompute";
+    private const string MEMORY_BARRIER_NAME = "glMemoryBarrier";
+    private const string GET_INTEGERV_NAME = "glGetIntegerv";
+    private const string IS_ENABLED_NAME = "glIsEnabled";
     private static void _Init()
     {
-        _image = (delegate* unmanaged<uint, uint, int, byte, int, uint, uint, void>)SDL_GL_GetProcAddress("glBindImageTexture");
-        _dispatch = (delegate* unmanaged<uint, uint, uint, void>)SDL_GL_GetProcAddress("glDispatchCompute");
-        _barrier = (delegate* unmanaged<uint, void>)SDL_GL_GetProcAddress("glMemoryBarrier");
-        _get = (delegate* unmanaged<uint, int*, void>)SDL_GL_GetProcAddress("glGetIntegerv");
-        _enabled = (delegate* unmanaged<uint, byte>)SDL_GL_GetProcAddress("glIsEnabled");
+        _image = (delegate* unmanaged<uint, uint, int, byte, int, uint, uint, void>)SDL_GL_GetProcAddress(BIND_IMAGE_TEXTURE_NAME);
+        _dispatch = (delegate* unmanaged<uint, uint, uint, void>)SDL_GL_GetProcAddress(DISPATCH_COMPUTE_NAME);
+        _barrier = (delegate* unmanaged<uint, void>)SDL_GL_GetProcAddress(MEMORY_BARRIER_NAME);
+        _get = (delegate* unmanaged<uint, int*, void>)SDL_GL_GetProcAddress(GET_INTEGERV_NAME);
+        _enabled = (delegate* unmanaged<uint, byte>)SDL_GL_GetProcAddress(IS_ENABLED_NAME);
         if (_image == null || _dispatch == null || _barrier == null || _get == null || _enabled == null)
             throw new InvalidOperationException("Missing OpenGL compute support.");
 
         _match = _Program(MotionShaders.MATCH);
         _warp = _Program(MotionShaders.WARP);
         uint fbo;
-        Gl.CreateFramebuffers(ONE, &fbo);
+        Gl.CreateFramebuffers(SINGLE, &fbo);
         _fbo = fbo;
     }
 
-    private static int _Blocks(int n) => (n + BLOCK - ONE) / BLOCK;
+    private static int _Blocks(int n) => (n + BLOCK - SINGLE) / BLOCK;
 
     private static uint _Replace(uint old, uint format, int w, int h)
     {
-        if (old != 0) Gl.DeleteTextures(ONE, &old);
+        if (old != 0) Gl.DeleteTextures(SINGLE, &old);
         uint texture;
-        Gl.CreateTextures(Gl.TEXTURE_2D, ONE, &texture);
-        Gl.TextureStorage2D(texture, ONE, format, w, h);
+        Gl.CreateTextures(Gl.TEXTURE_2D, SINGLE, &texture);
+        Gl.TextureStorage2D(texture, SINGLE, format, w, h);
         return texture;
     }
 
@@ -76,7 +79,7 @@ internal static unsafe class GlInterpolation
         _previous = _Replace(_previous, Gl.RGBA8, w, h);
         _current = _Replace(_current, Gl.RGBA8, w, h);
         _generated = _Replace(_generated, Gl.RGBA8, w, h);
-        _field = _Replace(_field, Gl.RGBA16F, _Blocks(w) + ONE, _Blocks(h));
+        _field = _Replace(_field, Gl.RGBA16F, _Blocks(w) + SINGLE, _Blocks(h));
         CLOCK.Reset();
     }
 
@@ -97,16 +100,7 @@ internal static unsafe class GlInterpolation
     {
         if (_failed || VideoOptions.TargetFps == 0 || width <= 0 || height <= 0) return SDL_GL_SwapWindow(window);
 
-        if (_match == 0)
-        {
-            try { _Init(); }
-            catch (InvalidOperationException error)
-            {
-                Console.Error.WriteLine($"[interpolation] {error.Message} Using native presentation.");
-                _failed = true;
-                return SDL_GL_SwapWindow(window);
-            }
-        }
+        if (!_Ready()) return SDL_GL_SwapWindow(window);
 
         if (_output != window || _source != source) CLOCK.Reset();
         if (width != _width || height != _height) _Resize(width, height);
@@ -116,6 +110,21 @@ internal static unsafe class GlInterpolation
         _Blit(_current, capture: true);
         _matched = false;
         CLOCK.Push(Stopwatch.GetTimestamp());
+        return true;
+    }
+
+    private static bool _Ready()
+    {
+        if (_match != 0) return true;
+
+        try { _Init(); }
+        catch (InvalidOperationException error)
+        {
+            Console.Error.WriteLine($"[interpolation] {error.Message} Using native presentation.");
+            _failed = true;
+            return false;
+        }
+
         return true;
     }
 
@@ -131,7 +140,7 @@ internal static unsafe class GlInterpolation
         {
             Gl.UseProgram(_match);
             _image(FLOW, _field, LEVEL, ORIGIN, LEVEL, WRITE, Gl.RGBA16F);
-            _dispatch((uint)_Blocks(x + ONE), (uint)_Blocks(y), ONE);
+            _dispatch((uint)_Blocks(x + SINGLE), (uint)_Blocks(y), SINGLE);
             _barrier(IMAGE_BARRIER);
             _matched = true;
         }
@@ -140,7 +149,7 @@ internal static unsafe class GlInterpolation
         Gl.ProgramUniform1f(_warp, PHASE, phase);
         _image(FLOW, _field, LEVEL, ORIGIN, LEVEL, READ, Gl.RGBA16F);
         _image(RESULT, _generated, LEVEL, ORIGIN, LEVEL, WRITE, Gl.RGBA8);
-        _dispatch((uint)x, (uint)y, ONE);
+        _dispatch((uint)x, (uint)y, SINGLE);
         _barrier(BLIT_BARRIER);
         Gl.UseProgram((uint)previousProgram);
     }

@@ -120,6 +120,9 @@ internal sealed unsafe partial class Picker
         _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
     }
 
+    private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
+    private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
+    private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
     private void _Options(int selected, ScreenMode mode, int scale, bool bound, GameRenderer renderer)
     {
         var rows = _Rows(selected);
@@ -128,9 +131,9 @@ internal sealed unsafe partial class Picker
         {
             var (label, value) = action switch
             {
-                MenuAction.Aspect => (ASPECT_LABEL, Video.Wide ? WIDE_LABEL : FIXED_LABEL),
-                MenuAction.Interpolation => (INTERPOLATION_LABEL, Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX),
-                MenuAction.WindowMode => (WINDOW_LABEL, Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL),
+                MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
+                MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
+                MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
@@ -179,15 +182,15 @@ internal sealed unsafe partial class Picker
 
         if (action == MenuAction.Interpolation) return RATE_NOTE;
 
-        if (MobileHost.Active) return action switch
+        return MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer);
+    }
+
+    private static string _MobileSettingNote(int selected, MenuAction action) => action switch
         {
             MenuAction.Layout => MobileHost.Ios ? IOS_NOTE : ANDROID_NOTE,
             MenuAction.Bind => MobileHost.ImportMessage(Game.All[selected]),
             _ => RENDER_NOTE
         };
-
-        return _DesktopSettingNote(selected, action, mode, renderer);
-    }
 
     private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {

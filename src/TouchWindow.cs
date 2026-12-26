@@ -180,7 +180,7 @@ internal static unsafe class TouchWindow
             if (!SDL_GetWindowSizeInPixels(_window, &width, &height) || width <= 0 || height <= 0) return;
 
             draw(width, height);
-            var shown = interpolate is { } source
+            bool shown = interpolate is { } source
                 ? GlInterpolation.Submit(_window, width, height, source)
                 : SDL_GL_SwapWindow(_window);
             if (!shown) _failed = true;

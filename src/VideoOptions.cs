@@ -36,7 +36,7 @@ internal readonly record struct VideoOptions(bool Wide, int Rate)
 internal readonly record struct WideView(float X, float Y, float Scale, float Width, float Height)
 {
     private const float BASE_WIDTH = ScreenLayout.CANVAS_WIDTH, BASE_HEIGHT = ScreenLayout.CANVAS_HEIGHT;
-    private const float ZERO = 0, FULL = 1;
+    private const float ORIGIN = 0, FULL = 1;
     private const float HALF = .5f, THIRD = 1f / 3f;
 
     internal static WideView Fit(int width, int height) => Fit(width, height, VideoOptions.Widescreen);
@@ -44,7 +44,7 @@ internal readonly record struct WideView(float X, float Y, float Scale, float Wi
     internal static WideView Fit(int width, int height, bool wide)
     {
         if (wide && width > 0 && height > 0)
-            return new(ZERO, ZERO, height / BASE_HEIGHT, width * BASE_HEIGHT / height, BASE_HEIGHT);
+            return new(ORIGIN, ORIGIN, height / BASE_HEIGHT, width * BASE_HEIGHT / height, BASE_HEIGHT);
 
         var fit = ScreenLayout.Fit(width, height);
         return new(fit.X, fit.Y, fit.Scale, BASE_WIDTH, BASE_HEIGHT);
@@ -54,7 +54,7 @@ internal readonly record struct WideView(float X, float Y, float Scale, float Wi
     {
         var extra = width - BASE_WIDTH;
         var dx = x < BASE_WIDTH * THIRD
-            ? ZERO
+            ? ORIGIN
             : x > BASE_WIDTH * (FULL - THIRD)
                 ? extra
                 : extra * HALF;
