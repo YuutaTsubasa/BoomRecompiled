@@ -4,7 +4,7 @@ public static partial class PicaFragment
 {
     private const string STAGE_KEY = "{0:X}.{1:X}.{2:X}.{3:X};";
     private const string FRAGMENT_KEY = "{0:X};{1:X};{2:X}{3:X}{4:X};{5:X};{6}";
-    private const string VERSION = "#version 450\n" + Graphics.ShaderPrelude.GLSL;
+    private const string VERSION = "#version 450\n" + Graphics.ShaderPrelude.GLSL + Graphics.ShaderPrelude.SURFACE_FILTER;
     private const char NEWLINE = '\n';
     private const string INPUTS = """
             layout(location = 0) in vec4 vColor;
@@ -24,12 +24,12 @@ public static partial class PicaFragment
     private const string OFF_A = "    vec4 t0 = vec4(0.0);\n";
     private const string CUBE_A = "    vec4 t0 = texture(texCube, vec3(vTc01.xy, vTc2.z));\n";
     private const string PROJECT_A = "    vec4 t0 = textureProj(tex0, vec3(vTc01.xy, vTc2.z));\n";
-    private const string SAMPLE_A = "    vec4 t0 = texture(tex0, vTc01.xy);\n";
+    private const string SAMPLE_A = "    vec4 t0 = sampleSurface(tex0, vTc01.xy);\n";
     private const string OFF_B = "    vec4 t1 = vec4(0.0);\n";
-    private const string SAMPLE_B = "    vec4 t1 = texture(tex1, vTc01.zw);\n";
+    private const string SAMPLE_B = "    vec4 t1 = sampleSurface(tex1, vTc01.zw);\n";
     private const string OFF_C = "    vec4 t2 = vec4(0.0);\n";
-    private const string SAMPLE_C_SHARED = "    vec4 t2 = texture(tex2, vTc01.zw);\n";
-    private const string SAMPLE_C = "    vec4 t2 = texture(tex2, vTc2.xy);\n";
+    private const string SAMPLE_C_SHARED = "    vec4 t2 = sampleSurface(tex2, vTc01.zw);\n";
+    private const string SAMPLE_C = "    vec4 t2 = sampleSurface(tex2, vTc2.xy);\n";
     private const string INIT_LIGHT = "    vec4 fragPrimary = vec4(0.0); vec4 fragSecondary = vec4(0.0);\n";
     private const string INIT_COMBINER = "    vec4 prev = vec4(0.0);\n    vec4 buf = vec4(0.0);\n    vec4 nbuf = bufferInit;\n";
     private const string NEVER = "false";
