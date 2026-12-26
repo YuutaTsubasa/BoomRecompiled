@@ -34,9 +34,10 @@ internal readonly record struct PadStep(int Frames, uint Buttons, float Lx, floa
 
         if (fields[1] == "touch")
         {
-            if (count != 4 || Axis(2) is < 0 or >= 1 || Axis(3) is < 0 or >= 1)
+            float x = Axis(2), y = Axis(3);
+            if (count != 4 || x is < 0 or >= 1 || y is < 0 or >= 1)
                 throw new FormatException("Expected touch x y with coordinates in [0, 1).");
-            return new(frames, 0, 0, 0, 0, 0, capture, CapturePad: pad, Touch: (Axis(2), Axis(3)));
+            return new(frames, 0, 0, 0, 0, 0, capture, CapturePad: pad, Touch: (x, y));
         }
 
         uint mask = 0;

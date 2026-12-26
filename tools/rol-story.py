@@ -3,6 +3,7 @@ import argparse
 import datetime
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -112,6 +113,78 @@ def export_route(args):
     print(target)
 
 
+def first_movement(path, frame):
+    for step in path.read_text(encoding="utf-8-sig").splitlines():
+        fields = step.split()
+        if len(fields) < 2 or fields[1].startswith("@"):
+            # An event wait has no fixed duration. Look in the next batch.
+            return None
+        if fields[1] != "touch":
+            if "B" in fields[1].upper().split(",") or (len(fields) >= 4 and any(float(x) for x in fields[2:4])):
+                return frame
+        frame += int(fields[0])
+    return None
+
+
+def check_chase(folder):
+    """Check the evidence chain for the first level, without certifying the images."""
+    save = folder / "save/game_01.sav"
+    if not save.is_file() or not save.stat().st_size:
+        raise ValueError("Missing save")
+    opened = "[fs] open /vol/save/game_01.sav -> "
+    loaded = "[thread] RenderLoadingThread returned 0x0"
+    movie = "Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-"
+    expected = iter([
+        opened + "-6", opened + "#",
+        "levels/level01_lyricstomb.wiiu.stream -> #", loaded,
+        movie + "05.bk2'", movie + "06.bk2'", movie + "11.bk2'",
+        opened + "#", "levels/hub01_excavationsite.wiiu.stream -> #", loaded,
+    ])
+    target = next(expected)
+    images = []
+    movement_at = None
+    stopped = False
+    for line in (folder / "play.log").read_text(encoding="utf-8", errors="replace").splitlines():
+        if "[fatal]" in line or "[story] failed" in line:
+            raise ValueError("Abnormal termination")
+        if stopped and line.startswith(("[story]", "[display] saved frame")):
+            raise ValueError("Unexpected evidence after stop")
+        if target:
+            if target == opened + "-6" and line.startswith(opened + "#"):
+                raise ValueError("File 1 already existed")
+            if target in line:
+                target = next(expected, None)
+            elif "levels/" in line and ".wiiu.stream -> #" in line:
+                raise ValueError(f"Unexpected level while waiting for {target}")
+            continue
+        if line.startswith("[story] stopped at "):
+            stopped = True
+        batch = re.fullmatch(r"\[story\] applying (step-\d+\.txt) at (\d+)", line)
+        if batch and images and movement_at is None:
+            movement_at = first_movement(folder / batch[1], int(batch[2]))
+        match = re.fullmatch(r"\[display\] saved frame (\d+) to (story-\d+\.bmp)", line)
+        if match and (not images or (movement_at is not None and int(match[1]) > movement_at)):
+            frame = int(match[1])
+            path = folder / match[2]
+            if path.name != f"story-{frame:07}.bmp" or not path.is_file() or not path.stat().st_size:
+                raise ValueError(f"Missing capture at {frame}")
+            if not images or frame > images[-1]:
+                images.append(frame)
+    if target:
+        raise ValueError(f"Missing milestone: {target}")
+    if not stopped or len(images) < 3:
+        raise ValueError("Missing a clean stop or captures before and after another input batch")
+    return images
+
+
+def inspect_chase(args):
+    try:
+        frames = check_chase(args.folder)
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"Incomplete chase evidence: {error}") from None
+    print(f"Chase events present. Review TV frames {frames[:3]} for resumed control.")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -131,6 +204,9 @@ def main():
     export = commands.add_parser("export")
     export.add_argument("folder", type=Path)
     export.set_defaults(action=export_route)
+    check = commands.add_parser("check-chase")
+    check.add_argument("folder", type=Path)
+    check.set_defaults(action=inspect_chase)
     args = parser.parse_args()
     args.action(args)
 
