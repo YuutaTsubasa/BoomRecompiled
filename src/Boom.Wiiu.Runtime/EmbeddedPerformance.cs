@@ -2,16 +2,14 @@ using System.Runtime.InteropServices;
 
 namespace Boom.Wiiu;
 
-// The launcher owns the foreground window, but its child does the rendering.
-// Ask Windows to treat that work as time-sensitive only during active play.
 internal sealed class EmbeddedPerformance : IDisposable
 {
-    private const uint VERSION = 1, EXECUTION_SPEED = 1, AUTOMATIC = 0;
-    private const int POWER_THROTTLING = 4, WINDOWS = 10, BUILD = 22000;
-    private static readonly nint PROCESS = new(-1);
-
     [StructLayout(LayoutKind.Sequential)]
     internal readonly record struct Policy(uint Version, uint ControlMask, uint StateMask);
+
+    private const uint VERSION = 1, EXECUTION_SPEED = 1, AUTOMATIC = 0;
+    private const int POWER_THROTTLING = 4, WINDOWS_MAJOR = 10, WINDOWS_MINOR = 0, WINDOWS_11_BUILD = 22000;
+    private static readonly nint PROCESS = new(-1);
 
     [DllImport("kernel32", EntryPoint = "GetProcessInformation")]
     private static extern bool _Get(nint process, int kind, ref Policy policy, int size);
@@ -35,7 +33,7 @@ internal sealed class EmbeddedPerformance : IDisposable
 
     private static Policy? _Read()
     {
-        if (!OperatingSystem.IsWindowsVersionAtLeast(WINDOWS, 0, BUILD)) return null;
+        if (!OperatingSystem.IsWindowsVersionAtLeast(WINDOWS_MAJOR, WINDOWS_MINOR, WINDOWS_11_BUILD)) return null;
 
         var policy = AUTOMATIC_POLICY;
         return _Get(PROCESS, POWER_THROTTLING, ref policy, Marshal.SizeOf<Policy>()) ? policy : null;
@@ -51,7 +49,6 @@ internal sealed class EmbeddedPerformance : IDisposable
         _foreground = foreground;
         if (foreground)
         {
-            // Preserve explicit efficiency mode and timer resolution settings.
             _requested = _read() is { ControlMask: AUTOMATIC } && _write(PLAYING);
             return;
         }
