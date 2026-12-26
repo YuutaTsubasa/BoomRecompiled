@@ -7,6 +7,7 @@ namespace Boom.Wiiu.Gpu;
 internal sealed class ProgramCache
 {
     private const string EXTENSION = ".glbin", TEMP = ".tmp", DELIMITER = "\0", DOT = ".";
+    private const string CRLF = "\r\n", LF = "\n";
     private const string PATTERN = "*" + EXTENSION;
     private const int START = 0, DIGEST = SHA256.HashSizeInBytes, HEADER = DIGEST + sizeof(uint);
     private const long BUDGET = 256L * 1024 * 1024;
@@ -39,7 +40,16 @@ internal sealed class ProgramCache
 
     private static string _Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    internal string Key(string vertex, string pixel) => Path.Combine(_directory, _Hash(vertex + DELIMITER + pixel) + EXTENSION);
+    // Raw GLSL literals inherit the checkout's line endings. Keep LF builds' existing keys.
+    private string _Path(string source) => Path.Combine(_directory, _Hash(source) + EXTENSION);
+
+    internal string Key(string vertex, string pixel) =>
+        _Path((vertex + DELIMITER + pixel).Replace(CRLF, LF, StringComparison.Ordinal));
+
+    internal string? LegacyKey(string vertex, string pixel) =>
+        vertex.Contains(CRLF, StringComparison.Ordinal) || pixel.Contains(CRLF, StringComparison.Ordinal)
+            ? _Path(vertex + DELIMITER + pixel)
+            : null;
 
     private static byte[] _Checksum(string path, ReadOnlySpan<byte> bytes)
     {
