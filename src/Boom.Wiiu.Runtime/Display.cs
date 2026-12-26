@@ -113,6 +113,8 @@ internal static unsafe partial class Display
 
         return NO_INPUT;
     }
+    internal static readonly StoryInput? STORY =
+        GameLaunch.Arguments.Contains("--headless") && GameLaunch.Arguments.Contains("--step-input") ? new() : null;
     private static bool _scriptStick;
 
     public static readonly HashSet<int> SCREENSHOT_FRAMES = new();
@@ -155,8 +157,11 @@ internal static unsafe partial class Display
         var v = ((y - ly) / scale - pad.y) / pad.h;
         if (u < 0 || v < 0 || u >= EDGE || v >= EDGE) return NO_INPUT;
 
-        return Combine(Combine(SignedFlag(TOUCH_BIT), ShiftLeft((int)(u * Renderer.DRC_WIDTH), TOUCH_SHIFT)), (int)(v * Renderer.DRC_HEIGHT));
+        return PackTouch(u, v);
     }
+
+    internal static int PackTouch(float u, float v) =>
+        Combine(Combine(SignedFlag(TOUCH_BIT), ShiftLeft((int)(u * Renderer.DRC_WIDTH), TOUCH_SHIFT)), (int)(v * Renderer.DRC_HEIGHT));
     public static int TraceImportsFrom = -FRAME_PENDING, TraceImportsTo = -FRAME_PENDING;
     public static readonly int TEAL_SCAN_FROM = int.TryParse(Environment.GetEnvironmentVariable("BOOM_TEAL_SCAN"), out var t) ? t : 0;
     public static readonly List<(int From, int To)> DISPATCH_WINDOWS = new();
@@ -175,7 +180,19 @@ internal static unsafe partial class Display
         if (TraceImportsFrom >= 0) Hle.TraceImports = n >= TraceImportsFrom && n <= TraceImportsTo;
         if (CALL_WINDOWS.Count != 0 || DISPATCH_WINDOWS.Count != 0) _Trace(n);
         _Capture(read, n);
-        _Input(n);
+        if (STORY is null) _Input(n);
+        else
+        {
+            if (MenuStartup.Waiting) _AdvanceTitle(n);
+            STORY.Advance(n, capturePad =>
+            {
+                var tv = read(false) ?? throw new InvalidOperationException("TV frame unavailable.");
+                _SaveBmp($"story-{n:D7}.bmp", tv.Pixels, tv.W, tv.H, n);
+                if (!capturePad) return;
+                var pad = read(true) ?? throw new InvalidOperationException("GamePad frame unavailable.");
+                _SaveBmp($"pad-{n:D7}.bmp", pad.Pixels, pad.W, pad.H, n);
+            });
+        }
     }
 
     private static bool _IsTeal(uint pixel)

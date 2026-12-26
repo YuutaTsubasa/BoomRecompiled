@@ -1,0 +1,76 @@
+using Boom.Wiiu;
+using static Boom.Tests.Check;
+
+namespace Boom.Tests;
+
+internal static class StoryTests
+{
+    private static uint _Key(string name) => name switch
+    {
+        "A" => 1, "B" => 2, _ => throw new FormatException(name)
+    };
+
+    internal static void InputPublication()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            File.WriteAllText(file, "5 B");
+            int retries = 0;
+            using var writer = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var lines = StepFile.Read(file, () =>
+            {
+                retries++;
+                writer.Dispose();
+            }, () => false);
+            Equal(1, retries);
+            Equal("5 B", lines!.Single());
+            Equal(true, StepFile.Read(file, () => throw new InvalidOperationException(), () => true) == null);
+        }
+        finally { File.Delete(file); }
+    }
+
+    internal static void PadInputs()
+    {
+        var step = PadStep.Parse("3 A,B -1 0.5 0 1 *", _Key);
+        Equal(new PadStep(3, 3, -1, 0.5f, 0, 1, true), step);
+        Equal(new PadStep(1, 0, 0, 0, 0, 0, false), PadStep.Parse("1 .", _Key));
+        Equal(new PadStep(4, 0, 0, 0, 0, 0, true, CapturePad: true, Touch: (0, 0.75f)),
+            PadStep.Parse("4 touch 0 0.75 **", _Key));
+        Equal(true, PadStep.Parse("2 @pad.movie **", _Key).CapturePad);
+        Equal(true, PadStep.Parse("3 A **", _Key).CapturePad);
+        var clock = new StepClock();
+        clock.Begin(24, step);
+        clock.Opened("unrelated");
+        Equal(false, clock.Done(26, step));
+        Equal(true, clock.Done(27, step));
+
+        string[] invalid = ["", "*", "0 A", "-1 B", "1 Bad", "2 A,", "1 . 1", "1 . NaN 0",
+            "5 B 1.1 0", "1 . 1,0 1", "1 @", "1 @foo/bar", "1 @file 1 1",
+            "3 touch", "3 touch 1 0", "3 touch 0 -0.1", "3 touch 0 0 0 0"];
+        foreach (string line in invalid)
+        {
+            try { PadStep.Parse(line, _Key); }
+            catch (FormatException) { continue; }
+            throw new InvalidOperationException($"Accepted '{line}'.");
+        }
+    }
+
+    internal static void StoryMilestones()
+    {
+        var clock = new StepClock();
+        var wait = PadStep.Parse("60 @entry.movie *", _Key);
+        clock.Opened("entry.movie");
+        clock.Begin(100, wait);
+        clock.Opened("old-entry.movie");
+        Equal(false, clock.Done(101, wait));
+        clock.Opened("movies/Entry.movie");
+        Equal(true, clock.Done(102, wait));
+        clock.Begin(102, wait);
+        Equal(false, clock.Done(161, wait));
+        try { clock.Done(162, wait); }
+        catch (TimeoutException) { return; }
+        throw new InvalidOperationException("Expected timeout on a missing second open.");
+    }
+}

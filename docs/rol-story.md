@@ -1,0 +1,82 @@
+# Rise of Lyric story checks
+
+Use a Windows portable developer build with the current launcher, a locally
+prepared US game and an existing launcher binding. Keep the binding, routes,
+saves, screenshots and logs under the ignored `__work__` folder. Run on the
+machine holding the game. The source CI runs only synthetic tests.
+
+```powershell
+python tools/rol-story.py run __work__/host/BoomRecompiled.exe __work__/opening.route --interactive
+```
+
+The runner prints a new private working directory, starts with empty saves,
+hides the window and disables sound. The default renderer is OpenGL.
+Use `--vulkan` for a prepared Vulkan build, `--binding PATH` for another
+local rol.json or `--resume DIRECTORY` to copy File 1 from a previous test
+into the new run. A resumed run counts as a checkpoint test only.
+
+## Input batches
+
+Write a UTF-8 route. One line holds a state for a number of **game frames**.
+The first input is applied just after frame 1 is presented. No input from the
+desktop is mixed in. Use `.` for no buttons, comma-separated button names
+for chords and optional floating-point stick axes in [-1, 1] in the order
+left X, left Y, right X, right Y. Positive Y moves up. Unspecified axes
+are reset. Append `*` for a TV capture immediately after that interval.
+Use `**` to capture both the TV and GamePad. The two images have the same
+frame number and separate `story-` and `pad-` prefixes. A line with `---`
+ends a batch. Its last TV frame is always captured.
+
+Use `4 touch 0.5 0.25` to hold a touch halfway across and a quarter down
+the GamePad for four frames. Coordinates start at the top left, with zero
+included and one excluded. A touch releases buttons and sticks. Follow
+it with `8 . **` to release and inspect both screens.
+
+```text
+# Example inputs only
+30 .
+5 PLUS
+80 . *
+---
+8 B 0 1
+4 . 0 1
+12 B 0 1
+20 . 0 0 -0.5 0
+```
+
+A line such as `1200 @scene.movie` releases all buttons and waits at most
+1200 frames for the next successful file open with that basename. It ignores
+earlier opens and fails on timeout. Begin the wait **before** the expected
+event. An open indicates a loading attempt. Require separate evidence that
+loading finished and gameplay resumed.
+
+In interactive mode inspect the latest `story-*.bmp` when `play.log` says
+`[story] waiting`. From a second shell use the printed directory as `$run`.
+
+```powershell
+python tools/rol-story.py step $run "10 B 0 1;4 . 0 1;12 B 0 1;30 ."
+python tools/rol-story.py step $run stop
+```
+
+The runtime pauses the guest clock while waiting, for at most five minutes.
+The overall timeout is 1800 seconds by default. Set `--seconds` for longer
+runs. Without `--interactive` the runner queues a stop after the last batch.
+Keep one writer per run. After stopping, use `python tools/rol-story.py export $run`
+to save the submitted batches logged as applied to `applied.route`. Retain
+the original evidence. The last batch can be partial after a crash.
+Timing, enemy movement and the camera can diverge. Inspect the first
+differing capture before changing a route.
+
+## Evidence
+
+Record the commit, renderer, starting save state and last demonstrated
+milestone. Check loading thread completion, several frames showing a
+response to input, and the next objective. Reopen the saved game in a new
+isolated directory to confirm persistence. For issue #36 follow the entire
+chase through the normal transition. A forced level change, a seeded hub
+save or a log mentioning the hub file cannot certify that route.
+
+A successful process exit only confirms the input ended. Require direct
+evidence of the last boss, ending, credits and a subsequent successful
+load before declaring a full story pass. Report hangs, crashes, incomplete
+routes and unexpected menus separately.
