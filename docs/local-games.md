@@ -10,8 +10,10 @@ compiles the game offline. This first step can take several minutes.
 Select **Prepare** if you previously linked an image. Select a prepared
 game to see its title screen and press **Start** or **Enter** to play.
 
-Keep the image and keys available. Each title gets a private cache under
-`__work__/<id>/portable-v1/`. Keep all of `__work__` private, including
+Keep the image and keys available. The 3DS games use `__work__/<id>/portable-v1/`.
+Rise of Lyric uses `__work__/rol/portable-v2/`. After upgrading from v0.1.2,
+select **Prepare** once for Rise of Lyric to rebuild its code. The save
+directory stays the same. Keep all of `__work__` private, including
 the settings, saves and generated game code. Back up saves before upgrading.
 Portable builds keep the same save paths and prepare their own cache once.
 No installation of PowerShell, a .NET SDK or a .NET runtime is needed.

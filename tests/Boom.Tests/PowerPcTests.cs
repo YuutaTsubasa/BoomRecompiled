@@ -9,7 +9,7 @@ internal static class PowerPcTests
 {
     private const uint START = 0x10000;
 
-    private static RpxImage _Image(int functions = 0)
+    private static RpxImage _Image(int functions = 0, params string[] functionNames)
     {
         const uint magic = 0x7F454C46, dataBase = 0x10000000;
         const int elfClass = 4, encoding = 5, elf32 = 1, bigEndian = 2, entry = 0x18, table = 0x20;
@@ -22,7 +22,9 @@ internal static class PowerPcTests
         const int symbols = strings + sectionBytes, recordSize = 16, symbolTable = 2, link = 24;
         const int symbolAddress = 4, symbolSize = 8, symbolInfo = 12, functionType = 2, minimum = 1;
         int bytes = Math.Max(minimum, functions) * word;
-        int records = payload + bytes + word;
+        const char nul = '\0';
+        var stringsData = System.Text.Encoding.ASCII.GetBytes(nul + string.Join(nul, functionNames) + nul);
+        int records = payload + bytes + (stringsData.Length + word - 1) / word * word;
         var elf = new byte[records + functions * recordSize];
         void Put(int pos, uint value) => WriteUInt32BigEndian(elf.AsSpan(pos), value);
 
@@ -47,22 +49,81 @@ internal static class PowerPcTests
         Put(data + size, word);
         Put(strings + type, strtab);
         Put(strings + offset, (uint)(payload + bytes));
-        Put(strings + size, terminatorSize);
+        Put(strings + size, (uint)stringsData.Length);
+        stringsData.CopyTo(elf, payload + bytes);
         Put(symbols + type, symbolTable);
         Put(symbols + link, stringIndex);
         Put(symbols + offset, (uint)records);
         Put(symbols + size, (uint)(functions * recordSize));
         const int first = 0;
+        uint nameOffset = terminatorSize;
         const uint returnInstruction = 0x4E800020;
         Array.ForEach(Enumerable.Range(first, functions).ToArray(), i =>
         {
             int pos = records + i * recordSize;
+            if (i < functionNames.Length)
+            {
+                Put(pos, nameOffset);
+                nameOffset += (uint)functionNames[i].Length + terminatorSize;
+            }
+
             Put(pos + symbolAddress, START + (uint)(i * word));
             Put(pos + symbolSize, word);
             elf[pos + symbolInfo] = functionType;
             Put(payload + i * word, returnInstruction);
         });
         return new RpxImage(new Rpl(elf));
+    }
+
+    internal static void NonlocalReturn()
+    {
+        const int count = 6, first = 0, second = 1, third = 2, fourth = 3, save = 4, restore = 5;
+        const uint word = sizeof(uint), result = 42, synthetic = 0;
+        const string callerName = "caller", setName = "setjmp", jumpName = "longjmp";
+        const string link = "c.lr = 0x{0:X}u;", resumed = "c.r3 != 0", fallthrough = "c.r3 = 1;";
+        const string snapshot = "c.r12 = c.lr; c.r3 = 0;", unwind = "c.lr = c.r12; c.r3 = 42;";
+        const string header = "using Boom.Wiiu; public static class Sample {\n", footer = "}";
+        var program = new PpcProgram(_Image(count, callerName, string.Empty, string.Empty, string.Empty, setName, jumpName));
+        var caller = program.Functions[first] with { End = START + save * word };
+        var set = program.Functions[save];
+        var jump = program.Functions[restore];
+        var code = program.Insns;
+        code[first] = new(START, synthetic, string.Format(link, START + word), PpcFlow.Call, set.Start);
+        code[second] = new(START + word, synthetic, string.Empty, PpcFlow.Return, Condition: resumed);
+        code[third] = new(START + third * word, synthetic, string.Format(link, START + fourth * word), PpcFlow.Call, jump.Start);
+        code[fourth] = new(START + fourth * word, synthetic, fallthrough, PpcFlow.Return);
+        code[save] = new(set.Start, synthetic, snapshot, PpcFlow.Return);
+        code[restore] = new(jump.Start, synthetic, unwind, PpcFlow.Return);
+
+        var emitter = new PpcEmitter(program);
+        var source = header + emitter.EmitFunction(caller) + emitter.EmitFunction(set) + emitter.EmitFunction(jump) + footer;
+        var cpu = new Wiiu.Cpu { r1 = START };
+        _CompileCaller(source)(cpu);
+        Equal(result, cpu.r3);
+        var signal = new Wiiu.GuestLongJump(cpu);
+        Equal(false, signal.Targets(cpu, START - word, cpu.lr));
+        Equal(false, signal.Targets(cpu, START, cpu.lr + word));
+        Equal(false, signal.Targets(new Wiiu.Cpu { r1 = START, lr = cpu.lr }, START, cpu.lr));
+    }
+
+    private static Action<Wiiu.Cpu> _CompileCaller(string source)
+    {
+        const string part = "Boom.Part000", name = "JumpTest", sample = "Sample", project = ".csproj", dll = ".dll";
+        const string functions = "Functions_000.cs", entry = "Program.cs", table = "Table.cs", main = "return 0;";
+        const string items = """<Project><ItemGroup><Compile Include="../Functions_000.cs"/></ItemGroup></Project>""";
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var folder = root.CreateSubdirectory(part);
+            File.WriteAllText(Path.Combine(folder.FullName, part + project), items);
+            File.WriteAllText(Path.Combine(root.FullName, functions), source);
+            File.WriteAllText(Path.Combine(root.FullName, entry), main);
+            File.WriteAllText(Path.Combine(root.FullName, table), string.Empty);
+            Compiler.GameCompiler.Compile(root.FullName, root.FullName, name);
+            var assembly = System.Reflection.Assembly.Load(File.ReadAllBytes(Path.Combine(root.FullName, part + dll)));
+            return assembly.GetType(sample)!.GetMethod(PpcEmitter.Name(START))!.CreateDelegate<Action<Wiiu.Cpu>>();
+        }
+        finally { root.Delete(true); }
     }
 
     internal static void PartitionedCalls()

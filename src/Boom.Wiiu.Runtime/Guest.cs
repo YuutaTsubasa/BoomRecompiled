@@ -5,6 +5,12 @@ using System.Threading;
 
 namespace Boom.Wiiu;
 
+public sealed class GuestLongJump(Cpu cpu) : Exception
+{
+    public bool Targets(Cpu current, uint? stack, uint address) =>
+        ReferenceEquals(cpu, current) && stack == cpu.r1 && address == cpu.lr;
+}
+
 public static unsafe class Guest
 {
     private const string UNSUPPORTED_INSTRUCTION = "Unsupported instruction 0x{0:X8} at 0x{1:X8}: {2}";

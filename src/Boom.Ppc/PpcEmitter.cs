@@ -26,6 +26,14 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
     private const string IMPORT_CALL = "Hle.Import(c, {0}); /* {1} */";
     private const string INDIRECT_CALL = "Guest.Dispatch(c, c.npc);";
     private const string RETURN = "return;";
+    private const string SET_JUMP = "setjmp", LONG_JUMP = "longjmp";
+    private const string UNWIND = "throw new GuestLongJump(c);";
+    private const string SAVED_STACK = "        uint? stack_{0:X8} = null;\n";
+    private const string SAVE_STACK = "stack_{0:X8} = c.r1; ";
+    private const string RETRY = "        uint resume = 0;\n    retry:\n        try\n        {\n";
+    private const string RESUME = "            if (resume == 0x{0:X}u) goto L_{0:X8};\n";
+    private const string HANDLER = "        catch (GuestLongJump jump) when (jump.Targets(c, stack_{0:X8}, 0x{0:X}u))\n" +
+                                   "        {{ resume = 0x{0:X}u; goto retry; }}\n";
     private const string TABLE_START = "switch (c.npc) { ";
     private const string TABLE_CASE = "case 0x{0:X}u: goto L_{0:X8}; ";
     private const string TABLE_END = "default: Guest.Dispatch(c, c.npc); return; }";
@@ -55,6 +63,16 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
         if (!_IsRegisterHelper(f.Name)) sb.AppendFormat(CURRENT_FUNCTION, f.Start);
         sb.AppendFormat(TRACE_ENTRY, f.Start);
 
+        var sites = program.Instructions(f).Where(i => i.Flow == PpcFlow.Call && _IsSetJump(i.Target))
+            .Select(i => i.Next).ToArray();
+        if (sites.Length > 0)
+        {
+            labels.UnionWith(sites);
+            Array.ForEach(sites, pc => sb.AppendFormat(SAVED_STACK, pc));
+            sb.Append(RETRY);
+            Array.ForEach(sites, pc => sb.AppendFormat(RESUME, pc));
+        }
+
         var terminated = false;
         StringBuilder Emit(StringBuilder builder, PpcLifted instruction)
         {
@@ -68,9 +86,19 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
 
         program.Instructions(f).Aggregate(sb, Emit);
 
+        if (sites.Contains(f.End)) sb.AppendFormat(LABEL, f.End);
         if (!terminated) sb.Append(INDENT).Append(_TailCall(f, f.End)).Append(NEW_LINE);
+        if (sites.Length > 0)
+        {
+            sb.Append(INDENT).Append(FUNCTION_END);
+            Array.ForEach(sites, pc => sb.AppendFormat(HANDLER, pc));
+        }
+
         return sb.Append(FUNCTION_END).ToString();
     }
+
+    private bool _IsSetJump(uint target) =>
+        program.ByStart.TryGetValue(target, out var function) && function.Name == SET_JUMP;
 
     private static bool _IsRegisterHelper(string name) =>
         name.StartsWith(SAVE_PREFIX) || name.StartsWith(RESTORE_PREFIX);
@@ -101,10 +129,11 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
         var transfer = instruction.Flow switch
         {
             PpcFlow.Jump => f.Contains(target) ? Format(JUMP, target) : _TailCall(f, target),
+            PpcFlow.Call when _IsSetJump(target) => Format(SAVE_STACK, instruction.Next) + _Call(f, target),
             PpcFlow.Call => _Call(f, target),
             PpcFlow.ImportCall => _Import(instruction),
             PpcFlow.IndirectCall => INDIRECT_CALL,
-            PpcFlow.Return => RETURN,
+            PpcFlow.Return => f.Name == LONG_JUMP ? UNWIND : RETURN,
             PpcFlow.IndirectJump => _IndirectJump(tableTargets),
             _ => string.Empty
         };

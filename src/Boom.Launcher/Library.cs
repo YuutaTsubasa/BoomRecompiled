@@ -267,7 +267,8 @@ internal sealed class Library(string work, string? appDirectory = null)
     }
 
     internal string BuildDirectory(Game game) => LocalBuild.Available
-        ? Path.Combine(work, game.Id, LocalBuild.CACHE) : MobileHost.GameDirectory(work, game);
+        ? Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE)
+        : MobileHost.GameDirectory(work, game);
 
     private static string _GameExecutable(string dir, string assembly)
     {
