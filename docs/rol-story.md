@@ -59,6 +59,11 @@ python tools/rol-story.py step $run stop
 ```
 
 The runtime pauses the guest clock while waiting, for at most five minutes.
+In interactive mode submit one batch after each waiting message. If the
+runtime logs `[story] rejected`, correct the batch and submit it again
+before the original deadline. The whole batch stays unapplied. Its file
+is preserved with a unique `.invalid` suffix and the next submission uses
+the same step number. Invalid prequeued routes still fail immediately.
 The overall timeout is 1800 seconds by default. Set `--seconds` for longer
 runs. Without `--interactive` the runner queues a stop after the last batch.
 Keep one writer per run. After stopping, use `python tools/rol-story.py export $run`
