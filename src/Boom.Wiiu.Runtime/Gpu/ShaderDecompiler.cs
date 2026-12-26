@@ -186,6 +186,7 @@ internal static partial class ShaderDecompiler
 
     public const int VS_UNIFORM_BASE = 0, PS_UNIFORM_BASE = 16, VS_REG_BINDING = 32, PS_REG_BINDING = 33, VERTEX_BUFFER_BASE = 40;
     public const int VS_TEXTURE_BASE = 18;
+    internal const int VIEW_SLOT = 15;
 
     public static (string Vs, string Ps, StageInfo VsInfo, StageInfo PsInfo) Translate(ShaderPair p)
     {

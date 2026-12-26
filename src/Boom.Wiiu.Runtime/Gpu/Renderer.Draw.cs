@@ -85,7 +85,7 @@ internal static unsafe partial class Renderer
 
     private static void _BindShaderResources(GpuState s, GlProgram prog)
     {
-        Array.ForEach(prog.Vs.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.VS_UNIFORM_BASE + b), s.VsUbAddr[b], s.VsUbSize[b]));
+        Array.ForEach(prog.Vs.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.VS_UNIFORM_BASE + b), s.VsUbAddr[b], s.VsUbSize[b], b == prog.ProjectionBank && _TvViewport(s)));
         Array.ForEach(prog.Ps.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.PS_UNIFORM_BASE + b), s.PsUbAddr[b], s.PsUbSize[b]));
         if (prog.Vs.UsesRegs) _BindRegs(ShaderDecompiler.VS_REG_BINDING, s.VsRegs);
         if (!prog.Ps.UsesRegs) return;
@@ -107,6 +107,7 @@ internal static unsafe partial class Renderer
                 s.VbSize[slot], Without(low, WORD_MASK), high);
         });
 
+        if (VideoOptions.Widescreen) _SetView(s, prog, range, strides, bases);
         if (prog.StrideLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.StrideLoc, VERTEX_SLOTS, strides);
         if (prog.BaseLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.BaseLoc, VERTEX_SLOTS, bases);
         if (prog.AlphaFuncLoc >= 0) Gl.ProgramUniform1i(prog.Id, prog.AlphaFuncLoc, s.AlphaTest ? (int)s.AlphaFunc : WRAP_MASK);

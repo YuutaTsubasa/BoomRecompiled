@@ -297,6 +297,10 @@ internal static partial class ShaderDecompiler
         private const string FACE_BITS = "gl_FrontFacing ? -1 : 0";
         private const string FACE_FLOAT = "floatBitsToInt(gl_FrontFacing ? 1.0 : -1.0)";
         private const string FACE_INIT = "    R[{0}].{1} = {2};\n";
+        private const string VIEW_TRANSFORM = """
+                gl_Position.x = gl_Position.x * intBitsToFloat(vbStride[15]) + gl_Position.w * intBitsToFloat(vbBase[15]);
+
+            """;
         private const string VULKAN_DEPTH = """
             #ifdef VULKAN
                 gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;
