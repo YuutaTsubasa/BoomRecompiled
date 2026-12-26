@@ -4,6 +4,29 @@ using static SDL.SDL_GamepadButton;
 
 namespace Boom;
 
+// SDL can treat the embedded game as background while the launcher owns the foreground window.
+internal sealed class EmbeddedGamepadInput : IDisposable
+{
+    private const string ENABLED = "1";
+    private bool _enabled;
+
+    internal void Update(bool launcherForeground)
+    {
+        if (_enabled == launcherForeground) return;
+
+        if (launcherForeground)
+        {
+            _enabled = SDL3.SDL_SetHint(SDL3.SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, ENABLED);
+            return;
+        }
+
+        SDL3.SDL_ResetHint(SDL3.SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS);
+        _enabled = false;
+    }
+
+    public void Dispose() => Update(false);
+}
+
 internal sealed class SettingsShortcut
 {
     private readonly Dictionary<SDL_JoystickID, StickPress> _sticks = new();

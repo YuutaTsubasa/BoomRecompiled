@@ -214,6 +214,7 @@ internal static unsafe class MenuStartup
     [DllImport("user32", EntryPoint = "SetWindowLongW")] private static extern int _SetWindowLongW(nint hwnd, int index, int value);
     [DllImport("user32", EntryPoint = "SetParent")] private static extern nint _SetParent(nint child, nint parent);
     [DllImport("user32", EntryPoint = "GetParent")] private static extern nint _GetParent(nint child);
+    [DllImport("user32", EntryPoint = "GetForegroundWindow")] private static extern nint _GetForegroundWindow();
     [DllImport("user32", EntryPoint = "GetFocus")] private static extern nint _GetFocus();
     [DllImport("user32", EntryPoint = "IsWindow")] private static extern bool _IsWindow(nint hwnd);
     [DllImport("user32", EntryPoint = "SetFocus")] private static extern nint _SetFocus(nint hwnd);
@@ -223,6 +224,7 @@ internal static unsafe class MenuStartup
     [DllImport("user32", EntryPoint = "GetWindowRect")] private static extern bool _GetWindowRect(nint hwnd, out Rect rect);
 
     internal static bool Embedded => _child != 0;
+    internal static bool LauncherForeground => Embedded && PLAYING.IsSet && _GetForegroundWindow() == PARENT;
 
     internal static SDL_DisplayID MainDisplay(SDL_Window* window)
     {

@@ -109,6 +109,7 @@ internal static unsafe partial class Display
     {
         GameOverlay.Configure(tv: true);
         var pads = new List<nint>();
+        using var embeddedInput = new EmbeddedGamepadInput();
         Log.Write(WINDOW_LOG);
 
         using var cancel = MenuStartup.OpenCancelEvent();
@@ -138,6 +139,7 @@ internal static unsafe partial class Display
                 waiting = false;
             }
 
+            embeddedInput.Update(MenuStartup.LauncherForeground);
             EventPump.RunUntil(Drained);
             if (!headless && !waiting && !exited.IsSet)
             {
