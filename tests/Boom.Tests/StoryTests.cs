@@ -10,6 +10,27 @@ internal static class StoryTests
         "A" => 1, "B" => 2, _ => throw new FormatException(name)
     };
 
+    internal static void InputPublication()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            File.WriteAllText(file, "5 B");
+            int retries = 0;
+            using var writer = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            var lines = StepFile.Read(file, () =>
+            {
+                retries++;
+                writer.Dispose();
+            }, () => false);
+            Equal(1, retries);
+            Equal("5 B", lines!.Single());
+            Equal(true, StepFile.Read(file, () => throw new InvalidOperationException(), () => true) == null);
+        }
+        finally { File.Delete(file); }
+    }
+
     internal static void PadInputs()
     {
         var step = PadStep.Parse("3 A,B -1 0.5 0 1 *", _Key);

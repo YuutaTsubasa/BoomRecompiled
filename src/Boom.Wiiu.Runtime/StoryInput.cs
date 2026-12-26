@@ -19,23 +19,19 @@ internal sealed class StoryInput
     private bool _ReadBatch(int frame)
     {
         string file = $"step-{++_batch:D5}.txt";
-        if (!File.Exists(file))
+        string[]? lines;
+        bool paused = false;
+        try
         {
-            MenuStartup.PauseGame(true);
-            try
+            lines = StepFile.Read(file, () =>
             {
+                MenuStartup.PauseGame(true);
+                paused = true;
                 Log.Write($"[story] waiting {file} at {frame}");
-                var deadline = Environment.TickCount64 + 300_000;
-                while (!File.Exists(file))
-                {
-                    if (Threads.HasExited) return false;
-                    if (Environment.TickCount64 >= deadline) throw new TimeoutException(file);
-                    Thread.Sleep(25);
-                }
-            }
-            finally { MenuStartup.PauseGame(false); }
+            }, () => Threads.HasExited);
         }
-        var lines = File.ReadAllLines(file);
+        finally { if (paused) MenuStartup.PauseGame(false); }
+        if (lines == null) return false;
         if (lines is ["stop"])
         {
             Log.Write($"[story] stopped at {frame}");

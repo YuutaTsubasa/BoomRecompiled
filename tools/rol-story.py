@@ -91,6 +91,27 @@ def play(args):
     print("Input finished. Review the captured frames before marking any gameplay milestone complete.")
 
 
+def export_route(args):
+    folder = args.folder.resolve()
+    if folder.parent != WORK.resolve():
+        raise SystemExit("Expected an isolated story run.")
+    log = (folder / "play.log").read_text(encoding="utf-8", errors="replace")
+    route = []
+    for line in log.splitlines():
+        if not line.startswith("[story] applying "):
+            continue
+        filename = f"step-{len(route) + 1:05}.txt"
+        if line.split()[2] != filename:
+            raise SystemExit("Unexpected input sequence.")
+        route.append((folder / filename).read_text(encoding="utf-8-sig").strip())
+    if not route:
+        raise SystemExit("No applied inputs.")
+    target = folder / "applied.route"
+    with target.open("x", encoding="utf-8") as output:
+        output.write("\n---\n".join(route) + "\n")
+    print(target)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(required=True)
@@ -107,6 +128,9 @@ def main():
     step.add_argument("folder", type=Path)
     step.add_argument("batch", help="Semicolon-separated commands or stop")
     step.set_defaults(action=advance)
+    export = commands.add_parser("export")
+    export.add_argument("folder", type=Path)
+    export.set_defaults(action=export_route)
     args = parser.parse_args()
     args.action(args)
 
