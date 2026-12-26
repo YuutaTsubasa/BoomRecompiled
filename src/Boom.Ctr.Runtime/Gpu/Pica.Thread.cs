@@ -60,8 +60,14 @@ internal static unsafe class GpuThread
         }
 
         READY.Set();
-        try { QUEUE.Run(); }
+        try { QUEUE.Run(Headless || VideoOptions.TargetFps == 0 ? null : _Tick); }
         finally { if (!Vulkan.Requested) SDL_GL_MakeCurrent(Window, null); }
+    }
+
+    private static void _Tick()
+    {
+        if (Vulkan.Requested) Vulkan.Tick();
+        else GlInterpolation.Tick(Window, Context);
     }
 
     public static void Stop()

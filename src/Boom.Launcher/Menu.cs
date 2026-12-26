@@ -18,6 +18,7 @@ internal static unsafe partial class Program
         private readonly GameFiles?[] _files = Game.All.Select(library.Load).ToArray();
         private readonly ScreenMode[] _layouts = Game.All.Select(library.Layout).ToArray();
         private readonly DisplayPair[] _displays = Game.All.Select(library.Displays).ToArray();
+        private readonly VideoOptions[] _video = Game.All.Select(library.Video).ToArray();
         private readonly int[] _scales = Game.All.Select(library.Resolution).ToArray();
         private readonly GameRenderer[] _renderers = Game.All.Select(library.Renderer).ToArray();
         private int _selected;
@@ -134,6 +135,7 @@ internal static unsafe partial class Program
         private void _Draw()
         {
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
+            view.Video = _video[_selected];
             view.Displays = _displays[_selected];
             view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _renderers[_selected]);
         }
@@ -195,7 +197,7 @@ internal static unsafe partial class Program
 
             if (view.InGame && _LeaveGame()) return true;
 
-            if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or
+            if (_action is MenuAction.Aspect or MenuAction.Interpolation or MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or
                 MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
 
             return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind or MenuAction.Export;

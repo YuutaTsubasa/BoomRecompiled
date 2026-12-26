@@ -128,6 +128,8 @@ internal sealed unsafe partial class Picker
         {
             var (label, value) = action switch
             {
+                MenuAction.Aspect => (ASPECT_LABEL, Video.Wide ? WIDE_LABEL : FIXED_LABEL),
+                MenuAction.Interpolation => (INTERPOLATION_LABEL, Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX),
                 MenuAction.WindowMode => (WINDOW_LABEL, Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL),
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
@@ -160,6 +162,10 @@ internal sealed unsafe partial class Picker
         return renderer == GameRenderer.Vulkan ? NATIVE_NOTE : SETUP_NOTE;
     }
 
+    private const string ASPECT_LABEL = "Aspect Ratio", WIDE_LABEL = "Widescreen", FIXED_LABEL = "16:9";
+    private const string INTERPOLATION_LABEL = "Interpolation", ORIGINAL_LABEL = "Native", RATE_SUFFIX = " FPS";
+    private const string RATE_NOTE = "Generates intermediate frames. Adds display latency.";
+    private const string WIDE_NOTE = "Expand the 3D view on supported stages.";
     private const string MOBILE_EXPORT = "Mobile Export", EXPORT_NOTE = "Choose a target, then confirm to select a file.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
@@ -167,7 +173,11 @@ internal sealed unsafe partial class Picker
 
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
-        if (InGame && action is MenuAction.Scale or MenuAction.Renderer) return NEXT_START;
+        if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation) return NEXT_START;
+
+        if (action == MenuAction.Aspect) return WIDE_NOTE;
+
+        if (action == MenuAction.Interpolation) return RATE_NOTE;
 
         if (MobileHost.Active) return action switch
         {

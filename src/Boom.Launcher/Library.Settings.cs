@@ -2,6 +2,16 @@ namespace Boom.Launcher;
 
 internal sealed partial class Library
 {
+    private const string VIDEO_SETTING = ".video", SEPARATOR = " ";
+    internal VideoOptions Video(Game game) =>
+        VideoOptions.Parse(_ReadSetting(game, VIDEO_SETTING)?.Split(SEPARATOR) ?? []);
+    internal void SaveVideo(Game game, VideoOptions options)
+    {
+        var args = new List<string>();
+        options.Append(args);
+        _SaveSetting(game, VIDEO_SETTING, string.Join(SEPARATOR, args));
+    }
+
     private const string PROMPT_SETTING = "prompts";
     internal PromptStyle Prompts => Enum.TryParse<PromptStyle>(_ReadSetting(PROMPT_SETTING), out var style)
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;

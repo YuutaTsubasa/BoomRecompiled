@@ -118,13 +118,19 @@ internal sealed unsafe partial class Picker
             _Stroke(x-half, y+offset, x+half, y+offset, weight, color);
             _Chevron(x-half, y+offset, -ADVANCE, color);
         }
+        else if (kind == MenuAction.Interpolation)
+        {
+            const int offset = 7;
+            _Chevron(x-offset, y, ADVANCE, color);
+            _Chevron(x+offset, y, ADVANCE, color);
+        }
         else if (kind == MenuAction.Renderer)
         {
             _Outline(x-SCREEN_HALF, y-SCREEN_RISE, SCREEN_WIDTH, SCREEN_HEIGHT, OUTLINE_STROKE, color);
             const int chipHalf = 7, chipSize = 14;
             _Box(x-chipHalf, y-chipHalf, chipSize, chipSize, color);
         }
-        else if (kind is MenuAction.Scale or MenuAction.WindowMode)
+        else if (kind is MenuAction.Scale or MenuAction.WindowMode or MenuAction.Aspect)
         {
             _Outline(x-SCREEN_HALF, y-SCREEN_RISE, SCREEN_WIDTH, SCREEN_HEIGHT, OUTLINE_STROKE, color);
             Array.ForEach(CORNERS, i => Array.ForEach(CORNERS, j =>

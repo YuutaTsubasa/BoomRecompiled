@@ -162,7 +162,7 @@ internal static unsafe class TouchWindow
         return ScreenMode.Single;
     }
 
-    internal static void Present(SDL_Window* main, SDL_GLContextState* context, Action<int, int> draw)
+    internal static void Present(SDL_Window* main, SDL_GLContextState* context, Action<int, int> draw, int? interpolate = null)
     {
         if (!_visible || _failed) return;
 
@@ -180,7 +180,10 @@ internal static unsafe class TouchWindow
             if (!SDL_GetWindowSizeInPixels(_window, &width, &height) || width <= 0 || height <= 0) return;
 
             draw(width, height);
-            if (!SDL_GL_SwapWindow(_window)) _failed = true;
+            var shown = interpolate is { } source
+                ? GlInterpolation.Submit(_window, width, height, source)
+                : SDL_GL_SwapWindow(_window);
+            if (!shown) _failed = true;
         }
         finally
         {

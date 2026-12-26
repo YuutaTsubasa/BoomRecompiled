@@ -122,6 +122,8 @@ internal static unsafe partial class Display
     private static volatile ScreenMode _mode = ScreenLayout.FromArguments(ScreenMode.Single);
     private static volatile bool _expand;
 
+    internal static int Source(bool pad) => HashCode.Combine(_mode, _expand, pad);
+
     internal static (SDL_Rect Tv, SDL_Rect Pad) Screens()
     {
         var full = new SDL_Rect { w = WIDTH, h = HEIGHT };

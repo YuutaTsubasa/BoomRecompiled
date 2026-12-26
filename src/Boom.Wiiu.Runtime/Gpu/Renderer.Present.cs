@@ -213,8 +213,10 @@ internal static unsafe partial class Renderer
             var swapped = TouchWindow.Swapped;
             if (swapped) _DrawPad(ww, wh);
             else _DrawMain(ww, wh);
-            SDL_GL_SwapWindow(GpuThread.Window);
-            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
+            if (swapped) SDL_GL_SwapWindow(GpuThread.Window);
+            else GlInterpolation.Submit(GpuThread.Window, ww, wh, Display.Source(false));
+            TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad,
+                swapped ? Display.Source(true) : null);
         }
 
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
@@ -249,6 +251,6 @@ internal static unsafe partial class Renderer
         Vulkan.Resize(width, height);
         if (pad) _DrawPad(width, height);
         else _DrawMain(width, height);
-        Vulkan.Present();
+        Vulkan.Present(Display.Source(pad));
     }
 }

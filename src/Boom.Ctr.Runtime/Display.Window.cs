@@ -264,6 +264,7 @@ public static unsafe partial class Display
         int w, h;
         SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
         var swapped = TouchWindow.Swapped && !ScreenComposition.Expand;
+        var source = HashCode.Combine(ScreenComposition.Mode, ScreenComposition.Expand, swapped);
         if (Gpu.Vulkan.Requested)
         {
             if (w <= 0 || h <= 0) return;
@@ -271,13 +272,15 @@ public static unsafe partial class Display
             Gpu.Vulkan.Resize(w, h);
             var layers = _Upload();
             LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
-            Gpu.Vulkan.Present();
+            Gpu.Vulkan.Present(source);
             return;
         }
 
         var current = _Upload();
         LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : current);
-        SDL_GL_SwapWindow(Gpu.GpuThread.Window);
-        TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context, swapped ? _DrawMain : _DrawLower);
+        if (swapped) SDL_GL_SwapWindow(Gpu.GpuThread.Window);
+        else GlInterpolation.Submit(Gpu.GpuThread.Window, w, h, source);
+        TouchWindow.Present(Gpu.GpuThread.Window, Gpu.GpuThread.Context, swapped ? _DrawMain : _DrawLower,
+            swapped ? source : null);
     }
 }
