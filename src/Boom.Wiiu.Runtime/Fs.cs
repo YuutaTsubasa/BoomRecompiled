@@ -161,7 +161,11 @@ internal static partial class Fs
     {
         var path = M.ReadCString(c.r5);
         var status = _Open(path, M.ReadCString(c.r6), out var handle);
-        if (status == STATUS_OK) M.W32(c.r7, handle);
+        if (status == STATUS_OK)
+        {
+            M.W32(c.r7, handle);
+            Display.STORY?.Opened(path);
+        }
         const string handlePrefix = "#";
         var result = status == 0 ? handlePrefix + handle : status.ToString();
         Log.Write(string.Format(OPEN_LOG, path, result));

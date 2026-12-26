@@ -27,6 +27,7 @@
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
     <Compile Include="../../src/DisplayPair.cs" Link="DisplayPair.cs" />
     <Compile Include="../../src/GameMenu.cs" Link="GameMenu.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/PadStep.cs" Link="PadStep.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPerformance.cs" Link="EmbeddedPerformance.cs" />
     <Compile Include="../../src/ControlMap.cs" Link="ControlMap.cs" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />

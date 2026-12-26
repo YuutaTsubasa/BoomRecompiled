@@ -25,6 +25,8 @@ Action[] tests =
     TitleTests.PortableCompiler,
     IosTransferTests.Run,
     AndroidExportTests.Run,
+    StoryTests.PadInputs,
+    StoryTests.StoryMilestones,
     ControlTests.Profiles,
     ControlTests.Edits,
     ControlTests.TriggerEdges,

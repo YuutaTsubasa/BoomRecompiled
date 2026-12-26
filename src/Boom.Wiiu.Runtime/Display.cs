@@ -113,6 +113,8 @@ internal static unsafe partial class Display
 
         return NO_INPUT;
     }
+    internal static readonly StoryInput? STORY =
+        GameLaunch.Arguments.Contains("--headless") && GameLaunch.Arguments.Contains("--step-input") ? new() : null;
     private static bool _scriptStick;
 
     public static readonly HashSet<int> SCREENSHOT_FRAMES = new();
@@ -175,7 +177,16 @@ internal static unsafe partial class Display
         if (TraceImportsFrom >= 0) Hle.TraceImports = n >= TraceImportsFrom && n <= TraceImportsTo;
         if (CALL_WINDOWS.Count != 0 || DISPATCH_WINDOWS.Count != 0) _Trace(n);
         _Capture(read, n);
-        _Input(n);
+        if (STORY is null) _Input(n);
+        else
+        {
+            if (MenuStartup.Waiting) _AdvanceTitle(n);
+            STORY.Advance(n, () =>
+            {
+                var tv = read(false) ?? throw new InvalidOperationException("TV frame unavailable.");
+                _SaveBmp($"story-{n:D7}.bmp", tv.Pixels, tv.W, tv.H, n);
+            });
+        }
     }
 
     private static bool _IsTeal(uint pixel)
