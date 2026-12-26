@@ -117,6 +117,11 @@ API void boomPresent(void)
     Output *out = active;
     READY();
     if (!out->chain) { flush(); return; }
+#ifdef GX2_PIPELINED_PRESENT
+    // Retire the previous batch before reusing the acquire semaphore.
+    finishPresent();
+    READY();
+#endif
     U index;
     // Do not let an occluded or slower secondary display stall the main window.
     uint64_t timeout = out == &primary ? UINT64_MAX : 0;

@@ -70,6 +70,30 @@ static void checkStorage(U id,U target,U color,const float *vertices)
     REQUIRE(cursor == size+2*perDraw+aligned(sizeof collapsed));
 }
 
+#ifdef GX2_PIPELINED_PRESENT
+// Use the same signal path as the swapchain without requiring a window.
+// Read back into the other arena before recycling the submitted batch.
+static void checkPresent(U color,U value)
+{
+    VkSemaphoreCreateInfo info = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
+    VkSemaphore done;
+    VK(vkCreateSemaphore(device,&info,NULL,&done));
+    U pixels[4] = {value,0x55667788,0x99aabbcc,0xddeeff00};
+    boomTextureSubImage2D(color,0,0,0,2,2,0x1908,0x1401,pixels);
+    READY();
+    uint64_t batch = stagingBatch;
+    VkBuffer first = staging;
+    submit(VK_NULL_HANDLE,done);
+    REQUIRE(presentPending && !recording && !cursor && stagingBatch != batch);
+    U read[4] = {0};
+    boomGetTextureImage(color,0,0x1908,0x1401,sizeof read,read);
+    REQUIRE(presentPending && staging != first && !memcmp(read,pixels,sizeof read));
+    finishPresent();
+    REQUIRE(!presentPending);
+    vkDestroySemaphore(device,done,NULL);
+}
+#endif
+
 static void checkBC(void)
 {
     B pixels[64];
@@ -215,6 +239,13 @@ static void check(void)
     REQUIRE(read[0] == 0xff00ff00 && read[1] == 0xff00ff00);
     boomSelectWindow(0);
 
+#ifdef GX2_PIPELINED_PRESENT
+    // Cycle back to the first batch and reuse its command and staging buffers.
+    for (U i = 0; i < 3; ++i) {
+        checkPresent(color,i+1);
+        READY();
+    }
+#endif
     checkStorage(buf[0],target,color,verts+2);
     READY();
 
