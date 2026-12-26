@@ -227,7 +227,8 @@ if __name__ == "__main__":
             raise SystemExit("Preview packaging is restricted to the maintainer desktop.")
         OUT = ROOT / "__work__/android-preview"
     OUT.mkdir(parents=True, exist_ok=True)
-    flags = ["-p:DebugType=None", "-p:DebugSymbols=false"] if preview else []
+    # A previous developer build may still contain absolute PDB paths in referenced assemblies.
+    flags = ["--no-incremental", "-p:DebugType=None", "-p:DebugSymbols=false"] if preview else []
     run("dotnet", "build", "BoomRecompiled.slnx", "-c", "Release", "-m:1", "-v:q", *flags)
     run("pwsh", "-NoProfile", "-File", ROOT / "tools/build-android-vulkan.ps1", "-OutputDirectory", OUT)
     with runtime_pack() as pack:
