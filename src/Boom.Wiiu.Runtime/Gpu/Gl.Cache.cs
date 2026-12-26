@@ -33,7 +33,12 @@ internal static unsafe partial class Gl
     internal static uint Restore(string vs, string ps, out string? path)
     {
         path = _cache?.Key(vs, ps);
-        return path == null ? INVALID_HANDLE : _LoadProgram(path);
+        if (path == null) return INVALID_HANDLE;
+
+        var id = _LoadProgram(path);
+        if (id != INVALID_HANDLE || _cache?.LegacyKey(vs, ps) is not { } legacy) return id;
+
+        return _LoadProgram(legacy);
     }
 
     internal static void WarmNextProgram()

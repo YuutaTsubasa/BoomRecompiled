@@ -105,6 +105,17 @@ internal static partial class ShaderTests
             Equal(true, binary.SequenceEqual(ProgramCache.Read(key, out var restored)!));
             Equal(format, restored);
 
+            const string lf = "a\nb\n", mixed = "a\r\nb\n", different = "a\nc\n";
+            var canonical = cache.Key(lf, lf);
+            cache.Write(canonical, format, binary);
+            Equal(canonical, warm.Key(mixed, lf));
+            Equal(canonical, warm.Key(lf, mixed));
+            Equal(true, binary.SequenceEqual(ProgramCache.Read(warm.Key(mixed, mixed), out _)!));
+            Equal(false, canonical == warm.Key(lf, different));
+            Equal(false, canonical == warm.Key("ab\n", lf));
+            Equal(true, warm.LegacyKey(lf, lf) == null);
+            Equal(true, warm.LegacyKey(mixed, lf) is { } legacy && legacy != canonical);
+
             File.Copy(key, other);
             Equal(true, ProgramCache.Read(other, out _) == null);
             var damaged = File.ReadAllBytes(key);
