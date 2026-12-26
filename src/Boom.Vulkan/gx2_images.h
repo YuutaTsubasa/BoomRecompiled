@@ -127,7 +127,7 @@ static void bindImage(Image *t)
     VkImageMemoryRequirementsInfo2 info = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2, .image = t->image };
     vkGetImageMemoryRequirements2(device,&info,&req);
     VkMemoryRequirements r = req.memoryRequirements;
-    if (t == images || dedicated.requiresDedicatedAllocation) {
+    if (!t->target || dedicated.requiresDedicatedAllocation) {
         U i = 0;
         while (i < memory.memoryTypeCount && (!(r.memoryTypeBits & (1u<<i)) ||
                !(memory.memoryTypes[i].propertyFlags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT))) ++i;

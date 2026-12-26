@@ -24,6 +24,7 @@
     <Compile Include="..\ScreenLayout.cs" />
     <Compile Include="..\VideoOptions.cs" />
     <Compile Include="..\FramePacer.cs" />
+    <Compile Include="../Boom.Vulkan/VulkanInterpolation.cs" />
     <Compile Include="..\DisplayPair.cs" />
     <Compile Include="..\DisplayList.cs" />
     <Compile Include="..\TouchWindow.cs" />

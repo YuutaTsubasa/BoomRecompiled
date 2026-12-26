@@ -39,6 +39,7 @@ internal static unsafe partial class Vulkan
             _present = (delegate* unmanaged<void>)Bind(PRESENT);
             _resize = (delegate* unmanaged<int, int, void>)Bind(RESIZE);
             Gl.LoadVulkan(_library);
+            VulkanInterpolation.Bind(_library);
             if (OperatingSystem.IsIOS())
             {
                 VulkanWindow.OpenMetal(window, _library);
@@ -96,6 +97,7 @@ internal static unsafe partial class Vulkan
     {
         const int first = 0, second = 1;
         _select(secondary ? second : first);
+        VulkanInterpolation.Select(secondary);
     }
 
     internal static void Check()
@@ -109,12 +111,15 @@ internal static unsafe partial class Vulkan
     internal static void Resize(int width, int height)
     {
         _resize(width, height);
+        VulkanInterpolation.Resize(width, height);
         Check();
     }
 
-    internal static void Present()
+    internal static void Tick() => VulkanInterpolation.Tick();
+
+    internal static void Present(int source = 0)
     {
-        _present();
+        if (!VulkanInterpolation.Capture(source)) _present();
         Check();
     }
 

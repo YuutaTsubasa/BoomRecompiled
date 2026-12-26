@@ -38,6 +38,7 @@ internal static unsafe class Vulkan
             _resize = (delegate* unmanaged<int, int, void>)Bind(RESIZE);
             _lcd = (delegate* unmanaged<uint, void>)Bind(LCD);
             Gl.LoadVulkan(_library);
+            VulkanInterpolation.Bind(_library);
             if (OperatingSystem.IsIOS())
             {
                 VulkanWindow.OpenMetal(window, _library);
@@ -78,14 +79,17 @@ internal static unsafe class Vulkan
     internal static void Resize(int width, int height)
     {
         _resize(width, height);
+        VulkanInterpolation.Resize(width, height);
         Check();
     }
 
     internal static void Lcd(uint program) => _lcd(program);
 
-    internal static void Present()
+    internal static void Tick() => VulkanInterpolation.Tick();
+
+    internal static void Present(int source = 0)
     {
-        _present();
+        if (!VulkanInterpolation.Capture(source)) _present();
         Check();
     }
 

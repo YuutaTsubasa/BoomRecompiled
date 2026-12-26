@@ -1,4 +1,7 @@
+#include "interpolation.h"
+
 typedef struct {
+    History history;
     VkSurfaceKHR surface;
     VkSwapchainKHR chain;
     VkSemaphore acquired, finished[16];
@@ -40,6 +43,7 @@ API void boomSelectWindow(U second)
 
 static void closeWindow(Output *out)
 {
+    closeHistory(&out->history);
     vkDestroySemaphore(device,out->acquired,NULL);
     out->acquired = VK_NULL_HANDLE;
     for (U i = 0; i < 16; ++i) {
@@ -112,21 +116,31 @@ API void boomResize(U w,U h)
     if (out->surface) openWindow(out,w,h);
 }
 
-API void boomPresent(void)
+API void boomCaptureFrame(void)
 {
-    Output *out = active;
+    captureFrame(&active->history,images);
+}
+
+static void presentFrame(Output *out, bool generated, float fraction)
+{
     READY();
     if (!out->chain) { flush(); return; }
     U index;
     // Do not let an occluded or slower secondary display stall the main window.
-    uint64_t timeout = out == &primary ? UINT64_MAX : 0;
+    uint64_t timeout = !generated && out == &primary ? UINT64_MAX : 0;
     VkResult status = vkAcquireNextImageKHR(device,out->chain,timeout,out->acquired,VK_NULL_HANDLE,&index);
     if (status == VK_NOT_READY || status == VK_TIMEOUT) { flush(); return; }
     if (status == VK_ERROR_OUT_OF_DATE_KHR) { out->recreate = true; flush(); return; }
     if (status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
     Image target = { .image = out->targets[index], .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .layers = 1 };
-    Image *t = images;
+    History *history = &out->history;
+    Image *t = generated ? &history->current : images;
+    if (generated && fraction < 1.0f && history->ready) {
+        interpolate(history,fraction);
+        READY();
+        t = &history->result;
+    }
     begin();
     READY();
     transition(t,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
@@ -142,4 +156,17 @@ API void boomPresent(void)
     status = vkQueuePresentKHR(queue,&info);
     if (status == VK_ERROR_OUT_OF_DATE_KHR || status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
+}
+
+API void boomPresent(void) { presentFrame(active,false,1.0f); }
+
+API void boomInterpolate(U second,float fraction)
+{
+    Output *out = &primary;
+#ifdef GX2
+    if (second) out = &secondary;
+#else
+    (void)second;
+#endif
+    if (out->history.current.image && !out->recreate) presentFrame(out,true,fraction);
 }
