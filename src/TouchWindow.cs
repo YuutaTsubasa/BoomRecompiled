@@ -78,7 +78,9 @@ internal static unsafe class TouchWindow
     {
         var flags = Combine(SDL_WindowFlags.SDL_WINDOW_RESIZABLE, SDL_WindowFlags.SDL_WINDOW_HIDDEN);
         if (openGl) flags = Combine(flags, SDL_WindowFlags.SDL_WINDOW_OPENGL);
-        _window = SDL_CreateWindow(handheld ? TOUCH_TITLE : PAD_TITLE, WIDTH, handheld ? TOUCH_HEIGHT : PAD_HEIGHT, flags);
+        _window = !handheld && !openGl
+            ? VulkanWindow.Create(PAD_TITLE, WIDTH, PAD_HEIGHT, Combine(flags, SDL_WindowFlags.SDL_WINDOW_VULKAN))
+            : SDL_CreateWindow(handheld ? TOUCH_TITLE : PAD_TITLE, WIDTH, handheld ? TOUCH_HEIGHT : PAD_HEIGHT, flags);
         return _window != null;
     }
 

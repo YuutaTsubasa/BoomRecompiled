@@ -111,19 +111,11 @@ internal static class PlatformTests
 
     internal static void VulkanLayouts()
     {
-        var tv = Game.All.Single(game => game.WiiU);
         const int forward = 1;
-        const GameRenderer native = GameRenderer.Vulkan;
-        Equal(ScreenMode.Single, Library.NextLayout(tv, native, ScreenMode.SideBySide, forward));
-        Equal(ScreenMode.SideBySide, Library.NextLayout(tv, native, ScreenMode.Single, -forward));
-        Equal(ScreenMode.Windows, Library.NextLayout(tv, GameRenderer.Default, ScreenMode.SideBySide, forward));
-        Equal(ScreenMode.DualFullscreen, Library.NextLayout(tv, GameRenderer.Zink, ScreenMode.Single, -forward));
-        Array.ForEach(Game.All, game =>
-        {
-            var modes = game.Layouts(native);
-            Equal(!game.WiiU, modes.Any(mode => mode.Separate()));
-            Array.ForEach(modes, mode => Equal(mode, Library.NextLayout(game, native, ScreenMode.Single, (int)mode)));
-        });
+        Equal(ScreenMode.Windows, Library.NextLayout(ScreenMode.SideBySide, forward));
+        Equal(ScreenMode.DualFullscreen, Library.NextLayout(ScreenMode.Single, -forward));
+        Array.ForEach(Enum.GetValues<ScreenMode>(), mode =>
+            Equal(mode, Library.NextLayout(ScreenMode.Single, (int)mode)));
     }
 
     internal static void NativeRenderer()
@@ -171,12 +163,14 @@ internal static class PlatformTests
         Reject(Select);
         File.Copy(Path.Combine(AppContext.BaseDirectory, runtime), target, true);
         if (Library.RequiresVulkan) _CheckMacLayout(game, library);
-        else if (game.WiiU)
+        Array.ForEach(Array.FindAll(Game.Layouts, mode => mode.Separate()), mode =>
         {
-            library.SaveLayout(game, ScreenMode.Windows);
-            Reject(Select);
-            library.SaveLayout(game, ScreenMode.Single);
-        }
+            library.SaveLayout(game, mode);
+            Select();
+            var start = new Library(root).Start(game, files);
+            Equal(true, start.ArgumentList.Contains(mode.ToString()));
+            Equal(Library.NativePlatform || Library.RequiresVulkan, Library.RequestsVulkan(start));
+        });
 
         Select();
         var reopened = new Library(root);
@@ -240,9 +234,9 @@ internal static class PlatformTests
         library.SaveLayout(game, ScreenMode.SideBySide);
         Equal(ScreenMode.SideBySide, library.Layout(game));
         library.SaveLayout(game, ScreenMode.Windows);
-        Equal(game.WiiU ? ScreenMode.Single : ScreenMode.Windows, library.Layout(game));
+        Equal(ScreenMode.Windows, library.Layout(game));
         library.SaveLayout(game, ScreenMode.DualFullscreen);
-        Equal(game.WiiU ? ScreenMode.Single : ScreenMode.DualFullscreen, library.Layout(game));
+        Equal(ScreenMode.DualFullscreen, library.Layout(game));
     }
 
     internal static void GuestMemoryMapping()

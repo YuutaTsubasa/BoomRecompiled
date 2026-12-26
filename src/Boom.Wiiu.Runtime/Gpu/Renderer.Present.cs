@@ -155,9 +155,13 @@ internal static unsafe partial class Renderer
 
     private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad)
     {
-        Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
-        Gl.Disable(Gl.SCISSOR_TEST);
-        Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
+        if (!Vulkan.Requested)
+        {
+            Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, EMPTY);
+            Gl.Disable(Gl.SCISSOR_TEST);
+            Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
+        }
+
         var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
         Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
         var (x, y, scale) = ScreenLayout.Fit(ww, wh);
@@ -181,6 +185,8 @@ internal static unsafe partial class Renderer
             _Attach(_readFbo, _drc, EMPTY);
             Blit(pad, DRC_WIDTH, DRC_HEIGHT);
         }
+
+        if (Vulkan.Requested) return;
 
         Gl.Enable(Gl.SCISSOR_TEST);
     }
@@ -224,29 +230,24 @@ internal static unsafe partial class Renderer
 
     private static void _PresentVulkan()
     {
-        int ww, wh;
-        SDL_GetWindowSizeInPixels(GpuThread.Window, &ww, &wh);
-        if (ww <= 0 || wh <= 0) return;
+        var separate = TouchWindow.Visible && Vulkan.Attached;
+        var swapped = separate && TouchWindow.Swapped;
+        _DrawVulkan(GpuThread.Window, swapped);
+        if (!separate) return;
 
-        Vulkan.Resize(ww, wh);
-        var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
-        Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
-        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
-        var height = wh;
-        var (tv, pad) = Display.Screens();
-        BlitSurface(_tv, tv);
-        BlitSurface(_drc, pad);
+        Vulkan.SelectWindow(secondary: true);
+        try { _DrawVulkan(TouchWindow.Window, !swapped); }
+        finally { Vulkan.SelectWindow(secondary: false); }
+    }
+
+    private static void _DrawVulkan(SDL_Window* window, bool pad)
+    {
+        int width, height;
+        if (!SDL_GetWindowSizeInPixels(window, &width, &height) || width <= 0 || height <= 0) return;
+
+        Vulkan.Resize(width, height);
+        if (pad) _DrawPad(width, height);
+        else _DrawMain(width, height);
         Vulkan.Present();
-
-        void BlitSurface(GlSurface? source, SDL_Rect rect)
-        {
-            if (source is null || rect.w <= 0 || rect.h <= 0) return;
-
-            _Attach(_readFbo, source, EMPTY);
-            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, (int)source.Width, (int)source.Height,
-                (int)(x + rect.x * scale), height - (int)(y + rect.y * scale),
-                (int)(x + (rect.x + rect.w) * scale), height - (int)(y + (rect.y + rect.h) * scale),
-                Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
-        }
     }
 }

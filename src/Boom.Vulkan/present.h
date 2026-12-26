@@ -1,40 +1,73 @@
-static VkSwapchainKHR chain;
-static VkSemaphore acquired, finished[16];
-static VkImage targets[16];
-static VkExtent2D extent;
-static bool recreate;
+typedef struct {
+    VkSurfaceKHR surface;
+    VkSwapchainKHR chain;
+    VkSemaphore acquired, finished[16];
+    VkImage targets[16];
+    VkExtent2D extent;
+    bool recreate;
+} Output;
 
-static void closeWindow(void)
+static Output primary, *active = &primary;
+
+#ifdef GX2
+static Output secondary;
+static Image inactiveImage;
+
+// Called on the SDL thread before the second window is published to the GPU thread.
+API U boomAttachWindow(VkSurfaceKHR window)
 {
-    vkDestroySemaphore(device,acquired,NULL);
-    acquired = VK_NULL_HANDLE;
-    for (U i = 0; i < 16; ++i) {
-        vkDestroySemaphore(device,finished[i],NULL);
-        finished[i] = VK_NULL_HANDLE;
-    }
-    if (chain) vkDestroySwapchainKHR(device,chain,NULL);
-    chain = VK_NULL_HANDLE;
+    VkBool32 supported = VK_FALSE;
+    if (secondary.surface || !window ||
+        vkGetPhysicalDeviceSurfaceSupportKHR(gpu,family,window,&supported) != VK_SUCCESS || !supported)
+        return 0;
+    secondary.surface = window;
+    return 1;
 }
 
-static void openWindow(U w,U h)
+// The GX2 draw interface addresses the default framebuffer as image zero.
+// Keep both back buffers alive across frames and only exchange their metadata.
+API void boomSelectWindow(U second)
+{
+    Output *next = second ? &secondary : &primary;
+    if (active == next) return;
+    Image previous = images[0];
+    images[0] = inactiveImage;
+    inactiveImage = previous;
+    active = next;
+}
+#endif
+
+static void closeWindow(Output *out)
+{
+    vkDestroySemaphore(device,out->acquired,NULL);
+    out->acquired = VK_NULL_HANDLE;
+    for (U i = 0; i < 16; ++i) {
+        vkDestroySemaphore(device,out->finished[i],NULL);
+        out->finished[i] = VK_NULL_HANDLE;
+    }
+    if (out->chain) vkDestroySwapchainKHR(device,out->chain,NULL);
+    out->chain = VK_NULL_HANDLE;
+}
+
+static void openWindow(Output *out,U w,U h)
 {
     VkSurfaceCapabilitiesKHR caps;
-    VK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu,surface,&caps));
+    VK(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(gpu,out->surface,&caps));
     REQUIRE(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT);
     VkCompositeAlphaFlagBitsKHR surfaceAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     if (!(caps.supportedCompositeAlpha & surfaceAlpha)) surfaceAlpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
     REQUIRE(caps.supportedCompositeAlpha & surfaceAlpha);
-    extent = caps.currentExtent;
-    if (extent.width == UINT32_MAX) {
-        extent.width = w < caps.minImageExtent.width ? caps.minImageExtent.width : w;
-        extent.height = h < caps.minImageExtent.height ? caps.minImageExtent.height : h;
-        if (extent.width > caps.maxImageExtent.width) extent.width = caps.maxImageExtent.width;
-        if (extent.height > caps.maxImageExtent.height) extent.height = caps.maxImageExtent.height;
+    out->extent = caps.currentExtent;
+    if (out->extent.width == UINT32_MAX) {
+        out->extent.width = w < caps.minImageExtent.width ? caps.minImageExtent.width : w;
+        out->extent.height = h < caps.minImageExtent.height ? caps.minImageExtent.height : h;
+        if (out->extent.width > caps.maxImageExtent.width) out->extent.width = caps.maxImageExtent.width;
+        if (out->extent.height > caps.maxImageExtent.height) out->extent.height = caps.maxImageExtent.height;
     }
-    if (!extent.width || !extent.height) return;
+    if (!out->extent.width || !out->extent.height) return;
     VkSurfaceFormatKHR formats[128];
     U n = 128;
-    VK(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu,surface,&n,formats));
+    VK(vkGetPhysicalDeviceSurfaceFormatsKHR(gpu,out->surface,&n,formats));
     U i;
     for (i = 0; i < n; ++i) {
         VkFormat f = formats[i].format;
@@ -47,60 +80,65 @@ static void openWindow(U w,U h)
     REQUIRE(features.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT);
     U count = caps.minImageCount+1;
     if (caps.maxImageCount && count > caps.maxImageCount) count = caps.maxImageCount;
-    VkSwapchainCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = surface,
+    VkSwapchainCreateInfoKHR info = { .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = out->surface,
         .minImageCount = count, .imageFormat = formats[i].format, .imageColorSpace = formats[i].colorSpace,
-        .imageExtent = extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
+        .imageExtent = out->extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         .preTransform = caps.currentTransform, .compositeAlpha = surfaceAlpha,
         .presentMode = VK_PRESENT_MODE_FIFO_KHR, .clipped = VK_TRUE };
-    VK(vkCreateSwapchainKHR(device,&info,NULL,&chain));
+    VK(vkCreateSwapchainKHR(device,&info,NULL,&out->chain));
     n = 16;
-    VK(vkGetSwapchainImagesKHR(device,chain,&n,targets));
+    VK(vkGetSwapchainImagesKHR(device,out->chain,&n,out->targets));
     VkSemaphoreCreateInfo create = { .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
-    VK(vkCreateSemaphore(device,&create,NULL,&acquired));
+    VK(vkCreateSemaphore(device,&create,NULL,&out->acquired));
     // Presentation can outlive queue submission. Reuse only after reacquiring that image.
-    for (i = 0; i < n; ++i) VK(vkCreateSemaphore(device,&create,NULL,&finished[i]));
+    for (i = 0; i < n; ++i) VK(vkCreateSemaphore(device,&create,NULL,&out->finished[i]));
 }
 
 API void boomResize(U w,U h)
 {
+    Output *out = active;
     Image *t = images;
-    if (t->width == w && t->height == h && !recreate && (chain || !surface)) return;
+    if (t->width == w && t->height == h && !out->recreate && (out->chain || !out->surface)) return;
     flush();
     READY();
     VK(vkDeviceWaitIdle(device));
-    closeWindow();
-    recreate = false;
+    closeWindow(out);
+    out->recreate = false;
     destroy(t);
     t->layers = 1;
     createImage(t,VK_FORMAT_R8G8B8A8_UNORM,w,h);
     READY();
-    if (surface) openWindow(w,h);
+    if (out->surface) openWindow(out,w,h);
 }
 
 API void boomPresent(void)
 {
+    Output *out = active;
     READY();
-    if (!chain) { flush(); return; }
+    if (!out->chain) { flush(); return; }
     U index;
-    VkResult status = vkAcquireNextImageKHR(device,chain,UINT64_MAX,acquired,VK_NULL_HANDLE,&index);
-    if (status == VK_ERROR_OUT_OF_DATE_KHR) { recreate = true; flush(); return; }
-    if (status == VK_SUBOPTIMAL_KHR) recreate = true;
+    // Do not let an occluded or slower secondary display stall the main window.
+    uint64_t timeout = out == &primary ? UINT64_MAX : 0;
+    VkResult status = vkAcquireNextImageKHR(device,out->chain,timeout,out->acquired,VK_NULL_HANDLE,&index);
+    if (status == VK_NOT_READY || status == VK_TIMEOUT) { flush(); return; }
+    if (status == VK_ERROR_OUT_OF_DATE_KHR) { out->recreate = true; flush(); return; }
+    if (status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
-    Image target = { .image = targets[index], .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .layers = 1 };
+    Image target = { .image = out->targets[index], .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .layers = 1 };
     Image *t = images;
     begin();
     READY();
     transition(t,VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
     transition(&target,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
     VkImageBlit copy = { {t->aspect,0,0,1}, {{0,(int)t->height,0},{(int)t->width,0,1}},
-        {t->aspect,0,0,1}, {{0,0,0},{(int)extent.width,(int)extent.height,1}} };
+        {t->aspect,0,0,1}, {{0,0,0},{(int)out->extent.width,(int)out->extent.height,1}} };
     vkCmdBlitImage(cmd,t->image,t->layout,target.image,target.layout,1,&copy,VK_FILTER_NEAREST);
     transition(&target,VK_IMAGE_LAYOUT_PRESENT_SRC_KHR);
-    submit(acquired,finished[index]);
+    submit(out->acquired,out->finished[index]);
     READY();
     VkPresentInfoKHR info = { .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1,
-        .pWaitSemaphores = &finished[index], .swapchainCount = 1, .pSwapchains = &chain, .pImageIndices = &index };
+        .pWaitSemaphores = &out->finished[index], .swapchainCount = 1, .pSwapchains = &out->chain, .pImageIndices = &index };
     status = vkQueuePresentKHR(queue,&info);
-    if (status == VK_ERROR_OUT_OF_DATE_KHR || status == VK_SUBOPTIMAL_KHR) recreate = true;
+    if (status == VK_ERROR_OUT_OF_DATE_KHR || status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
 }

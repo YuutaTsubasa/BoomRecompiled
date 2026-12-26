@@ -98,14 +98,15 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     private const string RESOLUTION_OPTION = "--resolution-scale", PREVIEW_OPTION = "--title-preview";
     private const string LOG_OPTION = "--log", LOG_FILE = "play.log", BINDING_EXTENSION = ".json";
     private const string LAYOUT_EXTENSION = ".layout", SCALE_EXTENSION = ".scale";
-    private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default", NATIVE = "vulkan", VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
+    private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default";
+    private const string NATIVE = "vulkan";
+    private const string VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open", ATTACH_METHOD = "AttachWindow";
     private const string INSTALL_NATIVE = "Vulkan files missing. Extract the full Windows preview or use OpenGL.";
     private const string MAC_BUNDLE = "Vulkan", MOLTEN = "libMoltenVK.dylib", GLSLANG = "libglslang.dylib";
     private const string EXTRACT_MAC = "Vulkan files missing. Extract the complete Mac preview into a new folder.";
     private const string INSTALL_MAC = "Run ./tools/build-macos.sh install to install the MoltenVK renderer.";
     private const string REBUILD_MAC = "Rebuild the game runtime for MoltenVK.";
     private const string REBUILD_NATIVE = "Rebuild the game runtime for Vulkan, or choose OpenGL.";
-    internal const string SINGLE_WINDOW = "Wii U Vulkan needs one window. Use OpenGL for separate displays.";
     private const string MESA_DRIVER = "MESA_LOADER_DRIVER_OVERRIDE";
     private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
 
@@ -119,7 +120,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public ScreenMode Layout(Game game)
     {
         var mode = ScreenLayout.Parse(_ReadSetting(game, LAYOUT_EXTENSION));
-        return mode.Separate() && (MobileHost.Active || RequiresVulkan && game.WiiU) ? ScreenMode.Single : mode;
+        return mode.Separate() && MobileHost.Active ? ScreenMode.Single : mode;
     }
 
     private static int DefaultScale => MobileHost.Active ? MIN_SCALE : DEFAULT_SCALE;
@@ -132,9 +133,9 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     internal static bool RendererSetting => !MobileHost.Active && (NativePlatform || OperatingSystem.IsLinux());
     internal static GameRenderer Alternative => NativePlatform ? GameRenderer.Vulkan : GameRenderer.Zink;
 
-    internal static ScreenMode NextLayout(Game game, GameRenderer renderer, ScreenMode current, int delta)
+    internal static ScreenMode NextLayout(ScreenMode current, int delta)
     {
-        var modes = game.Layouts(renderer);
+        var modes = Game.Layouts;
         return modes[((int)current + delta + modes.Length) % modes.Length];
     }
 
@@ -150,7 +151,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (renderer == GameRenderer.Vulkan)
         {
             var exe = _GameExecutable(BuildDirectory(game), game.Assembly);
-            _CheckVulkan(game, exe, Layout(game), launching: false);
+            _CheckVulkan(game, exe, launching: false);
         }
 
         _SaveSetting(game, RENDERER_EXTENSION, renderer switch
@@ -161,11 +162,9 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         });
     }
 
-    private void _CheckVulkan(Game game, string exe, ScreenMode layout, bool launching)
+    private void _CheckVulkan(Game game, string exe, bool launching)
     {
         if (MobileHost.Active) return;
-
-        if (game.WiiU && layout.Separate()) throw new InvalidOperationException(SINGLE_WINDOW);
 
         var app = appDirectory ?? AppContext.BaseDirectory;
         if (LocalBuild.Available && RequiresVulkan)
@@ -188,7 +187,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         _CheckExternalRuntime(game, exe, launching, bundle);
     }
 
-    private static void _CheckExternalRuntime(Game game, string exe, bool launching, string? bundle)
+    private void _CheckExternalRuntime(Game game, string exe, bool launching, string? bundle)
     {
         if (bundle != null && !launching && !File.Exists(exe)) return;
 
@@ -200,7 +199,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
         try
         {
-            if (!game.RuntimeSupports(exe, VULKAN_TYPE, OPEN_METHOD)) throw new InvalidOperationException(rebuild);
+            var method = game.WiiU && Layout(game).Separate() ? ATTACH_METHOD : OPEN_METHOD;
+            if (!game.RuntimeSupports(exe, VULKAN_TYPE, method)) throw new InvalidOperationException(rebuild);
         }
         catch (BadImageFormatException ex) { throw new InvalidOperationException(rebuild, ex); }
 
@@ -221,7 +221,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (renderer == GameRenderer.Zink) info.Environment[MESA_DRIVER] = ZINK;
         if (renderer != GameRenderer.Vulkan) return;
 
-        _CheckVulkan(game, info.FileName, Layout(game), launching: true);
+        _CheckVulkan(game, info.FileName, launching: true);
         info.ArgumentList.Add(game.VulkanOption);
     }
     private string _RunDirectory(Game game) => Path.Combine(work, game.Id, game.WiiU ? WII_RUN_DIRECTORY : CTR_RUN_DIRECTORY);

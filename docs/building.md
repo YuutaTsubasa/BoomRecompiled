@@ -68,9 +68,8 @@ in the launcher, then select its panel again to start.
 
 Games automatically use Vulkan 1.3 through MoltenVK and Metal. The picker
 uses SDL's default renderer. It hides when the game is ready and returns
-when the game closes. Rise of Lyric supports Single, Picture in Picture
-and Side by Side. Saved two-window layouts open in Single without rewriting
-the preference. The 3DS games retain their separate touch window option.
+when the game closes. All three games offer separate windows for the main
+and touch views. Keep the runtimes and native modules up to date together.
 
 The M1 checks covered the empty picker, pipes, 16 KiB host pages, synthetic
 GPU readback and presentation for both runtimes. Local recompilation from
@@ -261,10 +260,10 @@ launch. Check for `[gpu] Vulkan 1.3` in the game's `play.log`. If the backend
 cannot start, select **OpenGL** to recover. The launcher reports missing
 modules or an older runtime before starting the game.
 
-Both 3DS games keep all five layouts. For *Rise of Lyric*, choose Single Screen,
-Picture in Picture or Side by Side before enabling Vulkan. Switch back to OpenGL
-to use Two Windows or Dual Fullscreen. The direct launch examples below are
-optional and use isolated save folders.
+All three desktop games support all five layouts. For *Rise of Lyric*, update
+both the game runtime and the native GX2 module before using Two Windows or
+Dual Fullscreen. If the GamePad surface cannot be attached, the game switches
+to Side by Side. The direct launch examples below use isolated save folders.
 
 ### Native Vulkan for 3DS
 
@@ -345,7 +344,8 @@ even for hidden-window tests. This module is separate from launcher
 rendering and Zink.
 
 The backend translates GX2 draws, samples textures, renders into multiple
-targets and blits the TV and GamePad surfaces into one window. Its shader
+targets and blits the TV and GamePad surfaces into one window or separate
+Vulkan swapchains. Both windows use the same device and queue. Its shader
 layouts use the resource lists emitted by the existing translator. Integer
 surface aliases use normalized or floating-point views. Missing or conflicting
 texture bindings use placeholder images. Synchronous readbacks and shader

@@ -6,7 +6,7 @@
 
 這是非官方的靜態重編譯移植專案。重編譯器在你的電腦上將 Wii U 的 PowerPC 與 3DS 的 ARM、Thumb 指令轉成 C#。兩套執行階段透過 .NET 11、SDL3 和 OpenGL 處理繪圖、音效、輸入和系統服務。
 
-含 `Vulkan` 資料夾的 Windows x64 預覽版已附原生渲染器，可到 **Settings → Renderer → Vulkan** 為每款遊戲分別啟用。從原始碼建置時，請先在本機[安裝原生 Vulkan 後端](docs/building.md#native-vulkan-in-the-launcher)。預設仍使用 OpenGL。《Rise of Lyric》使用雙視窗或雙螢幕全螢幕時，請選 OpenGL。
+含 `Vulkan` 資料夾的 Windows x64 預覽版已附原生渲染器，可到 **Settings → Renderer → Vulkan** 為每款遊戲分別啟用。從原始碼建置時，請先在本機[安裝原生 Vulkan 後端](docs/building.md#native-vulkan-in-the-launcher)。預設仍使用 OpenGL。桌面版的 OpenGL 和 Vulkan 都支援雙視窗與雙螢幕全螢幕。
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。

@@ -18,7 +18,7 @@ internal sealed unsafe partial class Picker
             {
                 if (!MobileHost.Active) _ControlsButton(selected, controller);
                 _Options(selected, mode, scale, files[selected] != null, renderer);
-                _Preview(selected, mode, files[selected] != null, renderer, controller);
+                _Preview(selected, mode, files[selected] != null, controller);
             }
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
@@ -141,11 +141,9 @@ internal sealed unsafe partial class Picker
         _ => Library.NativePlatform ? OPEN_GL_LABEL : DEFAULT_LABEL
     };
 
-    private static string _RendererNote(int selected, ScreenMode mode, GameRenderer renderer)
+    private static string _RendererNote(GameRenderer renderer)
     {
         if (!Library.NativePlatform) return ZINK_NOTE;
-
-        if (Game.All[selected].WiiU && mode.Separate()) return SINGLE_WINDOW_NOTE;
 
         return renderer == GameRenderer.Vulkan ? NATIVE_NOTE : SETUP_NOTE;
     }
@@ -173,10 +171,7 @@ internal sealed unsafe partial class Picker
     {
         if (action == MenuAction.WindowMode) return WINDOW_HINT;
 
-        if (action == MenuAction.Renderer) return _RendererNote(selected, mode, renderer);
-
-        if (action == MenuAction.Layout && Game.All[selected].WiiU && renderer == GameRenderer.Vulkan)
-            return Library.RequiresVulkan ? MAC_WINDOW_NOTE : SINGLE_WINDOW_NOTE;
+        if (action == MenuAction.Renderer) return _RendererNote(renderer);
 
         if (action == MenuAction.Layout && mode == ScreenMode.Windows) return WINDOWS_NOTE;
 
@@ -216,7 +211,7 @@ internal sealed unsafe partial class Picker
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 
-    private void _Preview(int selected, ScreenMode mode, bool ready, GameRenderer renderer, bool controller)
+    private void _Preview(int selected, ScreenMode mode, bool ready, bool controller)
     {
         const int x = PREVIEW_X, y = PREVIEW_Y;
         uint accent = _Accent(selected);
@@ -228,7 +223,7 @@ internal sealed unsafe partial class Picker
         else if (mode == ScreenMode.DualFullscreen) _DualPreview(selected, ready, tv);
         else _Layout(selected, mode, ready, tv);
 
-        var layouts = Game.All[selected].Layouts(renderer);
+        var layouts = Game.Layouts;
         Array.ForEach(layouts, i => _LayoutIcon(mode, accent, i, layouts.Length));
         _Box(RULE_LEFT, RULE_TOP, RULE_LENGTH, RULE_HEIGHT, QUIET, RULE_ALPHA);
         if (MobileHost.Active)
