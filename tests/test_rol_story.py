@@ -4,7 +4,15 @@ import tempfile
 import unittest
 from pathlib import Path
 
-check_chase = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-story.py"))["check_chase"]
+story = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-story.py"))
+
+RESPONSE = """[thread] RenderLoadingThread returned 0x0
+[display] saved frame 40 to story-0000040.bmp
+[story] applying step-00002.txt at 40
+[display] saved frame 50 to story-0000050.bmp
+[display] saved frame 60 to story-0000060.bmp
+[story] stopped at 60
+"""
 
 LOG = """[fs] open /vol/save/game_01.sav -> -6
 [fs] open /vol/save/game_01.sav -> #1
@@ -16,16 +24,23 @@ LOG = """[fs] open /vol/save/game_01.sav -> -6
 [fs] open /vol/save/game_01.sav -> #3
 [thread] RenderLoadingThread returned 0x0
 [fs] open levels/hub01_excavationsite.wiiu.stream -> #4
+""" + RESPONSE
+
+FACTORY = """[fs] open levels/hub01_excavationsite.wiiu.stream -> #1
 [thread] RenderLoadingThread returned 0x0
-[display] saved frame 40 to story-0000040.bmp
-[story] applying step-00002.txt at 40
-[display] saved frame 50 to story-0000050.bmp
-[display] saved frame 60 to story-0000060.bmp
-[story] stopped at 60
-"""
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/road_h1-r2.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[display] saved frame 10 to story-0000010.bmp
+[story] applying step-00001.txt at 10
+[display] saved frame 20 to story-0000020.bmp
+[display] saved frame 30 to story-0000030.bmp
+[fs] open /vol/save/game_01.sav -> #4
+[fs] open levels/level02_ancientfactorypresent_a.wiiu.stream -> #5
+""" + RESPONSE
 
 
-class ChaseEvidence(unittest.TestCase):
+class TransitionEvidence(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -36,9 +51,21 @@ class ChaseEvidence(unittest.TestCase):
         for frame in (40, 50, 60):
             (self.folder / f"story-{frame:07}.bmp").write_bytes(b"placeholder")
 
-    def check(self, log):
+    def check(self, log, reader="check_chase"):
         (self.folder / "play.log").write_text(log, encoding="utf-8")
-        return check_chase(self.folder)
+        return story[reader](self.folder)
+
+    def test_factory_needs_both_responses(self):
+        (self.folder / "step-00001.txt").write_text("10 B *\n10 .", encoding="utf-8")
+        for frame in (10, 20, 30):
+            (self.folder / f"story-{frame:07}.bmp").write_bytes(b"placeholder")
+        self.assertEqual(self.check(FACTORY, "check_factory"), [[10, 20, 30], [40, 50, 60]])
+        for marker in ("hub01", "road_h1-r2", "applying step-00001", "saved frame 30",
+                       "game_01.sav -> #4", "level02", "applying step-00002", "saved frame 60"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(FACTORY.replace(marker, "missing"), "check_factory")
+        with self.assertRaises(ValueError):
+            self.check(FACTORY[FACTORY.index("[fs] open levels/level02"):], "check_factory")
 
     def test_ordered_chase(self):
         self.assertEqual(self.check(LOG), [40, 50, 60])

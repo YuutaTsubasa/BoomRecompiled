@@ -86,6 +86,14 @@ completion and local captures. It rejects a seeded hub load. Inspect the
 listed frames for gameplay and a response to input. A loading screen can
 still be present after the loading thread exits.
 
+For the second transition in #36, start in the excavation site using
+the previous isolated save. Perform the same capture and movement steps
+twice, on the road and inside the research facility. After stopping, run
+`python tools/rol-story.py check-factory $run`. It requires the hub, road
+and facility to load in that order, with a File 1 open before each transfer.
+Review both groups of frames. Loading a facility save directly only checks
+persistence and cannot stand in for the transfer.
+
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful
 load before declaring a full story pass. Report hangs, crashes, incomplete

@@ -126,21 +126,37 @@ def first_movement(path, frame):
     return None
 
 
+OPENED = "[fs] open /vol/save/game_01.sav -> "
+LOADED = "[thread] RenderLoadingThread returned 0x0"
+HUB = "levels/hub01_excavationsite.wiiu.stream -> #"
+
+
 def check_chase(folder):
-    """Check the evidence chain for the first level, without certifying the images."""
+    movie = "Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-"
+    return check_transitions(folder, [[
+        OPENED + "-6", OPENED + "#",
+        "levels/level01_lyricstomb.wiiu.stream -> #", LOADED,
+        movie + "05.bk2'", movie + "06.bk2'", movie + "11.bk2'",
+        OPENED + "#", HUB, LOADED,
+    ]])[0]
+
+
+def check_factory(folder):
+    return check_transitions(folder, [
+        [HUB, LOADED, OPENED + "#", "levels/road_h1-r2.wiiu.stream -> #", LOADED],
+        [OPENED + "#", "levels/level02_ancientfactorypresent_a.wiiu.stream -> #", LOADED],
+    ])
+
+
+def check_transitions(folder, stages):
+    """Require captures around a new movement batch after each ordered stage."""
     save = folder / "save/game_01.sav"
     if not save.is_file() or not save.stat().st_size:
         raise ValueError("Missing save")
-    opened = "[fs] open /vol/save/game_01.sav -> "
-    loaded = "[thread] RenderLoadingThread returned 0x0"
-    movie = "Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-"
-    expected = iter([
-        opened + "-6", opened + "#",
-        "levels/level01_lyricstomb.wiiu.stream -> #", loaded,
-        movie + "05.bk2'", movie + "06.bk2'", movie + "11.bk2'",
-        opened + "#", "levels/hub01_excavationsite.wiiu.stream -> #", loaded,
-    ])
+    remaining = iter(stages)
+    expected = iter(next(remaining))
     target = next(expected)
+    responses = []
     images = []
     movement_at = None
     stopped = False
@@ -149,45 +165,55 @@ def check_chase(folder):
             raise ValueError("Abnormal termination")
         if stopped and line.startswith(("[story]", "[display] saved frame")):
             raise ValueError("Unexpected evidence after stop")
+        if line.startswith("[story] stopped at "):
+            stopped = True
+        if len(responses) == len(stages):
+            continue
         new_level = "levels/" in line and ".wiiu.stream -> #" in line
         if target:
-            if target == opened + "-6" and line.startswith(opened + "#"):
+            if target == OPENED + "-6" and line.startswith(OPENED + "#"):
                 raise ValueError("File 1 already existed")
             if target in line:
                 target = next(expected, None)
             elif new_level:
                 raise ValueError(f"Unexpected level while waiting for {target}")
             continue
-        if line.startswith("[story] stopped at "):
-            stopped = True
-        if len(images) == 3:
-            continue
         if new_level:
-            raise ValueError("Changed levels before capturing the hub response")
+            raise ValueError("Changed levels before capturing the response")
         batch = re.fullmatch(r"\[story\] applying (step-\d+\.txt) at (\d+)", line)
         if batch and images and movement_at is None:
             movement_at = first_movement(folder / batch[1], int(batch[2]))
         match = re.fullmatch(r"\[display\] saved frame (\d+) to (story-\d+\.bmp)", line)
-        if match and (not images or (movement_at is not None and int(match[1]) > movement_at)):
+        if match and (movement_at is None or int(match[1]) > movement_at):
             frame = int(match[1])
+            if responses and frame <= responses[-1][-1]:
+                raise ValueError("Reused captures across levels")
             path = folder / match[2]
             if path.name != f"story-{frame:07}.bmp" or not path.is_file() or not path.stat().st_size:
                 raise ValueError(f"Missing capture at {frame}")
-            if not images or frame > images[-1]:
+            if movement_at is None:
+                images = [frame]
+            elif frame > images[-1]:
                 images.append(frame)
+                if len(images) == 3:
+                    responses.append(images)
+                    images = []
+                    movement_at = None
+                    expected = iter(next(remaining, []))
+                    target = next(expected, None)
     if target:
         raise ValueError(f"Missing milestone: {target}")
-    if not stopped or len(images) < 3:
+    if not stopped or len(responses) != len(stages):
         raise ValueError("Missing a clean stop or captures before and after another input batch")
-    return images
+    return responses
 
 
-def inspect_chase(args):
+def inspect_transition(args):
     try:
-        frames = check_chase(args.folder)
+        frames = args.check(args.folder)
     except (OSError, ValueError) as error:
-        raise SystemExit(f"Incomplete chase evidence: {error}") from None
-    print(f"Chase events present. Review TV frames {frames[:3]} for resumed control.")
+        raise SystemExit(f"Incomplete {args.stage} evidence: {error}") from None
+    print(f"{args.stage} events present. Review TV frames {frames} for resumed control.")
 
 
 def main():
@@ -209,9 +235,10 @@ def main():
     export = commands.add_parser("export")
     export.add_argument("folder", type=Path)
     export.set_defaults(action=export_route)
-    check = commands.add_parser("check-chase")
-    check.add_argument("folder", type=Path)
-    check.set_defaults(action=inspect_chase)
+    for stage, reader in (("chase", check_chase), ("factory", check_factory)):
+        check = commands.add_parser(f"check-{stage}")
+        check.add_argument("folder", type=Path)
+        check.set_defaults(action=inspect_transition, check=reader, stage=stage)
     args = parser.parse_args()
     args.action(args)
 
