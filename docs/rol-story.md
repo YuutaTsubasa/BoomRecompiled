@@ -21,7 +21,8 @@ Write a UTF-8 route. One line holds a state for a number of **game frames**.
 The first input is applied just after frame 1 is presented. No input from the
 desktop is mixed in. Use `.` for no buttons, comma-separated button names
 for chords and optional floating-point stick axes in [-1, 1] in the order
-left X, left Y, right X, right Y. Positive Y moves up. Unspecified axes
+left X, left Y, right X, right Y. Use `STICK_L` or `STICK_R` for a stick
+click, including the objective marker. Positive Y moves up. Unspecified axes
 are reset. Append `*` for a TV capture immediately after that interval.
 Use `**` to capture both the TV and GamePad. The two images have the same
 frame number and separate `story-` and `pad-` prefixes. A line with `---`
@@ -75,6 +76,33 @@ response to input, and the next objective. Reopen the saved game in a new
 isolated directory to confirm persistence. For issue #36 follow the entire
 chase through the normal transition. A forced level change, a seeded hub
 save or a log mentioning the hub file cannot certify that route.
+
+For the opening chase, end a batch after the hub loads. In a new batch
+move the left stick or press B, then record at least two TV captures.
+Put event waits in their own batch. After a clean stop run
+`python tools/rol-story.py check-chase $run`. It checks for a missing
+File 1 at startup, ordered level and movie events, the save file, load
+completion and local captures. It rejects a seeded hub load. Inspect the
+listed frames for gameplay and a response to input. A loading screen can
+still be present after the loading thread exits.
+
+For the second transition in #36, start in the excavation site using
+the previous isolated save. Perform the same capture and movement steps
+twice, on the road and inside the research facility. After stopping, run
+`python tools/rol-story.py check-factory $run`. It requires the hub, road
+and facility to load in that order, with a File 1 open before each transfer.
+Review both groups of frames. Loading a facility save directly only checks
+persistence and cannot stand in for the transfer.
+
+For the transition after Shadow, start in the research facility before
+the fight. Play through all three arenas. Once the weapon facility loads
+and the map objective appears, capture the scene, then use a new batch
+to move and jump. Run `python tools/rol-story.py check-shadow $run` after
+stopping. It checks the ordered movie starts around the fight, File 1
+access, the next level load and the opening movie there. Review the
+returned frames, then independently reload the resulting save and check
+that the weapon facility is playable. A File 1 access alone does not
+show where the game will resume.
 
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful

@@ -1,0 +1,119 @@
+"""Synthetic checks for the transition evidence reader."""
+import runpy
+import tempfile
+import unittest
+from pathlib import Path
+
+story = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-story.py"))
+
+RESPONSE = """[thread] RenderLoadingThread returned 0x0
+[display] saved frame 40 to story-0000040.bmp
+[story] applying step-00002.txt at 40
+[display] saved frame 50 to story-0000050.bmp
+[display] saved frame 60 to story-0000060.bmp
+[story] stopped at 60
+"""
+
+LOG = """[fs] open /vol/save/game_01.sav -> -6
+[fs] open /vol/save/game_01.sav -> #1
+[fs] open levels/level01_lyricstomb.wiiu.stream -> #2
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-05.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-06.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-11.bk2'
+[fs] open /vol/save/game_01.sav -> #3
+[thread] RenderLoadingThread returned 0x0
+[fs] open levels/hub01_excavationsite.wiiu.stream -> #4
+""" + RESPONSE
+
+FACTORY = """[fs] open levels/hub01_excavationsite.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/road_h1-r2.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[display] saved frame 10 to story-0000010.bmp
+[story] applying step-00001.txt at 10
+[display] saved frame 20 to story-0000020.bmp
+[display] saved frame 30 to story-0000030.bmp
+[fs] open /vol/save/game_01.sav -> #4
+[fs] open levels/level02_ancientfactorypresent_a.wiiu.stream -> #5
+""" + RESPONSE
+
+
+SHADOW = """[fs] open levels/level02_ancientfactorypresent_a.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-06.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-11.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-12.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-07.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/level03_ancientfactorypast.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-13.bk2'
+""" + RESPONSE[RESPONSE.index("[display]"):]
+
+
+class TransitionEvidence(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.folder = Path(tmp.name)
+        (self.folder / "save").mkdir()
+        (self.folder / "save/game_01.sav").write_bytes(b"synthetic")
+        (self.folder / "step-00002.txt").write_text("10 . 0 1 *\n10 B", encoding="utf-8")
+        for frame in (40, 50, 60):
+            (self.folder / f"story-{frame:07}.bmp").write_bytes(b"placeholder")
+
+    def check(self, log, reader="check_chase"):
+        (self.folder / "play.log").write_text(log, encoding="utf-8")
+        return story[reader](self.folder)
+
+    def test_factory_needs_both_responses(self):
+        (self.folder / "step-00001.txt").write_text("10 B *\n10 .", encoding="utf-8")
+        for frame in (10, 20, 30):
+            (self.folder / f"story-{frame:07}.bmp").write_bytes(b"placeholder")
+        self.assertEqual(self.check(FACTORY, "check_factory"), [[10, 20, 30], [40, 50, 60]])
+        for marker in ("hub01", "road_h1-r2", "applying step-00001", "saved frame 30",
+                       "game_01.sav -> #4", "level02", "applying step-00002", "saved frame 60"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(FACTORY.replace(marker, "missing"), "check_factory")
+        with self.assertRaises(ValueError):
+            self.check(FACTORY[FACTORY.index("[fs] open levels/level02"):], "check_factory")
+
+    def test_ordered_chase(self):
+        self.assertEqual(self.check(LOG), [40, 50, 60])
+
+    def test_shadow_requires_the_fight_before_the_weapon_facility(self):
+        self.assertEqual(self.check(SHADOW, "check_shadow"), [40, 50, 60])
+        for marker in ("L02-06", "L02-11", "L02-12", "L02-07", "game_01.sav", "level03", "L02-13"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(SHADOW.replace(marker, "missing"), "check_shadow")
+        with self.assertRaises(ValueError):
+            self.check(SHADOW[SHADOW.index("[fs] open levels/level03"):], "check_shadow")
+        swapped = SHADOW.replace("L02-11", "L02-temp").replace("L02-12", "L02-11")
+        with self.assertRaises(ValueError):
+            self.check(swapped.replace("L02-temp", "L02-12"), "check_shadow")
+
+    def test_no_control_input(self):
+        for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):
+            with self.subTest(steps=steps), self.assertRaises(ValueError):
+                (self.folder / "step-00002.txt").write_text(steps, encoding="utf-8")
+                self.check(LOG)
+
+    def test_missing_evidence(self):
+        for marker in ("-6", "L01-11", "applying", "stopped", "hub01", "saved frame 50"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(LOG.replace(marker, "missing"))
+        with self.assertRaises(ValueError):
+            self.check(LOG + "[fatal] crash\n")
+        with self.assertRaises(ValueError):
+            self.check("[fs] open /vol/save/game_01.sav -> #7\n" + LOG)
+        with self.assertRaises(ValueError):
+            self.check(LOG.replace("Playing BINK Video", "Requesting open"))
+        with self.assertRaises(ValueError):
+            self.check(LOG.replace("[story] applying", "[fs] open levels/other.wiiu.stream -> #5\n[story] applying"))
+        with self.assertRaises(ValueError):
+            self.check(LOG.replace("-> #4\n[thread]", "-> #4\n[ignored]"))
+        (self.folder / "story-0000060.bmp").write_bytes(b"")
+        with self.assertRaises(ValueError):
+            self.check(LOG)
