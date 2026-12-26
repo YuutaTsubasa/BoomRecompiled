@@ -87,6 +87,28 @@ internal static class ControlTests
         finally { folder.Delete(true); }
     }
 
+    internal static void EmbeddedGamepadFocus()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        static bool Background() => SDL3.SDL_GetHintBoolean(SDL3.SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, false);
+        var original = Background();
+        using (var input = new EmbeddedGamepadInput())
+        {
+            input.Update(false);
+            Equal(original, Background());
+            input.Update(true);
+            Equal(true, Background());
+            input.Update(true);
+            input.Update(false);
+            Equal(original, Background());
+            input.Update(true);
+            Equal(true, Background());
+        }
+
+        Equal(original, Background());
+    }
+
     internal static void TriggerEdges()
     {
         const short down = 21000, up = 0;
