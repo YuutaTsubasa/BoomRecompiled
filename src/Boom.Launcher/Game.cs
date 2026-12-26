@@ -50,8 +50,7 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
 
     private static readonly ScreenMode[] MODES = Enum.GetValues<ScreenMode>();
     private static readonly ScreenMode[] COMBINED = MODES.Where(mode => !mode.Separate()).ToArray();
-    public ScreenMode[] Layouts(GameRenderer renderer) =>
-        MobileHost.Active || WiiU && renderer == GameRenderer.Vulkan ? COMBINED : MODES;
+    public static ScreenMode[] Layouts => MobileHost.Active ? COMBINED : MODES;
 
     public static Game[] All => GAMES;
     public static int[] Indices { get; } = Enumerable.Range(0, GAMES.Length).ToArray();

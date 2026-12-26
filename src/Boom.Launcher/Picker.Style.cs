@@ -113,8 +113,6 @@ internal sealed unsafe partial class Picker
     private const string IOS_NOTE = "Vulkan   /   iOS uses one window.";
     private const string ANDROID_NOTE = "Vulkan   /   Android uses one window.";
     private const string LAYOUT_HINT = "Tap a layout to switch.";
-    private const string MAC_WINDOW_NOTE = "MoltenVK   /   Wii U uses one window.";
-    private const string SINGLE_WINDOW_NOTE = "Two windows and dual fullscreen require OpenGL.";
     private const string ZINK_NOTE = "Zink requires Mesa and a Vulkan driver.";
     private const string CHANGE_LABEL = "Change ROM", CHOOSE_ROM_LABEL = "Choose ROM";
     private const int HEADER_HEIGHT = 164, HEADER_ALPHA = 209, LABEL_X = 66, LABEL_LIMIT = 163;

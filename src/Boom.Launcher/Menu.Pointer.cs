@@ -52,7 +52,7 @@ internal static unsafe partial class Program
 
         private SDL_Scancode _Click(float x, float y)
         {
-            var layouts = Game.All[_selected].Layouts(_renderers[_selected]);
+            var layouts = Game.Layouts;
             if (view.ConfirmLeave) return view.ConfirmClick(x, y, _selected);
 
             if (view.Page == Page.Settings && !MobileHost.Active && Picker.ControlsHit(x, y))

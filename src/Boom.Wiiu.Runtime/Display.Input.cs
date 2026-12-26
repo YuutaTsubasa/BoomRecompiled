@@ -99,6 +99,7 @@ internal static unsafe partial class Display
             if (GpuThread.StopVulkan())
             {
                 Vulkan.Close();
+                if (TouchWindow.Window != null) SDL_DestroyWindow(TouchWindow.Window);
                 SDL_DestroyWindow(window);
             }
         }
@@ -140,7 +141,7 @@ internal static unsafe partial class Display
             EventPump.RunUntil(Drained);
             if (!headless && !waiting && !exited.IsSet)
             {
-                _mode = TouchWindow.Apply(window, _mode, handheld: false);
+                _ApplyLayout(window);
                 _PollInput(window, pads);
             }
 
@@ -148,6 +149,16 @@ internal static unsafe partial class Display
         }
 
         EventPump.RunUntil(Pump);
+    }
+
+    private static void _ApplyLayout(SDL_Window* window)
+    {
+        const string fallback = "[display] Cannot present Vulkan on the GamePad window. Using Side by Side.";
+        _mode = TouchWindow.Apply(window, _mode, handheld: false, openGl: !Vulkan.Requested);
+        if (!Vulkan.Requested || !TouchWindow.Visible || Vulkan.AttachWindow(TouchWindow.Window)) return;
+
+        Log.Write(fallback);
+        _mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: false, openGl: false);
     }
 
     private static bool _PollEvent(bool waiting, List<nint> pads)
@@ -196,14 +207,14 @@ internal static unsafe partial class Display
         if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
         _expand = false;
-        _mode = _ConstrainVulkanLayout(_mode.Next());
+        _mode = _mode.Next();
     }
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
         if (GameOverlay.Capture(window, pads, _mode, static mode =>
         {
-            if (!Vulkan.Requested || !mode.Separate()) _mode = mode;
+            _mode = mode;
             _expand = false;
         }))
         {

@@ -78,10 +78,20 @@ run `./tools/build-gx2-vulkan.ps1 -Test`. This uses the same implementation
 as the game DLL. It verifies a BC1 texture round trip, channel swizzle,
 D24S8 clear and readback, per-stage resource bindings, an instanced indexed
 triangle strip with restart, two simultaneous color outputs including an
-array slice, the final framebuffer blit and isolated clears of 3D texture slices.
+array slice, the final framebuffer blit, independently resized TV and GamePad
+buffers and isolated clears of 3D texture slices.
 It also measures the bytes staged for 32 draws sharing one 512 KiB vertex
 buffer and checks invalidation after writes, readback and arena rollover.
 No ROM or window is needed.
+
+On a Windows desktop, the following test opens two hidden Vulkan windows for
+Wii U, alternates presentation and resizes the secondary window. Run it after
+building the GX2 module above.
+
+```powershell
+dotnet build tests/vulkan/Presentation.csproj -c Release -p:Backend=Wiiu -o __work__/gx2-vulkan
+& ./__work__/gx2-vulkan/Presentation.exe --vulkan-wiiu
+```
 
 ### Android arm64
 

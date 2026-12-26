@@ -14,6 +14,10 @@ internal static unsafe partial class Vulkan
     internal static bool Requested { get; } = OperatingSystem.IsIOS() || OperatingSystem.IsAndroid() ||
         (OperatingSystem.IsMacOS() && RuntimeInformation.ProcessArchitecture == Architecture.Arm64)
         || Environment.GetCommandLineArgs().Contains(OPTION);
+    private const string ATTACH = "boomAttachWindow", SELECT = "boomSelectWindow";
+    private static VkInstance_T* _instance;
+    private static delegate* unmanaged<int, void> _select;
+    private static volatile bool _attached;
     private static nint _library;
     private static delegate* unmanaged<nint> _error;
     private static delegate* unmanaged<void> _close, _present;
@@ -54,6 +58,7 @@ internal static unsafe partial class Vulkan
             VkSurfaceKHR_T* surface;
             if (!SDL_Vulkan_CreateSurface(window, instance, null, &surface)) throw new InvalidOperationException(SDL_GetError());
 
+            _instance = instance;
             device(surface);
             Check();
         }
@@ -62,6 +67,35 @@ internal static unsafe partial class Vulkan
             Close();
             throw;
         }
+    }
+
+    internal static bool AttachWindow(SDL_Window* window)
+    {
+        if (_attached) return true;
+
+        if (!NativeLibrary.TryGetExport(_library, ATTACH, out var attach) ||
+            !NativeLibrary.TryGetExport(_library, SELECT, out var select)) return false;
+
+        VkSurfaceKHR_T* surface;
+        if (!SDL_Vulkan_CreateSurface(window, _instance, null, &surface)) return false;
+
+        if (((delegate* unmanaged<VkSurfaceKHR_T*, uint>)attach)(surface) == 0)
+        {
+            SDL_Vulkan_DestroySurface(_instance, surface, null);
+            return false;
+        }
+
+        _select = (delegate* unmanaged<int, void>)select;
+        _attached = true;
+        return true;
+    }
+
+    internal static bool Attached => _attached;
+
+    internal static void SelectWindow(bool secondary)
+    {
+        const int first = 0, second = 1;
+        _select(secondary ? second : first);
     }
 
     internal static void Check()
@@ -86,6 +120,7 @@ internal static unsafe partial class Vulkan
 
     internal static void Close()
     {
+        _attached = false;
         if (_close != null) _close();
         if (OperatingSystem.IsIOS()) VulkanWindow.CloseMetal();
         NativeLibrary.Free(_library);

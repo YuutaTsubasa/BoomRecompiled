@@ -27,6 +27,7 @@ static unsafe void Present()
     var window = VulkanWindow.Create(title, width, height, flags);
     if (window == null) throw new InvalidOperationException(SDL_GetError());
 
+    SDL_Window* secondary = null;
     try
     {
         Vulkan.Open(window);
@@ -34,12 +35,41 @@ static unsafe void Present()
         {
             Draw(width, height);
             Draw(width * doubleSize, height * doubleSize);
+#if GX2
+            if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
+            {
+                secondary = VulkanWindow.Create(title, height, width, flags);
+                if (secondary == null || !Vulkan.AttachWindow(secondary)) throw new InvalidOperationException(SDL_GetError());
+
+                DrawPair(secondary, width, height);
+                DrawPair(secondary, height, width);
+                Console.WriteLine("PASS Wii U independent Vulkan swapchains");
+            }
+#endif
             Console.WriteLine($"PASS {typeof(Vulkan).FullName} presentation and resize");
         }
         finally { Vulkan.Close(); }
     }
-    finally { SDL_DestroyWindow(window); }
+    finally
+    {
+        if (secondary != null) SDL_DestroyWindow(secondary);
+        SDL_DestroyWindow(window);
+    }
 }
+
+#if GX2
+static unsafe void DrawPair(SDL_Window* secondary, int width, int height)
+{
+    if (!SDL_SetWindowSize(secondary, width, height) || !SDL_SyncWindow(secondary))
+        throw new InvalidOperationException(SDL_GetError());
+
+    Vulkan.SelectWindow(secondary: true);
+    try { Draw(width, height); }
+    finally { Vulkan.SelectWindow(secondary: false); }
+
+    Draw(height, width);
+}
+#endif
 
 static unsafe void Draw(int width, int height)
 {

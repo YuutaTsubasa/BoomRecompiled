@@ -15,8 +15,8 @@ SDL3 and OpenGL.
 Windows x64 previews with a `Vulkan` folder include both native backends.
 Choose **Settings → Renderer → Vulkan** for each game. If building from
 source, [install the backends locally](docs/building.md#native-vulkan-in-the-launcher).
-OpenGL remains the default. For *Rise of Lyric*, use OpenGL for two windows
-or dual fullscreen.
+OpenGL remains the default. Both renderers support Two Windows and Dual
+Fullscreen on desktop.
 
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you

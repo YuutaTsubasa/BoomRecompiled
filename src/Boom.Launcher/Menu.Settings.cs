@@ -127,7 +127,7 @@ internal static unsafe partial class Program
                 }
                 else
                 {
-                    var mode = Library.NextLayout(game, _renderers[_selected], _layouts[_selected], delta);
+                    var mode = Library.NextLayout(_layouts[_selected], delta);
 
                     library.SaveLayout(game, mode);
                     _layouts[_selected] = mode;

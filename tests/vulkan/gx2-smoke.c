@@ -183,6 +183,23 @@ static void check(void)
     boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomPresent();
+
+    // Resize and clear the GamePad independently. Switching back to the TV
+    // must restore both its dimensions and the blue pixels from the last blit.
+    float padColor[4] = {0,1,0,1};
+    boomSelectWindow(1);
+    boomResize(3,2);
+    boomResize(1,2);
+    boomClearNamedFramebufferfv(0,0x1800,0,padColor);
+    boomPresent();
+    boomSelectWindow(0);
+    boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
+    boomSelectWindow(1);
+    boomGetTextureImage(0,0,0x80E1,0x1401,2*sizeof(U),read);
+    REQUIRE(read[0] == 0xff00ff00 && read[1] == 0xff00ff00);
+    boomSelectWindow(0);
+
     checkStorage(buf[0],target,color,verts+2);
     READY();
 

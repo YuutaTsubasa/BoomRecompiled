@@ -70,7 +70,7 @@ internal static class HostTests
         Equal(native, library.Resolution(game));
         library.SaveLayout(game, ScreenMode.Windows);
         Equal(ScreenMode.Single, library.Layout(game));
-        Equal(false, game.Layouts(library.Renderer(game)).Any(mode => mode.Separate()));
+        Equal(false, Game.Layouts.Any(mode => mode.Separate()));
 
         void Missing()
         {

@@ -249,7 +249,7 @@ static U downloadDepth(U bits)
 
 API void boomDevice(VkSurfaceKHR window)
 {
-    surface = window;
+    primary.surface = surface = window;
     choose();
     READY();
     float priority = 1;
@@ -333,7 +333,12 @@ API void boomClose(void)
         vkDestroyCommandPool(device, pool, NULL);
         vkDestroyDescriptorPool(device, descriptors, NULL);
         vkDestroyQueryPool(device, query, NULL);
-        closeWindow();
+        closeWindow(&primary);
+#ifdef GX2
+        closeWindow(&secondary);
+        destroy(&inactiveImage);
+        if (secondary.surface) vkDestroySurfaceKHR(instance,secondary.surface,NULL);
+#endif
         closePipelines();
         closeImages();
         if (mapped) vkUnmapMemory(device, heap);
