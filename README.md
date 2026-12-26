@@ -33,6 +33,8 @@ Starting with v0.1.4, the launcher checks GitHub for new releases, including pre
 
 ## What works
 
+See the [desktop launcher guide with screenshots](docs/launcher.md) for display settings, controls and update notifications.
+
 All three games reach their menus on Windows x64. You can resize the game
 window and return to the launcher. Full playthroughs have not been verified.
 

@@ -8,6 +8,16 @@ guard = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/check-so
 
 
 class SourceGuard(unittest.TestCase):
+    def test_launcher_screenshots(self):
+        for path, oid in guard["LAUNCHER_IMAGES"].items():
+            guard["check_path"](path, "100644")
+            guard["check_blob"](path, oid, b"")
+            with self.assertRaisesRegex(ValueError, "launcher screenshot"):
+                guard["check_blob"](path, "changed", b"")
+        for path in ("docs/images/other.png", "docs/images/gameplay.png", "docs/notice.png"):
+            with self.assertRaises(ValueError):
+                guard["check_path"](path, "100644")
+
     def test_ios_sources(self):
         prefix = "platforms/ios/"
         guard["check_path"](prefix + "Info.plist", "100644")
