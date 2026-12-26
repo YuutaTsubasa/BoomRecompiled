@@ -65,7 +65,7 @@ internal sealed unsafe partial class Picker
 
     private void _Keycap(float x, float y, string label, uint fill = WHITE)
     {
-        if (Prompts.Style == PromptStyle.PlayStation && label is "Circle" or "Cross" or "Square" or "Triangle")
+        if (Prompts.Style == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
         {
             _Plate(x-ROUND_RADIUS, y-ROUND_RADIUS, KEY_HEIGHT, KEY_HEIGHT, fill, fill, radius: ROUND_RADIUS);
             _Symbol(x, y, label, INK);

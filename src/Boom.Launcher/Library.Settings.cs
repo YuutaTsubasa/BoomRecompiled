@@ -1,0 +1,30 @@
+namespace Boom.Launcher;
+
+internal sealed partial class Library
+{
+    private const string PROMPT_SETTING = "prompts";
+    internal PromptStyle Prompts => Enum.TryParse<PromptStyle>(_ReadSetting(PROMPT_SETTING), out var style)
+        && Enum.IsDefined(style) ? style : PromptStyle.Auto;
+    internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
+
+    private const string WINDOW_SETTING = "fullscreen";
+    internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
+    internal void SaveFullscreen(bool enabled) => _SaveSetting(WINDOW_SETTING, enabled.ToString());
+
+    private string? _ReadSetting(Game game, string extension) => _ReadSetting(game.Id + extension);
+    private string? _ReadSetting(string name)
+    {
+        try { return File.ReadAllText(Path.Combine(work, SETTINGS_DIRECTORY, name)).Trim(); }
+        catch (IOException) { return null; }
+        catch (UnauthorizedAccessException) { return null; }
+    }
+
+    private void _SaveSetting(Game game, string extension, string value) => _SaveSetting(game.Id + extension, value);
+    private void _SaveSetting(string name, string value)
+    {
+        var path = Path.Combine(work, SETTINGS_DIRECTORY, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path + TEMPORARY_EXTENSION, value);
+        File.Move(path + TEMPORARY_EXTENSION, path, true);
+    }
+}

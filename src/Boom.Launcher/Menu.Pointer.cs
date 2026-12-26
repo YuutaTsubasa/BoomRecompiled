@@ -24,7 +24,9 @@ internal static unsafe partial class Program
                 return;
             }
 
-            if (editor.Handle(key, button, library)) view.CloseControls();
+            if (!editor.Handle(key, button, library)) return;
+
+            view.CloseControls();
         }
 
         private SDL_Scancode _Pointer(SDL_Event e, SDL_EventType type)

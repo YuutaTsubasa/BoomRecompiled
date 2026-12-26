@@ -59,9 +59,11 @@ internal static class PlatformTests
             var pair = new DisplayPair(main, touch);
             Equal(false, library.Fullscreen);
             library.SaveFullscreen(true);
+            library.SavePrompts(PromptStyle.PlayStation);
             library.SaveDisplays(game, pair);
             var reopened = new Library(work.FullName);
             Equal(true, reopened.Fullscreen);
+            Equal(PromptStyle.PlayStation, reopened.Prompts);
             reopened.SaveFullscreen(false);
             Equal(false, library.Fullscreen);
             Equal(pair, reopened.Displays(game));

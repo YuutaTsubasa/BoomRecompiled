@@ -17,10 +17,13 @@ internal sealed class GameSession : IDisposable
     private int _toggles;
     private volatile bool _separate;
     internal bool Separate => _separate;
-    internal bool TakeToggle() => Interlocked.Exchange(ref _toggles, 0) % 2 != 0;
+    private const int NO_TOGGLES = 0, TOGGLE_PAIR = 2;
+    internal bool TakeToggle() => Interlocked.Exchange(ref _toggles, NO_TOGGLES) % TOGGLE_PAIR != NO_TOGGLES;
     internal void WindowMode(bool fullscreen)
     {
-        if (MenuPipe.UseForLauncher) _pipe.Send(fullscreen ? MenuPipe.Notice.Fullscreen : MenuPipe.Notice.Windowed);
+        if (!MenuPipe.UseForLauncher) return;
+
+        _pipe.Send(fullscreen ? MenuPipe.Notice.Fullscreen : MenuPipe.Notice.Windowed);
     }
     internal bool SettingsRequested(out ScreenMode mode) => MenuPipe.TryLayout(_request, out mode);
     internal void Resume(ScreenMode mode)

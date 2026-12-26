@@ -11,8 +11,9 @@ internal static class PromptTests
     internal static void PhysicalButtons()
     {
         var prompts = new ButtonPrompts();
-        var xbox = (SDL_JoystickID)1;
-        var ps = (SDL_JoystickID)2;
+        const uint first = 1, second = 2;
+        var xbox = (SDL_JoystickID)first;
+        var ps = (SDL_JoystickID)second;
         var menu = ControlMap.Launcher();
         var game = ControlMap.Gameplay(true);
 

@@ -84,7 +84,8 @@ internal sealed unsafe partial class Picker
         _Text(GRID_LEFT + labelInset, headerY, size, action, QUIET, headerWidth, Face.ExtraBold, true);
         _Text(KEY_LEFT + BIND_WIDTH / HALVES, headerY, size, keyboard, QUIET, BIND_WIDTH, Face.ExtraBold);
         const int rowGap = 2, rowInset = 6;
-        var shortcut = controller ? Prompts.Label(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK) : "P";
+        const string promptKey = "P";
+        var shortcut = controller ? Prompts.Label(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK) : promptKey;
         _Box(PAD_LEFT, BIND_TOP - BIND_ROW, BIND_WIDTH, BIND_ROW - rowGap, WHITE, buttonAlpha);
         _Text(PAD_LEFT + BIND_WIDTH / HALVES, BIND_TOP - BIND_ROW + rowInset, size,
             string.Format(padHeading, shortcut, Prompts.Choice), accent, BIND_WIDTH - size, Face.ExtraBold);
