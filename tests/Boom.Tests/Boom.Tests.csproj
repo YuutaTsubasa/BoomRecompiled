@@ -16,6 +16,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ProgramCache.cs" Link="Gpu/ProgramCache.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GfdVariants.cs" Link="Gpu/GfdVariants.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SubtitleBatch.cs" Link="Gpu/SubtitleBatch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/IndexExpansion.cs" Link="Gpu/IndexExpansion.cs" />
   </ItemGroup>
 
   <ItemGroup>
