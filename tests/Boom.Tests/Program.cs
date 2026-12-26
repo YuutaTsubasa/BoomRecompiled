@@ -4,6 +4,8 @@ if (ShaderTests.RunReadback(args)) return;
 
 Action[] tests =
 [
+    WuaTests.Archive,
+    VolumeTests.Sources,
     ArmTests.DiscoverMixedModeCalls,
     ArmTests.ConditionalArmBranches,
     ArmTests.ThumbInstructionWidths,
@@ -21,6 +23,7 @@ Action[] tests =
     TitleTests.PickerResizing,
     TitleTests.StandaloneTitles,
     TitleTests.BootArtwork,
+    TitleTests.GameIcons,
     TitleTests.LocalGameImport,
     KeyImportTests.KeyPaste,
     TitleTests.PortableCompiler,

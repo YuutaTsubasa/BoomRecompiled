@@ -5,7 +5,7 @@ internal static partial class Fs
     private static IEnumerable<(string Name, bool Directory, long Size)> _DiscEntries(string disc)
     {
         var prefix = disc + SEPARATOR;
-        return _fst!.Files.Where(f => f.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(f =>
+        return _files.Values.Where(f => f.Path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).Select(f =>
         {
             var rest = f.Path[prefix.Length..];
             var slash = rest.IndexOf(SLASH);

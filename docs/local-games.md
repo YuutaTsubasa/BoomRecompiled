@@ -4,8 +4,8 @@
 
 Extract the complete ZIP to a writable folder and run `BoomRecompiled.exe`
 on Windows or `./BoomRecompiled` on Linux and Mac.
-Choose **No File** and select your US image. For Wii U, also supply your
-two key files. Keep the launcher open while it verifies the image and
+Choose **No File** and select your US game. See the Wii U options below.
+Keep the launcher open while it verifies your selection and
 compiles the game offline. This first step can take several minutes.
 Select **Prepare** if you previously linked an image. Select a prepared
 game to see its title screen and press **Start** or **Enter** to play.
@@ -17,6 +17,34 @@ directory stays the same. Keep all of `__work__` private, including
 the settings, saves and generated game code. Back up saves before upgrading.
 Portable builds keep the same save paths and prepare their own cache once.
 No installation of PowerShell, a .NET SDK or a .NET runtime is needed.
+
+## Rise of Lyric sources
+
+The new desktop picker accepts these US sources for Rise of Lyric (BSSE).
+
+- **Choose Folder** opens an already decrypted Loadiine folder. Select
+  the parent of `code/`, `content/` and `meta/`. The folder must contain
+  the original `code/app.xml`, `meta/meta.xml`, `code/WiiULauncher.rpx`
+  and the game data. **Choose File** can also select that RPX inside its folder.
+- **Choose File** opens a Cemu `.wua` with the base title
+  `0005000010175b00_v0`. Blocks are read on demand. The launcher checks
+  the title metadata and executable, without hashing the entire archive.
+- For a `.wux`, select the file and supply both keys. Mobile Export and
+  the mobile setup scripts still require this format.
+
+The US 1.1.0 update (v16) is experimental. A WUA may also contain
+`0005000e10175b00_v16`. For folders, use an already merged copy or keep a
+separate `update/` folder beside the base `code/`, `content/` and `meta/`.
+Place the update's own three directories inside `update/`. Select the base
+folder. The update overrides matching paths in memory. The launcher leaves
+the original files untouched. Keep backups and restart after changing files.
+
+Only known RPX fingerprints are accepted. The v16 candidate comes from
+[the reference project's RPX checksum](https://github.com/Kaito-Shirakumo/Project-Boom-Boom-Boom-Recompiled/blob/111a17cd2126cae061dd9252c452cc2a0b483412/sdk/sonic/rpx.sha256).
+It has not been confirmed against a US v16 copy or tested in gameplay.
+An unrecognized executable stops preparation. Use the supported US base
+game in that case. The v16 portable cache is `__work__/rol/portable-v2-v16/`.
+Source builds use `__work__/rol-v16/`. Both versions share the save directory.
 
 ## Source builds and older previews
 
@@ -37,11 +65,15 @@ Replace the example paths with your own files. The script does not run in CI.
 ./scripts/build-game.ps1 -Game rol -Image "./__ROMs__/rol.wux"
 ```
 
-For Rise of Lyric, put the matching `.disckey` and `wiiu-common.key` beside
+For a desktop source build, `-Image` also accepts a Loadiine root folder
+or a `.wua` for Rise of Lyric. With those sources, `-VerifyOnly` builds
+the CLI and checks the metadata and RPX without building the game.
+
+For a Rise of Lyric WUX, put the matching `.disckey` and `wiiu-common.key` beside
 the image, or pass `-DiscKey` and `-CommonKey` with their file paths.
 Use 16-byte binary files. Keep keys private.
 
-Add `-VerifyOnly` to check just the image size and SHA-256. This reads the
+For WUX or 3DS, add `-VerifyOnly` to check just the image size and SHA-256. This reads the
 whole file, requires no keys and creates no build output. A normal run also
 checks the extracted executable, checks the extended header on 3DS, then
 generates and builds the local project under `__work__/<id>/gen/`. Keep the
@@ -50,8 +82,7 @@ original image available and choose that same file in the launcher.
 ## Supported versions
 
 [config/games.json](../config/games.json) records the US game IDs, target
-assembly names, image sizes and SHA-256 fingerprints. The script accepts the
-exact tested images. Another dump of the same title can differ in padding or
+assembly names, image sizes and SHA-256 fingerprints. WUX and 3DS imports require the exact tested images. Another dump of the same title can differ in padding or
 container layout. If verification fails, check the title, region and format.
 The 3DS images must already be decrypted. The script stops before extraction
 if the image does not match.

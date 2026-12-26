@@ -68,14 +68,17 @@ $Game = $Game.ToLowerInvariant()
 $games = Get-GameProfiles | ConvertFrom-Json
 $profile = $games.$Game
 $source = Get-Item -LiteralPath $Image
-if ($source -isnot [System.IO.FileInfo] -or $source.Length -ne $profile.imageSize) {
-    throw "Unexpected image size for $Game. Check the US version and image format."
+$volume = $Game -eq 'rol' -and ($source.PSIsContainer -or $source.Extension -eq '.wua')
+if (!$volume) {
+    if ($source -isnot [System.IO.FileInfo] -or $source.Length -ne $profile.imageSize) {
+        throw "Unexpected image size for $Game. Check the US version and image format."
+    }
+    Assert-FileDigest $source.FullName $profile.imageSha256 $Game
+    Write-Host "Verified $($profile.assembly) ($($profile.region)) image."
+    if ($VerifyOnly) { return }
 }
-Assert-FileDigest $source.FullName $profile.imageSha256 $Game
-Write-Host "Verified $($profile.assembly) ($($profile.region)) image."
-if ($VerifyOnly) { return }
 
-if ($Game -eq 'rol') {
+if ($Game -eq 'rol' -and !$volume) {
     if (!$DiscKey) { $DiscKey = [IO.Path]::ChangeExtension($source.FullName, '.disckey') }
     if (!$CommonKey) { $CommonKey = Join-Path $source.DirectoryName 'wiiu-common.key' }
     $DiscKey = Resolve-KeyFile $DiscKey
@@ -83,14 +86,24 @@ if ($Game -eq 'rol') {
 }
 
 $dir = Join-Path $root "__work__/$Game"
-$gen = Join-Path $dir 'gen'
 $build = Get-BuildSource
 $cli = Join-Path $build 'src/Boom.Cli/bin/Release/net11.0/Boom.Cli.dll'
 Invoke-LocalDotnet build (Join-Path $build 'src/Boom.Cli/Boom.Cli.csproj') -c Release '-m:1'
+if ($volume) {
+    $version = [int](Invoke-LocalDotnet $cli rol-volume $source.FullName)
+    Write-Host "Verified US Rise of Lyric v$version executable."
+    if ($VerifyOnly) { return }
+    if ($version -ne 0) { $dir += "-v$version" }
+}
+$gen = Join-Path $dir 'gen'
 if ($Game -eq 'rol') {
     $rpx = Join-Path $dir 'code/WiiULauncher.rpx'
-    Invoke-LocalDotnet $cli wux-get $source.FullName $DiscKey $CommonKey '/code/WiiULauncher.rpx' $dir
-    Assert-FileDigest $rpx $profile.executableSha256 'Wii U executable'
+    if ($volume) {
+        Invoke-LocalDotnet $cli rol-volume $source.FullName $dir $version
+    } else {
+        Invoke-LocalDotnet $cli wux-get $source.FullName $DiscKey $CommonKey '/code/WiiULauncher.rpx' $dir
+        Assert-FileDigest $rpx $profile.executableSha256 'Wii U executable'
+    }
     if (Test-Path -LiteralPath $kit -PathType Leaf) {
         Invoke-LocalDotnet $cli ppc-emit $rpx $gen --split-build
     } else {

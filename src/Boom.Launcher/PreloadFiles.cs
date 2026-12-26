@@ -44,6 +44,9 @@ internal sealed class PreloadFiles
 
     private static (long, DateTime) _Stamp(string path)
     {
+        const long folder = 0;
+        if (Directory.Exists(path)) return (folder, Directory.GetLastWriteTimeUtc(path));
+
         var info = new FileInfo(path);
         return (info.Length, info.LastWriteTimeUtc);
     }

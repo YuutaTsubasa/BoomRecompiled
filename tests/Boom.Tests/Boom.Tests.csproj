@@ -47,6 +47,7 @@
     <Compile Include="../../src/Boom.Launcher/AndroidExport.cs" Link="AndroidExport.cs" />
     <Compile Include="../../src/Boom.Launcher/IosTransfer*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/Game.cs" Link="Game.cs" />
+    <Compile Include="../../src/Boom.Launcher/GameFiles.cs" Link="GameFiles.cs" />
     <Compile Include="../../src/Boom.Launcher/ControlEditor.cs" Link="ControlEditor.cs" />
     <Compile Include="../../src/Boom.Launcher/ButtonPrompts.cs" Link="ButtonPrompts.cs" />
     <Compile Include="../../src/Boom.Launcher/Library.Settings.cs" Link="Library.Settings.cs" />

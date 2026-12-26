@@ -2,88 +2,15 @@ using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Json;
-using Boom.Formats.Ctr;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null) : Titles.ITitleSource
-{
-    private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
-    private const int MAIN_PARTITION = 0;
-    private const string LYRIC_PRODUCT = "WUP-P-BSSE-";
-    private const string DISC_LABEL = "disc key", COMMON_LABEL = "Wii U common key";
-    private const string LAUNCHER_PATH = "/code/WiiULauncher.rpx";
-
-    private static readonly byte[] ROM_FS_MAGIC = "IVFC"u8.ToArray();
-    public string Image { get; } = image;
-    public string? DiscKey { get; } = discKey;
-    public string? CommonKey { get; } = commonKey;
-
-    public static GameFiles FromImage(Game game, string path)
-    {
-        path = Path.GetFullPath(path);
-        if (!game.WiiU) return new(path);
-
-        var disc = Path.ChangeExtension(path, DISC_EXTENSION);
-        var common = Path.Combine(Path.GetDirectoryName(path)!, COMMON_FILE);
-        return new(path, File.Exists(disc) ? disc : null, File.Exists(common) ? common : null);
-    }
-
-    public void Validate(Game game)
-    {
-        if (!File.Exists(Image)) throw new InvalidDataException("Image missing. Choose your ROM again.");
-
-        if (game.WiiU) _ValidateDisc();
-        else _ValidateCard(game);
-    }
-
-    private void _ValidateCard(Game game)
-    {
-        var length = new FileInfo(Image).Length;
-        using var card = new Ncsd(Image);
-        var (offset, size) = card.Partitions[0];
-        if (size == 0 || offset + size > length) throw new InvalidDataException("Incomplete 3DS image.");
-
-        var app = card.OpenPartition(MAIN_PARTITION);
-        if (app.ProgramId != game.ProgramId) throw new InvalidDataException($"Choose the US version of {game.Name}.");
-
-        if (!app.NoCrypto) throw new InvalidDataException("Choose a decrypted .cci or .3ds image.");
-
-        if (app.RomFsSize == 0 || app.RomFsOffset + app.RomFsSize > size)
-            throw new InvalidDataException("Incomplete 3DS RomFS.");
-
-        using var stream = File.OpenRead(Image);
-        stream.Position = offset + app.RomFsOffset;
-        Span<byte> magic = stackalloc byte[ROM_FS_MAGIC.Length];
-        stream.ReadExactly(magic);
-        if (!magic.SequenceEqual(ROM_FS_MAGIC)) throw new InvalidDataException("Invalid 3DS RomFS.");
-    }
-
-    private void _ValidateDisc()
-    {
-        using var image = new WuxImage(Image);
-        if (!image.ReadProductCode().StartsWith(LYRIC_PRODUCT, StringComparison.Ordinal))
-            throw new InvalidDataException("Choose the US Rise of Lyric WUX.");
-
-        static byte[] Key(string? file, string name)
-        {
-            if (!KeyImport.Binary(file))
-                throw new InvalidDataException($"Choose a 16-byte {name}.");
-
-            return File.ReadAllBytes(file!);
-        }
-
-        var disc = new WudDisc(image, Key(DiscKey, DISC_LABEL));
-        var (fst, _) = disc.OpenGame(Key(CommonKey, COMMON_LABEL));
-        if (!fst.Files.Any(f => f.Path.Equals(LAUNCHER_PATH, StringComparison.OrdinalIgnoreCase)))
-            throw new InvalidDataException("Missing Wii U game executable.");
-    }
-}
-
 internal sealed partial class Library(string work, string? appDirectory = null)
 {
+    private const string VERSION_SUFFIX = "-v";
     private const string SETTINGS_DIRECTORY = "launcher", TEMPORARY_EXTENSION = ".tmp";
     private const string KEY_DIRECTORY = "keys";
     private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play", IOS_IMPORT_MARKER = "{}";
@@ -151,7 +78,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     {
         if (renderer == GameRenderer.Vulkan)
         {
-            var exe = _GameExecutable(BuildDirectory(game), game.Assembly);
+            var version = game.WiiU && !LocalBuild.Available && !MobileHost.Active ? Load(game)?.Version ?? WiiUContent.BASE_VERSION : WiiUContent.BASE_VERSION;
+            var exe = _GameExecutable(BuildDirectory(game, version), game.Assembly);
             _CheckVulkan(game, exe, launching: false);
         }
 
@@ -252,9 +180,13 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         File.Move(path + TEMPORARY_EXTENSION, path, true);
     }
 
-    internal string BuildDirectory(Game game) => LocalBuild.Available
-        ? Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE)
-        : MobileHost.GameDirectory(work, game);
+    internal string BuildDirectory(Game game, int version = WiiUContent.BASE_VERSION)
+    {
+        var dir = LocalBuild.Available
+            ? Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE)
+            : MobileHost.GameDirectory(work, game);
+        return version == WiiUContent.BASE_VERSION ? dir : dir + VERSION_SUFFIX + version;
+    }
 
     private static string _GameExecutable(string dir, string assembly)
     {
@@ -314,36 +246,50 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException) { return false; }
     }
 
-    public bool HasBuild(Game game)
+    public bool HasBuild(Game game, int version = WiiUContent.BASE_VERSION)
     {
         try
         {
-            var build = _CheckBuild(game);
+            var build = _CheckBuild(game, version);
             return File.Exists(Path.ChangeExtension(build.Executable, ASSEMBLY_EXTENSION));
         }
         catch (InvalidOperationException) { return false; }
     }
 
-    public (string Assembly, string Rpx) TitleBuild()
+    public (string Assembly, string Rpx) TitleBuild(int version = WiiUContent.BASE_VERSION)
     {
         var game = Game.All.Single(g => g.WiiU);
-        var dir = BuildDirectory(game);
+        var dir = BuildDirectory(game, version);
         var assembly = Path.ChangeExtension(_GameExecutable(dir, game.Assembly), ASSEMBLY_EXTENSION);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
-        if (!File.Exists(assembly) || !File.Exists(rpx))
+        if (!File.Exists(assembly) || !_HasProgram(rpx, version))
             throw new InvalidOperationException("Build Rise of Lyric locally to enable the animated title.");
 
         return (assembly, rpx);
     }
 
-    internal string GameAssembly(Game game) => _CheckBuild(game).Executable;
-
-    private (string Directory, string Executable, string Rpx) _CheckBuild(Game game)
+    private static bool _HasProgram(string path, int version)
     {
-        var dir = BuildDirectory(game);
+        if (!File.Exists(path)) return false;
+
+        if (!LocalBuild.Available && version == WiiUContent.BASE_VERSION) return true;
+
+        try
+        {
+            using var program = File.OpenRead(path);
+            return Convert.ToHexStringLower(SHA256.HashData(program)) == WiiUContent.ExpectedHash(version);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    internal string GameAssembly(Game game, int version) => _CheckBuild(game, version).Executable;
+
+    private (string Directory, string Executable, string Rpx) _CheckBuild(Game game, int version = WiiUContent.BASE_VERSION)
+    {
+        var dir = BuildDirectory(game, version);
         var exe = _GameExecutable(dir, game.Assembly);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
-        if (!File.Exists(exe) || LocalBuild.Available && !PortableAssembly(exe, game.Assembly) || !(game.WiiU ? File.Exists(rpx) :
+        if (!File.Exists(exe) || LocalBuild.Available && !PortableAssembly(exe, game.Assembly) || !(game.WiiU ? _HasProgram(rpx, version) :
             File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE))))
             throw new InvalidOperationException(MobileHost.Active ? MobileHost.ImportMessage(game) : $"Missing local build for {game.Name}. See README.");
 
@@ -352,7 +298,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
     public ProcessStartInfo Start(Game game, GameFiles files)
     {
-        var (dir, exe, rpx) = _CheckBuild(game);
+        var (dir, exe, rpx) = _CheckBuild(game, files.Version);
         var run = _RunDirectory(game);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
@@ -366,8 +312,10 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (!MobileHost.Active) info.Environment[ControlMap.SETTING] = ControlPath(game);
         if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
-            ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
+            ? [RPX_OPTION, rpx, WUX_OPTION, files.Image]
             : [dir, CCI_OPTION, files.Image];
+        if (game.WiiU && !WiiUContent.IsUnpacked(files.Image))
+            args = [.. args, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!];
         Array.ForEach(args, info.ArgumentList.Add);
         info.ArgumentList.Add(MENU_OPTION);
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);

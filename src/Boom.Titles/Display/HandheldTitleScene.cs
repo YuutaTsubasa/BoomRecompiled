@@ -30,7 +30,9 @@ internal sealed partial class HandheldTitleScene
     private readonly CameraSequence _camera;
     private readonly OfflineScene _canvas = new();
     private readonly SurfaceMap _frame = SoftwareCanvas.Create(WIDTH, HEIGHT);
+    private const string TAGLINE = "STATIC_SonicTaglineEN";
     public Artwork Logo { get; }
+    public SurfaceMap? Subtitle { get; }
 
     public HandheldTitleScene(GameDisc disc, bool fire)
     {
@@ -40,7 +42,10 @@ internal sealed partial class HandheldTitleScene
         _camera = CameraSequence.FromDirector(
             disc.Assets.Single(a => a.Path == string.Format(DIRECTOR_PATH, path)), models, CAMERA_CYCLE);
         var logo = scene.Objects.Single(o => o.Name == TITLE_OBJECT).Children.Single(o => o.Name == TITLE_HANDLE);
-        Logo = _Art(models, logo, Idle(TITLE_SCREEN));
+        var titlePose = Idle(TITLE_SCREEN);
+        Logo = _Art(models, logo, titlePose);
+        var subtitle = Array.Find(logo.Children, child => child.Name == TAGLINE);
+        if (subtitle.Name == TAGLINE) Subtitle = _Art(models, subtitle, titlePose).Initial;
         PoseClip Idle(string screen)
         {
             var pathEnd = SEPARATOR + screen + (fire ? ANIMATION_SUFFIX : IDLE_ANIMATION);

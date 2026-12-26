@@ -2,6 +2,10 @@
 
 ## Launcher and runtimes
 
+- [ZstdSharp.Port](https://github.com/oleg-st/ZstdSharp) 0.9.1, MIT, decompresses
+  Zstandard blocks. The managed WUA reader implements the
+  [ZArchive format](https://github.com/Exzap/ZArchive).
+
 - [ppy.SDL3-CS](https://www.nuget.org/packages/ppy.SDL3-CS/2026.1002.1)
   2026.1002.1, copyright 2024 ppy Pty Ltd, MIT. The NuGet package identifies
   [this source revision](https://github.com/ppy/SDL3-CS/tree/442a5a2346600f574f654e95a12d6bf4305a4732).
@@ -63,7 +67,9 @@ are distributed with the launcher.
 
 ## Included notices
 
-### MIT notice for ppy.SDL3-CS
+### MIT notice for ppy.SDL3-CS and ZstdSharp.Port
+
+Copyright (c) 2021 Oleg Stepanischev
 
 Copyright (c) 2024 ppy Pty Ltd
 

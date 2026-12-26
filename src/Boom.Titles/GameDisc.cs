@@ -15,10 +15,14 @@ internal sealed class GameDisc(IDisposable image, IEnumerable<DiscAsset> assets)
     private const int MAIN_PARTITION = 0;
 
     public DiscAsset[] Assets { get; } = assets.ToArray();
+    internal SurfaceMap? ReadIcon() => GameIcon.Read(image as Ncsd, Assets);
+
+    public DiscAsset Find(string path) =>
+        Assets.Single(asset => asset.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
 
     public static GameDisc Open(ITitleSource files)
     {
-        if (files.DiscKey == null)
+        if (!TitleScene.IsWiiU(files))
         {
             var card = new Ncsd(files.Image);
             try
@@ -29,14 +33,12 @@ internal sealed class GameDisc(IDisposable image, IEnumerable<DiscAsset> assets)
             catch { card.Dispose(); throw; }
         }
 
-        var wux = new WuxImage(files.Image);
+        var content = WiiUContent.Open(files.Image, files.DiscKey, files.CommonKey);
         try
         {
-            var disc = new WudDisc(wux, File.ReadAllBytes(files.DiscKey));
-            var (fst, key) = disc.OpenGame(File.ReadAllBytes(files.CommonKey!));
-            return new(wux, fst.Files.Select(f => new DiscAsset(f.Path, f.Size, output => disc.ReadFile(fst, f, key, output))));
+            return new(content, content.Files.Select(f => new DiscAsset(f.Path, f.Size, output => content.CopyTo(f, output))));
         }
-        catch { wux.Dispose(); throw; }
+        catch { content.Dispose(); throw; }
     }
 
     public void Dispose() => image.Dispose();

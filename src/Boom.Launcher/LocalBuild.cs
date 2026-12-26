@@ -51,7 +51,7 @@ internal sealed class LocalBuild : IDisposable
         info.Environment.Remove(RETURN);
         string[] args = [PREPARE, game.Id, job.ToString(), files.Image];
         Array.ForEach(args, info.ArgumentList.Add);
-        if (game.WiiU)
+        if (game.WiiU && !Formats.Wiiu.WiiUContent.IsUnpacked(files.Image))
         {
             info.ArgumentList.Add(files.DiscKey!);
             info.ArgumentList.Add(files.CommonKey!);

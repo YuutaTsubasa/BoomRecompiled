@@ -11,6 +11,39 @@ namespace Boom.Tests;
 
 internal static class TitleTests
 {
+    private static readonly byte[] ICON_HEADER = "SMDH"u8.ToArray();
+
+    internal static void GameIcons()
+    {
+        const int smdhSize = 0x36c0, iconStart = 0x24c0, redHigh = 0xf8, side = 48;
+        const int header = 18, width = 12, height = 14, depth = 16, flags = 17, image = 2;
+        const int tvSize = 128, bytes = 4, rgbDepth = 32, bottom = 8, top = 40;
+        const int first = 0, red = 2, alpha = 3, green = 1;
+        var card = new byte[smdhSize];
+        Equal(null, GameIcon.Card(card));
+        ICON_HEADER.CopyTo(card, first);
+        card[iconStart + 1] = redHigh;
+        var tile = GameIcon.Card(card)!;
+        Equal(side, tile.Width);
+        Equal(byte.MaxValue, tile.Rgba[first]);
+        Equal(byte.MinValue, tile.Rgba[green]);
+        Equal(null, GameIcon.Card(card[..^1]));
+
+        var tv = new byte[header + tvSize * tvSize * bytes];
+        tv[image] = image;
+        tv[width] = tv[height] = tvSize;
+        tv[depth] = rgbDepth;
+        tv[flags] = bottom;
+        tv[header + red] = tv[header + alpha] = byte.MaxValue;
+        Equal(null, GameIcon.Television(tv[..^1]));
+        Equal(byte.MaxValue, GameIcon.Television(tv)!.Rgba[(tvSize - 1) * tvSize * bytes]);
+        tv[flags] = top;
+        var icon = GameIcon.Television(tv)!;
+        Equal(byte.MaxValue, icon.Rgba[first]);
+        Equal(byte.MaxValue, icon.Rgba[alpha]);
+        Equal(byte.MinValue, icon.Rgba[red]);
+    }
+
     internal static void PickerResizing()
     {
         const int width = ScreenLayout.CANVAS_WIDTH, height = ScreenLayout.CANVAS_HEIGHT;

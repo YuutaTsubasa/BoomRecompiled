@@ -37,6 +37,11 @@ exefs/
 *.wux
 *.wud
 *.wua
+**/Sonic_Crytek/
+**/code/app.xml
+**/code/cos.xml
+**/meta/meta.xml
+*.tga
 *.wup
 *.app
 *.h3

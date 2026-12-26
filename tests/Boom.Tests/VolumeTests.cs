@@ -1,0 +1,118 @@
+using System.Text;
+using Boom.Formats.Wiiu;
+using Boom.Launcher;
+using static Boom.Tests.Check;
+
+namespace Boom.Tests;
+
+internal static class VolumeTests
+{
+    private const string GAME = "0005000010175b00", PATCH = "0005000e10175b00";
+    private const string APP = "code/app.xml", META = "meta/meta.xml", RPX = "code/WiiULauncher.rpx";
+    private const string SHARED = "content/Sonic_Crytek/shared", BASE = "content/Sonic_Crytek/frontend.wiiu.stream";
+    private const string ARCHIVE_ENTRY = "{0}_v{1}/{2}";
+    private const string UPDATE = "update", ARCHIVE = "game.WUA";
+    private const int VERSION = 16, ORIGINAL = 0, KEYLESS_ARGS = 4;
+    private const int START = 0, ONE_BYTE = 1, FILE_SIZE = 2, BUFFER_SIZE = 4, EOF = 0;
+    private const string INVALID_XML = "<!DOCTYPE app><app/>", MERGED = "merged", OTHER = "0005000010177800";
+    private const string HOST = "test", ROOT = "/", NEW_FILE = "content/new";
+    private const string TITLE_FIELD = "<title_id>{0}</title_id>", PRODUCT = "<product_code>WUP-P-BSSE</product_code>";
+    private const string APP_XML = "<app>{0}<title_version>{1:X4}</title_version></app>";
+    private const string META_XML = "<menu>{0}{1}<title_version>{2}</title_version></menu>";
+    private static readonly Game TITLE = Game.All.Single(game => game.WiiU);
+
+    internal static void Sources()
+    {
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var dir = root.FullName;
+            var archive = Path.Combine(dir, ARCHIVE);
+            var patch = Path.Combine(dir, UPDATE);
+            var library = new Library(dir);
+            Equal(false, library.BuildDirectory(TITLE) == library.BuildDirectory(TITLE, VERSION));
+            Equal(false, WiiUContent.ExpectedHash(ORIGINAL) == WiiUContent.ExpectedHash(VERSION));
+            _Folder(dir, _Layer(GAME, ORIGINAL));
+            _Check(dir, ORIGINAL);
+            _Check(Path.Combine(dir, RPX), ORIGINAL);
+            _Folder(patch, _Layer(PATCH, VERSION));
+            _Check(dir, VERSION);
+            Equal((byte)ORIGINAL, File.ReadAllBytes(Path.Combine(dir, SHARED))[0]);
+            _Folder(patch, _Layer(GAME, ORIGINAL));
+            _Reject(() => WiiUContent.Open(dir).Dispose());
+            _Folder(patch, _Layer(PATCH, VERSION));
+            File.WriteAllText(Path.Combine(patch, APP), INVALID_XML);
+            _Reject(() => WiiUContent.Open(dir).Dispose());
+
+            var merged = Path.Combine(dir, MERGED);
+            _Folder(merged, _Layer(GAME, ORIGINAL));
+            _Folder(merged, _Layer(GAME, VERSION));
+            _Check(merged, VERSION);
+            _Folder(merged, _Layer(OTHER, ORIGINAL));
+            _Reject(() => WiiUContent.Open(merged).Dispose());
+
+            var game = _Entries(GAME, ORIGINAL);
+            WuaTests.Write(archive, game);
+            _Check(archive, ORIGINAL);
+            WuaTests.Write(archive, [.. game, .. _Entries(PATCH, VERSION)]);
+            _Check(archive, VERSION);
+            WuaTests.Write(archive, [.. game, .. _Entries(PATCH, VERSION + 1)]);
+            _Reject(() => WiiUContent.Open(archive).Dispose());
+            WuaTests.Write(archive, _Entries(PATCH, VERSION));
+            _Reject(() => WiiUContent.Open(archive).Dispose());
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static void _Check(string selected, int version)
+    {
+        var files = GameFiles.FromImage(TITLE, selected);
+        Equal(null, files.DiscKey);
+        Equal(null, files.CommonKey);
+        var command = LocalBuild.Command(files.Image, HOST, TITLE, files, Guid.Empty);
+        Equal(KEYLESS_ARGS, command.ArgumentList.Count);
+        Equal(files.Image, command.ArgumentList[^1]);
+        using var source = WiiUContent.Open(files.Image);
+        Equal(version, source.Version);
+        var file = source.Files.Single(f => f.Path == ROOT + SHARED);
+        var buffer = new byte[BUFFER_SIZE];
+        Equal(FILE_SIZE, source.ReadAt(file, START, buffer));
+        Equal((byte)version, buffer[0]);
+        Equal(ONE_BYTE, source.ReadAt(file, ONE_BYTE, buffer));
+        Equal((byte)ONE_BYTE, buffer[0]);
+        Equal(EOF, source.ReadAt(file, FILE_SIZE, buffer));
+        Equal(true, source.Files.Any(f => f.Path == ROOT + BASE));
+        Equal(ONE_BYTE, source.ReadAt(source.Executable, START, buffer));
+        Equal((byte)version, buffer[0]);
+        _Reject(() => files.Validate(TITLE));
+    }
+
+    private static void _Reject(Action action)
+    {
+        var rejected = false;
+        try { action(); }
+        catch (InvalidDataException) { rejected = true; }
+
+        Equal(true, rejected);
+    }
+
+    private static (string Path, byte[] Data)[] _Entries(string id, int version) =>
+        _Layer(id, version).Select(f => (string.Format(ARCHIVE_ENTRY, id, version, f.Path), f.Data)).ToArray();
+
+    private static (string Path, byte[] Data)[] _Layer(string id, int version)
+    {
+        var title = string.Format(TITLE_FIELD, id);
+        var app = string.Format(APP_XML, title, version);
+        var meta = string.Format(META_XML, title, PRODUCT, version);
+        return [(APP, Encoding.UTF8.GetBytes(app)), (META, Encoding.UTF8.GetBytes(meta)),
+            (RPX, [(byte)version]), (SHARED, [(byte)version, ONE_BYTE]), (version == ORIGINAL ? BASE : NEW_FILE, [ONE_BYTE])];
+    }
+
+    private static void _Folder(string dir, (string Path, byte[] Data)[] files) =>
+        Array.ForEach(files, file =>
+        {
+            var path = Path.Combine(dir, file.Path);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, file.Data);
+        });
+}

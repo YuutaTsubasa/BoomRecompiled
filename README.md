@@ -53,11 +53,18 @@ The v0.1.0 download only supports Windows.
 
 | Game | Your copy | First menu |
 | --- | --- | --- |
-| **Rise of Lyric** · Wii U | `.wux`, disc key and Wii U common key | Main menu on File 1, or File Select if File 2 or 3 exists |
+| **Rise of Lyric** · Wii U | Desktop: Loadiine folder, `.wua`, or `.wux` with both keys | Main menu on File 1, or File Select if File 2 or 3 exists |
 | **Shattered Crystal** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 
-For *Rise of Lyric*, choose your WUX on desktop. For each missing key
+For *Rise of Lyric* in the current desktop source build, select **Choose Folder**
+for an already decrypted US game containing `code`, `content` and `meta`.
+**Choose File** also accepts `code/WiiULauncher.rpx` inside that folder or a
+Cemu `.wua` containing the base game. These sources need no key prompt.
+[US v16 update support is experimental](docs/local-games.md#rise-of-lyric-sources).
+Keep the original source available while playing.
+
+For a WUX, including **Mobile Export**, provide both keys. For each missing key
 (disc key, then Wii U common key), select a **16-byte binary file** or
 copy your own **32 hexadecimal digits** and click **Paste Key** (Ctrl+V,
 Cmd+V on Mac). Spaces, tabs and line breaks are accepted. This also works
@@ -240,6 +247,15 @@ and your GPU. Remove personal paths from any log excerpts. Keep game files,
 keys, saves and generated code out of issues, commits and build artifacts.
 
 ## Credits
+
+Thank you to everyone who has opened an issue or submitted a pull request.
+
+- [@CEOofBoomSonic](https://x.com/CEOofBoomSonic) shared the concept that inspired
+  the game icons and logos in Settings and suggested making Wii U key entry easier.
+- [@arielxhxrdfg](https://github.com/arielxhxrdfg) reported a
+  [crash](https://github.com/YuutaTsubasa/BoomRecompiled/issues/36) and
+  [misaligned GamePad touch input](https://github.com/YuutaTsubasa/BoomRecompiled/issues/73)
+  in *Rise of Lyric*.
 
 *Sonic Boom* and its characters belong to their respective owners. This is
 an independent fan project with no affiliation with SEGA or Nintendo.

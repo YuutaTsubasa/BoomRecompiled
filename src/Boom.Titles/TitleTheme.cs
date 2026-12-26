@@ -15,7 +15,8 @@ public sealed class TitleTheme
 
     public static TitleTheme Load(ITitleSource files)
     {
-        if (files.DiscKey != null) throw new InvalidOperationException("Use the music supplied by the RoL title scene.");
+        if (TitleScene.IsWiiU(files)) throw new InvalidOperationException("Use the music supplied by the RoL title scene.");
+
         using var disc = GameDisc.Open(files);
         var events = new FevEvents(disc.Assets.Single(a => a.Path == EVENTS_FILE));
         var track = events.Sample(TITLE_EVENT) ?? throw new InvalidDataException("Missing Music_Title event.");
@@ -25,7 +26,7 @@ public sealed class TitleTheme
     internal static PcmClip Lyric(ITitleSource files, Func<ReadOnlyMemory<byte>, short[]> decode)
     {
         using var disc = GameDisc.Open(files);
-        var bank = disc.Assets.Single(a => a.Path == WII_MUSIC_BANK);
+        var bank = disc.Find(WII_MUSIC_BANK);
         return new CueSheet(bank).Decode(disc, bank.Path, TITLE_CUE, decode);
     }
 }

@@ -9,8 +9,10 @@ separate SDK is needed. This preview contains no games or keys.
    run chmod +x BoomRecompiled. Windows and Linux use OpenGL 4.5 by default.
    Windows includes optional Vulkan. Mac uses the included MoltenVK backend.
 2. Choose No File and select your own supported US copy. Shattered Crystal
-   and Fire & Ice use decrypted .cci or .3ds images. Rise of Lyric needs
-   .wux and two key files. Keep your original files available.
+   and Fire & Ice use decrypted .cci or .3ds images. For Rise of Lyric,
+   choose a decrypted folder containing code, content and meta, a WUA
+   containing the base game, or a WUX with both keys. Keep your source
+   available. Mobile Export still needs WUX and both keys for Rise of Lyric.
 3. Keep the launcher open while it verifies and prepares your game locally.
    The first build may take several minutes. Select the prepared panel again,
    then press Enter or Start. Save before using F1 and Return to Games.
@@ -32,7 +34,8 @@ the project page for the Files transfer and signing requirements.
 1. Windows 執行 BoomRecompiled.exe。Linux x64 與 Apple Silicon 執行 ./BoomRecompiled。
    Windows 和 Linux 預設使用 OpenGL 4.5。Windows 可選 Vulkan，Mac 已附 MoltenVK。
 2. 選 No File，指定自己持有的美版遊戲。SC 和 FI 需要已解密的 .cci 或 .3ds。
-   RoL 需要 .wux、光碟金鑰與 Wii U 共用金鑰。遊玩時仍需保留原檔。
+   RoL 可選已解密的遊戲資料夾（含 code、content 和 meta）、含本體的 .wua，
+   或 .wux 加兩把金鑰。遊玩時請保留原檔。行動版匯出仍需 .wux 和兩把金鑰。
 3. 等待首次驗證及建置，完成後再選遊戲，按 Enter 或 Start 進入原作選單。
    返回前請先存檔，再按 F1 選 Return to Games。
 

@@ -94,7 +94,8 @@ public static unsafe partial class Runtime
 
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
-        return Threads.RunMain(Image.Rpl.Entry);
+        try { return Threads.RunMain(Image.Rpl.Entry); }
+        finally { Fs.CloseContent(); }
     }
 
     private static (int Start, int End) _Range(string value)

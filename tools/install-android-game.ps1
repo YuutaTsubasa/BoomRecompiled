@@ -16,6 +16,9 @@ if ($env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD -or $env:JENKINS_URL) {
 $root = Split-Path -Parent $PSScriptRoot
 $package = if ($Preview) { 'org.boomrecompiled.preview' } else { 'org.boomrecompiled.dev' }
 $Game = $Game.ToLowerInvariant()
+if ($Game -eq 'rol' -and ([IO.Path]::GetExtension($Image) -ne '.wux' -or !(Test-Path -LiteralPath $Image -PathType Leaf))) {
+    throw 'Mobile Export requires a WUX and both keys.'
+}
 $target = "files/__work__/$Game"
 $stage = "$target/incoming"
 

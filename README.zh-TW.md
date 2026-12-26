@@ -29,11 +29,13 @@ v0.1.0 下載包只支援 Windows。
 
 | 遊戲 | 需自行準備 | 啟動後的選單 |
 | --- | --- | --- |
-| **Rise of Lyric** · Wii U | `.wux`、光碟金鑰與 Wii U 共用金鑰 | 以 File 1 進主選單。已有 File 2 或 3 時先選擇存檔 |
+| **Rise of Lyric** · Wii U | 桌面版可選 Loadiine 資料夾、`.wua` 或 `.wux` 加兩把金鑰 | 以 File 1 進主選單。已有 File 2 或 3 時先選擇存檔 |
 | **Shattered Crystal** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
 
-在桌面版選取 *Rise of Lyric* 的 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。啟動器只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
+目前桌面版原始碼支援兩種免填金鑰的 *Rise of Lyric* 來源。選 **Choose Folder** 指定已解密的美版遊戲資料夾（內含 `code`、`content`、`meta`），或選 **Choose File** 指定資料夾中的 `code/WiiULauncher.rpx` 或含本體的 Cemu `.wua`。遊玩時請保留原始檔案。[美版 v16 更新支援仍在實驗中](docs/local-games.md#rise-of-lyric-sources)。
+
+選取 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。啟動器只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
 
 首次啟動時，Rise of Lyric 會視需要建立 File 1，兩款 3DS 遊戲則預設關閉 StreetPass。測試期間建議先備份存檔。
 

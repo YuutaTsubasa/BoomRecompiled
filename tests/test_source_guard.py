@@ -43,7 +43,7 @@ class SourceGuard(unittest.TestCase):
     def test_denied_paths(self):
         for path in ("private/demo.cs", "__work__/sc/gen/Program.cs", "src/Functions_004.cs",
                      "file.3DS.md", "save/slot.cs", "backup.disckey.cs", "key.bin",
-                     "game.wux", "demo.rpx", "output.zip", "movie.bk2", "test.json"):
+                     "game.wux", "game.wua", "demo.rpx", "output.zip", "movie.bk2", "test.json"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 guard["check_path"](path, "100644")
         for mode in ("120000", "160000"):

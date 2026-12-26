@@ -2,13 +2,14 @@
 using System.Reflection;
 using Boom.Cli;
 using Boom.Compiler;
+using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
 internal static class PortableHost
 {
     private const int FAILURE = 1, SUCCESS = 0, GAME_ID = 1, GAME_ARGUMENTS = 2;
-    private const string GENERATED = "gen", BIN = "bin", LOCK = ".import.lock";
+    private const string GENERATED = "gen", BIN = "bin", LOCK = ".import.lock", SOURCE = "--wux";
     private const string INCOMPLETE = ".incomplete-", INVALID = "Unexpected game assembly.";
 
     internal static int Run(Library library, string[] args)
@@ -26,7 +27,21 @@ internal static class PortableHost
             var game = Game.All.Single(g => g.Id == args[GAME_ID]);
             if (args[0] != LocalBuild.RUN) return _Prepare(library, game, args[GAME_ARGUMENTS..], args[0]);
 
-            var path = library.GameAssembly(game);
+            var version = WiiUContent.BASE_VERSION;
+            if (game.WiiU)
+            {
+                var index = Array.IndexOf(args, SOURCE) + 1;
+                if (index <= GAME_ARGUMENTS || index >= args.Length) return FAILURE;
+
+                if (WiiUContent.IsUnpacked(args[index]))
+                {
+                    var files = new GameFiles(args[index]);
+                    files.Validate(game);
+                    version = files.Version;
+                }
+            }
+
+            var path = library.GameAssembly(game, version);
             var entry = Assembly.LoadFrom(path).EntryPoint ?? throw new InvalidDataException(INVALID);
             return entry.CreateDelegate<Func<string[], int>>()(args[GAME_ARGUMENTS..]);
         }
@@ -75,12 +90,28 @@ internal static class PortableHost
         return SUCCESS;
     }
 
-    private static int _Prepare(Library library, Game game, string[] args, string target)
+    private static GameFiles _Inputs(Game game, string[] args)
     {
         const int discArgs = 4, cardArgs = 2, image = 1, disc = 2, common = 3;
-        if (args.Length != (game.WiiU ? discArgs : cardArgs) || !Guid.TryParse(args[0], out var job)) return FAILURE;
+        const string invalid = "Check the selected game source and key arguments.";
+        var needsKeys = game.WiiU && !WiiUContent.IsUnpacked(args[image]);
+        if (args.Length != (needsKeys ? discArgs : cardArgs)) throw new InvalidDataException(invalid);
 
-        var cache = library.BuildDirectory(game);
+        if (needsKeys) return new GameFiles(args[image], args[disc], args[common]);
+
+        var files = new GameFiles(args[image]);
+        if (game.WiiU) files.Validate(game);
+
+        return files;
+    }
+
+    private static int _Prepare(Library library, Game game, string[] args, string target)
+    {
+        const int minimum = 2;
+        if (args.Length < minimum || !Guid.TryParse(args[0], out var job)) return FAILURE;
+
+        var files = _Inputs(game, args);
+        var cache = library.BuildDirectory(game, files.Version);
         var parent = Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
         using var lease = File.Open(Path.Combine(parent.FullName, LOCK), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
         var scratch = LocalBuild.Scratch(game, job);
@@ -89,8 +120,7 @@ internal static class PortableHost
         try
         {
             var mobile = target is MobileJob.ANDROID or MobileJob.IOS;
-            var files = new GameFiles(args[image], game.WiiU ? args[disc] : null, game.WiiU ? args[common] : null);
-            var name = GamePreparation.Emit(game.Id, files.Image, files.DiscKey, files.CommonKey, scratch, mobile);
+            var name = GamePreparation.Emit(game.Id, files.Image, files.DiscKey, files.CommonKey, scratch, mobile, files.Version);
             if (name != game.Assembly) throw new InvalidDataException(INVALID);
 
             var source = Path.Combine(scratch, GENERATED);
@@ -99,7 +129,7 @@ internal static class PortableHost
             Directory.Delete(source, recursive: true);
             if (mobile) return _Export(game, scratch, target, files);
 
-            if (library.HasBuild(game)) return SUCCESS;
+            if (library.HasBuild(game, files.Version)) return SUCCESS;
 
             if (Directory.Exists(cache)) Directory.Move(cache, cache + INCOMPLETE + job);
             Directory.Move(scratch, cache);

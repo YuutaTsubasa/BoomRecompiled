@@ -144,7 +144,7 @@ def check_preview(pack, path):
         "ndk/Shaderc.txt", "dotnet/LICENSE.TXT", "dotnet/THIRD-PARTY-NOTICES.TXT"))
     names.update("assets/managed/" + name for name in (
         "BoomRecompiled.dll", "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll",
-        "Boom.Ctr.Runtime.dll", "SDL3-CS.dll", "Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"))
+        "Boom.Ctr.Runtime.dll", "SDL3-CS.dll", "ZstdSharp.dll", "Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"))
     names.update(LIB + name for name in (
         "libmain.so", "libSDL3.so", "libboom_vulkan.so", "libboom_gx2.so"))
     runtime = {}
@@ -191,7 +191,7 @@ def assemble(pack, preview):
                 if not Path(entry).name.startswith("libmscord"):
                     apk.writestr(LIB + Path(entry).name, pack.read(entry))
         for name in ("BoomRecompiled.dll", "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll",
-                     "SDL3-CS.dll", "Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"):
+                     "SDL3-CS.dll", "ZstdSharp.dll", "Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"):
             apk.write(launcher / name, "assets/managed/" + name)
         apk.write(ctr / "Boom.Ctr.Runtime.dll", "assets/managed/Boom.Ctr.Runtime.dll")
         apk.write(SDL / "runtimes/android-arm64/native/libSDL3.so", LIB + "libSDL3.so")

@@ -51,7 +51,7 @@ internal static class TitleArtwork
     public static (SurfaceMap Logo, SurfaceMap Start) Lyric(GameDisc disc)
     {
         const string SOURCE = "/content/Sonic_Crytek/frontend.wiiu.stream";
-        var archive = new Lazy<CryEntry[]>(() => CryStream.DefaultAssets(disc.Assets.Single(a => a.Path == SOURCE)).ToArray());
+        var archive = new Lazy<CryEntry[]>(() => CryStream.DefaultAssets(disc.Find(SOURCE)).ToArray());
         SurfaceMap Atlas(string page)
         {
             var selector = ATLAS_PREFIX + page + EXTENSION;

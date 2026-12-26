@@ -17,6 +17,7 @@ FRAMEWORKS = (
 )
 ASSEMBLIES = """
 Boom.Ctr.Runtime Boom.Formats Boom.Titles Boom.Wiiu.Runtime BoomRecompiled Microsoft.iOS Microsoft.Win32.Primitives SDL3-CS
+ZstdSharp System.Text.Encoding.CodePages
 System.Collections.Concurrent System.Collections.Immutable System.Collections.NonGeneric
 System.Collections.Specialized System.Collections System.ComponentModel.Primitives
 System.ComponentModel.TypeConverter System.ComponentModel System.Console
