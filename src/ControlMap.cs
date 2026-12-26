@@ -238,6 +238,8 @@ internal sealed class ControlEvents
     private const int RELEASE = 8000;
     private readonly HashSet<(SDL_JoystickID, SDL_GamepadButton)> _triggers = new();
 
+    internal void Reset() => _triggers.Clear();
+
     internal SDL_GamepadButton Press(SDL_Event e)
     {
         var type = (SDL_EventType)e.type;

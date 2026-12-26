@@ -8,6 +8,7 @@ internal static unsafe partial class Program
 
         public void BeginSettings(ScreenMode current)
         {
+            _controls.Reset();
             _layouts[_selected] = current;
             _displays[_selected] = library.Displays(Game.All[_selected]);
             _message = EMPTY_MESSAGE;

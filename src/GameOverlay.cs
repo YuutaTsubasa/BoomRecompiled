@@ -25,7 +25,11 @@ internal static unsafe class GameOverlay
         Reload();
     }
 
-    internal static void Reload() => _controls.Load(Environment.GetEnvironmentVariable(ControlMap.SETTING));
+    internal static void Reload()
+    {
+        EVENTS.Reset();
+        _controls.Load(Environment.GetEnvironmentVariable(ControlMap.SETTING));
+    }
 
     internal static bool Key(SDLBool* keys, int count, ControlId id)
     {

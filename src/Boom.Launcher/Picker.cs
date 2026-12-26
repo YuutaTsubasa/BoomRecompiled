@@ -302,9 +302,9 @@ internal sealed unsafe partial class Picker : IDisposable
         {
             if (_TitleReady(selected)) _TitlePrompt(selected, controller);
         }
+        else if (Editor is { } editor) _DrawEditor(editor, selected, controller);
         else _DrawShell(files, selected, controller, mode, scale, renderer);
-        if (Editor is { } editor) _DrawEditor(editor, selected, controller);
-        else if (message.Length > 0)
+        if (Editor == null && message.Length > 0)
         {
             SDL_SetRenderViewport(_r, null);
             _Box(ORIGIN, FOOTER + _layout.FooterOffset - BANNER_HEIGHT, _layout.Width, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);

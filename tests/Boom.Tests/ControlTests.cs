@@ -100,6 +100,8 @@ internal static class ControlTests
         Equal(SDL_GAMEPAD_BUTTON_INVALID, input.Press(e));
         e.gaxis.value = down;
         Equal(ControlMap.RT, input.Press(e));
+        input.Reset();
+        Equal(ControlMap.RT, input.Press(e));
         input.Press(new SDL_Event { type = (uint)SDL_EVENT_GAMEPAD_REMOVED });
         Equal(ControlMap.RT, input.Press(e));
     }

@@ -419,6 +419,7 @@ internal static unsafe partial class Program
             }
 
             _message = _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected));
+            _controls.Reset();
             _displays[_selected] = library.Displays(game);
             view.RefreshDisplays();
             view.Open(Page.Games);
