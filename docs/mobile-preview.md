@@ -1,4 +1,4 @@
-# Boom Recompiled v0.1.2 mobile previews
+# Boom Recompiled v0.1.3 mobile previews
 
 Download the matching Windows x64, Linux x64 or Apple Silicon desktop ZIP.
 Extract it to a writable local folder. Use **Settings → Mobile Export** in

@@ -21,7 +21,7 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
 > want to play. No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.2 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.3 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.

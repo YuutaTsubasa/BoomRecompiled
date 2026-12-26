@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> v0.1.2 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.3 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 ## 目前進度
 
