@@ -4,6 +4,8 @@ if (ShaderTests.RunReadback(args)) return;
 
 Action[] tests =
 [
+    ReleaseCheckTests.PublishedReleases,
+    ReleaseCheckTests.Unavailable,
     WuaTests.Archive,
     VolumeTests.Sources,
     ArmTests.DiscoverMixedModeCalls,

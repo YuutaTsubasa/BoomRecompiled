@@ -105,7 +105,7 @@ adb -s SERIAL install -r ./__work__/android/Boom-dev.apk
 Replace `SERIAL` with your own USB device. The first build downloads a
 pinned Microsoft runtime pack, checks its SHA-256 and compiles the NDK's
 Shaderc libraries locally. The debug APK is for personal testing only.
-It requests no network or shared-storage permissions. Keep USB debugging
+It requests Internet access for the release check and no shared-storage permissions. Keep USB debugging
 limited to computers you trust. Do not redistribute the APK or its data.
 
 ### Import from your computer
@@ -528,7 +528,7 @@ of CI. Use the shared build lock. The version below is an example.
 
 ~~~powershell
 python tests/test_launcher_package.py
-./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.3 -CheckOnly
+./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.4 -CheckOnly
 ~~~
 
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`

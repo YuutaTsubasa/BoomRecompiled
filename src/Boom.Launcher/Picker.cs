@@ -306,6 +306,7 @@ internal sealed unsafe partial class Picker : IDisposable
         else if (Editor is { } editor) _DrawEditor(editor, selected, controller);
         else _DrawShell(files, selected, controller, mode, scale, renderer);
         if (Prompt is { } prompt) _DrawImport(prompt);
+        else if (UpdateVersion is { } version) _DrawUpdate(version);
         else if (Editor == null && message.Length > 0)
         {
             SDL_SetRenderViewport(_r, null);

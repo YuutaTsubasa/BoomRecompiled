@@ -17,6 +17,9 @@ separate SDK is needed. This preview contains no games or keys.
    The first build may take several minutes. Select the prepared panel again,
    then press Enter or Start. Save before using F1 and Return to Games.
 
+Updates
+Starting with v0.1.4, the launcher checks GitHub for new releases, including pre-releases, once at startup. Choose View release notes to open the release page in your browser or Later to dismiss the notice for this session. Downloads and installation remain manual. You can still play offline.
+
 Mobile Export
 Select a game and open Settings. Change Mobile Export with Left or Right.
 Press Enter on the value and select your image. Keep __work__ private.

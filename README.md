@@ -21,13 +21,15 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > Bring your own legally obtained US copy of each game you
 > want to play. No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.3 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.4 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
 > Select your image and leave the launcher open during **Verifying** and
 > **Building**. If the game is already linked, select **Prepare**.
 > See [local preparation](docs/local-games.md) for older builds such as v0.1.1.
+
+Starting with v0.1.4, the launcher checks GitHub for new releases, including pre-releases, once at startup. Choose **View release notes** to open the release page in your browser or **Later** to dismiss the notice for this session. Downloads and installation remain manual. You can still play offline.
 
 ## What works
 
@@ -57,7 +59,7 @@ The v0.1.0 download only supports Windows.
 | **Shattered Crystal** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 
-For *Rise of Lyric* in the current desktop source build, select **Choose Folder**
+For *Rise of Lyric* on desktop, select **Choose Folder**
 for an already decrypted US game containing `code`, `content` and `meta`.
 **Choose File** also accepts `code/WiiULauncher.rpx` inside that folder or a
 Cemu `.wua` containing the base game. These sources need no key prompt.

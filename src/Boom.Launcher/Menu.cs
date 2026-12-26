@@ -32,6 +32,8 @@ internal static unsafe partial class Program
 
         public void Dispose()
         {
+            _updateStop.Cancel();
+            _updateStop.Dispose();
             _build.Dispose();
 #if BOOM_PORTABLE
             _export?.Dispose();
@@ -70,6 +72,7 @@ internal static unsafe partial class Program
                 return false;
             }
 
+            _PollUpdate();
             _Draw();
             if (shot != null) return true;
 
@@ -162,7 +165,10 @@ internal static unsafe partial class Program
                 return true;
             }
 
+            _ObserveActivity((SDL_EventType)e.type);
             if (Transferring) return false;
+
+            if (view.UpdateVersion is { } version) return _HandleUpdate(e, version);
 
             if (view.Prompt != null)
             {
@@ -173,6 +179,7 @@ internal static unsafe partial class Program
             }
 
             var key = _Key(e, released);
+            if (key != SDL_Scancode.SDL_SCANCODE_UNKNOWN) _lastAction = SDL_GetTicks();
             return _Navigate(key);
         }
 

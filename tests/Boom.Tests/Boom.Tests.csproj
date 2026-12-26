@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../../src/Boom.Launcher/ReleaseCheck.cs" Link="ReleaseCheck.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/LcdShaders.cs" Link="LcdShaders.cs" />
     <Compile Include="../vulkan/LcdHistory.cs" Link="LcdHistory.cs" />
     <Compile Include="../vulkan/LcdTransfer.cs" Link="LcdTransfer.cs" />
