@@ -44,6 +44,7 @@ internal static unsafe partial class Vulkan
             {
                 VulkanWindow.OpenMetal(window, _library);
                 Check();
+                _OpenPipelines();
                 return;
             }
 
@@ -62,6 +63,7 @@ internal static unsafe partial class Vulkan
             _instance = instance;
             device(surface);
             Check();
+            _OpenPipelines();
         }
         catch
         {
@@ -126,6 +128,7 @@ internal static unsafe partial class Vulkan
     internal static void Close()
     {
         _attached = false;
+        _ClosePipelines();
         if (_close != null) _close();
         if (OperatingSystem.IsIOS()) VulkanWindow.CloseMetal();
         NativeLibrary.Free(_library);

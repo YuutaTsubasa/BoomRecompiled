@@ -126,6 +126,92 @@ static void checkBC(void)
     REQUIRE(!memcmp(pixels,blocks,sizeof blocks) && !memcmp(pixels+sizeof blocks,blocks,sizeof blocks));
 }
 
+static void checkDriverCache(void)
+{
+    REQUIRE(boomDriverVersion() == properties.driverVersion && boomPipelineCount() > 0);
+    U n = boomReadCache(NULL,0);
+    REQUIRE(n >= sizeof(VkPipelineCacheHeaderVersionOne));
+    B *data = malloc(n);
+    REQUIRE(data && boomReadCache(data,n) == n);
+    vkDestroyPipelineCache(device,driverCache,NULL);
+    driverCache = VK_NULL_HANDLE;
+    REQUIRE(boomOpenCache(data,n) == n && driverCache);
+    vkDestroyPipelineCache(device,driverCache,NULL);
+    driverCache = VK_NULL_HANDLE;
+    data[sizeof(VkPipelineCacheHeaderVersionOne)-1] ^= 1;
+    REQUIRE(!boomOpenCache(data,n) && driverCache);
+    free(data);
+}
+
+#ifndef __APPLE__
+static void checkVariants(U source,U vertex,U second)
+{
+    const char *pixel = "#version 450\nlayout(location=0) out vec4 c; layout(location=1) out vec4 d;"
+        "void main(){c=vec4(1,0,0,1);d=vec4(1,1,0,1);}";
+    U n = (U)strlen(pixel);
+    int bindings[SLOTS*2*3];
+    U words = 0;
+    for (U i = 0; i < resources[source].count; ++i) {
+        Binding b = resources[source].bindings[i];
+        bindings[words++] = b.stage == VK_SHADER_STAGE_FRAGMENT_BIT;
+        bindings[words++] = (int)b.slot;
+        bindings[words++] = b.kind;
+    }
+    DrawState particle = cache[pipelines-1].key;
+    particle.stencil = true;
+    particle.sides[0].compareMask = 127;
+    particle.blend[0].blendEnable = true;
+    particle.blend[0].srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
+    particle.blend[0].dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA;
+    addEffectStates(particle);
+    REQUIRE(job.count == 4 && job.prepared[0].key.stencil && !job.prepared[1].key.stencil);
+    REQUIRE(job.prepared[3].key.blend[0].srcColorBlendFactor == VK_BLEND_FACTOR_ONE);
+    REQUIRE(!job.prepared[3].key.stencil && !job.prepared[3].key.sides[0].compareMask);
+    discardVariant();
+    REQUIRE(boomStageVariant(source,pixel,n,bindings,words));
+    REQUIRE(!boomStageVariant(source,pixel,n,bindings,words));
+    boomCompileVariant();
+    boomPublishVariant();
+    REQUIRE(variantCount >= 1 && !boomStageVariant(source,pixel,n,bindings,words));
+    U count = moduleCount;
+    U fragment = stage(0x8B30,pixel);
+    U p = boomCreateProgram();
+    boomAttachShader(p,vertex);
+    boomAttachShader(p,fragment);
+    boomLinkProgram(p);
+    REQUIRE(moduleCount == count);
+    DrawState key = cache[pipelines-1].key;
+    key.program = p;
+    REQUIRE(!takeVariant(key,programs[p]));
+    for (U i = 0; i < words; i += 3) boomBinding(p,bindings[i],bindings[i+1],bindings[i+2]);
+    key.front = key.front == VK_FRONT_FACE_CLOCKWISE ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+    REQUIRE(!takeVariant(key,programs[p]));
+    VkPipeline prepared = variants[0].pipeline;
+    boomUseProgram(p);
+    boomDrawElementsInstancedBaseVertex(5,4,0x1405,NULL,2,-7);
+    REQUIRE(boomVariantHits() == 1 && cache[pipelines-1].pipeline == prepared);
+    U read[4];
+    boomGetTextureSubImage(second,0,0,0,0,2,2,1,0x1908,0x1401,sizeof read,read);
+    for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff00ffff);
+    boomUseProgram(source);
+    boomDrawElementsInstancedBaseVertex(5,4,0x1405,NULL,2,-7);
+    // A real draw may arrive before a worker result. Publication must then
+    // discard the duplicate instead of replacing a live shader module.
+    const char *other = "#version 450\nvoid main(){}";
+    REQUIRE(boomStageVariant(source,other,(U)strlen(other),NULL,0));
+    REQUIRE(!job.count);
+    boomCompileVariant();
+    stage(0x8B30,other);
+    boomPublishVariant();
+    ++count;
+    REQUIRE(moduleCount == count && !job.pixel.source);
+    REQUIRE(boomStageVariant(source,"bad",3,NULL,0));
+    boomCompileVariant();
+    boomPublishVariant();
+    REQUIRE(moduleCount == count && !job.pixel.source && !boomError());
+}
+#endif
+
 static void check(void)
 {
     VkInstance vk;
@@ -133,6 +219,7 @@ static void check(void)
     READY();
     boomDevice(VK_NULL_HANDLE);
     READY();
+    REQUIRE(!boomOpenCache(NULL,0) && driverCache);
     checkBC();
     READY();
     boomResize(4,4);
@@ -219,6 +306,10 @@ static void check(void)
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomGetTextureSubImage(second,0,0,0,1,2,2,1,0x1908,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff00ffff);
+#ifndef __APPLE__
+    checkVariants(p,vertex,second);
+    READY();
+#endif
     boomBlitNamedFramebuffer(target,0,0,0,2,2,0,2,2,0,0x4000,0x2600);
     boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
@@ -270,6 +361,7 @@ int main(void)
 {
     check();
     if (!boomError()) checkInterpolation();
+    if (!boomError()) checkDriverCache();
     boomClose();
     if (boomError()) { fprintf(stderr,"%s\n",boomError()); return 1; }
     puts("GX2 Vulkan BC1, swizzle, depth/stencil, indexed instancing, MRT, slice and blit passed");
