@@ -37,40 +37,6 @@ internal static unsafe partial class Program
 #endif
         }
 
-        internal bool Fullscreen => view.Fullscreen;
-        private bool _appliedFullscreen;
-        internal bool ApplyFullscreen(bool enabled)
-        {
-            if (_appliedFullscreen == enabled) return true;
-
-            if (!SDL_SetWindowFullscreen(window, enabled)) return false;
-
-            _appliedFullscreen = enabled;
-            return true;
-        }
-
-        internal void RestoreMode()
-        {
-            if (!MobileHost.Active && shot == null && library.Fullscreen) _SetMode(true);
-        }
-
-        internal void ToggleMode() => _SetMode(!Fullscreen, save: true);
-
-        private void _SetMode(bool enabled, bool save = false)
-        {
-            if (!ApplyFullscreen(enabled))
-            {
-                _message = "Cannot change window mode.";
-                return;
-            }
-
-            view.Fullscreen = enabled;
-            if (!save) return;
-
-            try { library.SaveFullscreen(enabled); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _message = SETTINGS_ERROR; }
-        }
-
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
         {
             if (_files[i] == null) return;
@@ -201,6 +167,12 @@ internal static unsafe partial class Program
 
         private bool _Navigate(SDL_Scancode key)
         {
+            if (key == SDL_Scancode.SDL_SCANCODE_F11 && !MobileHost.Active)
+            {
+                ToggleMode();
+                return false;
+            }
+
             if (key == SDL_Scancode.SDL_SCANCODE_F6 && !MobileHost.Active && !view.ConfirmLeave)
             {
                 view.Open(Page.Settings);
@@ -266,7 +238,7 @@ internal static unsafe partial class Program
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_DISPLAY_ADDED or SDL_EventType.SDL_EVENT_DISPLAY_REMOVED or
                 SDL_EventType.SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) view.RefreshDisplays();
-            if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
+            view.Prompts.ObserveDevice(e);
             const SDL_Scancode none = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
             var key = none;
             var button = _Press(e, released);
@@ -276,7 +248,14 @@ internal static unsafe partial class Program
                 if (!_AltF4(e.key)) key = e.key.scancode;
             }
 
-            if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID) _controller = true;
+            if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID)
+            {
+                _controller = true;
+                var device = type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION ? e.gaxis.which : e.gbutton.which;
+                view.Prompts.Connect(device, SDL_GetGamepadTypeForID(device));
+                view.Prompts.Activate(device);
+            }
+
             if (key == SDL_Scancode.SDL_SCANCODE_F11) return key;
 
             if (view.Editor is { } editor)
@@ -293,53 +272,6 @@ internal static unsafe partial class Program
                 return ControlMap.Navigation(view.MenuControls.Controller(button));
 
             return _Pointer(e, type);
-        }
-
-        private void _AssignDisplay(Game game, MenuAction action, int delta)
-        {
-            var ids = DisplayList.Read();
-            var current = _displays[_selected];
-            var next = action == MenuAction.Swap
-                ? current.Swap(ids.Length, DisplayList.Number(ids, SDL_GetDisplayForWindow(window)))
-                : current.Adjust(action == MenuAction.TouchDisplay, delta, ids.Length);
-            library.SaveDisplays(game, next);
-            _displays[_selected] = next;
-        }
-
-        private void _ApplySetting(MenuAction action, int delta)
-        {
-            var game = Game.All[_selected];
-            try
-            {
-                if (action is MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap)
-                    _AssignDisplay(game, action, delta);
-                else if (action == MenuAction.Renderer)
-                {
-                    var next = _renderers[_selected] == GameRenderer.Default ? Library.Alternative : GameRenderer.Default;
-                    library.SaveRenderer(game, next);
-                    _renderers[_selected] = next;
-                }
-                else if (action == MenuAction.Scale)
-                {
-                    int scale = (_scales[_selected] - 1 + delta + SCALE_COUNT) % SCALE_COUNT + 1;
-                    library.SaveResolution(game, scale);
-                    _scales[_selected] = scale;
-                }
-                else
-                {
-                    var mode = Library.NextLayout(game, _renderers[_selected], _layouts[_selected], delta);
-
-                    library.SaveLayout(game, mode);
-                    _layouts[_selected] = mode;
-                }
-
-                preloads.Reset(_selected);
-            }
-            catch (InvalidOperationException ex) { _message = ex.Message; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException)
-            {
-                _message = SETTINGS_ERROR;
-            }
         }
 
         private void _OpenGame(bool replace)

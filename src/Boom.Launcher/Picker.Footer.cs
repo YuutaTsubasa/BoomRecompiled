@@ -17,7 +17,7 @@ internal sealed unsafe partial class Picker
     }
 
     private string _KeyLabel(bool controller, ControlId id) =>
-        _KeyLabel(controller, MenuControls.PadLabel(id), KeyName(MenuControls.Key(id)));
+        _KeyLabel(controller, Prompts.Label(MenuControls.Pad(id)), KeyName(MenuControls.Key(id)));
 
     private const string PAIR_SEPARATOR = " / ";
     private const int MAX_KEY_WIDTH = 89;
@@ -65,6 +65,13 @@ internal sealed unsafe partial class Picker
 
     private void _Keycap(float x, float y, string label, uint fill = WHITE)
     {
+        if (Prompts.Style == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
+        {
+            _Plate(x-ROUND_RADIUS, y-ROUND_RADIUS, KEY_HEIGHT, KEY_HEIGHT, fill, fill, radius: ROUND_RADIUS);
+            _Symbol(x, y, label, INK);
+            return;
+        }
+
         float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Clamp(PADDING + label.Length * CHAR_WIDTH, KEYCAP_MIN_WIDTH, MAX_KEY_WIDTH);
         float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
         _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);

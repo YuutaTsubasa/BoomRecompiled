@@ -68,7 +68,6 @@ internal sealed unsafe partial class Picker
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
         var vertical = key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
         var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
-        if (!MobileHost.Active && key == SDL_SCANCODE_F11) return MenuAction.WindowMode;
         if (ConfirmLeave) return confirm ? MenuAction.Bind : MenuAction.None;
 
         if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
@@ -132,14 +131,18 @@ internal sealed unsafe partial class Picker
             : EXPORT_STEP
         : Dual
             ? DUAL_STEP
-            : MobileHost.Active ? ROW_STEP : DESKTOP_STEP;
+            : MobileHost.Active
+                ? ROW_STEP
+                : DESKTOP_STEP;
     private int _RowHeight => _CanExport
         ? Dual
             ? COMPACT_HEIGHT
             : EXPORT_HEIGHT
         : Dual
             ? DUAL_HEIGHT
-            : MobileHost.Active ? ROW_HEIGHT : DESKTOP_HEIGHT;
+            : MobileHost.Active
+                ? ROW_HEIGHT
+                : DESKTOP_HEIGHT;
     private int _RowAt(float x, float y, int selected)
     {
         var row = (int)((y - ROW_TOP) / _RowStep);

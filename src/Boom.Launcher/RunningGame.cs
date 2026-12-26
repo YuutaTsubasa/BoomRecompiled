@@ -199,7 +199,7 @@ internal static unsafe partial class Program
             var type = (SDL_EventType)e.type;
             if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F11)
                 _ToggleWindow();
-            if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
+            view.Prompts.ObserveDevice(e);
             var action = type == SDL_EventType.SDL_EVENT_KEY_DOWN
                 ? view.MenuControls.Keyboard(e.key.scancode)
                 : view.MenuControls.Controller(_controls.Press(e));
