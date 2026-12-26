@@ -1,6 +1,7 @@
 // Exercise the runtime backend offscreen without a window, ROM or game shaders.
 #include "../../src/Boom.Vulkan/runtime.c"
 #include "depth-copy.h"
+#include "interpolation.h"
 
 static U stage(U type,const char *text)
 {
@@ -102,6 +103,7 @@ static void check(void)
 int main(void)
 {
     check();
+    if (!boomError()) checkInterpolation();
     boomClose();
     if (boomError()) { fprintf(stderr,"%s\n",boomError()); return 1; }
     puts("CTR Vulkan depth/stencil, indexed draw, LCD composition and readback passed");

@@ -35,6 +35,7 @@ static unsafe void Present()
         {
             Draw(width, height);
             Draw(width * doubleSize, height * doubleSize);
+            if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, null);
 #if GX2
             if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS())
             {
@@ -43,6 +44,7 @@ static unsafe void Present()
 
                 DrawPair(secondary, width, height);
                 DrawPair(secondary, height, width);
+                if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, secondary);
                 Console.WriteLine("PASS Wii U independent Vulkan swapchains");
             }
 #endif
@@ -70,6 +72,33 @@ static unsafe void DrawPair(SDL_Window* secondary, int width, int height)
     Draw(height, width);
 }
 #endif
+
+static unsafe void ExercisePacer(int width, int height, SDL_Window* second)
+{
+    const int sourceFps = 30, samples = 31, pollMs = 1;
+    var timer = System.Diagnostics.Stopwatch.StartNew();
+    for (var i = 0; i < samples; ++i)
+    {
+        Draw(width, height);
+#if GX2
+        if (second != null)
+        {
+            Vulkan.SelectWindow(secondary: true);
+            try { Draw(height, width); }
+            finally { Vulkan.SelectWindow(secondary: false); }
+        }
+#endif
+        while (timer.Elapsed.TotalSeconds < (double)(i + 1) / sourceFps)
+        {
+            Vulkan.Tick();
+            Vulkan.Check();
+            SDL_PumpEvents();
+            Thread.Sleep(pollMs);
+        }
+    }
+
+    Console.WriteLine($"PASS {VideoOptions.TargetFps} FPS presentation loop");
+}
 
 static unsafe void Draw(int width, int height)
 {

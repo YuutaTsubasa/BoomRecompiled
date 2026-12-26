@@ -345,6 +345,7 @@ API void boomClose(void)
         vkDestroyCommandPool(device, pool, NULL);
         vkDestroyDescriptorPool(device, descriptors, NULL);
         vkDestroyQueryPool(device, query, NULL);
+        closeInterpolation();
         closeWindow(&primary);
 #ifdef GX2
         closeWindow(&secondary);
