@@ -12,6 +12,7 @@
     <Compile Include="../../src/ShaderPrelude.cs" Link="ShaderPrelude.cs" />
     <Compile Include="../vulkan/PicaReplay.cs" Link="PicaReplay.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ShaderDecompiler*.cs" Link="Gpu/%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ProgramCache.cs" Link="Gpu/ProgramCache.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -43,6 +43,7 @@ Action[] tests =
     PlatformTests.PerGameDisplays,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
+    ShaderTests.Gx2ProgramCache,
     ShaderTests.LcdComposition,
     ShaderTests.DisplayTransfers,
     LcdHistoryTests.TransferLifetime,

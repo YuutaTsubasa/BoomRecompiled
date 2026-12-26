@@ -107,13 +107,7 @@ internal static unsafe partial class Renderer
             if (ov is not null) { psSrc = File.ReadAllText(ov); Log.Write(string.Format(OVERRIDE_TRACE, name, Path.GetFileName(ov))); }
         }
 
-        var v = Gl.Compile(Gl.VERTEX_SHADER, vsSrc, out var vlog);
-        var f = Gl.Compile(Gl.FRAGMENT_SHADER, psSrc, out var flog);
-        uint id = EMPTY;
-        string llog = string.Empty;
-        if (v != 0 && f != 0) id = Gl.Link(v, f, out llog);
-        if (v != 0) Gl.DeleteShader(v);
-        if (f != 0) Gl.DeleteShader(f);
+        var id = _Link(vsSrc, psSrc, out var vlog, out var flog, out var llog);
         Stats.CompileTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tc;
         if (id == 0)
         {
@@ -141,5 +135,22 @@ internal static unsafe partial class Renderer
         PROGRAMS[key] = prog;
         Stats.Programs++;
         return prog;
+    }
+
+    private static uint _Link(string vsSrc, string psSrc, out string vlog, out string flog, out string llog)
+    {
+        string? path = null;
+        var id = Vulkan.Requested ? EMPTY : Gl.Restore(vsSrc, psSrc, out path);
+        vlog = flog = llog = string.Empty;
+        if (id == 0)
+        {
+            var v = Gl.Compile(Gl.VERTEX_SHADER, vsSrc, out vlog);
+            var f = Gl.Compile(Gl.FRAGMENT_SHADER, psSrc, out flog);
+            if (v != 0 && f != 0) id = Gl.LinkCached(v, f, path, out llog);
+            if (v != 0) Gl.DeleteShader(v);
+            if (f != 0) Gl.DeleteShader(f);
+        }
+
+        return id;
     }
 }

@@ -293,9 +293,9 @@ internal static unsafe partial class Gl
         return shader;
     }
 
-    public static uint Link(uint vs, uint fs, out string log)
+    public static uint Link(uint vs, uint fs, out string log, uint program = INVALID_HANDLE)
     {
-        var program = CreateProgram();
+        if (program == INVALID_HANDLE) program = CreateProgram();
         AttachShader(program, vs);
         AttachShader(program, fs);
         LinkProgram(program);
