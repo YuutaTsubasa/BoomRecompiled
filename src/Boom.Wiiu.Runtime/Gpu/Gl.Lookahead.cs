@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using static SDL.SDL3;
 
 namespace Boom.Wiiu.Gpu;
@@ -16,15 +17,28 @@ internal static unsafe partial class Gl
     private static volatile bool _predict;
     private static uint _linking;
 
+    private static bool _ParallelCompile()
+    {
+        const uint extensions = 0x1F03, count = 0x821D;
+        const string entry = "glGetStringi", extension = "GL_ARB_parallel_shader_compile";
+        const int start = 0;
+        var getString = (delegate* unmanaged<uint, uint, byte*>)SDL_GL_GetProcAddress(entry);
+        if (getString == null) return false;
+
+        int size;
+        GetIntegerv(count, &size);
+        return size > start && Enumerable.Range(start, size).Any(index =>
+            Marshal.PtrToStringUTF8((nint)getString(extensions, (uint)index)) == extension);
+    }
+
     private static void _InitializeLookahead(bool hasBinaries)
     {
-        const string extension = "GL_ARB_parallel_shader_compile";
         _predict = false;
         _linking = INVALID_HANDLE;
         SOURCES.Clear();
         CANDIDATES.Clear();
         PREDICTED.Clear();
-        _predict = hasBinaries && ShaderDump.Dir == null && !M.CHECKED && SDL_GL_ExtensionSupported(extension);
+        _predict = hasBinaries && Runtime.Image != null && ShaderDump.Dir == null && !M.CHECKED && _ParallelCompile();
     }
 
     internal static void RecordPixelSource(uint program, uint source)

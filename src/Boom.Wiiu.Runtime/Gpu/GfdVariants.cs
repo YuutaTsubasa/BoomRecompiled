@@ -38,12 +38,14 @@ internal static class GfdVariants
     private const int HEADER = 32, TYPE = 16, SIZE = 20, REGISTERS = 0xA4, WORD = sizeof(uint);
     private const int FILE_HEADER = 7, PIXEL_HEADER = 6, PIXEL_CODE = 7, SLOT = 8, TOLERANCE = 8;
     private const int VS_INPUTS = 16, PS_INPUTS = 4, SINGLE = 1, MESH = 4, EXPENSIVE_WORDS = 256;
-    private const int MAX_FILES = 512, START = 0, DATA = HEADER * 2, VERSION = WORD * 2;
+    private const int MAX_WORDS = 4096, MAX_FILES = 512, START = 0, DATA = HEADER * 2, VERSION = WORD * 2;
     private static readonly byte[] FILE_TAG = "Gfx2"u8.ToArray(), BLOCK_TAG = "BLK{"u8.ToArray();
 
     internal static bool Eligible(ShaderPair pair) =>
-        pair.VsRegs[VS_INPUTS] == SINGLE && pair.PsRegs[PS_INPUTS] == SINGLE && pair.PsCode.Length >= EXPENSIVE_WORDS ||
-        pair.PsRegs[PS_INPUTS] >= MESH && pair.VsCode.Length >= EXPENSIVE_WORDS;
+        pair.VsRegs.Length > VS_INPUTS && pair.PsRegs.Length == REGISTERS / WORD &&
+        pair.VsCode.Length <= MAX_WORDS && pair.PsCode.Length <= MAX_WORDS &&
+        (pair.VsRegs[VS_INPUTS] == SINGLE && pair.PsRegs[PS_INPUTS] == SINGLE && pair.PsCode.Length >= EXPENSIVE_WORDS ||
+        pair.PsRegs[PS_INPUTS] >= MESH && pair.VsCode.Length >= EXPENSIVE_WORDS);
 
     private static int _Read(ReadOnlySpan<byte> bytes, int offset) => BinaryPrimitives.ReadInt32BigEndian(bytes[offset..]);
 
@@ -60,7 +62,7 @@ internal static class GfdVariants
         if (length < REGISTERS + WORD || length > data.Length || !_Block(data[length..], PIXEL_CODE)) return default;
 
         var size = _Read(data, length + SIZE);
-        if (size <= 0 || size > data.Length - length - HEADER || size % SLOT != 0 || _Read(data, REGISTERS) != size ||
+        if (size <= 0 || size > MAX_WORDS * WORD || size > data.Length - length - HEADER || size % SLOT != 0 || _Read(data, REGISTERS) != size ||
             Math.Abs(active.Length - size) > active.Length / TOLERANCE) return default;
 
         if (!data[WORD..REGISTERS].SequenceEqual(registers[WORD..])) return default;
@@ -71,10 +73,14 @@ internal static class GfdVariants
 
     internal static uint[]? Nearest(ReadOnlySpan<byte> archive, int origin, ShaderPair active)
     {
-        if (active.PsRegs.Length != REGISTERS / WORD) return null;
+        if (active.PsRegs.Length != REGISTERS / WORD || active.PsCode.Length > MAX_WORDS) return null;
 
         var code = MemoryMarshal.AsBytes(active.PsCode.AsSpan());
-        if (origin < 0 || origin > archive.Length - code.Length || !archive.Slice(origin, code.Length).SequenceEqual(code)) return null;
+        if (code.IsEmpty || code.Length % SLOT != 0 || origin < HEADER || origin > archive.Length - code.Length) return null;
+
+        var block = archive[(origin - HEADER)..];
+        if (!_Block(block, PIXEL_CODE) || _Read(block, SIZE) != code.Length || !block.Slice(HEADER, code.Length).SequenceEqual(code))
+            return null;
 
         Span<byte> registers = stackalloc byte[REGISTERS];
         BinaryPrimitives.ReverseEndianness(active.PsRegs, MemoryMarshal.Cast<byte, uint>(registers));
