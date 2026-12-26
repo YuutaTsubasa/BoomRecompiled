@@ -29,6 +29,7 @@
     <Compile Include="../../src/ControlMap.cs" Link="ControlMap.cs" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />
     <Compile Include="../../src/VideoOptions.cs" Link="VideoOptions.cs" />
+    <Compile Include="../../src/FramePacer.cs" Link="FramePacer.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
