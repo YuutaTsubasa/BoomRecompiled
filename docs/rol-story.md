@@ -94,6 +94,16 @@ and facility to load in that order, with a File 1 open before each transfer.
 Review both groups of frames. Loading a facility save directly only checks
 persistence and cannot stand in for the transfer.
 
+For the transition after Shadow, start in the research facility before
+the fight. Play through all three arenas. Once the weapon facility loads
+and the map objective appears, capture the scene, then use a new batch
+to move and jump. Run `python tools/rol-story.py check-shadow $run` after
+stopping. It checks the ordered movie starts around the fight, File 1
+access, the next level load and the opening movie there. Review the
+returned frames, then independently reload the resulting save and check
+that the weapon facility is playable. A File 1 access alone does not
+show where the game will resume.
+
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful
 load before declaring a full story pass. Report hangs, crashes, incomplete

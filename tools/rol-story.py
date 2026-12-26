@@ -129,14 +129,18 @@ def first_movement(path, frame):
 OPENED = "[fs] open /vol/save/game_01.sav -> "
 LOADED = "[thread] RenderLoadingThread returned 0x0"
 HUB = "levels/hub01_excavationsite.wiiu.stream -> #"
+FACTORY = "levels/level02_ancientfactorypresent_a.wiiu.stream -> #"
+
+
+def movie(name):
+    return f"Playing BINK Video '/vol/content/Sonic_Crytek/Movies/{name}.bk2'"
 
 
 def check_chase(folder):
-    movie = "Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L01-"
     return check_transitions(folder, [[
         OPENED + "-6", OPENED + "#",
         "levels/level01_lyricstomb.wiiu.stream -> #", LOADED,
-        movie + "05.bk2'", movie + "06.bk2'", movie + "11.bk2'",
+        movie("L01-05"), movie("L01-06"), movie("L01-11"),
         OPENED + "#", HUB, LOADED,
     ]])[0]
 
@@ -144,8 +148,17 @@ def check_chase(folder):
 def check_factory(folder):
     return check_transitions(folder, [
         [HUB, LOADED, OPENED + "#", "levels/road_h1-r2.wiiu.stream -> #", LOADED],
-        [OPENED + "#", "levels/level02_ancientfactorypresent_a.wiiu.stream -> #", LOADED],
+        [OPENED + "#", FACTORY, LOADED],
     ])
+
+
+def check_shadow(folder):
+    return check_transitions(folder, [[
+        FACTORY, LOADED,
+        movie("L02-06"), movie("L02-11"), movie("L02-12"), movie("L02-07"),
+        OPENED + "#", "levels/level03_ancientfactorypast.wiiu.stream -> #", LOADED,
+        movie("L02-13"),
+    ]])[0]
 
 
 def check_transitions(folder, stages):
@@ -235,7 +248,7 @@ def main():
     export = commands.add_parser("export")
     export.add_argument("folder", type=Path)
     export.set_defaults(action=export_route)
-    for stage, reader in (("chase", check_chase), ("factory", check_factory)):
+    for stage, reader in (("chase", check_chase), ("factory", check_factory), ("shadow", check_shadow)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         check.set_defaults(action=inspect_transition, check=reader, stage=stage)

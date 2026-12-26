@@ -40,6 +40,19 @@ FACTORY = """[fs] open levels/hub01_excavationsite.wiiu.stream -> #1
 """ + RESPONSE
 
 
+SHADOW = """[fs] open levels/level02_ancientfactorypresent_a.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-06.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-11.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-12.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-07.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/level03_ancientfactorypast.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L02-13.bk2'
+""" + RESPONSE[RESPONSE.index("[display]"):]
+
+
 class TransitionEvidence(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -69,6 +82,17 @@ class TransitionEvidence(unittest.TestCase):
 
     def test_ordered_chase(self):
         self.assertEqual(self.check(LOG), [40, 50, 60])
+
+    def test_shadow_requires_the_fight_before_the_weapon_facility(self):
+        self.assertEqual(self.check(SHADOW, "check_shadow"), [40, 50, 60])
+        for marker in ("L02-06", "L02-11", "L02-12", "L02-07", "game_01.sav", "level03", "L02-13"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(SHADOW.replace(marker, "missing"), "check_shadow")
+        with self.assertRaises(ValueError):
+            self.check(SHADOW[SHADOW.index("[fs] open levels/level03"):], "check_shadow")
+        swapped = SHADOW.replace("L02-11", "L02-temp").replace("L02-12", "L02-11")
+        with self.assertRaises(ValueError):
+            self.check(swapped.replace("L02-temp", "L02-12"), "check_shadow")
 
     def test_no_control_input(self):
         for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):
