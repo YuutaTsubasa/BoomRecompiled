@@ -133,23 +133,6 @@ internal static unsafe partial class Program
         return SUCCESS;
     }
 
-    private static GameFiles? _ChooseFiles(SDL_Window* window, Game game, string folder)
-    {
-        var path = _Choose(window, game.WiiU ? WII_FILTER : CTR_FILTER,
-            game.WiiU ? WII_PATTERN : CTR_PATTERN, folder);
-        if (path == null) return null;
-
-        var files = GameFiles.FromImage(game, path);
-        if (!game.WiiU) return files;
-
-        var besideImage = Path.GetDirectoryName(files.Image)!;
-        var disc = files.DiscKey ?? _Choose(window, DISC_FILTER, DISC_PATTERN, besideImage);
-        if (disc == null) return null;
-
-        var common = files.CommonKey ?? _Choose(window, COMMON_FILTER, COMMON_PATTERN, besideImage);
-        return common == null ? null : new GameFiles(files.Image, disc, common);
-    }
-
     private static volatile bool _choosing;
     private static string? _choice;
     private static bool _failed;

@@ -22,6 +22,7 @@ Action[] tests =
     TitleTests.StandaloneTitles,
     TitleTests.BootArtwork,
     TitleTests.LocalGameImport,
+    KeyImportTests.KeyPaste,
     TitleTests.PortableCompiler,
     IosTransferTests.Run,
     AndroidExportTests.Run,
