@@ -12,7 +12,6 @@ typedef struct {
 
 static Output primary, *active = &primary;
 
-#ifdef GX2
 static Output secondary;
 static Image inactiveImage;
 
@@ -27,19 +26,20 @@ API U boomAttachWindow(VkSurfaceKHR window)
     return 1;
 }
 
-// The GX2 draw interface addresses the default framebuffer as image zero.
+// Both draw interfaces address the default framebuffer as image zero.
 // Keep both back buffers alive across frames and only exchange their metadata.
 API void boomSelectWindow(U second)
 {
     Output *next = second ? &secondary : &primary;
     if (active == next) return;
+#ifdef GX2
     endRendering();
+#endif
     Image previous = images[0];
     images[0] = inactiveImage;
     inactiveImage = previous;
     active = next;
 }
-#endif
 
 static void closeWindow(Output *out)
 {
@@ -144,6 +144,11 @@ static void presentFrame(Output *out, bool generated, float fraction)
 {
     READY();
     if (!out->chain) { flush(); return; }
+#ifdef GX2_PIPELINED_PRESENT
+    // Retire the previous batch before reusing the acquire semaphore.
+    finishPresent();
+    READY();
+#endif
     U index;
     // Do not let an occluded or slower secondary display stall the main window.
     uint64_t timeout = !generated && out == &primary ? UINT64_MAX : 0;
@@ -181,11 +186,6 @@ API void boomPresent(void) { presentFrame(active,false,1.0f); }
 
 API void boomInterpolate(U second,float fraction)
 {
-    Output *out = &primary;
-#ifdef GX2
-    if (second) out = &secondary;
-#else
-    (void)second;
-#endif
+    Output *out = second ? &secondary : &primary;
     if (out->history.current.image && !out->recreate) presentFrame(out,true,fraction);
 }
