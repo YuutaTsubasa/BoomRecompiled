@@ -18,9 +18,9 @@ internal sealed unsafe partial class Picker
             {
                 if (!MobileHost.Active) _ControlsButton(selected, controller);
                 _Options(selected, mode, scale, files[selected] != null, renderer);
-                _Preview(selected, mode, files[selected] != null, renderer);
+                _Preview(selected, mode, files[selected] != null, renderer, controller);
             }
-            else _Controls(selected);
+            else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }
 
@@ -216,7 +216,7 @@ internal sealed unsafe partial class Picker
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 
-    private void _Preview(int selected, ScreenMode mode, bool ready, GameRenderer renderer)
+    private void _Preview(int selected, ScreenMode mode, bool ready, GameRenderer renderer, bool controller)
     {
         const int x = PREVIEW_X, y = PREVIEW_Y;
         uint accent = _Accent(selected);
@@ -237,9 +237,9 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        _Keycap(TOUCH_KEY, KEY_TOP, KeyName(GameControls.Key(ControlId.Expand)));
+        _Keycap(TOUCH_KEY, KEY_TOP, _GameShortcut(controller, ControlId.Expand));
         _Text(TOUCH_X, LABEL_TOP, SMALL_SIZE, tv ? PAD_LABEL : TOUCH_LABEL);
-        _Keycap(CYCLE_KEY, KEY_TOP, KeyName(GameControls.Key(ControlId.Cycle)));
+        _Keycap(CYCLE_KEY, KEY_TOP, _GameShortcut(controller, ControlId.Cycle));
         _Text(CYCLE_X, LABEL_TOP, SMALL_SIZE, CYCLE_LABEL);
     }
 
@@ -375,10 +375,16 @@ internal sealed unsafe partial class Picker
         }
     }
 
-    private void _Controls(int selected)
+    private void _Controls(int selected, bool controller)
     {
         bool tv = Game.All[selected].WiiU;
         _Plate(GUIDE_X, GUIDE_Y, GUIDE_WIDTH, GUIDE_HEIGHT, INK, INK, -GUIDE_LEAN, opacity: GUIDE_ALPHA);
+        if (controller)
+        {
+            _PadGuide(selected);
+            return;
+        }
+
         _Text(KEYBOARD_X, HEADING_Y, HEADING_SIZE, KEYBOARD_HEADING, _Accent(selected), GUIDE_HEIGHT, Face.BlackItalic);
         _Text(DISPLAY_X, HEADING_Y, HEADING_SIZE, DISPLAY_HEADING, _Accent(selected), GUIDE_HEIGHT, Face.BlackItalic);
         _Box(CONTROLS_RULE_LEFT, CONTROLS_RULE_TOP, RULE_THICKNESS, CONTROLS_RULE_LENGTH, QUIET, RULE_OPACITY);

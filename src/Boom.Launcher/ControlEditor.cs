@@ -27,6 +27,18 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
     private ControlId _action => Map.Actions[Row];
     private ControlId _conflict;
 
+    internal void CycleStyle(ButtonPrompts prompts, Library library)
+    {
+        var next = (PromptStyle)(((int)prompts.Choice + STEP) % Enum.GetValues<PromptStyle>().Length);
+        try
+        {
+            library.SavePrompts(next);
+            prompts.Choice = next;
+            Status = string.Empty;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status = SAVE_ERROR; }
+    }
+
     internal void Select(int index, bool pad)
     {
         if (index >= Map.Actions.Length) return;

@@ -19,6 +19,7 @@ internal sealed unsafe partial class Picker
 
     internal void LoadControls(Library library)
     {
+        Prompts.Choice = library.Prompts;
         MenuControls.Load(library.ControlPath(null));
         Array.ForEach(Game.Indices, index => _profiles[index].Load(library.ControlPath(Game.All[index])));
     }
@@ -40,13 +41,16 @@ internal sealed unsafe partial class Picker
         const string controls = "Controls";
         var accent = _Accent(selected);
         _Brush(EDIT_X, EDIT_Y, EDIT_WIDTH, EDIT_HEIGHT, accent);
-        _Text(EDIT_X + shortcut, EDIT_Y + inset, size, controller ? MenuControls.PadLabel(ControlId.Controls) : F6, INK, shortcutWidth, Face.ExtraBold);
+        _Text(EDIT_X + shortcut, EDIT_Y + inset, size, controller ? Prompts.Label(MenuControls.Pad(ControlId.Controls)) : F6, INK, shortcutWidth, Face.ExtraBold);
         _Text(EDIT_X + label, EDIT_Y + inset, size, controls, INK, labelWidth, Face.ExtraBold);
     }
 
     internal SDL_Scancode EditorClick(ControlEditor editor, float x, float y)
     {
         if (editor.Capturing) return SDL_SCANCODE_F6;
+
+        if (x >= PAD_LEFT && x < GRID_RIGHT && y >= BIND_TOP - BIND_ROW && y < BIND_TOP)
+            return SDL_SCANCODE_P;
 
         if (x < GRID_LEFT || x >= GRID_RIGHT) return SDL_SCANCODE_UNKNOWN;
 
@@ -68,8 +72,8 @@ internal sealed unsafe partial class Picker
         const int labelInset = 19, size = 18;
         const int buttonGap = 12, buttonInset = 88, buttonSize = 17, buttonPad = 28, hintY = 667, hintSize = 20, hintWidth = 950;
         const byte shade = 238, buttonAlpha = 22;
-        const string title = "CONTROLS", format = "{0} / {1}", action = "ACTION", keyboard = "KEYBOARD", padHeading = "CONTROLLER";
-        const string padHint = "D-pad to move    /    East to change", keyHint = "Arrows to move    /    Enter to change";
+        const string title = "CONTROLS", format = "{0} / {1}", action = "ACTION", keyboard = "KEYBOARD", padHeading = "{0}   Prompts   /   {1}";
+        const string padHint = "D-pad to move    /    {0} to change", keyHint = "Arrows to move    /    Enter to change";
         SDL_SetRenderViewport(_r, null);
         _Box(ORIGIN, ORIGIN, _layout.Width, _layout.Height, INK, shade);
         _Viewport(_layout.Left, _layout.Top);
@@ -79,16 +83,20 @@ internal sealed unsafe partial class Picker
         _Text(numberX, numberY, numberSize, string.Format(format, editor.Page + STEP, editor.PageCount), QUIET);
         _Text(GRID_LEFT + labelInset, headerY, size, action, QUIET, headerWidth, Face.ExtraBold, true);
         _Text(KEY_LEFT + BIND_WIDTH / HALVES, headerY, size, keyboard, QUIET, BIND_WIDTH, Face.ExtraBold);
-        _Text(PAD_LEFT + BIND_WIDTH / HALVES, headerY, size, padHeading, QUIET, BIND_WIDTH, Face.ExtraBold);
+        const int rowGap = 2, rowInset = 6;
+        var shortcut = controller ? Prompts.Label(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK) : "P";
+        _Box(PAD_LEFT, BIND_TOP - BIND_ROW, BIND_WIDTH, BIND_ROW - rowGap, WHITE, buttonAlpha);
+        _Text(PAD_LEFT + BIND_WIDTH / HALVES, BIND_TOP - BIND_ROW + rowInset, size,
+            string.Format(padHeading, shortcut, Prompts.Choice), accent, BIND_WIDTH - size, Face.ExtraBold);
         _DrawBindings(editor, accent);
-        var labels = controller ? PAD_COMMANDS : KEY_COMMANDS;
+        var labels = controller ? _PadCommands() : KEY_COMMANDS;
         Array.ForEach(COMMANDS, index =>
         {
             int x = GRID_LEFT + index * COMMAND_WIDTH;
             _Box(x, COMMAND_Y, COMMAND_WIDTH - buttonGap, EDIT_HEIGHT, WHITE, buttonAlpha);
             _Text(x + buttonInset, COMMAND_Y + buttonGap, buttonSize, labels[index], WHITE, COMMAND_WIDTH - buttonPad, Face.ExtraBold);
         });
-        var hint = controller ? padHint : keyHint;
+        var hint = controller ? string.Format(padHint, Prompts.Label(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST)) : keyHint;
         _Text(CENTER_X, hintY, hintSize, editor.Status.Length == 0 ? hint : editor.Status, accent, hintWidth, Face.ExtraBold);
     }
 
@@ -114,7 +122,7 @@ internal sealed unsafe partial class Picker
             }
 
             Cell(KEY_LEFT, false, KeyName(binding.Key));
-            Cell(PAD_LEFT, true, editor.Map.PadLabel(id));
+            Cell(PAD_LEFT, true, Prompts.Label(editor.Map.Pad(id)));
         });
     }
 
@@ -122,5 +130,4 @@ internal sealed unsafe partial class Picker
         [SDL_SCANCODE_TAB, SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_R, SDL_SCANCODE_ESCAPE];
     private static readonly int[] COMMANDS = [0, 1, 2, 3, 4];
     private static readonly string[] KEY_COMMANDS = ["Tab   Profile", "Q   Previous", "E   Next", "R   Reset", "Esc   Back"];
-    private static readonly string[] PAD_COMMANDS = ["North   Profile", "LB   Previous", "RB   Next", "West   Reset", "South   Back"];
 }

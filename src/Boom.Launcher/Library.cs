@@ -112,6 +112,11 @@ internal sealed class Library(string work, string? appDirectory = null)
     internal string ControlPath(Game? game) =>
         Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, (game?.Id ?? SETTINGS_DIRECTORY) + ControlMap.EXTENSION));
     private string _Binding(Game game) => Path.Combine(work, SETTINGS_DIRECTORY, game.Id + BINDING_EXTENSION);
+    private const string PROMPT_SETTING = "prompts";
+    internal PromptStyle Prompts => Enum.TryParse<PromptStyle>(_ReadSetting(PROMPT_SETTING), out var style)
+        && Enum.IsDefined(style) ? style : PromptStyle.Auto;
+    internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
+
     private const string WINDOW_SETTING = "fullscreen";
     internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
     internal void SaveFullscreen(bool enabled) => _SaveSetting(WINDOW_SETTING, enabled.ToString());

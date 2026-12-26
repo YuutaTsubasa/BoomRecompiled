@@ -17,6 +17,13 @@ internal static unsafe partial class Program
                 key = view.EditorClick(editor, pointer.X, pointer.Y);
             }
 
+            if (!editor.Capturing && (key == SDL_Scancode.SDL_SCANCODE_P ||
+                button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK))
+            {
+                editor.CycleStyle(view.Prompts, library);
+                return;
+            }
+
             if (editor.Handle(key, button, library)) view.CloseControls();
         }
 

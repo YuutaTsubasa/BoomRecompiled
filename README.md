@@ -140,6 +140,16 @@ Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
 ## Controls
 
+In desktop **Settings → Controls** (F6), select **Prompts** with the mouse,
+press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
+PlayStation. Auto follows the last controller used. Unknown models use
+Nintendo labels. Keyboard input restores keyboard hints.
+
+Open **Extras** with a controller, including from the in-game pause menu,
+to see which physical buttons match the game’s original controls. The guide
+uses your current bindings. Original prompts baked into game artwork stay
+unchanged.
+
 On desktop, open **Settings → Controls** or press **F6** in the launcher or
 pause menu. Each game and the launcher have separate profiles. Keyboard and
 controller bindings are saved independently.

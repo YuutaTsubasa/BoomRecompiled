@@ -267,6 +267,10 @@ internal static unsafe partial class Program
             if (type is SDL_EventType.SDL_EVENT_DISPLAY_ADDED or SDL_EventType.SDL_EVENT_DISPLAY_REMOVED or
                 SDL_EventType.SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) view.RefreshDisplays();
             if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
+            if (type is SDL_EventType.SDL_EVENT_GAMEPAD_ADDED or SDL_EventType.SDL_EVENT_GAMEPAD_REMAPPED)
+                view.Prompts.Connect(e.gdevice.which, SDL_GetGamepadTypeForID(e.gdevice.which));
+            if (type == SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED)
+                view.Prompts.Disconnect(e.gdevice.which);
             const SDL_Scancode none = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
             var key = none;
             var button = _Press(e, released);
@@ -276,7 +280,13 @@ internal static unsafe partial class Program
                 if (!_AltF4(e.key)) key = e.key.scancode;
             }
 
-            if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID) _controller = true;
+            if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID)
+            {
+                _controller = true;
+                var device = type == SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION ? e.gaxis.which : e.gbutton.which;
+                view.Prompts.Connect(device, SDL_GetGamepadTypeForID(device));
+                view.Prompts.Activate(device);
+            }
             if (key == SDL_Scancode.SDL_SCANCODE_F11) return key;
 
             if (view.Editor is { } editor)
