@@ -15,6 +15,49 @@ internal static class PlatformTests
     private const byte EMPTY = 0;
     private static string _Name() => PREFIX + Guid.NewGuid().ToString(FORMAT);
 
+    internal static void EmbeddedPerformanceFocus()
+    {
+        const uint version = 1, automaticMask = 0, speed = 1;
+        const int initial = 0, once = 1, twoCycles = 4, withOverride = 5;
+        var automatic = new Wiiu.EmbeddedPerformance.Policy(version, automaticMask, automaticMask);
+        var active = new Wiiu.EmbeddedPerformance.Policy(version, speed, automaticMask);
+        var efficient = new Wiiu.EmbeddedPerformance.Policy(version, speed, speed);
+        var current = automatic;
+        var writes = initial;
+        bool Write(Wiiu.EmbeddedPerformance.Policy next)
+        {
+            current = next;
+            writes++;
+            return true;
+        }
+
+        using (var performance = new Wiiu.EmbeddedPerformance(() => current, Write))
+        {
+            performance.Update(false);
+            performance.Update(true);
+            performance.Update(true);
+            Equal(active, current);
+            Equal(once, writes);
+            performance.Update(false);
+            Equal(automatic, current);
+            performance.Update(true);
+        }
+
+        Equal(automatic, current);
+        Equal(twoCycles, writes);
+        using var existing = new Wiiu.EmbeddedPerformance(() => current, Write);
+        current = efficient;
+        existing.Update(true);
+        existing.Update(false);
+        Equal(twoCycles, writes);
+        current = automatic;
+        existing.Update(true);
+        current = efficient;
+        existing.Update(false);
+        Equal(efficient, current);
+        Equal(withOverride, writes);
+    }
+
     internal static void GpuShutdown()
     {
         const int none = 0, once = 1;

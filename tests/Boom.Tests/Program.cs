@@ -67,6 +67,7 @@ Action[] tests =
     PlatformTests.SettingsRoundTrips,
     PlatformTests.SettingsSignals,
     PlatformTests.CancelBeforeConnect,
+    PlatformTests.EmbeddedPerformanceFocus,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
     FormatTests.BackwardCompression
