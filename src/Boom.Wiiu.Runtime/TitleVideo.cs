@@ -4,6 +4,7 @@ namespace Boom.Wiiu;
 public sealed class TitleVideo : IDisposable
 {
     private const string MOVIE = "/vol/content/Sonic_Crytek/Movies/UI/start_press_a_view_bg.bk2";
+    private const uint INVALID_HANDLE = 0;
     // The Wii U BINK handle points to BINKFRAMEBUFFERS. Each frame holds four
     // plane descriptors (allocate flag, guest address, pitch), including unused alpha.
     private const uint BUFFERS = 0xE0, CURRENT = 20, FRAMES = 24, PLANE_BYTES = 12, FRAME_BYTES = 4 * PLANE_BYTES;
@@ -32,7 +33,8 @@ public sealed class TitleVideo : IDisposable
         var path = SystemHeap.Alloc((uint)MOVIE.Length + 1);
         M.WriteCString(path, MOVIE);
         _handle = Guest.Call(cpu, symbols["BinkOpen"], path, 0);
-        if (_handle == 0) throw new InvalidDataException("Bink could not open the title movie.");
+        if (_handle == INVALID_HANDLE) throw new InvalidDataException("Bink could not open the title movie.");
+
         _CheckRange(_handle, BUFFERS + sizeof(uint));
         try
         {
@@ -59,7 +61,7 @@ public sealed class TitleVideo : IDisposable
 
     public void ReadFrame(Span<byte> destination)
     {
-        ObjectDisposedException.ThrowIf(_handle == 0, this);
+        ObjectDisposedException.ThrowIf(_handle == INVALID_HANDLE, this);
         int luma = Width * Height, chroma = luma / 4;
         if (destination.Length != luma + 2 * chroma)
             throw new ArgumentException("Invalid IYUV frame size.", nameof(destination));
@@ -95,9 +97,13 @@ public sealed class TitleVideo : IDisposable
 
     public void Dispose()
     {
-        if (_handle == 0) return;
+        if (_handle == INVALID_HANDLE) return;
 
-        Guest.Call(_cpu, _close, _handle);
-        _handle = 0;
+        try { Guest.Call(_cpu, _close, _handle); }
+        finally
+        {
+            _handle = INVALID_HANDLE;
+            Fs.CloseContent();
+        }
     }
 }

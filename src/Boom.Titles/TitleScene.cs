@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using Boom.Formats.Wiiu;
 using Boom.Titles.Assets;
 using Boom.Titles.Display;
 using SDL;
@@ -7,7 +8,7 @@ using static SDL.SDL3;
 
 namespace Boom.Titles;
 
-public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, ProcessStartInfo>? startWorker = null) : IDisposable
+public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSource, ProcessStartInfo>? startWorker = null) : IDisposable
 {
     private readonly record struct Region(int X, int Y, int W, int H);
     private readonly record struct Letter(string Atlas, Region Source, Region Target);
@@ -24,17 +25,21 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
     private const float HANDHELD_FPS = PoseClip.FRAME_RATE;
     private const double CAMERA_SPEED = 1.5;
 
-    private static readonly Letter[] LETTERS = _ReadLayout();
-
     private static Letter[] _ReadLayout()
     {
         using var stream = typeof(TitleScene).Assembly.GetManifestResourceStream(LAYOUT_RESOURCE)!;
         return JsonSerializer.Deserialize<Letter[]>(stream, JsonSerializerOptions.Web)!;
     }
 
+    public static bool IsWiiU(ITitleSource source) =>
+        !string.IsNullOrEmpty(source.DiscKey) || WiiUContent.IsUnpacked(source.Image);
+
+    private readonly bool _wiiU = IsWiiU(files);
     public ITitleSource Files => files;
-    public bool Ready => _background != null;
-    public bool Still => files.DiscKey != null && startWorker == null;
+    private bool ArtworkOnly { get; init; }
+    public static TitleScene ForArtwork(ITitleSource files) => new(files) { ArtworkOnly = true };
+    public bool Ready => ArtworkOnly ? _title != null : _background != null;
+    public bool Still => _wiiU && startWorker == null;
     public TitleTheme? Music => Ready ? _movie?.Music : null;
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = new();
@@ -51,13 +56,16 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
         if (_scene == null && _movie == null)
         {
             using var disc = GameDisc.Open(files);
-            if (files.DiscKey != null)
+            _iconImage = disc.ReadIcon();
+            if (_wiiU)
             {
                 (_logo, _secondPage) = TitleArtwork.Lyric(disc);
+                if (ArtworkOnly) return;
+
                 if (startWorker == null)
                 {
                     const string image = "/meta/bootTvTex.tga";
-                    _frame = TitleArtwork.BootImage(disc.Assets.Single(asset => asset.Path == image));
+                    _frame = TitleArtwork.BootImage(disc.Find(image));
                     return;
                 }
 
@@ -82,7 +90,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
     public void Update(SDL_Renderer* renderer, bool wait)
     {
-        if (_disposed || Still && Ready) return;
+        if (_disposed || (Still || ArtworkOnly) && Ready) return;
 
         try
         {
@@ -93,6 +101,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
             _next = null;
             frame.GetAwaiter().GetResult();
             _PrepareTextures(renderer);
+            if (ArtworkOnly) return;
 
             if (_movie != null) MovieTexture.Update(_background, _movie);
             else
@@ -123,7 +132,10 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
         if (!_clock.IsRunning)
         {
             _title = FilteredLayer.Create(renderer, _logo!);
+            _PrepareBadges(renderer);
             if (_secondPage != null) _page = FilteredLayer.Create(renderer, _secondPage);
+            if (ArtworkOnly) return;
+
             _background = _movie != null ? MovieTexture.Create(renderer, _movie)
                 : SDL_CreateTexture(renderer, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888,
                     SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, _frame!.Width, _frame.Height);
@@ -136,7 +148,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
 
     public bool Draw(SDL_Renderer* renderer, SDL_FRect panel, bool scenery, float expansion, bool crystal)
     {
-        if (!Ready) return false;
+        if (_background == null) return false;
 
         if (Still && !scenery && panel.w < panel.h)
         {
@@ -180,18 +192,19 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
             var target = new SDL_FRect { x = left, y = top, w = width, h = width * _title->h / _title->w };
             SDL_RenderTexture(renderer, _title, null, &target);
         }
-        else
+        else _DrawLetters(renderer, LETTERS, left, top, width / ATLAS_WIDTH);
+    }
+
+    private void _DrawLetters(SDL_Renderer* renderer, Letter[] letters, float left, float top, float unit)
+    {
+        Array.ForEach(letters, piece =>
         {
-            var unit = width / ATLAS_WIDTH;
-            Array.ForEach(LETTERS, piece =>
-            {
-                var s = piece.Source;
-                var t = piece.Target;
-                var src = new SDL_FRect { x = s.X, y = s.Y, w = s.W, h = s.H };
-                var dst = new SDL_FRect { x = left + unit * t.X, y = top + unit * t.Y, w = unit * t.W, h = unit * t.H };
-                SDL_RenderTexture(renderer, piece.Atlas == SECONDARY_ATLAS ? _page : _title, &src, &dst);
-            });
-        }
+            var s = piece.Source;
+            var t = piece.Target;
+            var src = new SDL_FRect { x = s.X, y = s.Y, w = s.W, h = s.H };
+            var dst = new SDL_FRect { x = left + unit * t.X, y = top + unit * t.Y, w = unit * t.W, h = unit * t.H };
+            SDL_RenderTexture(renderer, piece.Atlas == SECONDARY_ATLAS ? _page : _title, &src, &dst);
+        });
     }
 
     private bool _disposed;
@@ -213,6 +226,7 @@ public sealed unsafe class TitleScene(ITitleSource files, Func<ITitleSource, Pro
         _movie = null;
         _scene = null;
         _frame = _logo = _secondPage = null;
+        _ReleaseBadges();
         if (_background != null) SDL_DestroyTexture(_background);
         if (_title != null) SDL_DestroyTexture(_title);
         if (_page != null) SDL_DestroyTexture(_page);

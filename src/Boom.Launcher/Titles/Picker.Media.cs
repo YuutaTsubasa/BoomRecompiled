@@ -28,7 +28,7 @@ internal sealed unsafe partial class Picker
         ref var theme = ref _themes[index];
         if (theme.Files != files)
         {
-            if (files.DiscKey == null) theme = (files, Task.Run(() => TitleTheme.Load(files)));
+            if (!TitleScene.IsWiiU(files)) theme = (files, Task.Run(() => TitleTheme.Load(files)));
             else if (_scenes[index]?.Music is { } music) theme = (files, Task.FromResult(music));
             else return;
         }
@@ -71,7 +71,7 @@ internal sealed unsafe partial class Picker
     {
         Array.ForEach(Game.Indices, i =>
         {
-            if (Game.All[i].WiiU && MobileHost.Active) return;
+            if (Game.All[i].WiiU && MobileHost.Active && Page is Page.Games or Page.Title) return;
 
             _UpdateScene(i, files[i], shot);
         });
@@ -85,7 +85,11 @@ internal sealed unsafe partial class Picker
         if (_scenes[i]?.Files != files)
         {
             _scenes[i]?.Dispose();
-            _scenes[i] = files == null ? null : new TitleScene(files, NeedsBuild[i] ? null : TitleWorker.Start);
+            _scenes[i] = files == null
+                ? null
+                : Game.All[i].WiiU && MobileHost.Active
+                    ? TitleScene.ForArtwork(files)
+                    : new TitleScene(files, NeedsBuild[i] ? null : TitleWorker.Start);
         }
 
         _scenes[i]?.Update(_r, shot);

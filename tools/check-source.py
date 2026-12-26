@@ -25,7 +25,7 @@ SPECIAL = {
 }
 FORBIDDEN = {
     "private", "__rom__", "__roms__", "roms", "__work__", "game", "generated",
-    "extracted", "romfs", "exefs", "save", "bin", "obj", "out", "ready", "gen",
+    "extracted", "romfs", "exefs", "save", "bin", "obj", "out", "ready", "gen", "sonic_crytek",
     "boom.generated.csproj", "table.cs", "seeds.txt", "missing.txt",
 }
 BAD_SUFFIX = re.compile(
@@ -53,7 +53,7 @@ def check_profiles(source):
     if not isinstance(profiles, dict) or set(profiles) != {"sc", "fi", "rol"}:
         raise ValueError("unexpected game profile")
     for game, profile in profiles.items():
-        extra = {"productCode"} if game == "rol" else {"programId", "entryPoints", "headerSha256"}
+        extra = {"productCode", "v16ExecutableSha256"} if game == "rol" else {"programId", "entryPoints", "headerSha256"}
         if not isinstance(profile, dict) or set(profile) != shared | extra:
             raise ValueError("unexpected metadata fields")
         if profile["region"] != "US" or type(profile["imageSize"]) is not int or not 0 < profile["imageSize"] < 2**36:

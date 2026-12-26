@@ -18,8 +18,9 @@ internal static unsafe partial class Program
     private const string PRELOAD_OPTION = "--no-preload";
     private const string VULKAN_OPTION = "--vulkan-launcher", VULKAN_DRIVER = "vulkan";
     private const int NO_PARENT = 0, SUCCESS = 0;
-    private const string WII_FILTER = "Rise of Lyric (WUX)", CTR_FILTER = "Decrypted 3DS image";
-    private const string WII_PATTERN = "wux", CTR_PATTERN = "cci;3ds";
+    private const string WII_FILTER = "Rise of Lyric (WUX, WUA or WiiULauncher.rpx)", CTR_FILTER = "Decrypted 3DS image";
+    private const string WII_PATTERN = "wux;wua;rpx", CTR_PATTERN = "cci;3ds";
+    private const string EXPORT_FILTER = "Rise of Lyric mobile export (WUX only)", EXPORT_PATTERN = "wux";
     private const string DISC_FILTER = "Wii U disc key (16 bytes)", DISC_PATTERN = "disckey;key;bin";
     private const string COMMON_FILTER = "Wii U common key (16 bytes)", COMMON_PATTERN = "key;bin";
     private const string TERMINATOR = "\0";
@@ -69,7 +70,7 @@ internal static unsafe partial class Program
         if (args.FirstOrDefault() is LocalBuild.PREPARE or LocalBuild.RUN or MobileJob.ANDROID or MobileJob.IOS or MobileJob.PERSONALIZE) return PortableHost.Run(library, args);
 
 #endif
-        if (args.FirstOrDefault() == TitleWorker.Option) return TitleWorker.Run(library, args);
+        if (args.FirstOrDefault() == TitleWorker.OPTION) return TitleWorker.Run(library, args);
 
         var shot = args.SkipWhile(a => a != SCREENSHOT_OPTION).Skip(ARGUMENT_SKIP).FirstOrDefault();
 
@@ -145,7 +146,7 @@ internal static unsafe partial class Program
         _choosing = false;
     }
 
-    private static string? _Choose(SDL_Window* window, string label, string pattern, string folder)
+    private static string? _Choose(SDL_Window* window, string label, string pattern, string folder, bool directory = false)
     {
         var initial = Directory.Exists(folder) ? folder + Path.DirectorySeparatorChar : null;
         _choosing = true;
@@ -153,7 +154,8 @@ internal static unsafe partial class Program
         fixed (byte* name = Encoding.UTF8.GetBytes(label + TERMINATOR), extensions = Encoding.UTF8.GetBytes(pattern + TERMINATOR))
         {
             var filter = new SDL_DialogFileFilter { name = name, pattern = extensions };
-            SDL_ShowOpenFileDialog(&_Chosen, NO_CONTEXT, window, &filter, FILTER_COUNT, location, false);
+            if (directory) SDL_ShowOpenFolderDialog(&_Chosen, NO_CONTEXT, window, location, false);
+            else SDL_ShowOpenFileDialog(&_Chosen, NO_CONTEXT, window, &filter, FILTER_COUNT, location, false);
             EventPump.RunUntil(() =>
             {
                 if (!_choosing) return true;
@@ -165,7 +167,7 @@ internal static unsafe partial class Program
         }
 
         _FlushInput();
-        if (_failed) throw new InvalidOperationException("Could not open the file picker.");
+        if (_failed) throw new InvalidOperationException("Could not open the system picker.");
 
         return _choice;
     }

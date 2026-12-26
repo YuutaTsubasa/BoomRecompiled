@@ -14,6 +14,9 @@ if ($env:CI -or $env:GITHUB_ACTIONS -or $env:TF_BUILD -or $env:JENKINS_URL) {
 
 $root = Split-Path -Parent $PSScriptRoot
 $Game = $Game.ToLowerInvariant()
+if ($Game -eq 'rol' -and ([IO.Path]::GetExtension($Image) -ne '.wux' -or !(Test-Path -LiteralPath $Image -PathType Leaf))) {
+    throw 'Mobile Export requires a WUX and both keys.'
+}
 $trust = Join-Path $root '__work__/ios-trust'
 $stage = Join-Path $root "__work__/ios-import/Boom/$Game"
 if (Test-Path -LiteralPath $stage) {

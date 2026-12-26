@@ -6,4 +6,9 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="ZstdSharp.Port" Version="[0.9.1]" />
+    <EmbeddedResource Include="../../config/games.json" LogicalName="Boom.Formats.games.json" />
+  </ItemGroup>
+
 </Project>

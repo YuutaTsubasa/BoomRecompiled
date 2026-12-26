@@ -21,8 +21,8 @@
   <PropertyGroup Condition="'$(BoomIosPreview)' == 'true'">
     <ApplicationId>org.boomrecompiled.preview</ApplicationId>
     <ApplicationTitle>Boom Recompiled</ApplicationTitle>
-    <ApplicationDisplayVersion>0.1.3</ApplicationDisplayVersion>
-    <ApplicationVersion>103</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1.4</ApplicationDisplayVersion>
+    <ApplicationVersion>104</ApplicationVersion>
     <OptimizePNGs>false</OptimizePNGs>
     <OptimizePropertyLists>false</OptimizePropertyLists>
     <DefineConstants>$(DefineConstants);BOOM_IOS_PREVIEW</DefineConstants>
@@ -40,6 +40,7 @@
     <Compile Include="../../src/ScreenLayout.cs;../../src/VideoOptions.cs;../../src/DisplayPair.cs;../../src/DisplayList.cs;../../src/EventPump.cs;../../src/MenuPipe.cs;../../src/GameMenu.cs" />
     <Compile Include="../../src/ControlMap.cs" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
+    <PackageReference Include="ZstdSharp.Port" Version="[0.9.1]" />
     <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />
     <ProjectReference Include="../../src/Boom.Ctr.Runtime/Boom.Ctr.Runtime.csproj" />
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />

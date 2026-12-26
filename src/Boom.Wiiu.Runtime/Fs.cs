@@ -39,11 +39,9 @@ internal static partial class Fs
     private const string OPEN_LOG = "[fs] open {0} -> {1}";
     private const string DIRECTORY_LOG = "[fs] opendir {0} -> {1} entries";
     private const string CALLBACK_LOG = "[fs] async callback 0x{0:X8} status {1}";
-
-
-    private static WudDisc? _disc;
-    private static Fst? _fst;
-    private static byte[]? _titleKey;
+    private const string MISSING_IMAGE = "Choose a Wii U game source.";
+    private static readonly ReaderWriterLockSlim CONTENT_LOCK = new();
+    private static volatile WiiUContent? _content;
     private static Dictionary<string, FstFile> _files = new(StringComparer.OrdinalIgnoreCase);
     private static HashSet<string> _dirs = new(StringComparer.OrdinalIgnoreCase);
     private static readonly ConcurrentDictionary<uint, OpenFile> FILES = new();
@@ -53,24 +51,61 @@ internal static partial class Fs
 
     private static void _EnsureDisc()
     {
-        if (_disc is not null) return;
+        if (_content != null) return;
 
-        var o = Runtime.Options;
-        if (o.WuxPath is null || o.DiscKeyPath is null || o.CommonKeyPath is null)
-            throw new GuestException("Content file system needs --wux, --disc-key and --common-key.");
-
-        var disc = new WudDisc(new WuxImage(o.WuxPath), File.ReadAllBytes(o.DiscKeyPath));
-        (_fst, _titleKey) = disc.OpenGame(File.ReadAllBytes(o.CommonKeyPath));
-        _fst.Files.ToList().ForEach(f =>
+        CONTENT_LOCK.EnterWriteLock();
+        try
         {
-            _files[f.Path] = f;
-            Enumerable.Range(0, f.Path.Length).Where(i => i > 0 && f.Path[i] == SLASH).ToList()
-                .ForEach(i => _dirs.Add(f.Path[..i]));
-        });
+            if (_content != null) return;
 
-        _disc = disc;
-        if (Runtime.Image != null) Directory.CreateDirectory(SaveRoot); // The title worker has no game or save volume.
-        Log.Write(string.Format(DISC_LOG, _files.Count));
+            if (Threads.HasExited) throw new GuestExitException(Threads.ExitCode);
+
+            var options = Runtime.Options;
+            var path = options.WuxPath ?? throw new GuestException(MISSING_IMAGE);
+            var content = WiiUContent.Open(path, options.DiscKeyPath, options.CommonKeyPath);
+            try { _Mount(content); }
+            catch { content.Dispose(); throw; }
+        }
+        finally { CONTENT_LOCK.ExitWriteLock(); }
+    }
+
+    private static void _Mount(WiiUContent content)
+    {
+        var files = new Dictionary<string, FstFile>(content.Files.Count, StringComparer.OrdinalIgnoreCase);
+        content.Files.ToList().ForEach(file => files[file.Path] = file);
+        var dirs = files.Keys.SelectMany(path => Enumerable.Range(0, path.Length)
+            .Where(i => i > 0 && path[i] == SLASH).Select(i => path[..i]))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        if (Runtime.Image != null) Directory.CreateDirectory(SaveRoot);
+
+        Log.Write(string.Format(DISC_LOG, files.Count));
+        _files = files;
+        _dirs = dirs;
+        _content = content;
+    }
+
+    internal static void CloseContent()
+    {
+        CONTENT_LOCK.EnterWriteLock();
+        try
+        {
+            var content = _content;
+            _content = null;
+            content?.Dispose();
+        }
+        finally { CONTENT_LOCK.ExitWriteLock(); }
+    }
+
+    private static int _ReadContent(FstFile file, long position, Span<byte> buffer)
+    {
+        CONTENT_LOCK.EnterReadLock();
+        try
+        {
+            var content = _content ?? throw new GuestExitException(Threads.ExitCode);
+            return content.ReadAt(file, position, buffer);
+        }
+        finally { CONTENT_LOCK.ExitReadLock(); }
     }
 
     private static readonly string[] DISC_VOLUMES = [CONTENT, CODE, META];
@@ -166,6 +201,7 @@ internal static partial class Fs
             M.W32(c.r7, handle);
             Display.STORY?.Opened(path);
         }
+
         const string handlePrefix = "#";
         var result = status == 0 ? handlePrefix + handle : status.ToString();
         Log.Write(string.Format(OPEN_LOG, path, result));
@@ -202,7 +238,7 @@ internal static partial class Fs
         var span = M.Span(buffer, (int)bytes);
         if (f.Disc is { } d)
         {
-            var n = _disc!.ReadAt(_fst!, d, _titleKey!, position, span);
+            var n = _ReadContent(d, position, span);
             if (MenuStartup.Waiting && position == 0 && n >= BINK_HEADER &&
                 d.Path.EndsWith(BOOT_LOGO, StringComparison.OrdinalIgnoreCase) &&
                 span.StartsWith(BINK_MAGIC))

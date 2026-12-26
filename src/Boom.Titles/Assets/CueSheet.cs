@@ -20,7 +20,7 @@ internal sealed class CueSheet
 
         var item = waves.First();
         if (item.Streamed)
-            return new AwbBank(disc.Assets.Single(a => a.Path.Equals(Path.ChangeExtension(path, BANK_EXTENSION), StringComparison.OrdinalIgnoreCase))).Decode(item.Id, decode);
+            return new AwbBank(disc.Find(Path.ChangeExtension(path, BANK_EXTENSION))).Decode(item.Id, decode);
 
         var memory = _sheet.EmbeddedBank;
         return new AwbBank(new DiscAsset(path, memory.Length, stream => stream.Write(memory.Span))).Decode(item.Id, decode);

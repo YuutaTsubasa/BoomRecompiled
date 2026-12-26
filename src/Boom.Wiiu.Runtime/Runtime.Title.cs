@@ -35,6 +35,7 @@ public static unsafe partial class Runtime
         Sda2Base = info.Sda2;
         SystemHeap.Initialize(SYSTEM_AREA_START, SYSTEM_AREA_END);
         Coreinit.Initialize();
-        return new TitleVideo(Threads.TitleThread(), info.Symbols);
+        try { return new TitleVideo(Threads.TitleThread(), info.Symbols); }
+        catch { Fs.CloseContent(); throw; }
     }
 }

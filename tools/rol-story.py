@@ -45,7 +45,11 @@ def submit(folder, lines):
 def play(args):
     root = args.app.resolve().parent / "__work__"
     files = json.loads((args.binding or root / "launcher/rol.json").read_text(encoding="utf-8-sig"))
-    rpx = root / "rol/portable-v2/code/WiiULauncher.rpx"
+    version = files.get("Version", 0)
+    if version not in (0, 16):
+        raise ValueError("Unsupported game version.")
+    cache = "portable-v2-v16" if version else "portable-v2"
+    rpx = root / "rol" / cache / "code/WiiULauncher.rpx"
     if not rpx.is_file() or not args.app.is_file():
         raise ValueError("Prepare the game in this portable launcher first.")
     batches = plan(args.route.read_text(encoding="utf-8-sig"))
@@ -62,8 +66,9 @@ def play(args):
     if not args.interactive:
         submit(folder, ["stop"])
     cmd = [str(args.app.resolve()), "--run-local", "rol", "--rpx", str(rpx),
-           "--wux", files["Image"], "--disc-key", files["DiscKey"], "--common-key", files["CommonKey"],
-           "--main-menu", "--headless", "--layout", "Single", "--step-input", "--log", "play.log"]
+           "--wux", files["Image"], "--main-menu", "--headless", "--layout", "Single", "--step-input", "--log", "play.log"]
+    if files.get("DiscKey") and files.get("CommonKey"):
+        cmd.extend(["--disc-key", files["DiscKey"], "--common-key", files["CommonKey"]])
     if args.vulkan:
         cmd.append("--vulkan-wiiu")
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")

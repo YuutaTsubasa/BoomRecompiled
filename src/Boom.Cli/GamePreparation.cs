@@ -13,7 +13,12 @@ public static class GamePreparation
     private const string EMPTY_REQUIRED = "Game preparation requires an empty directory.";
     private const string UNSUPPORTED = "Choose a supported US game.";
 
-    public static string Emit(string id, string image, string? discKey, string? commonKey, string destination, bool mobile = false)
+    private const string PROGRAM = "code/WiiULauncher.rpx";
+    private const string MOBILE_DISC = "Mobile export requires the WUX and both Wii U keys.";
+    private const string CHANGED = "Game version changed. Select your game again.";
+
+    public static string Emit(string id, string image, string? discKey, string? commonKey, string destination,
+        bool mobile = false, int? version = null)
     {
         if (CI_VARIABLES.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
             throw new InvalidOperationException(LOCAL_ONLY);
@@ -26,17 +31,55 @@ public static class GamePreparation
         if (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())
             throw new IOException(EMPTY_REQUIRED);
 
+        var assembly = profile.GetProperty(ASSEMBLY).GetString()!;
+        var gen = Path.Combine(destination, GENERATED);
+        if (id == WII_U && WiiUContent.IsUnpacked(image))
+        {
+            if (mobile) throw new InvalidDataException(MOBILE_DISC);
+
+            PrepareVolume(image, destination, version);
+            WiiuCommands.PpcEmit(Path.Combine(destination, PROGRAM), gen, splitBuild: true);
+            return assembly;
+        }
+
         using var source = File.OpenRead(image);
         if (source.Length != profile.GetProperty(IMAGE_SIZE).GetInt64())
             throw new InvalidDataException($"Unexpected image size for {id}. Check the US version and image format.");
 
         _Verify(source, profile, IMAGE_HASH, id);
-        var assembly = profile.GetProperty(ASSEMBLY).GetString()!;
         Console.WriteLine($"Verified {assembly} ({US}) image.");
-        var gen = Path.Combine(destination, GENERATED);
         if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile, mobile);
         else _EmitCard(source.Name, destination, gen, profile, assembly);
         return assembly;
+    }
+
+    internal static int PrepareVolume(string image, string? destination, int? version = null)
+    {
+        if (CI_VARIABLES.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
+            throw new InvalidOperationException(LOCAL_ONLY);
+
+        const int success = 0;
+        using var source = WiiUContent.Open(image);
+        if (version != null && version != source.Version) throw new InvalidDataException(CHANGED);
+
+        if (destination == null)
+        {
+            source.VerifyProgram();
+            Console.WriteLine(source.Version);
+            return success;
+        }
+
+        var path = Path.Combine(destination, PROGRAM);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        using var data = new MemoryStream((int)source.Executable.Size);
+        source.CopyTo(source.Executable, data);
+        if (Convert.ToHexStringLower(SHA256.HashData(data.GetBuffer().AsSpan()[..(int)data.Length])) != WiiUContent.ExpectedHash(source.Version))
+            throw new InvalidDataException(CHANGED);
+
+        using var output = File.Create(path);
+        data.WriteTo(output);
+        Console.WriteLine($"Verified Rise of Lyric ({US}) v{source.Version} executable.");
+        return success;
     }
 
     private static void _Verify(Stream file, JsonElement profile, string field, string label)

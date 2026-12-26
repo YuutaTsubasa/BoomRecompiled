@@ -130,6 +130,7 @@
     "region": "US",
     "assembly": "RiseOfLyric",
     "productCode": "WUP-P-BSSE",
+    "v16ExecutableSha256": "d7dbb1bf263e3c0623a9024516650c54d9cc92d354e825e588a4df58a45393b1",
     "executableSha256": "2050169af69d6a913243a74ed5f86ed6484432bd7bcae64c3799c51dcdbb347a",
     "imageSize": 9648537600,
     "imageSha256": "ccff0b25d0076663d37692b6e8e31dce6b73a61945cba6c735bee15206bf3d31"

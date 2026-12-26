@@ -12,8 +12,8 @@ internal sealed unsafe partial class Picker
             _Box(BLACK, BLACK, _layout.Width, _layout.Height, BLACK, SHADE_ALPHA);
             _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
             _Viewport(_layout.Left, _layout.Top);
-            _Sidebar(selected);
-            _Heading(selected);
+            _Sidebar(selected, files);
+            _Heading(selected, files[selected]);
             if (Page == Page.Settings)
             {
                 _Options(selected, mode, scale, files[selected] != null, renderer);
@@ -85,7 +85,7 @@ internal sealed unsafe partial class Picker
             y - scale * SHARD_SHOULDER, x - scale * SHARD_TIP, y + scale * SHARD_BASE);
     }
 
-    private void _Sidebar(int selected)
+    private void _Sidebar(int selected, GameFiles?[] files)
     {
         _Plate(-RAIL_LEFT, ORIGIN, RAIL_WIDTH, HEIGHT, INK, INK, -RAIL_LEAN, opacity: RAIL_ALPHA);
         _Plate(RULE_X, ORIGIN, RULE_WIDTH, HEIGHT, PAPER, PAPER, -RAIL_LEAN, opacity: SIDEBAR_RULE_ALPHA);
@@ -100,7 +100,8 @@ internal sealed unsafe partial class Picker
                 _Chevron(CHEVRON_X, y+CHEVRON_Y, ADVANCE, _Accent(i));
             }
 
-            _Crest(i, CREST_X, y+CREST_Y, CREST_SCALE, on);
+            if (_DrawSideArt(i, y, files[i], on)) return;
+
             uint text = on ? WHITE : QUIET;
             if (i == ADVANCE)
             {
@@ -109,15 +110,6 @@ internal sealed unsafe partial class Picker
             }
             else _Text(NAME_X, y+CENTERED_LINE, NAME_SIZE, Game.All[i].Name, text, NAME_LIMIT, Face.BlackItalic, true);
         });
-    }
-
-    private void _Heading(int selected)
-    {
-        string name = Game.All[selected].Name;
-        _Text(CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, Page == Page.Settings ? SETTINGS_HEADING : CONTROLS_HEADING,
-            _Accent(selected), CATEGORY_LIMIT, Face.ExtraBold, true);
-        _Text(SHADOW_X, SHADOW_Y, GAME_TITLE_SIZE, name, SHADOW_COLOR, HEADING_LIMIT, Face.BlackItalic, true);
-        _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
     }
 
     private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
@@ -169,10 +161,10 @@ internal sealed unsafe partial class Picker
     private const string INTERPOLATION_LABEL = "Interpolation", ORIGINAL_LABEL = "Native", RATE_SUFFIX = " FPS";
     private const string RATE_NOTE = "Generates intermediate frames. Adds display latency.";
     private const string WIDE_NOTE = "Expand the 3D view on supported stages.";
-    private const string MOBILE_EXPORT = "Mobile Export", EXPORT_NOTE = "Choose a target, then confirm to select a file.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
-        if (action == MenuAction.Export) return EXPORT_NOTE;
+        if (action == MenuAction.Export)
+            return Game.All[selected].WiiU && ExportTarget != TARGETS.Length - STEP ? DISC_EXPORT_NOTE : EXPORT_NOTE;
 
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
@@ -194,6 +186,8 @@ internal sealed unsafe partial class Picker
 
     private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (action == MenuAction.Bind && Game.All[selected].WiiU) return SOURCE_NOTE;
+
         if (action == MenuAction.WindowMode) return WINDOW_HINT;
 
         if (action == MenuAction.Renderer) return _RendererNote(renderer);

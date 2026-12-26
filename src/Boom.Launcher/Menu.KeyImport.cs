@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using Boom.Formats.Wiiu;
 using SDL;
 using static SDL.SDL3;
 using static SDL.SDL_Scancode;
@@ -10,7 +11,10 @@ internal static unsafe partial class Program
 {
     private sealed partial class Menu
     {
-        private const string COMMON_TITLE = "Wii U Common Key", DISC_TITLE = "Disc Key";
+        private const string DISC_EXTENSION = ".wux", ARCHIVE_EXTENSION = ".wua", RPX_EXTENSION = ".rpx";
+        private const string SOURCE_ERROR = "Choose a WUX, WUA or WiiULauncher.rpx from your own US copy.";
+        private const string SOURCE_READ_ERROR = "Could not read the game. Check the source and file permissions.";
+        private const string EXPORT_ERROR = "Mobile Export requires a WUX and both keys.";
         private const string INVALID_PASTE = "Copy exactly 32 hex digits (0-9, A-F) and try again.";
         private const string INVALID_FILE = "Choose a 16-byte binary file or copy the text and use Paste Key.";
         private const string KEY_ERROR = "Could not import the game. Check the image, both keys and file permissions.";
@@ -20,11 +24,21 @@ internal static unsafe partial class Program
 
         private void _ChooseFiles(Game game, bool export = false)
         {
-            var path = _Choose(window, game.WiiU ? WII_FILTER : CTR_FILTER,
-                game.WiiU ? WII_PATTERN : CTR_PATTERN, Path.Combine(root, IMAGE_DIRECTORY));
+            _forExport = export;
+            if (game.WiiU && !export)
+            {
+                view.OpenPrompt(ImportPrompt.Source);
+                _FlushInput();
+                return;
+            }
+
+            var path = _Choose(window, game.WiiU ? EXPORT_FILTER : CTR_FILTER,
+                game.WiiU ? EXPORT_PATTERN : CTR_PATTERN, Path.Combine(root, IMAGE_DIRECTORY));
             if (path == null) return;
 
-            _forExport = export;
+            if (game.WiiU && !Path.GetExtension(path).Equals(DISC_EXTENSION, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException(EXPORT_ERROR);
+
             var files = GameFiles.FromImage(game, path);
             if (game.WiiU && export && _files[_selected] is { } linked && linked.Image == files.Image)
                 files = linked;
@@ -32,20 +46,41 @@ internal static unsafe partial class Program
             _ContinueSelection(game, files);
         }
 
+        private void _SelectSource(bool directory)
+        {
+            try
+            {
+                var path = _Choose(window, WII_FILTER, WII_PATTERN, Path.Combine(root, IMAGE_DIRECTORY), directory);
+                if (path == null) return;
+
+                if (directory ? !Directory.Exists(path) : !File.Exists(path))
+                    throw new InvalidDataException(SOURCE_READ_ERROR);
+
+                if (!directory && Path.GetExtension(path).ToLowerInvariant() is not (DISC_EXTENSION or ARCHIVE_EXTENSION or RPX_EXTENSION))
+                    throw new InvalidDataException(SOURCE_ERROR);
+
+                var game = Game.All[_selected];
+                _ContinueSelection(game, GameFiles.FromImage(game, path));
+            }
+            catch (Exception ex)
+            {
+                view.OpenPrompt(ImportPrompt.Source);
+                view.ImportError = ex is InvalidDataException or InvalidOperationException ? ex.Message : SOURCE_READ_ERROR;
+            }
+        }
+
         private void _ContinueSelection(Game game, GameFiles files)
         {
-            if (game.WiiU && (!KeyImport.Binary(files.DiscKey) || !KeyImport.Binary(files.CommonKey)))
+            if (game.WiiU && !WiiUContent.IsUnpacked(files.Image) && (!KeyImport.Binary(files.DiscKey) || !KeyImport.Binary(files.CommonKey)))
             {
                 _selection = files;
-                view.KeyTitle = KeyImport.Binary(files.DiscKey) ? COMMON_TITLE : DISC_TITLE;
-                view.FocusKey = KeyChoice.File;
-                view.KeyError = null;
+                view.OpenPrompt(KeyImport.Binary(files.DiscKey) ? ImportPrompt.CommonKey : ImportPrompt.DiscKey);
                 _FlushInput();
                 return;
             }
 
             _selection = null;
-            view.KeyTitle = null;
+            view.Prompt = null;
             try
             {
 #if BOOM_PORTABLE
@@ -58,6 +93,7 @@ internal static unsafe partial class Program
                     _message = PREPARING;
                     return;
                 }
+
 #endif
                 _AcceptFiles(game, files);
             }
@@ -67,29 +103,40 @@ internal static unsafe partial class Program
             }
         }
 
-        private void _CancelKeys()
+        private void _CancelImport()
         {
-            view.KeyTitle = null;
+            view.Prompt = null;
             _selection = null;
             _keys.Discard();
         }
 
-        private void _SelectKey(GameFiles files, KeyChoice choice)
+        private void _SelectImport(ImportChoice choice)
         {
-            if (choice == KeyChoice.Cancel)
+            if (choice == ImportChoice.Cancel)
             {
-                _CancelKeys();
+                _CancelImport();
                 return;
             }
 
+            if (_selection is not { } files)
+            {
+                _SelectSource(choice == ImportChoice.Alternate);
+                return;
+            }
+
+            _SelectKey(files, choice == ImportChoice.Alternate);
+        }
+
+        private void _SelectKey(GameFiles files, bool paste)
+        {
             try
             {
                 var disc = !KeyImport.Binary(files.DiscKey);
                 string? path;
-                if (choice == KeyChoice.Paste)
+                if (paste)
                 {
                     path = _PasteKey();
-                    if (path == null) view.KeyError = INVALID_PASTE;
+                    if (path == null) view.ImportError = INVALID_PASTE;
                 }
                 else
                 {
@@ -97,7 +144,7 @@ internal static unsafe partial class Program
                         disc ? DISC_PATTERN : COMMON_PATTERN, Path.GetDirectoryName(files.Image)!);
                     if (path != null && !KeyImport.Binary(path))
                     {
-                        view.KeyError = INVALID_FILE;
+                        view.ImportError = INVALID_FILE;
                         return;
                     }
                 }
@@ -109,7 +156,7 @@ internal static unsafe partial class Program
             }
             catch (Exception)
             {
-                _CancelKeys();
+                _CancelImport();
                 _message = KEY_ERROR;
             }
         }
@@ -133,32 +180,33 @@ internal static unsafe partial class Program
                 ? key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LGUI) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RGUI)
                 : key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LCTRL) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RCTRL));
 
-        private KeyChoice? _KeyPointer(SDL_Event e, bool move)
+        private ImportChoice? _ImportPointer(SDL_Event e, bool move)
         {
             SDL_ConvertEventToRenderCoordinates(renderer, &e);
-            var hit = move ? view.KeyAt(e.motion.x, e.motion.y) : view.KeyAt(e.button.x, e.button.y);
-            if (hit.HasValue) view.FocusKey = hit.Value;
+            var hit = move ? view.ImportAt(e.motion.x, e.motion.y) : view.ImportAt(e.button.x, e.button.y);
+            if (hit.HasValue) view.ImportFocus = hit.Value;
             return !move && e.button.button == SDL_BUTTON_LEFT ? hit : null;
         }
 
-        private KeyChoice? _KeyChoice(SDL_Event e)
+        private ImportChoice? _ImportChoice(SDL_Event e)
         {
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_MOUSE_MOTION or SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN)
-                return _KeyPointer(e, type == SDL_EventType.SDL_EVENT_MOUSE_MOTION);
+                return _ImportPointer(e, type == SDL_EventType.SDL_EVENT_MOUSE_MOTION);
 
-            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && _PasteShortcut(e.key)) return KeyChoice.Paste;
+            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && _PasteShortcut(e.key))
+                return _selection == null ? null : ImportChoice.Alternate;
 
             switch (_Key(e, false))
             {
                 case SDL_SCANCODE_LEFT or SDL_SCANCODE_UP:
-                    view.FocusKey = view.FocusKey == KeyChoice.File ? KeyChoice.Cancel : view.FocusKey - 1;
+                    view.ImportFocus = view.ImportFocus == ImportChoice.File ? ImportChoice.Cancel : view.ImportFocus - 1;
                     break;
                 case SDL_SCANCODE_RIGHT or SDL_SCANCODE_DOWN:
-                    view.FocusKey = view.FocusKey == KeyChoice.Cancel ? KeyChoice.File : view.FocusKey + 1;
+                    view.ImportFocus = view.ImportFocus == ImportChoice.Cancel ? ImportChoice.File : view.ImportFocus + 1;
                     break;
-                case SDL_SCANCODE_RETURN: return view.FocusKey;
-                case SDL_SCANCODE_ESCAPE: return KeyChoice.Cancel;
+                case SDL_SCANCODE_RETURN: return view.ImportFocus;
+                case SDL_SCANCODE_ESCAPE: return ImportChoice.Cancel;
             }
 
             return null;

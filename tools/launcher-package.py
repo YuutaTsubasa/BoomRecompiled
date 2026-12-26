@@ -20,7 +20,7 @@ TARGETS = {
 }
 MANAGED = (
     "BoomRecompiled.dll", "BoomRecompiled.deps.json", "BoomRecompiled.runtimeconfig.json",
-    "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll", "SDL3-CS.dll",
+    "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll", "SDL3-CS.dll", "ZstdSharp.dll",
 )
 FONTS = ("Fonts/OFL.txt", "Fonts/UiFont.png", "Fonts/UiFont.json")
 LICENSES = ("LICENSE", "LEGAL.md", "THIRD_PARTY.md")

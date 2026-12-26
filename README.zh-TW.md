@@ -10,7 +10,9 @@
 
 > [!IMPORTANT]
 > 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> v0.1.3 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.4 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+
+從 v0.1.4 開始，啟動器會在每次開啟時向 GitHub 查詢一次新版（含預覽版）。選 **View release notes** 可用瀏覽器開啟發版頁面，選 **Later** 則本次不再提醒。下載和安裝都由你決定，離線也能玩。
 
 ## 目前進度
 
@@ -29,11 +31,13 @@ v0.1.0 下載包只支援 Windows。
 
 | 遊戲 | 需自行準備 | 啟動後的選單 |
 | --- | --- | --- |
-| **Rise of Lyric** · Wii U | `.wux`、光碟金鑰與 Wii U 共用金鑰 | 以 File 1 進主選單。已有 File 2 或 3 時先選擇存檔 |
+| **Rise of Lyric** · Wii U | 桌面版可選 Loadiine 資料夾、`.wua` 或 `.wux` 加兩把金鑰 | 以 File 1 進主選單。已有 File 2 或 3 時先選擇存檔 |
 | **Shattered Crystal** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
 
-在桌面版選取 *Rise of Lyric* 的 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。啟動器只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
+桌面版支援兩種免填金鑰的 *Rise of Lyric* 來源。選 **Choose Folder** 指定已解密的美版遊戲資料夾（內含 `code`、`content`、`meta`），或選 **Choose File** 指定資料夾中的 `code/WiiULauncher.rpx` 或含本體的 Cemu `.wua`。遊玩時請保留原始檔案。[美版 v16 更新支援仍在實驗中](docs/local-games.md#rise-of-lyric-sources)。
+
+選取 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。啟動器只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
 
 首次啟動時，Rise of Lyric 會視需要建立 File 1，兩款 3DS 遊戲則預設關閉 StreetPass。測試期間建議先備份存檔。
 

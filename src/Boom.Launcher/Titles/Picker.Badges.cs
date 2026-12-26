@@ -1,0 +1,39 @@
+using SDL;
+
+namespace Boom.Launcher;
+
+internal sealed unsafe partial class Picker
+{
+    private const int ICON_EDGE = 54, ICON_LEFT = 23, LABEL_LEFT = 86, LABEL_WIDTH = 125;
+    private const int SUBTITLE_WIDTH = 401, SUBTITLE_TOP = 184, SUBTITLE_HEIGHT = 74;
+
+    private bool _DrawSideArt(int index, int y, GameFiles? files, bool selected)
+    {
+        var scene = _scenes[index];
+        var linked = files != null && scene?.Files == files;
+        var icon = new SDL_FRect { x = ICON_LEFT, y = y + (SIDE_HEIGHT - ICON_EDGE) / (float)HALVES, w = ICON_EDGE, h = ICON_EDGE };
+        if (!linked || !scene!.DrawIcon(_r, icon)) _Crest(index, CREST_X, y + CREST_Y, CREST_SCALE, selected);
+
+        var label = new SDL_FRect { x = LABEL_LEFT, y = y, w = LABEL_WIDTH, h = SIDE_HEIGHT };
+        return linked && scene!.DrawSubtitle(_r, label, centered: true);
+    }
+
+    private void _Heading(int selected, GameFiles? files)
+    {
+        string name = Game.All[selected].Name;
+        _Text(CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, Page == Page.Settings ? SETTINGS_HEADING : CONTROLS_HEADING,
+            _Accent(selected), CATEGORY_LIMIT, Face.ExtraBold, true);
+        if (_DrawHeadingArt(selected, files)) return;
+
+        _Text(SHADOW_X, SHADOW_Y, GAME_TITLE_SIZE, name, SHADOW_COLOR, HEADING_LIMIT, Face.BlackItalic, true);
+        _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
+    }
+
+    private bool _DrawHeadingArt(int index, GameFiles? files)
+    {
+        if (files == null || _scenes[index] is not { } scene || scene.Files != files) return false;
+
+        var area = new SDL_FRect { x = HEADING_X, y = SUBTITLE_TOP, w = SUBTITLE_WIDTH, h = SUBTITLE_HEIGHT };
+        return scene.DrawSubtitle(_r, area, centered: false);
+    }
+}

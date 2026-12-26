@@ -32,6 +32,8 @@ internal static unsafe partial class Program
 
         public void Dispose()
         {
+            _updateStop.Cancel();
+            _updateStop.Dispose();
             _build.Dispose();
 #if BOOM_PORTABLE
             _export?.Dispose();
@@ -43,7 +45,7 @@ internal static unsafe partial class Program
         {
             if (_files[i] == null) return;
 
-            view.NeedsBuild[i] = !MobileHost.Active && !library.HasBuild(Game.All[i]);
+            view.NeedsBuild[i] = !MobileHost.Active && !library.HasBuild(Game.All[i], _files[i]!.Version);
             view.LoadPreview(i, library.Preview(Game.All[i]));
         });
 
@@ -70,10 +72,11 @@ internal static unsafe partial class Program
                 return false;
             }
 
+            _PollUpdate();
             _Draw();
             if (shot != null) return true;
 
-            if (_selection == null && !_exporting && _importIndex == null && _build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
+            if (view.Prompt == null && !_exporting && _importIndex == null && _build.Index == null && _pending.Count == 0 && view.Page is (Page.Games or Page.Title)) preloads.Update(_files, _selected);
             SDL_Delay(FRAME_DELAY_MS);
             return false;
         }
@@ -90,7 +93,7 @@ internal static unsafe partial class Program
             if (!_build.Finished(out var error)) return;
 
             view.BuildIndex = null;
-            if (error != null || !library.HasBuild(Game.All[index]))
+            if (error != null || !library.HasBuild(Game.All[index], _files[index]!.Version))
             {
                 _message = Game.All[index].Name + FAILURE_SEPARATOR + (error ?? INCOMPLETE);
                 return;
@@ -122,7 +125,7 @@ internal static unsafe partial class Program
 
         private void _Prepare(Game game)
         {
-            if (library.HasBuild(game))
+            if (library.HasBuild(game, _files[_selected]!.Version))
             {
                 _Built(_selected);
                 return;
@@ -162,17 +165,21 @@ internal static unsafe partial class Program
                 return true;
             }
 
+            _ObserveActivity((SDL_EventType)e.type);
             if (Transferring) return false;
 
-            if (_selection is { } selection)
-            {
-                if (_KeyChoice(e) is not { } choice) return false;
+            if (view.UpdateVersion is { } version) return _HandleUpdate(e, version);
 
-                _SelectKey(selection, choice);
+            if (view.Prompt != null)
+            {
+                if (_ImportChoice(e) is not { } choice) return false;
+
+                _SelectImport(choice);
                 return true;
             }
 
             var key = _Key(e, released);
+            if (key != SDL_Scancode.SDL_SCANCODE_UNKNOWN) _lastAction = SDL_GetTicks();
             return _Navigate(key);
         }
 
@@ -336,7 +343,7 @@ internal static unsafe partial class Program
 
             if (!LocalBuild.Available)
             {
-                view.NeedsBuild[_selected] = !library.HasBuild(game);
+                view.NeedsBuild[_selected] = !library.HasBuild(game, current.Version);
                 return;
             }
 

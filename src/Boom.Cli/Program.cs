@@ -11,7 +11,7 @@ const string splitBuild = "--split-build";
 const string rpl = "rpl";
 const string wuxList = "wux-ls";
 const string wuxGet = "wux-get";
-const string wux = "wux";
+const string wux = "wux", volume = "rol-volume";
 const string disassemble = "dis";
 const string scan = "scan";
 const string romFsFlag = "--romfs";
@@ -24,6 +24,8 @@ if (args.Length == 0) return Commands.Usage();
 return args[0] switch
 {
     info => Commands.Info(args[input]),
+    volume when args.Length == secondary => GamePreparation.PrepareVolume(args[input], null),
+    volume when args.Length == fourth => GamePreparation.PrepareVolume(args[input], args[secondary], int.Parse(args[third])),
     extract => Commands.Extract(args[input], args[secondary], args.Contains(romFsFlag)),
     romFsList => Commands.RomFsList(args[input]),
     rpx => WiiuCommands.RpxLoad(args[input]),
