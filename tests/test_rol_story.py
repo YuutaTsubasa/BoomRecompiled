@@ -60,6 +60,8 @@ class ChaseEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check(LOG.replace("Playing BINK Video", "Requesting open"))
         with self.assertRaises(ValueError):
+            self.check(LOG.replace("[story] applying", "[fs] open levels/other.wiiu.stream -> #5\n[story] applying"))
+        with self.assertRaises(ValueError):
             self.check(LOG.replace("-> #4\n[thread]", "-> #4\n[ignored]"))
         (self.folder / "story-0000060.bmp").write_bytes(b"")
         with self.assertRaises(ValueError):

@@ -149,16 +149,21 @@ def check_chase(folder):
             raise ValueError("Abnormal termination")
         if stopped and line.startswith(("[story]", "[display] saved frame")):
             raise ValueError("Unexpected evidence after stop")
+        new_level = "levels/" in line and ".wiiu.stream -> #" in line
         if target:
             if target == opened + "-6" and line.startswith(opened + "#"):
                 raise ValueError("File 1 already existed")
             if target in line:
                 target = next(expected, None)
-            elif "levels/" in line and ".wiiu.stream -> #" in line:
+            elif new_level:
                 raise ValueError(f"Unexpected level while waiting for {target}")
             continue
         if line.startswith("[story] stopped at "):
             stopped = True
+        if len(images) == 3:
+            continue
+        if new_level:
+            raise ValueError("Changed levels before capturing the hub response")
         batch = re.fullmatch(r"\[story\] applying (step-\d+\.txt) at (\d+)", line)
         if batch and images and movement_at is None:
             movement_at = first_movement(folder / batch[1], int(batch[2]))
