@@ -91,14 +91,16 @@ internal static unsafe class GameOverlay
             or SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EVENT_GAMEPAD_BUTTON_UP or SDL_EVENT_GAMEPAD_AXIS_MOTION;
     }
 
-    internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current, Action<ScreenMode> apply)
+    internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current,
+        Func<MenuPreview?> snapshot, Action<ScreenMode> apply)
     {
         if (_requested)
         {
             _requested = false;
             SHORTCUT.Reset();
+            var preview = Environment.GetEnvironmentVariable(MenuPreview.SETTING) == MenuPreview.VERSION ? snapshot() : null;
             MenuStartup.PauseGame(true);
-            _open = SDL_HideWindow(window) && MenuStartup.Request(current);
+            _open = SDL_HideWindow(window) && MenuStartup.Request(current, preview);
             if (!_open) _Restore(window);
         }
 

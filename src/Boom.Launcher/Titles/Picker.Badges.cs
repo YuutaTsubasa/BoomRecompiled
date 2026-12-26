@@ -21,12 +21,21 @@ internal sealed unsafe partial class Picker
     private void _Heading(int selected, GameFiles? files)
     {
         string name = Game.All[selected].Name;
-        _Text(CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, Page == Page.Settings ? SETTINGS_HEADING : CONTROLS_HEADING,
-            _Accent(selected), CATEGORY_LIMIT, Face.ExtraBold, true);
+        var heading = Page == Page.Settings ? SETTINGS_HEADING : CONTROLS_HEADING;
+        _GameHeading(selected, CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, CATEGORY_LIMIT, heading, _Accent(selected), false);
         if (_DrawHeadingArt(selected, files)) return;
 
         _Text(SHADOW_X, SHADOW_Y, GAME_TITLE_SIZE, name, SHADOW_COLOR, HEADING_LIMIT, Face.BlackItalic, true);
         _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
+    }
+
+    private void _GameHeading(int index, float x, float y, float size, float limit, string text, uint color, bool layout)
+    {
+        var area = new SDL_FRect { x = x, y = y, w = limit, h = size };
+        if (_scenes[index]?.DrawHeading(_r, area, layout, Page == Page.Settings,
+                BitHelper.Red(color), BitHelper.Green(color), (byte)color) == true) return;
+
+        _Text(x, y, size, text, color, limit, Face.ExtraBold, true);
     }
 
     private bool _DrawHeadingArt(int index, GameFiles? files)

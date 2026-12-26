@@ -24,10 +24,13 @@ internal static class TitleArtwork
     private const string SECOND_PAGE = "i5";
 
     private static readonly byte[] TGA = "\0\0\u0002"u8.ToArray();
-    internal static SurfaceMap BootImage(DiscAsset asset)
+    internal static SurfaceMap BootImage(DiscAsset asset, bool gamePad = false)
     {
-        const int width = 1280, height = 720, header = 18, footer = 26, channels = 3, rgba = 4;
-        const int size = header + width * height * channels;
+        const int tvWidth = 1280, tvHeight = 720, padWidth = 854, padHeight = 480;
+        const int header = 18, footer = 26, channels = 3, rgba = 4;
+        var width = gamePad ? padWidth : tvWidth;
+        var height = gamePad ? padHeight : tvHeight;
+        var size = header + width * height * channels;
         const int widthOffset = 12, heightOffset = 14, depthOffset = 16, bits = 24;
         const string invalid = "Unexpected Wii U boot image.";
         if (asset.Bytes != size + footer) throw new InvalidDataException(invalid);

@@ -162,8 +162,24 @@ internal static unsafe partial class Display
     public static readonly List<(int From, int To)> DISPATCH_WINDOWS = new();
     public static readonly List<(int From, int To)> CALL_WINDOWS = new();
 
+    private static TaskCompletionSource<Launcher.MenuPreview?>? _snapshot;
+
+    private static Launcher.MenuPreview? _Snapshot()
+    {
+        const int timeoutMs = 120;
+        var request = new TaskCompletionSource<Launcher.MenuPreview?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Interlocked.Exchange(ref _snapshot, request);
+        if (request.Task.Wait(timeoutMs)) return request.Task.Result;
+
+        Interlocked.CompareExchange(ref _snapshot, null, request);
+        return null;
+    }
+
     public static void FrameShown(Func<bool, (uint[] Pixels, int W, int H)?> read)
     {
+        if (Volatile.Read(ref _snapshot) != null && Interlocked.Exchange(ref _snapshot, null) is { } request)
+            request.SetResult(Launcher.MenuPreview.Television(read));
+
         var n = Interlocked.Increment(ref _frames);
         if (TEAL_SCAN_FROM > 0 && n >= TEAL_SCAN_FROM && read(false) is { } scan)
         {

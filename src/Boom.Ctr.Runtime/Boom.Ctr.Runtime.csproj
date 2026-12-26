@@ -20,6 +20,7 @@
     <Compile Include="..\ControlMap.cs" />
     <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\MenuPipe.cs" />
+    <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />
     <Compile Include="..\VideoOptions.cs" />

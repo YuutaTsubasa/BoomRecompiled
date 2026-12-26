@@ -16,6 +16,7 @@
     <Compile Include="..\DisplayList.cs" />
     <Compile Include="..\EventPump.cs" />
     <Compile Include="..\MenuPipe.cs" />
+    <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />

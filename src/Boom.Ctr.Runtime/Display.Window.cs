@@ -163,7 +163,10 @@ public static unsafe partial class Display
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_SecondaryReady())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
-        if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static mode =>
+        if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static () =>
+        {
+            lock (GATE) return Launcher.MenuPreview.Handheld(TOP, BOTTOM);
+        }, static mode =>
         {
             ScreenComposition.Mode = mode;
             ScreenComposition.Expand = false;
