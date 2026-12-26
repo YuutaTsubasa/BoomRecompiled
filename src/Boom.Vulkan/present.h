@@ -144,6 +144,11 @@ static void presentFrame(Output *out, bool generated, float fraction)
 {
     READY();
     if (!out->chain) { flush(); return; }
+#ifdef GX2_PIPELINED_PRESENT
+    // Retire the previous batch before reusing the acquire semaphore.
+    finishPresent();
+    READY();
+#endif
     U index;
     // Do not let an occluded or slower secondary display stall the main window.
     uint64_t timeout = !generated && out == &primary ? UINT64_MAX : 0;
