@@ -21,7 +21,8 @@ a display or an audio device.
   and BL/BLX alignment.
 - **PowerPC** — load a synthetic big-endian ELF, check the 16,384 aligned
   relative conditional branch displacements and exercise absolute, linked
-  and indirect transfers.
+  and indirect transfers. Compile and run a synthetic `setjmp` and
+  `longjmp` pair to check where execution resumes and which value it returns.
 - **CPU runtimes** — compare carry, borrow and signed overflow with wider
   arithmetic, then check shifts, floating-point register aliases and
   condition register updates.
