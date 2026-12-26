@@ -1,0 +1,56 @@
+using static Boom.Tests.Check;
+using Screens = Boom.Ctr.ScreenComposition;
+
+namespace Boom.Tests;
+
+internal static class CtrWideTests
+{
+    internal static void Layout()
+    {
+        const int width = 1680, height = 720, normal = 1280, lower = 320, top = 400, lcdHeight = 240;
+        const int timer = 180, timerWidth = 40, rings = 805, ringWidth = 35, frame = 500;
+        const uint white = 0xffffff, gold = 0xffb000, blue = 0x0055ff;
+        const float origin = 0, unit = 1, native = 1200;
+        const int buttonX = 1200, buttonY = 650, centerY = 360;
+        const int left = 20, center = 620, right = 1220, size = 40, shift = width - normal, middleShift = 200;
+        const int upperRow = 12, lowerRow = 668;
+        Array.ForEach(new[] { upperRow, lowerRow }, y =>
+        {
+            Screens.Rect Box(int x) => new(x, y, size, size);
+            Equal(Box(left), Screens.Anchor(Box(left), width));
+            Equal(Box(center + middleShift), Screens.Anchor(Box(center), width));
+            Equal(Box(right + shift), Screens.Anchor(Box(right), width));
+        });
+
+        var saved = (Screens.Mode, Screens.ViewWidth, Screens.FireAndIce);
+        try
+        {
+            Screens.Mode = ScreenMode.Single;
+            Screens.FireAndIce = false;
+            var upper = new uint[top * lcdHeight];
+            var touch = new uint[lower * lcdHeight];
+            Array.Fill(upper, white, timer, timerWidth);
+            Array.Fill(upper, gold, rings, ringWidth);
+            Array.Fill(touch, blue);
+            Screens.Observe(upper, touch, frame);
+            Equal(native / normal, Screens.Projection);
+            Equal(true, Screens.Map(buttonX, buttonY, out var sx, out var sy));
+
+            Screens.ViewWidth = width;
+            Equal((origin, origin, unit), Screens.Fit(width, height, Screens.Current));
+            Equal(native / width, Screens.Projection);
+            Equal(unit - (float)normal / width, Screens.HudOffset);
+            Equal(false, Screens.Map(buttonX, buttonY, out _, out _));
+            Equal(true, Screens.Map(buttonX + width - normal, buttonY, out var tx, out var ty));
+            Equal((sx, sy), (tx, ty));
+
+            Screens.Mode = ScreenMode.SideBySide;
+            Equal(native / (width - lower), Screens.Projection);
+            Equal(true, Screens.Map(width - lower, centerY, out _, out _));
+            Screens.Mode = ScreenMode.DualFullscreen;
+            Equal((origin, origin, unit), Screens.Fit(width, height, Screens.UPPER));
+            Equal((origin, origin, unit), Screens.Fit(lower, lcdHeight, Screens.LOWER));
+        }
+        finally { (Screens.Mode, Screens.ViewWidth, Screens.FireAndIce) = saved; }
+    }
+}

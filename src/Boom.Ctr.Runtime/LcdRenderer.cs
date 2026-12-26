@@ -10,7 +10,7 @@ internal static unsafe partial class LcdRenderer
         public void Visit(int index)
         {
             var layer = layers[index];
-            var r = layer.Destination;
+            var r = ScreenComposition.Destination(layer, layers);
             int left = (int)(x + r.X * s), top = (int)(y + r.Y * s);
             int right = (int)(x + (r.X + r.W) * s), bottom = (int)(y + (r.Y + r.H) * s);
             Gl.Viewport(left, height - bottom, right - left, bottom - top);

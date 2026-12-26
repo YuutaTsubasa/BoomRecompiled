@@ -10,16 +10,23 @@ public static unsafe partial class Display
     private static SDL_Texture* _secondaryTexture;
     private static int _secondaryWidth;
     private static long _secondaryFrame;
+    private static bool _secondaryWide;
 
     private static bool _DrawSecondary()
     {
         var upper = TouchWindow.Swapped && !ScreenComposition.Expand;
         var width = upper ? TOP_WIDTH : BOTTOM_WIDTH;
         var frame = Interlocked.Read(ref _frame);
-        if (_secondaryWidth == width && _secondaryFrame == frame) return true;
+        var wide = upper && ScreenComposition.FillStage;
+        if (_secondaryWidth == width && _secondaryWide == wide && _secondaryFrame == frame) return true;
 
         if (_secondaryWidth != width && !_PrepareSecondary(width)) return false;
 
+        if (_secondaryWide != wide && !SDL_SetRenderLogicalPresentation(_secondaryRenderer, width, LCD_HEIGHT, wide
+            ? SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_STRETCH
+            : SDL_RendererLogicalPresentation.SDL_LOGICAL_PRESENTATION_LETTERBOX)) return false;
+
+        _secondaryWide = wide;
         _secondaryFrame = frame;
         lock (GATE)
         {
@@ -37,6 +44,7 @@ public static unsafe partial class Display
         if (_secondaryRenderer == null) return false;
 
         if (_secondaryTexture != null) SDL_DestroyTexture(_secondaryTexture);
+        _secondaryWide = false;
         _secondaryWidth = NO_TEXTURE;
         _secondaryTexture = SDL_CreateTexture(_secondaryRenderer, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888,
             SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, width, LCD_HEIGHT);

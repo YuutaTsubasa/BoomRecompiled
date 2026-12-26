@@ -150,6 +150,14 @@ public static unsafe partial class Display
     private static void _PollInput(SDL_Window* window, List<nint> pads, ref bool mouseDown)
     {
         ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true, openGl: !Gpu.Vulkan.Requested);
+        if (VideoOptions.Widescreen)
+        {
+            int width, height;
+            var upper = TouchWindow.Swapped ? TouchWindow.Window : window;
+            if (SDL_GetWindowSizeInPixels(upper, &width, &height) && width > 0 && height > 0)
+                ScreenComposition.ViewWidth = (int)MathF.Round(WideView.Fit(width, height).Width);
+        }
+
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_DrawSecondary())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
@@ -215,7 +223,7 @@ public static unsafe partial class Display
 
                 int width, height;
                 SDL_GetWindowSize(_window, &width, &height);
-                var (left, top, scale) = ScreenLayout.Fit(width, height);
+                var (left, top, scale) = ScreenComposition.Fit(width, height, ScreenComposition.Current);
                 lock (GATE)
                     mouseDown = scale > 0 && !ScreenComposition.ToggleHint((e.button.x - left) / scale, (e.button.y - top) / scale);
                 break;
