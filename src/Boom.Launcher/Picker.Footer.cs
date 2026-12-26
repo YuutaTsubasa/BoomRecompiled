@@ -43,20 +43,21 @@ internal sealed unsafe partial class Picker
     private void _FooterBar(int selected, bool controller, bool ready)
     {
         _FooterViewport(FOOTER_FADE, FOOTER_OPACITY);
-        void Prompt(int x, string key, int labelX, string label, bool primary = false)
+        void Prompt(int x, string key, string label, bool primary = false)
         {
-            _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE);
-            _Text(labelX, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE, FOOTER_BAR_LABEL_LIMIT);
+            float left = _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE) + HINT_GAP;
+            _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
+                Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
         }
 
-        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAV_LABEL, Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
-        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), TAB_LABEL, SETTINGS_LABEL);
-        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
-        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
-        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(selected, ready), true);
+        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
+        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), SETTINGS_LABEL);
+        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
+        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
+        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
 
-        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), FOOTER_BAR_BACK_LABEL, Page == Page.Games
+        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), Page == Page.Games
             ? QUIT_LABEL
             : InGame
                 ? RESUME_LABEL

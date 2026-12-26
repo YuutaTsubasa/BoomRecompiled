@@ -45,7 +45,11 @@ internal sealed class ButtonPrompts
         _active = device;
     }
 
-    internal PromptStyle Style => Choice != PromptStyle.Auto ? Choice : _connected.GetValueOrDefault(_active) switch
+    internal bool PlayStation() => _connected.GetValueOrDefault(_active) == SDL_GAMEPAD_TYPE_UNKNOWN
+        ? Choice == PromptStyle.PlayStation : _deviceStyle == PromptStyle.PlayStation;
+
+    internal PromptStyle Style => Choice != PromptStyle.Auto ? Choice : _deviceStyle;
+    private PromptStyle _deviceStyle => _connected.GetValueOrDefault(_active) switch
     {
         SDL_GAMEPAD_TYPE_PS3 or SDL_GAMEPAD_TYPE_PS4 or SDL_GAMEPAD_TYPE_PS5 => PromptStyle.PlayStation,
         SDL_GAMEPAD_TYPE_XBOX360 or SDL_GAMEPAD_TYPE_XBOXONE => PromptStyle.Xbox,

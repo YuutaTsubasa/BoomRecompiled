@@ -46,6 +46,7 @@ internal sealed unsafe partial class Picker : IDisposable
 
     public Picker(SDL_Renderer* renderer)
     {
+        MenuControls = ControlMap.Launcher(Prompts.PlayStation);
         _r = renderer;
         _Resize();
         var dir = Path.Combine(AppContext.BaseDirectory, FONT_DIRECTORY);
@@ -182,7 +183,7 @@ internal sealed unsafe partial class Picker : IDisposable
     private void _Panel(int i, float left, float width, bool focus, bool ready, float expansion)
     {
         var rendered = false;
-        bool scenery = Page is Page.Settings or Page.Extras;
+        bool scenery = Page is Page.Settings or Page.Controls or Page.Extras;
         if (ready) _DrawMedia(i, new SDL_FRect { x = left, w = width, h = _layout.Height }, ref rendered, scenery, expansion);
         if (rendered) return;
 

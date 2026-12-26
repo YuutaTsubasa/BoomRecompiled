@@ -37,7 +37,6 @@ internal static unsafe partial class Program
             if (!view.InGame) return mode;
 
             _shortcut.Reset();
-            view.CloseControls();
             _layouts[_selected] = library.Layout(Game.All[_selected]);
             view.InGame = view.ConfirmLeave = false;
             view.Pause(release: true);

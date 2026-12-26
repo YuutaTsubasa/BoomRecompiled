@@ -6,6 +6,7 @@ namespace Boom.Launcher;
 
 internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game selected)
 {
+    internal static readonly ControlMap Navigation = ControlMap.Launcher();
     internal const int PAGE_SIZE = 12;
     private const int STEP = 1, FIRST = 0;
     private const string LAUNCHER = "Launcher";
@@ -63,7 +64,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
 
     private void _Capture(SDL_Scancode key, SDL_GamepadButton button, Library library)
     {
-        if (key == SDL_SCANCODE_F6 || Pad && key == SDL_SCANCODE_ESCAPE || !Pad && button == SDL_GAMEPAD_BUTTON_SOUTH)
+        if (key == SDL_SCANCODE_F6 || Pad && key == SDL_SCANCODE_ESCAPE || !Pad && button == launcher.DefaultBack)
         {
             Capturing = false;
             Status = string.Empty;
@@ -108,10 +109,10 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
 
         if (button != SDL_GAMEPAD_BUTTON_INVALID) key = button switch
         {
-            SDL_GAMEPAD_BUTTON_SOUTH => SDL_SCANCODE_ESCAPE,
-            SDL_GAMEPAD_BUTTON_EAST => SDL_SCANCODE_RETURN,
-            SDL_GAMEPAD_BUTTON_LEFT_SHOULDER => SDL_SCANCODE_Q,
-            SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER => SDL_SCANCODE_E,
+            _ when button == launcher.DefaultBack => SDL_SCANCODE_ESCAPE,
+            _ when button == launcher.DefaultConfirm => SDL_SCANCODE_RETURN,
+            ControlMap.LT => SDL_SCANCODE_PAGEUP,
+            ControlMap.RT => SDL_SCANCODE_PAGEDOWN,
             SDL_GAMEPAD_BUTTON_NORTH => SDL_SCANCODE_TAB,
             SDL_GAMEPAD_BUTTON_WEST => SDL_SCANCODE_R,
             SDL_GAMEPAD_BUTTON_DPAD_LEFT => SDL_SCANCODE_LEFT,
@@ -142,9 +143,9 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
                 var count = Map.Actions.Length;
                 Row = (Row + count + (key == SDL_SCANCODE_UP ? -STEP : STEP)) % count;
                 break;
-            case SDL_SCANCODE_Q:
-            case SDL_SCANCODE_E:
-                Row = (Page + PageCount + (key == SDL_SCANCODE_Q ? -STEP : STEP)) % PageCount * PAGE_SIZE;
+            case SDL_SCANCODE_PAGEUP:
+            case SDL_SCANCODE_PAGEDOWN:
+                Row = (Page + PageCount + (key == SDL_SCANCODE_PAGEUP ? -STEP : STEP)) % PageCount * PAGE_SIZE;
                 break;
             case SDL_SCANCODE_RETURN:
                 Select(Row, Pad);
