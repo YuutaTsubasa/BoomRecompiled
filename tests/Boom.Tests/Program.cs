@@ -52,6 +52,7 @@ Action[] tests =
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.Gx2ProgramCache,
+    ShaderTests.Gx2Variants,
     ShaderTests.LcdComposition,
     ShaderTests.DisplayTransfers,
     LcdHistoryTests.TransferLifetime,

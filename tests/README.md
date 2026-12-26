@@ -12,7 +12,9 @@ constructed in memory, so the tests run without a ROM, keys, game builds,
 a display or an audio device.
 
 - **Shaders** — exercise PICA varying locations, a GX2 instanced attribute,
-  a texture fetch and shader resource bindings. The optional
+  a texture fetch and shader resource bindings. Synthetic GFD files check
+  variant selection, search limits, stale or malformed source blocks,
+  incompatible registers, invalid lengths and truncated programs. The optional
   [compiler check](../docs/building.md#development-checks) also links the
   stages and validates SPIR-V using the Vulkan SDK.
 - **ARM and Thumb** — discover a call across instruction sets, sample 65,536
