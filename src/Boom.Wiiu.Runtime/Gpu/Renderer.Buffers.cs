@@ -19,7 +19,7 @@ internal static unsafe partial class Renderer
         return _staging;
     }
 
-    private static void _BindUniforms(uint binding, uint addr, uint size)
+    private static void _BindUniforms(uint binding, uint addr, uint size, bool projection = false)
     {
         if (addr == 0 || size == 0) { size = VERTEX_SLOTS; addr = EMPTY; }
 
@@ -34,6 +34,7 @@ internal static unsafe partial class Renderer
                 var dst = (uint*)d;
                 var words = (int)(size / WORD_BYTES);
                 new ReadOnlySpan<uint>(src, words).CopyTo(new Span<uint>(dst, words));
+                if (projection) _WidenCamera((float*)dst);
             }
             else new Span<byte>(d, VERTEX_SLOTS).Clear();
             var (buf, off) = Stream.Push(d, (int)size);

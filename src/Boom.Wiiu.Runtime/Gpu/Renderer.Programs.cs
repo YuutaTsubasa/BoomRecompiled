@@ -124,6 +124,7 @@ internal static unsafe partial class Renderer
         prog = new GlProgram
         {
             Id = id,
+            ProjectionBank = _ProjectionBank(vsSrc),
             Vs = vi,
             Ps = pi,
             Name = name,

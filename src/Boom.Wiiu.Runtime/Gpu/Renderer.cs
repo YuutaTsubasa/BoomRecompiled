@@ -22,6 +22,7 @@ internal static unsafe partial class Renderer
     private sealed class GlProgram
     {
         public uint Id;
+        public int ProjectionBank;
         public int StrideLoc, BaseLoc, AlphaFuncLoc, AlphaRefLoc;
         public string Name = string.Empty;
         public required ShaderDecompiler.StageInfo Vs, Ps;

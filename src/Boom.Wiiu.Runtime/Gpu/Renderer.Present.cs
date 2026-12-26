@@ -153,6 +153,24 @@ internal static unsafe partial class Renderer
         _Blit(src, t.Slice, _drc, EMPTY);
     }
 
+    private static (float X, float Y, float Scale, bool Fill) _FitTv(int ww, int wh, SDL_Rect tv, ref SDL_Rect pad)
+    {
+        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+        var wide = tv.w == Display.WIDTH && pad.w != Display.WIDTH;
+        if (wide)
+        {
+            var view = WideView.Fit(ww, wh);
+            _viewWidth = view.Width;
+            if (_projected)
+            {
+                (x, y, scale) = (view.X, view.Y, view.Scale);
+                if (pad.w > 0) pad = Display.Inset(pad, view.Width);
+            }
+        }
+        else if (tv.w > 0) _viewWidth = Display.WIDTH;
+        return (x, y, scale, wide && _projected);
+    }
+
     private static void _DrawScreens(int ww, int wh, SDL_Rect tv, SDL_Rect pad)
     {
         if (!Vulkan.Requested)
@@ -164,20 +182,20 @@ internal static unsafe partial class Renderer
 
         var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
         Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
-        var (x, y, scale) = ScreenLayout.Fit(ww, wh);
+        var (x, y, scale, wide) = _FitTv(ww, wh, tv, ref pad);
         var windowHeight = wh;
-        void Blit(SDL_Rect r, int sourceW, int sourceH)
+        void Blit(SDL_Rect r, int sourceW, int sourceH, bool fill = false)
         {
             Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, sourceW, sourceH,
                 (int)(x + r.x * scale), windowHeight - (int)(y + r.y * scale),
-                (int)(x + (r.x + r.w) * scale), windowHeight - (int)(y + (r.y + r.h) * scale),
+                fill ? ww : (int)(x + (r.x + r.w) * scale), fill ? EMPTY : windowHeight - (int)(y + (r.y + r.h) * scale),
                 Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
         }
 
         if (_tv is not null && tv.w > 0)
         {
             _Attach(_readFbo, _tv, EMPTY);
-            Blit(tv, Display.WIDTH, Display.HEIGHT);
+            Blit(tv, Display.WIDTH, Display.HEIGHT, wide);
         }
 
         if (_drc is not null && pad.w > 0)
@@ -217,6 +235,8 @@ internal static unsafe partial class Renderer
             TouchWindow.Present(GpuThread.Window, GpuThread.Context, swapped ? _DrawMain : _DrawPad);
         }
 
+        WideTv = _projected;
+        _projected = false;
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
         Display.FrameShown(drc =>
         {
