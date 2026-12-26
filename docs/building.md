@@ -528,7 +528,7 @@ of CI. Use the shared build lock. The version below is an example.
 
 ~~~powershell
 python tests/test_launcher_package.py
-./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.2 -CheckOnly
+./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.3 -CheckOnly
 ~~~
 
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`

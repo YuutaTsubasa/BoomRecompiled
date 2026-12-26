@@ -15,7 +15,7 @@ $source = Join-Path $PSScriptRoot '../src/Boom.Vulkan'
 $inputs = @(
     'runtime.c', 'depth_copy.h', 'gx2_bc.h', 'gx2_image_sampling.h', 'gx2_image_targets.h',
     'gx2_image_transfer.h', 'gx2_images.h', 'gx2_pipeline.h', 'gx2_resources.h', 'gx2_state.h',
-    'images.h', 'mac_shader.h', 'ops.h', 'pipeline.h', 'present.h', 'programs.h', 'state.h'
+    'images.h', 'interpolation.h', 'mac_shader.h', 'ops.h', 'pipeline.h', 'present.h', 'programs.h', 'state.h'
 ) | ForEach-Object { Join-Path $source $_ }
 $inputs += Join-Path $PSScriptRoot 'stage-macos-vulkan.sh'
 $outputs = 'libboom_vulkan.dylib', 'libboom_gx2.dylib', 'libMoltenVK.dylib', 'libglslang.dylib', 'NOTICES.txt'
