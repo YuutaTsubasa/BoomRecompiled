@@ -133,6 +133,16 @@ in-game menu take effect the next time you start the game.
 ## Playing on two displays
 
 In **Settings → Screen Layout**, choose a layout for each game.
+**Layout Preview** shows the GamePad startup image for Rise of Lyric or the
+touch screen from the title sequence for Shattered Crystal and Fire & Ice.
+On desktop, opening launcher settings during play can show a snapshot of
+both screens. The snapshot stays in memory until you leave settings.
+
+The launcher reads heading fonts from your own import. Rise of Lyric uses
+its English subtitle font. Shattered Crystal and Fire & Ice use uppercase
+letters from their US menu fonts. If a heading has unsupported characters or
+a font is unavailable, the launcher uses its standard font. Option labels
+and button prompts keep their usual appearance.
 
 - **Two Windows** opens the 3DS touch screen or Wii U GamePad in a separate
   window. Drag and resize either window. Click or drag inside the second

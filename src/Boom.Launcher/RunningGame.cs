@@ -74,6 +74,7 @@ internal static unsafe partial class Program
             if (!view.InGame)
             {
                 menu.BeginSettings(mode);
+                view.SetPreview(selected, session.TakePreview());
                 if (Hidden) SDL_ShowWindow(window);
                 SDL_RaiseWindow(window);
                 _FlushInput();

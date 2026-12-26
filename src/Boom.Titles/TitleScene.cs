@@ -226,6 +226,7 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
         _movie = null;
         _scene = null;
         _frame = _logo = _secondPage = null;
+        _ReleaseSettings();
         _ReleaseBadges();
         if (_background != null) SDL_DestroyTexture(_background);
         if (_title != null) SDL_DestroyTexture(_title);

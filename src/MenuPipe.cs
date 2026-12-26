@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 
 namespace Boom.Launcher;
 
@@ -29,6 +30,17 @@ internal sealed class MenuPipe : IDisposable
     private readonly Task _reader;
     private readonly object _writeLock = new();
     private bool _cancelPending;
+    private const Notice GAME_TO_LAUNCHER_PREVIEW = Notice.Activate;
+    private const int PIXEL_BYTES = sizeof(uint);
+    private MenuPreview? _preview;
+    internal MenuPreview? TakePreview() => Interlocked.Exchange(ref _preview, null);
+
+    private async Task _ReadPixels(uint[] pixels, CancellationToken token)
+    {
+        var bytes = new byte[pixels.Length * PIXEL_BYTES];
+        await _pipe.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+        MemoryMarshal.Cast<byte, uint>(bytes).CopyTo(pixels);
+    }
 
     private MenuPipe(PipeStream pipe, Action<Notice> receive)
     {
@@ -80,7 +92,15 @@ internal sealed class MenuPipe : IDisposable
                 var notice = (Notice)buffer[SIGNAL_INDEX];
                 if (notice == Notice.Cancel) return true;
 
-                receive(notice);
+                if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
+                {
+                    await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
+                    var preview = new MenuPreview(buffer[SIGNAL_INDEX]);
+                    await _ReadPixels(preview.Main, token).ConfigureAwait(false);
+                    await _ReadPixels(preview.Pad, token).ConfigureAwait(false);
+                    Interlocked.Exchange(ref _preview, preview);
+                }
+                else receive(notice);
                 return false;
             }, _stop.Token).ConfigureAwait(false);
         }
@@ -93,13 +113,27 @@ internal sealed class MenuPipe : IDisposable
         }
     }
 
-    public bool Send(Notice notice)
+    private void _WritePreview(MenuPreview? preview)
+    {
+        if (preview == null) return;
+
+        _pipe.WriteByte((byte)GAME_TO_LAUNCHER_PREVIEW);
+        _pipe.WriteByte(preview.Format);
+        _pipe.Write(MemoryMarshal.AsBytes(preview.Main.AsSpan()));
+        _pipe.Write(MemoryMarshal.AsBytes(preview.Pad.AsSpan()));
+    }
+
+    public bool Send(Notice notice, MenuPreview? preview = null)
     {
         try
         {
             lock (_writeLock)
             {
-                if (_connection.IsCompletedSuccessfully) _pipe.WriteByte((byte)notice);
+                if (_connection.IsCompletedSuccessfully)
+                {
+                    _WritePreview(preview);
+                    _pipe.WriteByte((byte)notice);
+                }
                 else if (notice == Notice.Cancel) _cancelPending = true;
                 else return false;
             }

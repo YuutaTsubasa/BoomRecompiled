@@ -40,10 +40,10 @@ internal static unsafe class MenuStartup
     private static volatile MenuPipe.Notice _reply;
     private static volatile bool _fullscreen;
     internal static bool WindowFullscreen => _fullscreen;
-    internal static bool Request(ScreenMode mode)
+    internal static bool Request(ScreenMode mode, MenuPreview? preview)
     {
         _reply = MenuPipe.Notice.Cancel;
-        return Settings?.Send(MenuPipe.Layout(mode)) == true;
+        return Settings?.Send(MenuPipe.Layout(mode), preview) == true;
     }
 
     internal static bool Resumed(out ScreenMode mode) => MenuPipe.TryLayout(_reply, out mode);

@@ -234,7 +234,7 @@ internal sealed unsafe partial class Picker
         uint accent = _Accent(selected);
         const float left = x+24;
         _Plate(x, y-PREVIEW_RISE, PREVIEW_WIDTH, PREVIEW_HEIGHT, INK, INK, opacity: PREVIEW_ALPHA);
-        _Text(left, y-HEADING_RISE, PREVIEW_SIZE, PREVIEW_LABEL, WHITE, PREVIEW_LIMIT, Face.ExtraBold, true);
+        _GameHeading(selected, left, y-HEADING_RISE, PREVIEW_SIZE, PREVIEW_LIMIT, PREVIEW_LABEL, WHITE, true);
         bool tv = Game.All[selected].WiiU;
         if (mode == ScreenMode.Windows) _WindowPreview(selected, ready, tv);
         else if (mode == ScreenMode.DualFullscreen) _DualPreview(selected, ready, tv);
@@ -359,33 +359,5 @@ internal sealed unsafe partial class Picker
             }
         }
     }
-
-    private void _Screen(int selected, bool ready, float px, float py, float w, float h, bool pad)
-    {
-        uint accent = _Accent(selected);
-        var area = new SDL_FRect { x = px, y = py, w = w, h = h };
-        bool drawn = false;
-        if (ready && !pad) _DrawMedia(selected, area, ref drawn, scenery: true);
-        if (!drawn && ready && !pad && _art[selected] != null)
-        {
-            SDL_RenderTexture(_r, _art[selected], null, &area);
-            drawn = true;
-        }
-
-        if (drawn) return;
-
-        _Box(px, py, w, h, pad ? PAD_COLOR : MAIN_COLOR);
-        if (pad)
-        {
-            Array.ForEach(PAD_ROWS, i =>
-                _Box(px+w*BAR_X, py+h*(BAR_Y+i*BAR_GAP), w*BAR_FRACTION, h*SCREEN_BAR_HEIGHT, i == 0 ? accent : QUIET));
-        }
-        else
-        {
-            _Crest(selected, px+w*CENTER, py+h*CREST_POSITION, h*CREST_RATIO);
-            _Text(px+w*CENTER, py+h*TITLE_POSITION, Math.Min(h*TITLE_RATIO,TITLE_MAX), ready ? PREVIEW_TITLE : UNBOUND_LABEL, WHITE, w-SCREEN_TITLE_MARGIN);
-        }
-    }
-
 
 }

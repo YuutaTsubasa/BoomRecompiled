@@ -75,6 +75,9 @@ internal sealed unsafe partial class Picker
 
             _UpdateScene(i, files[i], shot);
         });
+        if (Page is Page.Settings or Page.Controls or Page.Extras && files[selected] != null)
+            _scenes[selected]?.UpdateSettings(_r, shot, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);
+
         if (shot || InGame) return;
 
         _Music(selected, Game.All[selected].WiiU && MobileHost.Active ? null : files[selected]);
@@ -126,6 +129,8 @@ internal sealed unsafe partial class Picker
         _StopMusic();
         if (!release) return;
 
+        _ReleasePreview();
+
         Array.ForEach(Game.Indices, i =>
         {
             _scenes[i]?.Dispose();
@@ -139,6 +144,7 @@ internal sealed unsafe partial class Picker
 
     partial void _ResetMedia(int index)
     {
+        if (index == _previewIndex) _ReleasePreview();
         _scenes[index]?.Dispose();
         _scenes[index] = null;
         _FinishDecode(index);

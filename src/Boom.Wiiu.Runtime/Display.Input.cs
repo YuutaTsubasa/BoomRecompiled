@@ -218,7 +218,7 @@ internal static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads)
     {
-        if (GameOverlay.Capture(window, pads, _mode, static mode =>
+        if (GameOverlay.Capture(window, pads, _mode, _Snapshot, static mode =>
         {
             _mode = mode;
             _expand = false;
