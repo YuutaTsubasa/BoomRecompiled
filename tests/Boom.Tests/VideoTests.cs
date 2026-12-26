@@ -39,6 +39,29 @@ internal static class VideoTests
         Equal(new WideView(start, start, unit, width, height), WideView.Fit(width, height, true));
     }
 
+    internal static void Subtitles()
+    {
+        const uint caption = 1, tutorial = 2, glyph = 8, panel = 20, slices = 52;
+        const uint width = 128, height = 64, bc3 = 0x33, rgba = 0x1A;
+        var batch = new Wiiu.Gpu.SubtitleBatch();
+        Equal(false, batch.Continue(caption, glyph));
+        Equal(true, Wiiu.Gpu.SubtitleBatch.Panel(panel, slices));
+        Equal(false, Wiiu.Gpu.SubtitleBatch.Panel(glyph, slices));
+        Equal(true, batch.Begin(caption, width, height, bc3));
+        Equal(true, batch.Continue(caption, glyph));
+        Equal(true, batch.Continue(caption, glyph));
+        Equal(false, batch.Continue(tutorial, glyph));
+        Equal(false, batch.Continue(caption, glyph));
+
+        Equal(true, batch.Begin(caption, width, height, bc3));
+        Equal(false, batch.Begin(tutorial, 1024, 512, rgba));
+        Equal(false, batch.Continue(tutorial, glyph));
+        Equal(false, batch.Begin(caption, width, height, rgba));
+        Equal(true, batch.Begin(caption, width, height, bc3));
+        Equal(false, batch.Continue(caption, panel));
+        Equal(false, batch.Continue(caption, glyph));
+    }
+
     internal static void Cadence()
     {
         const int source = 30, second = 1;

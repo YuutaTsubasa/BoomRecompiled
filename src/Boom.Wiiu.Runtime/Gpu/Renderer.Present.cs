@@ -228,6 +228,7 @@ internal static unsafe partial class Renderer
 
         WideTv = _projected;
         _projected = false;
+        _subtitles = default;
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
         Display.FrameShown(drc =>
         {

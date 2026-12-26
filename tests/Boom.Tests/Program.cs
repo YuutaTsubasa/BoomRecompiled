@@ -40,6 +40,7 @@ Action[] tests =
     VideoTests.Preferences,
     VideoTests.Cadence,
     VideoTests.Geometry,
+    VideoTests.Subtitles,
     CtrWideTests.Layout,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,

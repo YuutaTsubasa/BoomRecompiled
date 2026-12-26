@@ -7,6 +7,7 @@ internal static unsafe partial class Renderer
     private const int SCREEN_QUAD = 4, SINGLE_BANK = 1;
     private static float _viewWidth = Display.WIDTH;
     private static bool _projected;
+    private static SubtitleBatch _subtitles;
     internal static volatile bool WideTv;
 
     private const int NO_BANK = -1, WORLD_BANK = 2, SKINNED_BANK = 3, CAMERA_X = 40, CAMERA_Y = 41, CAMERA_Z = 42, CAMERA_W = 43;
@@ -47,6 +48,18 @@ internal static unsafe partial class Renderer
         bases[slot] = BitConverter.SingleToInt32Bits(offset);
     }
 
+    private static bool _Subtitle(GpuState state, DrawRange range)
+    {
+        var texture = state.PsTex[0];
+        var stride = state.VbStride[0];
+        const int descriptorBytes = 64;
+        if (!SubtitleBatch.Panel(stride, range.Count) || !_Valid(texture, descriptorBytes))
+            return _subtitles.Continue(texture, stride);
+
+        var surface = SurfaceDesc.Read(texture);
+        return _subtitles.Begin(texture, surface.Width, surface.Height, surface.Format);
+    }
+
     private static (float, float) _Projection(GpuState state, ShaderDecompiler.StageInfo vs, DrawRange range)
     {
         if (!_TvViewport(state)) return (IDENTITY, EMPTY);
@@ -66,6 +79,7 @@ internal static unsafe partial class Renderer
         var x = (matrix[TRANSLATE_X] + IDENTITY) * Display.WIDTH * HALF;
         var y = (IDENTITY - matrix[TRANSLATE_Y]) * Display.HEIGHT * HALF;
         if (matrix[ROW_W] != IDENTITY || matrix[ORTHO_DEPTH] != EMPTY) return (IDENTITY, EMPTY);
+        if (_Subtitle(state, range)) return (scale, EMPTY);
 
         var anchor = WideView.Anchor(x, y, _viewWidth, Display.HEIGHT);
         var offset = (anchor.X - x) * DOUBLE / _viewWidth + scale - IDENTITY;
