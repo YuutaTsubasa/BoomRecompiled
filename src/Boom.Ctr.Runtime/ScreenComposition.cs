@@ -19,7 +19,7 @@ internal static partial class ScreenComposition
             var layer = layers[index];
             if (!layer.Touch || layer.Style == Style.Subtitle || layer.Style >= Style.CrystalHint) return;
 
-            var r = layer.Destination;
+            var r = Destination(layer, layers);
             float u = (x - r.X) / r.W, v = (y - r.Y) / r.H;
             if (!(u >= 0 && u < UNIT && v >= 0 && v < UNIT)) return;
 
@@ -179,7 +179,7 @@ internal static partial class ScreenComposition
     private static volatile Layer[] _scene = ADVENTURE;
     private static long _lastMovie = NO_SCENE, _lastLevel = NO_SCENE, _lastMenu = NO_SCENE, _lastMap = NO_SCENE;
     internal static void MovieFrame(long frame) => Interlocked.Exchange(ref _lastMovie, frame);
-    internal static bool Widen => Mode == ScreenMode.Single && _scene[0] == WIDE;
+    internal static bool Widen => (Mode == ScreenMode.Single || FillStage) && _scene[0] == WIDE;
     private static int _visible = NO_MASK;
     private static Layer[] _hud = [];
     internal static Layer[] Current => Expand ? EXPANDED : Mode switch
@@ -376,11 +376,13 @@ internal static partial class ScreenComposition
     }
 
     internal static (float X, float Y, float Scale) Fit(int width, int height, Layer[] layers) =>
-        layers == UPPER
-            ? ScreenLayout.Fit(width, height, TOP.W, TOP.H)
-            : layers == LOWER
-                ? ScreenLayout.Fit(width, height, BOTTOM.W, BOTTOM.H)
-                : ScreenLayout.Fit(width, height);
+        _Fill(layers)
+            ? ScreenLayout.Fit(width, height, ViewWidth, ScreenLayout.CANVAS_HEIGHT)
+            : layers == UPPER
+                ? ScreenLayout.Fit(width, height, TOP.W, TOP.H)
+                : layers == LOWER
+                    ? ScreenLayout.Fit(width, height, BOTTOM.W, BOTTOM.H)
+                    : ScreenLayout.Fit(width, height);
 
     internal static bool Map(float x, float y, out ushort tx, out ushort ty, bool lower = false)
     {

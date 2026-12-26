@@ -41,8 +41,8 @@ public static unsafe partial class Pica
     private const int OUTPUT_MIX = 31, UNLINKED = 0, SEMANTIC_MASK = 0x1F, OUTPUT_SLOTS = 64;
     private const int OUTPUT_MASK = 0x2BD, REGISTER_COUNT = 16, ASPECT_OFFSET = 101, VIEWPORT_X = 0x41;
     private const int SCREEN_HALF_WIDTH = 120, VIEWPORT_Y = 0x43, SCREEN_HALF_HEIGHT = 200;
-    private const float WIDE_NUMERATOR = 15f;
-    private const int WIDE_DENOMINATOR = 16, DEFAULT_ASPECT = 1, X = 0, BOOL_OFFSET = 100;
+    private const int DEFAULT_ASPECT = 1, X = 0, BOOL_OFFSET = 100;
+    private const float HUD_DEPTH = 100f / 99f, HUD_EPSILON = .0005f, ORTHO_DEPTH = 1f / 99f;
     private const int BOOL_REGISTER = 0x2B0, VS_BINDING = 1, STAGE_COLOR = 3, COMBINER_BUFFER = 0xFD;
     private const int BUFFER_OFFSET = 24, DEPTH_SCALE = 0x4D, DEPTH_OFFSET = 0x4E, ALPHA_OFFSET = 28;
     private const int ALPHA_TEST = 0x104, SCALE_SLOT = 29, BIAS_SLOT = 30;
@@ -133,10 +133,22 @@ public static unsafe partial class Pica
     private static readonly float[] VS_DATA = new float[(96 + 4 + 1 + 1) * 4];
     private static readonly float[] FS_DATA = new float[(6 + 3) * 4];
 
+    private static bool _HudProjection()
+    {
+        var depth = FLOAT_UNIFORMS[Z * VEC_SIZE + Z];
+        var divisor = FLOAT_UNIFORMS[W * VEC_SIZE + Z];
+        return divisor == ZERO_BIAS
+            ? MathF.Abs(depth - ORTHO_DEPTH) < HUD_EPSILON
+            : MathF.Abs(depth / divisor + HUD_DEPTH) < HUD_EPSILON;
+    }
+
     private static void _UploadUniforms()
     {
         FLOAT_UNIFORMS.CopyTo(VS_DATA, FIRST);
-        VS_DATA[ASPECT_OFFSET * VEC_SIZE] = ScreenComposition.Widen && _F24(VIEWPORT_X) == SCREEN_HALF_WIDTH && _F24(VIEWPORT_Y) == SCREEN_HALF_HEIGHT ? WIDE_NUMERATOR / WIDE_DENOMINATOR : DEFAULT_ASPECT;
+        var upper = ScreenComposition.Widen && _F24(VIEWPORT_X) == SCREEN_HALF_WIDTH && _F24(VIEWPORT_Y) == SCREEN_HALF_HEIGHT;
+        VS_DATA[ASPECT_OFFSET * VEC_SIZE] = upper ? ScreenComposition.Projection : DEFAULT_ASPECT;
+        VS_DATA[ASPECT_OFFSET * VEC_SIZE + Y] = upper && ScreenComposition.FillStage && _HudProjection()
+            ? ScreenComposition.HudOffset : ZERO_BIAS;
         _UploadIntegers(X);
         _UploadIntegers(Y);
         _UploadIntegers(Z);
