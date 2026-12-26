@@ -98,6 +98,10 @@ internal static partial class ShaderDecompiler
             switch (inst)
             {
                 case TEX_GATHER: call = kind is TexKind.Tex2D or TexKind.Tex2DArray or TexKind.Cube ? Format(GATHER, tname, coords) : Format(SAMPLE, tname, coords); break;
+                case TEX_SAMPLE when !isVertex && kind == TexKind.Tex2D:
+                    _usesSurfaceFilter = true;
+                    call = Format(FILTERED_SAMPLE, tname, coords);
+                    break;
                 case TEX_SAMPLE: call = shadow ? Format(TO_VECTOR, _ShadowSample(tname, kind, coords, FLOAT_ZERO, null)) : Format(SAMPLE, tname, coords); break;
                 case TEX_SAMPLE_L: call = Format(SAMPLE_LOD, tname, coords, S(W)); break;
                 case TEX_SAMPLE_LB: call = Format(SAMPLE_BIAS, tname, coords, S(W)); break;

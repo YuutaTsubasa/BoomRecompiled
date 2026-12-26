@@ -179,6 +179,7 @@ internal static partial class ShaderDecompiler
         private const string NORMALIZE_OFFSET = "vec2({0:0.0###}, {1:0.0###}) / vec2(textureSize({2}, 0).xy)";
         private const string OFFSET_ARRAY = "vec3(({0}).xy + {1}, ({2}).z)";
         private const string GATHER = "textureGather({0}, {1})";
+        private const string FILTERED_SAMPLE = "sampleSurface({0}, {1})";
         private const string SAMPLE = "texture({0}, {1})";
         private const string TO_VECTOR = "vec4({0})";
         private const string SAMPLE_LOD = "textureLod({0}, {1}, {2})";

@@ -107,7 +107,15 @@ internal static class LcdShaders
                 return;
             }
             vec2 span=vec2(sw,sh);
-            vec2 tc=(vec2(sx,sy)+clamp(uv*span,vec2(.5),span-.5))/textureSize(lcd,0);
+            vec2 pixel=uv*span;
+            // Narrow bilinear transitions on enlarged native LCD layers only.
+            // Leave the blur, subtitle threshold and high-res 3D snapshot alone.
+            if(rotated==0 && (style==0 || style==2 || style==3 || style==6)){
+                vec2 f=fract(pixel-.5);
+                vec2 strength=clamp(1.-fwidth(pixel),0.,1.);
+                pixel+=(smoothstep(vec2(0.),vec2(1.),f)-f)*strength;
+            }
+            vec2 tc=(vec2(sx,sy)+clamp(pixel,vec2(.5),span-.5))/textureSize(lcd,0);
             if(rotated==1) tc=1.-uv.yx;
             #ifdef VULKAN
             // Keep both interpolation stages in float until the final UNORM store.

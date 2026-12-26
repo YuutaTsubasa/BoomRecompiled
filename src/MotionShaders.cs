@@ -58,6 +58,14 @@ internal static class MotionShaders
         layout(rgba16f,binding=2) readonly uniform image2D motion;
         layout(rgba8,binding=3) writeonly uniform image2D result;
         layout(location=0) uniform float phase;
+        vec3 sampleFrame(vec2 p,bool current) {
+            ivec2 q=ivec2(floor(p));
+            vec2 f=fract(p);
+            ivec2 r=q+ivec2(1,0), s=q+ivec2(0,1);
+            vec3 x=current ? mix(curr(q),curr(r),f.x) : mix(prev(q),prev(r),f.x);
+            vec3 y=current ? mix(curr(s),curr(q+1),f.x) : mix(prev(s),prev(q+1),f.x);
+            return mix(x,y,f.y);
+        }
         void main() {
             ivec2 p=ivec2(gl_GlobalInvocationID.xy);
             if(any(greaterThanEqual(p,imageSize(a)))) return;
@@ -67,23 +75,29 @@ internal static class MotionShaders
             float cut=imageLoad(motion,ivec2(extent.x+1,0)).r;
             if(cut<.25 && diff(x,y)>.004) {
                 vec2 pos=(vec2(p)-3.5)/8.;
-                ivec2 cell=ivec2(floor(pos));
-                vec2 f=fract(pos);
+                // Quadratic B-spline weights keep both motion and its variance
+                // continuous across block boundaries, including block centers.
+                ivec2 cell=ivec2(floor(pos+.5));
+                vec2 f=pos-vec2(cell);
+                vec2 w[3]=vec2[3](.5*(.5-f)*(.5-f),.75-f*f,.5*(.5+f)*(.5+f));
                 vec2 v=vec2(0.);
-                float weight=0.;
-                for(int j=0;j<=1;j++) for(int i=0;i<=1;i++) {
-                    vec4 m=imageLoad(motion,clamp(cell+ivec2(i,j),ivec2(0),extent));
-                    vec2 w=1.-abs(f-vec2(i,j));
-                    float s=w.x*w.y/(.015+m.z);
-                    v+=m.xy*s;
-                    weight+=s;
+                float square=0., error=0.;
+                for(int j=0;j<3;j++) for(int i=0;i<3;i++) {
+                    ivec2 q=clamp(cell+ivec2(i,j)-1,ivec2(0),extent);
+                    vec3 m=imageLoad(motion,q).rgb;
+                    float weight=w[i].x*w[j].y;
+                    v+=weight*m.xy;
+                    square+=weight*dot(m.xy,m.xy);
+                    error+=weight*m.z;
                 }
-                v/=weight;
-                ivec2 shift=ivec2(round(v*phase));
-                vec3 left=prev(p-shift), right=curr(p+ivec2(round(v))-shift);
-                if(diff(left,right)<min(.16,diff(x,y)+.02))
-                    color=mix(left,right,phase);
-                else color=phase<.5 ? x : y;
+                float trust=(1.-smoothstep(1.,13.,square-dot(v,v)))*(1.-smoothstep(.035,.11,error));
+                color=phase<.5 ? x : y;
+                if(trust>0.) {
+                    vec3 left=sampleFrame(vec2(p)-phase*v,false);
+                    vec3 right=sampleFrame(vec2(p)+(1.-phase)*v,true);
+                    trust*=1.-smoothstep(.05,.16,diff(left,right));
+                    color=mix(color,mix(left,right,phase),trust);
+                }
             }
             imageStore(result,p,vec4(color,1.));
         }

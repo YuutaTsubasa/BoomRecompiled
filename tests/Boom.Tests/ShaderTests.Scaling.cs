@@ -23,7 +23,12 @@ internal static partial class ShaderTests
         const double center = 0.5;
         var at = Math.Clamp((pixel + center) * source / destination - center, START_PIXEL, source - PIXEL);
         var first = (int)at;
-        return (first, Math.Min(first + PIXEL, source - PIXEL), (int)Math.Round((at - first) * WEIGHTS));
+        const int cubic = 3;
+        var fraction = at - first;
+        var strength = Math.Max(START_PIXEL, PIXEL - (double)source / destination);
+        var eased = fraction * fraction * (cubic - HALF * fraction);
+        var weight = fraction + (eased - fraction) * strength;
+        return (first, Math.Min(first + PIXEL, source - PIXEL), (int)Math.Round(weight * WEIGHTS));
     }
 
     private static uint _ScaledPixel(int x, int row)

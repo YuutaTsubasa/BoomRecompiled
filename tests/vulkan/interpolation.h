@@ -51,6 +51,26 @@ static void checkPhase(float fraction,U shift, bool cut)
     REQUIRE(matches > 32*24*9/10);
 }
 
+// Conflicting local matches must not pull a straight edge in opposite
+// directions. Inject a checkerboard of equally "good" +/-8 pixel matches.
+static void conflictingMotion(void)
+{
+    Image *flow = &primary.history.flow;
+    U count = flow->width * flow->height;
+    reserve(count*sizeof(U));
+    READY();
+    U *pixels = (U*)(mapped+cursor);
+    for (U i = 0; i < count; ++i)
+        pixels[i] = 0x8000 | (((i % flow->width + i / flow->width) & 1) ? 191 : 64);
+    VkBufferImageCopy copy = { .bufferOffset = cursor, .imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT,0,0,1},
+        .imageExtent = {flow->width,flow->height,1} };
+    cursor += aligned(count*sizeof(U));
+    transition(flow,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    vkCmdCopyBufferToImage(cmd,staging,flow->image,flow->layout,1,&copy);
+    checkPhase(.25f,0,false);
+    checkPhase(.75f,8,false);
+}
+
 static void checkInterpolation(void)
 {
     boomResize(TEST_W,TEST_H);
@@ -61,6 +81,7 @@ static void checkInterpolation(void)
     checkPhase(.25f,2,false);
     checkPhase(.5f,4,false);
     checkPhase(.75f,6,false);
+    conflictingMotion();
     testFrame(0,true);
     checkPhase(.5f,0,true);
     boomResize(TEST_H,TEST_W);

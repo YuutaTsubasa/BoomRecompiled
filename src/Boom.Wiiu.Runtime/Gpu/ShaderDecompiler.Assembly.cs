@@ -97,6 +97,7 @@ internal static partial class ShaderDecompiler
         {
             var sb = new StringBuilder();
             sb.Append(VERSION);
+            if (_usesSurfaceFilter) sb.Append(Graphics.ShaderPrelude.SURFACE_FILTER);
             _unsupported.Distinct().Aggregate(sb, (builder, u) => builder.Append(UNSUPPORTED).Append(u).Append(NEW_LINE));
             sb.Append(GLSL_BUILTINS);
             if (_needCube)

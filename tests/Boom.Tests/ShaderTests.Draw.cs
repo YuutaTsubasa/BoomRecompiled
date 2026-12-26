@@ -160,11 +160,12 @@ internal static partial class ShaderTests
 
     internal static void TexturedDraws()
     {
-        const string position = "gl_Position =", sample = "texture(", discard = "discard";
+        const string position = "gl_Position =", sample = "sampleSurface(", discard = "discard";
         Array.ForEach(_Draws(), pair =>
         {
             Equal(true, pair.Vs.Contains(position), pair.Name);
-            Equal(true, pair.Ps.Contains(sample), pair.Name);
+            Equal(false, pair.Vs.Contains(sample), pair.Name);
+            Equal(true, pair.Ps.IndexOf(sample, StringComparison.Ordinal) != pair.Ps.LastIndexOf(sample, StringComparison.Ordinal), pair.Name);
             Equal(true, pair.Ps.Contains(discard), pair.Name);
         });
     }

@@ -56,7 +56,7 @@ internal static partial class ShaderDecompiler
             ColorOutputs = _colorOutputs.Order().ToArray(),
             Unsupported = _unsupported.Distinct().ToArray(),
         };
-        private bool _usesRegs, _usesAr, _usesStack, _usesPred, _usesGrad;
+        private bool _usesRegs, _usesAr, _usesStack, _usesPred, _usesGrad, _usesSurfaceFilter;
         private readonly HashSet<int> _colorOutputs = new();
         private int _indent = INITIAL_INDENT;
         private readonly List<string> _unsupported = new();
