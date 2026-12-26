@@ -37,7 +37,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(Launcher)/*.cs;$(Launcher)/Titles/*.cs" Exclude="$(Launcher)/IosTransfer*.cs;$(Launcher)/AndroidExport.cs" />
-    <Compile Include="../../src/ScreenLayout.cs;../../src/DisplayPair.cs;../../src/DisplayList.cs;../../src/EventPump.cs;../../src/MenuPipe.cs;../../src/GameMenu.cs" />
+    <Compile Include="../../src/ScreenLayout.cs;../../src/VideoOptions.cs;../../src/DisplayPair.cs;../../src/DisplayList.cs;../../src/EventPump.cs;../../src/MenuPipe.cs;../../src/GameMenu.cs" />
     <Compile Include="../../src/ControlMap.cs" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
     <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />

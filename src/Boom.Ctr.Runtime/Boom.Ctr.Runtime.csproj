@@ -22,6 +22,7 @@
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />
+    <Compile Include="..\VideoOptions.cs" />
     <Compile Include="..\DisplayPair.cs" />
     <Compile Include="..\DisplayList.cs" />
     <Compile Include="..\TouchWindow.cs" />
