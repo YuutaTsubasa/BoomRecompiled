@@ -3,7 +3,7 @@ using static SDL.SDL_Scancode;
 
 namespace Boom.Launcher;
 
-internal enum Page { Games, Settings, Extras, Title }
+internal enum Page { Games, Settings, Controls, Extras, Title }
 internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
 
 internal sealed unsafe partial class Picker
@@ -19,8 +19,13 @@ internal sealed unsafe partial class Picker
     private const int PREVIEW_X = 810, PREVIEW_Y = 183;
     private const int TAB_LEFT = 393, TAB_WIDTH = 184;
 
-    public void Open(Page page)
+    private static readonly Page[] TABS = MobileHost.Active
+        ? [Page.Games, Page.Settings, Page.Extras]
+        : [Page.Games, Page.Settings, Page.Controls, Page.Extras];
+
+    public void Open(Page page, int selected = LYRIC_INDEX)
     {
+        Editor = page == Page.Controls ? new ControlEditor(MenuControls, _profiles[selected], Game.All[selected]) : null;
         Page = page;
         _row = FIRST_ROW;
     }
@@ -88,7 +93,7 @@ internal sealed unsafe partial class Picker
     private MenuAction _NavigateMenu(SDL_Scancode key, ref int selected, int delta, bool vertical, bool horizontal, bool confirm)
     {
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
-        else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E) Open((Page)_Wrap((int)Page, delta, TAB_COUNT));
+        else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E) Open(TABS[_Wrap(Array.IndexOf(TABS, Page), delta, TABS.Length)], selected);
         else if (key == SDL_SCANCODE_C || !InGame && Page != Page.Settings && (vertical || horizontal))
         {
             selected = _Wrap(selected, delta, Game.All.Length);
@@ -186,7 +191,7 @@ internal sealed unsafe partial class Picker
         if (Page == Page.Title)
             return y >= FOOTER && x < BACK_EDGE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_RETURN;
 
-        if (Page != Page.Games && y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y);
+        if (Page != Page.Games && y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y, selected);
 
         if (y >= FOOTER) return _ClickFooter(x, selected);
 
@@ -203,13 +208,14 @@ internal sealed unsafe partial class Picker
         return x < _widths[0] + _widths[CRYSTAL_INDEX] ? CRYSTAL_INDEX : ICE_INDEX;
     }
 
-    private SDL_Scancode _ClickTab(float x, float y)
+    private SDL_Scancode _ClickTab(float x, float y, int selected)
     {
         float u = x + (y - TAB_MIDLINE) * TAB_SLOPE - TAB_LEFT;
         if (u is >= -TAB_WING and < 0) return SDL_SCANCODE_Q;
 
-        if (u is >= 0 and < TAB_WIDTH * TAB_COUNT) Open((Page)(int)(u / TAB_WIDTH));
-        if (u >= TAB_WIDTH * TAB_COUNT && u < TAB_WIDTH * TAB_COUNT + TAB_WING) return SDL_SCANCODE_E;
+        int end = TAB_WIDTH * TABS.Length;
+        if (u >= 0 && u < end) Open(TABS[(int)(u / TAB_WIDTH)], selected);
+        if (u >= end && u < end + TAB_WING) return SDL_SCANCODE_E;
 
         return SDL_SCANCODE_UNKNOWN;
     }

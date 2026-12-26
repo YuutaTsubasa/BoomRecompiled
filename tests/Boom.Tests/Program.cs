@@ -29,6 +29,7 @@ Action[] tests =
     ControlTests.Edits,
     ControlTests.TriggerEdges,
     PromptTests.PhysicalButtons,
+    PromptTests.MenuDefaults,
     MenuTests.PickerShortcut,
     MenuTests.NativeMenuInput,
     MenuTests.StickChords,

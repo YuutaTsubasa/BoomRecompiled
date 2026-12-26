@@ -47,10 +47,10 @@ internal sealed unsafe partial class Picker
     private string[] _PadCommands() =>
     [
         Prompts.Label(SDL_GAMEPAD_BUTTON_NORTH) + PROFILE_COMMAND,
-        Prompts.Label(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER) + PREVIOUS_COMMAND,
-        Prompts.Label(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER) + NEXT_COMMAND,
+        Prompts.Label(ControlMap.LT) + PREVIOUS_COMMAND,
+        Prompts.Label(ControlMap.RT) + NEXT_COMMAND,
         Prompts.Label(SDL_GAMEPAD_BUTTON_WEST) + RESET_COMMAND,
-        Prompts.Label(SDL_GAMEPAD_BUTTON_SOUTH) + BACK_COMMAND
+        Prompts.Label(MenuControls.DefaultBack) + BACK_COMMAND
     ];
 
     private string _GameShortcut(bool controller, ControlId id) =>

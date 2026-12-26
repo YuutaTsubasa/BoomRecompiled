@@ -175,8 +175,7 @@ internal static unsafe partial class Program
 
             if (key == SDL_Scancode.SDL_SCANCODE_F6 && !MobileHost.Active && !view.ConfirmLeave)
             {
-                view.Open(Page.Settings);
-                view.OpenControls(_selected);
+                view.Open(Page.Controls, _selected);
                 _message = EMPTY_MESSAGE;
                 _shortcut.Reset();
                 return false;

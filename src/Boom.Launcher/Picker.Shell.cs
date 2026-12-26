@@ -16,7 +16,6 @@ internal sealed unsafe partial class Picker
             _Heading(selected);
             if (Page == Page.Settings)
             {
-                if (!MobileHost.Active) _ControlsButton(selected, controller);
                 _Options(selected, mode, scale, files[selected] != null, renderer);
                 _Preview(selected, mode, files[selected] != null, controller);
             }
@@ -36,23 +35,36 @@ internal sealed unsafe partial class Picker
         _Brush(STRIP_LEFT, strip, STRIP_WIDTH, STRIP_HEIGHT, PAPER);
         _Text(WORD_X, strip+1, WORD_SIZE, PORT_NAME, INK, WORD_LIMIT, Face.BlackItalic);
 
-        Array.ForEach(TABS, i =>
+        _Tabs(selected, controller);
+    }
+
+    private void _Tabs(int selected, bool controller)
+    {
+        Array.ForEach(TABS, tab =>
         {
-            int cx = TAB_LEFT + TAB_WIDTH*i + TAB_WIDTH/HALVES;
-            bool on = i == (int)Page;
-            string label = i switch { 0 => InGame ? RESUME : GAMES_TAB, SETTINGS_INDEX => SETTINGS_TAB, _ => EXTRAS_TAB };
+            int cx = TAB_LEFT + TAB_WIDTH * Array.IndexOf(TABS, tab) + TAB_WIDTH / HALVES;
+            bool on = tab == Page;
+            string label = tab switch
+            {
+                Page.Games => InGame ? RESUME : GAMES_TAB,
+                Page.Settings => SETTINGS_TAB,
+                Page.Controls => CONTROLS_TAB,
+                _ => EXTRAS_TAB
+            };
             _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, TAB_LIMIT, Face.BlackItalic);
             if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
         });
         if (MobileHost.Active && !controller)
         {
             _Chevron(PREV_X, TAB_MIDLINE, -ADVANCE, WHITE);
-            _Chevron(NEXT_X, TAB_MIDLINE, ADVANCE, WHITE);
+            _Chevron(_nextX, TAB_MIDLINE, ADVANCE, WHITE);
             return;
         }
 
-        _Keycap(PREV_X, TAB_MIDLINE, _KeyLabel(controller, ControlId.Previous));
-        _Keycap(NEXT_X, TAB_MIDLINE, _KeyLabel(controller, ControlId.Next));
+        var map = Editor == null ? MenuControls : ControlEditor.Navigation;
+        string Label(ControlId id) => _KeyLabel(controller, Prompts.Label(map.Pad(id)), KeyName(map.Key(id)));
+        _Keycap(PREV_X, TAB_MIDLINE, Label(ControlId.Previous));
+        _Keycap(_nextX, TAB_MIDLINE, Label(ControlId.Next));
     }
 
     private void _Crest(int i, float x, float y, float scale, bool on = true)
@@ -182,8 +194,6 @@ internal sealed unsafe partial class Picker
 
         return mode == ScreenMode.Single ? RENDER_NOTE : SINGLE_NOTE;
     }
-
-    private static readonly int[] TABS = [0, 1, 2];
 
     private void _Option(int selected, int row, MenuAction action, string label, string value)
     {

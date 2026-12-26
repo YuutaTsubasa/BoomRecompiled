@@ -43,39 +43,47 @@ internal sealed unsafe partial class Picker
     private void _FooterBar(int selected, bool controller, bool ready)
     {
         _FooterViewport(FOOTER_FADE, FOOTER_OPACITY);
-        void Prompt(int x, string key, int labelX, string label, bool primary = false)
+        void Prompt(int x, string key, string label, bool primary = false)
         {
-            _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE);
-            _Text(labelX, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE, FOOTER_BAR_LABEL_LIMIT);
+            float left = _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE) + HINT_GAP;
+            _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
+                Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
         }
 
-        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAV_LABEL, Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
-        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), TAB_LABEL, SETTINGS_LABEL);
-        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, FOOTER_BAR_CHANGE_LABEL, ADJUST_LABEL);
-        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), GAME_LABEL, FOOTER_BAR_GAME_LABEL);
-        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), FOOTER_BAR_CONFIRM_LABEL, _ActionCaption(selected, ready), true);
+        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
+        if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), SETTINGS_LABEL);
+        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
+        if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
+        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
 
-        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), FOOTER_BAR_BACK_LABEL, Page == Page.Games
+        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), Page == Page.Games
             ? QUIT_LABEL
             : InGame
                 ? RESUME_LABEL
                 : BACK_LABEL);
     }
 
-    private void _Keycap(float x, float y, string label, uint fill = WHITE)
+    private void _Hint(int x, string key, string caption, uint fill = WHITE)
+    {
+        float right = _Keycap(x, KEY_Y, key, fill);
+        _Text(right + HINT_GAP, HINT_TOP, HINT_SIZE, caption, alignLeft: true);
+    }
+
+    private float _Keycap(float x, float y, string label, uint fill = WHITE)
     {
         if (Prompts.Style == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
         {
             _Plate(x-ROUND_RADIUS, y-ROUND_RADIUS, KEY_HEIGHT, KEY_HEIGHT, fill, fill, radius: ROUND_RADIUS);
             _Symbol(x, y, label, INK);
-            return;
+            return x + ROUND_RADIUS;
         }
 
         float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Clamp(PADDING + label.Length * CHAR_WIDTH, KEYCAP_MIN_WIDTH, MAX_KEY_WIDTH);
         float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
         _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
         _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);
+        return x + w / HALVES;
     }
 
     private void _FooterViewport(int fade, byte alpha)

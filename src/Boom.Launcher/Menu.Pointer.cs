@@ -14,7 +14,19 @@ internal static unsafe partial class Program
                 _controller = false;
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);
                 var pointer = view.Pointer(e.button.x, e.button.y);
-                key = view.EditorClick(editor, pointer.X, pointer.Y);
+                key = view.EditorClick(editor, pointer.X, pointer.Y, _selected);
+                if (view.Editor != editor) return;
+            }
+
+            if (!editor.Capturing)
+            {
+                var action = button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID
+                    ? ControlEditor.Navigation.Keyboard(key) : ControlEditor.Navigation.Controller(button);
+                if (action is ControlId.Previous or ControlId.Next)
+                {
+                    view.Navigate(ControlMap.Navigation(action), ref _selected, out _);
+                    return;
+                }
             }
 
             if (!editor.Capturing && (key == SDL_Scancode.SDL_SCANCODE_P ||
@@ -26,7 +38,7 @@ internal static unsafe partial class Program
 
             if (!editor.Handle(key, button, library)) return;
 
-            view.CloseControls();
+            view.Open(Page.Settings);
         }
 
         private SDL_Scancode _Pointer(SDL_Event e, SDL_EventType type)
@@ -54,9 +66,6 @@ internal static unsafe partial class Program
         {
             var layouts = Game.Layouts;
             if (view.ConfirmLeave) return view.ConfirmClick(x, y, _selected);
-
-            if (view.Page == Page.Settings && !MobileHost.Active && Picker.ControlsHit(x, y))
-                return SDL_Scancode.SDL_SCANCODE_F6;
 
             if (view.ClickLayout(x, y, layouts) is not { } layout) return view.Click(x, y, ref _selected);
 

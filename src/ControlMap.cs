@@ -27,11 +27,22 @@ internal sealed class ControlMap
     internal ControlId[] Actions { get; }
     internal Binding this[ControlId id] => _rows[id];
     internal SDL_Scancode Key(ControlId id) => _rows[id].Key;
-    internal SDL_GamepadButton Pad(ControlId id) => _rows[id].Pad;
+    private readonly Func<bool>? _playStation;
+    private bool _automatic = true;
+    private const string AUTO = "Auto";
+    internal SDL_GamepadButton DefaultConfirm => _playStation?.Invoke() == true ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
+    internal SDL_GamepadButton DefaultBack => _playStation?.Invoke() == true ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH;
+    internal SDL_GamepadButton Pad(ControlId id) => id switch
+    {
+        Confirm when _automatic => DefaultConfirm,
+        Back when _automatic => DefaultBack,
+        _ => _rows[id].Pad
+    };
     internal string PadLabel(ControlId id) => PadName(Pad(id));
 
-    private ControlMap(Binding[] defaults)
+    private ControlMap(Binding[] defaults, Func<bool>? playStation = null)
     {
+        _playStation = playStation;
         _defaults = defaults;
         Actions = defaults.Select(row => row.Id).ToArray();
         _rows = defaults.ToDictionary(row => row.Id);
@@ -69,7 +80,7 @@ internal sealed class ControlMap
         new(Right, LABEL_D_PAD_RIGHT, SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
     ];
 
-    internal static ControlMap Launcher() => new([
+    internal static ControlMap Launcher(Func<bool>? playStation = null) => new([
         .. DIRECTIONS,
         new(Confirm, nameof(Confirm), SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_EAST),
         new(Back, nameof(Back), SDL_SCANCODE_ESCAPE, SDL_GAMEPAD_BUTTON_SOUTH),
@@ -86,7 +97,7 @@ internal sealed class ControlMap
         new(AltConfirm, LABEL_CONFIRM_ALT, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_START),
         new(AltStart, LABEL_CONFIRM_EXTRA, SDL_SCANCODE_Z),
         new(AltBack, LABEL_BACK_ALT, Pad: SDL_GAMEPAD_BUTTON_BACK)
-    ]);
+    ], playStation);
 
     private static Binding[] _Movement(bool tv) => [
         new(MoveUp, LABEL_MOVE_UP, tv ? SDL_SCANCODE_W : SDL_SCANCODE_UP),
@@ -160,16 +171,28 @@ internal sealed class ControlMap
     internal void Assign(ControlId action, SDL_GamepadButton pad)
     {
         var other = Controller(pad);
+        if (_automatic && (action is Confirm or Back || other is Confirm or Back))
+        {
+            _rows[Confirm] = this[Confirm] with { Pad = DefaultConfirm };
+            _rows[Back] = this[Back] with { Pad = DefaultBack };
+            _automatic = false;
+        }
+
         if (other != None) _rows[other] = this[other] with { Pad = Pad(action) };
         _rows[action] = this[action] with { Pad = pad };
     }
 
-    internal void Reset() => Array.ForEach(_defaults, row => _rows[row.Id] = row);
+    internal void Reset()
+    {
+        _automatic = true;
+        Array.ForEach(_defaults, row => _rows[row.Id] = row);
+    }
 
     internal void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllLines(path + TEMP, Actions.Select(id => string.Join(SEPARATOR, id, (int)Key(id), (int)Pad(id))));
+        string Button(ControlId id) => _automatic && id is Confirm or Back ? AUTO : ((int)Pad(id)).ToString();
+        File.WriteAllLines(path + TEMP, Actions.Select(id => string.Join(SEPARATOR, id, (int)Key(id), Button(id))));
         File.Move(path + TEMP, path, true);
     }
 
@@ -180,11 +203,21 @@ internal sealed class ControlMap
     {
         var parts = line.Split(SEPARATOR);
         if (parts.Length != FIELDS || !Enum.TryParse<ControlId>(parts[0], out var id) || !_rows.ContainsKey(id)
-            || !int.TryParse(parts[KEY_FIELD], out var key) || !int.TryParse(parts[PAD_FIELD], out var button)) return false;
+            || !int.TryParse(parts[KEY_FIELD], out var key)) return false;
 
         var code = (SDL_Scancode)key;
-        var pad = (SDL_GamepadButton)button;
         if (code != SDL_SCANCODE_UNKNOWN && !Allowed(code)) return false;
+
+        if (id is Confirm or Back && parts[PAD_FIELD] == AUTO)
+        {
+            _rows[id] = this[id] with { Key = code };
+            return true;
+        }
+
+        if (!int.TryParse(parts[PAD_FIELD], out var button)) return false;
+
+        if (id is Confirm or Back) _automatic = false;
+        var pad = (SDL_GamepadButton)button;
 
         if (pad is not (LT or RT) && (pad < SDL_GAMEPAD_BUTTON_INVALID || pad >= SDL_GAMEPAD_BUTTON_COUNT)) return false;
 

@@ -140,7 +140,7 @@ Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
 ## Controls
 
-In desktop **Settings → Controls** (F6), select **Prompts** with the mouse,
+In desktop **Controls** (F6), select **Prompts** with the mouse,
 press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
 PlayStation. Auto follows the last controller used. Unknown models use
 Nintendo labels. Keyboard input restores keyboard hints.
@@ -150,14 +150,18 @@ to see which physical buttons match the game’s original controls. The guide
 uses your current bindings. Original prompts baked into game artwork stay
 unchanged.
 
-On desktop, open **Settings → Controls** or press **F6** in the launcher or
-pause menu. Each game and the launcher have separate profiles. Keyboard and
-controller bindings are saved independently.
+On desktop, open the **Controls** tab between **Settings** and **Extras**
+or press **F6** in the launcher or pause menu. Each game and the launcher
+have separate profiles. Keyboard and controller bindings are saved independently.
 
-1. Press **Tab** or the top face button to switch profiles. Use **Q / E** or
-   the shoulder buttons to turn pages.
-2. Click a binding, or use the arrows or D-pad and press **Enter** or the right
-   face button. Press the new key, button or trigger. If another action uses it,
+PlayStation controllers default to **Cross (×)** to confirm and **Circle (○)**
+to go back in the launcher. Saved button assignments take priority. To restore
+automatic defaults, reset the Launcher profile. Gameplay bindings stay separate.
+
+1. Press **Tab** or the top face button to switch profiles. Use **PgUp / PgDn**
+   or the triggers to turn pages. **Q / E** and the shoulder buttons switch tabs.
+2. Click a binding, or use the arrows or D-pad and press **Enter** or the confirm
+   button (Cross on PlayStation, right face button otherwise). Press the new key, button or trigger. If another action uses it,
    press it again to confirm the swap or replacement.
 3. Press **F6** or click to cancel capture. Press **R** twice to reset just the
    current profile. **Esc** returns to Settings.
@@ -169,7 +173,7 @@ resume. Analog sticks still work alongside digital movement bindings.
 ### Default controls
 
 Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow
-keys to move, **A / Enter** to confirm and **B / Esc** to go back.
+keys to move, **Enter** to confirm and **Esc** to go back.
 **X / Tab** opens Settings. **LB / RB** or **Q / E** switches tabs.
 
 | In game | 3DS keyboard | Wii U keyboard |
