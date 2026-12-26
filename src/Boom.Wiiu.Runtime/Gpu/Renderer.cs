@@ -215,6 +215,7 @@ internal static unsafe partial class Renderer
         Gl.Enable(Gl.SCISSOR_TEST);
         if (Vulkan.Requested) return;
 
+        Gl.InitializeCache(string.Format(GL_INFO, Gl.Str(GL_VERSION), Gl.Str(GL_RENDERER), Gl.Str(GL_VENDOR)));
         Gl.Enable(Gl.PROGRAM_POINT_SIZE);
         Gl.Enable(Gl.DEBUG_OUTPUT);
         Gl.DebugMessageCallback(&_OnDebug, null);

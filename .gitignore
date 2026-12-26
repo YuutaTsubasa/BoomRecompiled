@@ -15,6 +15,8 @@ game/
 *.dmp
 *.vert
 *.frag
+*.glbin
+*.glbin.*.tmp
 *.spv
 *.metal
 *.air

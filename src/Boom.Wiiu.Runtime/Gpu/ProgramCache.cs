@@ -1,0 +1,97 @@
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace Boom.Wiiu.Gpu;
+
+internal sealed class ProgramCache
+{
+    private const string EXTENSION = ".glbin", TEMP = ".tmp", DELIMITER = "\0", DOT = ".";
+    private const string PATTERN = "*" + EXTENSION;
+    private const int START = 0, DIGEST = SHA256.HashSizeInBytes, HEADER = DIGEST + sizeof(uint);
+    private const long BUDGET = 256L * 1024 * 1024;
+    internal const int LIMIT = 4 * 1024 * 1024;
+    private const int PRELOAD_COUNT = 160;
+    private const long PRELOAD_BYTES = 12L * 1024 * 1024;
+    private readonly string _directory;
+    internal Queue<string> Pending { get; } = new();
+    private long _remaining;
+
+    internal ProgramCache(string directory, string driver)
+    {
+        _directory = Path.Combine(directory, _Hash(driver));
+        try
+        {
+            var cache = Directory.CreateDirectory(_directory);
+            var entries = cache.GetFiles(PATTERN);
+            _remaining = BUDGET - entries.Sum(file => file.Length);
+            var budget = PRELOAD_BYTES;
+            entries.OrderByDescending(file => file.LastWriteTimeUtc).Take(PRELOAD_COUNT).ToList().ForEach(entry =>
+            {
+                if (entry.Length > budget) return;
+
+                budget -= entry.Length;
+                Pending.Enqueue(entry.FullName);
+            });
+        }
+        catch (Exception e) when (_Unavailable(e)) { }
+    }
+
+    private static string _Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    internal string Key(string vertex, string pixel) => Path.Combine(_directory, _Hash(vertex + DELIMITER + pixel) + EXTENSION);
+
+    private static byte[] _Checksum(string path, ReadOnlySpan<byte> bytes)
+    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(path)));
+        hash.AppendData(bytes);
+        return hash.GetHashAndReset();
+    }
+
+    private static bool _Unavailable(Exception e) => e is IOException or UnauthorizedAccessException or NotSupportedException;
+
+    internal static byte[]? Read(string path, out uint format)
+    {
+        const uint noFormat = 0;
+        format = noFormat;
+        try
+        {
+            if (!File.Exists(path)) return null;
+
+            using var input = File.OpenRead(path);
+            if (input.Length is <= HEADER or > HEADER + LIMIT) return null;
+
+            var bytes = new byte[input.Length];
+            input.ReadExactly(bytes);
+            var hash = _Checksum(path, bytes.AsSpan(DIGEST));
+            if (!hash.AsSpan().SequenceEqual(bytes.AsSpan(START, DIGEST))) return null;
+
+            format = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(DIGEST));
+            return bytes[HEADER..];
+        }
+        catch (Exception e) when (_Unavailable(e)) { return null; }
+    }
+
+    internal void Write(string path, uint format, byte[] binary)
+    {
+        if (binary.Length is <= 0 or > LIMIT || _remaining < HEADER + binary.Length) return;
+
+        var temp = path + DOT + Guid.NewGuid().ToString() + TEMP;
+        try
+        {
+            var bytes = new byte[HEADER + binary.Length];
+            BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(DIGEST), format);
+            binary.CopyTo(bytes, HEADER);
+            _Checksum(path, bytes.AsSpan(DIGEST)).CopyTo(bytes, START);
+            try
+            {
+                File.WriteAllBytes(temp, bytes);
+                File.Move(temp, path, overwrite: true);
+                _remaining -= bytes.Length;
+            }
+            catch (Exception e) when (_Unavailable(e)) { File.Delete(temp); }
+        }
+        catch (Exception e) when (_Unavailable(e)) { }
+    }
+}

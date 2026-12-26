@@ -84,6 +84,44 @@ internal static partial class ShaderTests
         Equal(true, ps.Contains(SAMPLERS));
     }
 
+    internal static void Gx2ProgramCache()
+    {
+        const string driver = "gl", upgrade = "new driver", vertex = "vs", pixel = "ps";
+        const uint format = 123;
+        const byte first = 1, second = 3, last = 5, changed = 42;
+        byte[] binary = [first, second, last];
+        var work = Directory.CreateTempSubdirectory();
+        try
+        {
+            var cache = new ProgramCache(work.FullName, driver);
+            var key = cache.Key(vertex, pixel);
+            var other = cache.Key(pixel, vertex);
+            Equal(false, key == other);
+            Equal(false, key == new ProgramCache(work.FullName, upgrade).Key(vertex, pixel));
+            Equal(true, ProgramCache.Read(key, out _) == null);
+            cache.Write(key, format, binary);
+            var warm = new ProgramCache(work.FullName, driver);
+            Equal(key, warm.Pending.Single());
+            Equal(true, binary.SequenceEqual(ProgramCache.Read(key, out var restored)!));
+            Equal(format, restored);
+
+            File.Copy(key, other);
+            Equal(true, ProgramCache.Read(other, out _) == null);
+            var damaged = File.ReadAllBytes(key);
+            damaged[^1] = changed;
+            File.WriteAllBytes(key, damaged);
+            Equal(true, ProgramCache.Read(key, out _) == null);
+            File.WriteAllBytes(key, binary);
+            Equal(true, ProgramCache.Read(key, out _) == null);
+            cache.Write(key, format, binary);
+            Equal(true, binary.SequenceEqual(ProgramCache.Read(key, out _)!));
+            var blocked = new ProgramCache(key, driver);
+            blocked.Write(blocked.Key(vertex, pixel), format, binary);
+            Equal(true, ProgramCache.Read(blocked.Key(vertex, pixel), out _) == null);
+        }
+        finally { work.Delete(true); }
+    }
+
     internal static void Validate()
     {
         var pica = _Pica();
