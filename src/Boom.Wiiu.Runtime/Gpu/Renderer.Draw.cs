@@ -76,7 +76,15 @@ internal static unsafe partial class Renderer
                 PixelTraversal.Apply(ref quads, EMPTY, (int)(count / QUAD_VERTICES));
                 writer = quads.Indices;
             }
-            else PixelTraversal.Apply(ref writer, EMPTY, (int)size);
+            else if (type is U32_LE or U32_BE) PixelTraversal.Apply(ref writer, EMPTY, (int)size);
+            else
+            {
+                var (written, min, max) = IndexExpansion.Expand(new ReadOnlySpan<ushort>(M.Base + indices, (int)size),
+                    new Span<uint>(address, (int)size), (ushort)restart, type == U16_BE);
+                writer.Min = min;
+                writer.Max = max;
+                PixelTraversal.Apply(ref writer, written, (int)size - written);
+            }
 
             Gl.NamedBufferData(_indexBuffer, bytes, address, Gl.STREAM_DRAW);
             return new(true, writer.Min > writer.Max ? DISABLED : writer.Min, writer.Max, size);

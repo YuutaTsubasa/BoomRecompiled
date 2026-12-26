@@ -62,6 +62,44 @@ internal static class VideoTests
         Equal(false, batch.Continue(caption, glyph));
     }
 
+    internal static void IndexBounds()
+    {
+        const int batches = 17, tail = 3, seed = 71, shortCount = 2, scalarOnly = 0;
+        const ushort marker = 523, vertexOrigin = 0;
+        var lanes = System.Numerics.Vector<ushort>.Count;
+        var count = lanes * batches + tail;
+        var random = new Random(seed);
+        var values = Enumerable.Range(0, count).Select(_ => (ushort)random.Next(ushort.MaxValue)).ToArray();
+        values[0] = marker;
+        values[lanes] = marker;
+        values[lanes - 1] = ushort.MaxValue;
+        values[count - 1] = vertexOrigin;
+        Verify(values, marker);
+        Verify(values, ushort.MaxValue);
+        Verify(values[..shortCount], marker);
+        Verify([], marker);
+        Verify(Enumerable.Repeat(marker, count).ToArray(), marker);
+        Verify(Enumerable.Repeat(vertexOrigin, lanes).ToArray(), marker);
+        Verify(Enumerable.Repeat(ushort.MaxValue, lanes).ToArray(), marker);
+
+        static void Verify(ushort[] values, ushort marker)
+        {
+            Array.ForEach(new[] { false, true }, swap =>
+            {
+                var input = swap ? values.Select(System.Buffers.Binary.BinaryPrimitives.ReverseEndianness).ToArray() : values;
+                var output = Enumerable.Repeat(uint.MaxValue, input.Length).ToArray();
+                var (written, min, max) = Wiiu.Gpu.IndexExpansion.Expand(input, output, marker, swap);
+                var lanes = System.Numerics.Vector<ushort>.Count;
+                Equal(System.Numerics.Vector.IsHardwareAccelerated ? input.Length / lanes * lanes : scalarOnly, written);
+                Equal(true, values.Take(written).Select(x => (uint)x).SequenceEqual(output.Take(written)));
+                Equal(true, output.Skip(written).All(x => x == uint.MaxValue));
+                var vertices = values.Take(written).Where(x => x != marker).Select(x => (uint)x).ToArray();
+                Equal(vertices.DefaultIfEmpty(uint.MaxValue).Min(), min);
+                Equal(vertices.DefaultIfEmpty().Max(), max);
+            });
+        }
+    }
+
     internal static void FrameTitle()
     {
         var rate = new FrameRate();
