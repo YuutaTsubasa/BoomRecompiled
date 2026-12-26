@@ -43,11 +43,9 @@ internal sealed unsafe partial class Picker
     private const string PRESS_START = "PRESS START";
     private const int PROMPT_LIMIT = 241, LEFT_ARROW = 493, ARROW_Y = 577, ADVANCE = 1, RIGHT_ARROW = 787;
     private const int BACK_KEY_X = 67, KEY_Y = 677;
-    private const string BACK_BUTTON = "B", ESCAPE_KEY = "Esc";
     private const int BACK_X = 131, HINT_TOP = 663, HINT_SIZE = 22;
     private const string BACK_LABEL = "Back";
     private const int START_KEY_X = 1101;
-    private const string START_BUTTON = "A", ENTER_KEY = "Enter";
     private const int START_X = 1192;
     private const string START_LABEL = "Start";
     private const int EXPANDED = 1, LOADING_FADE_ALPHA = 215, LOADING_TOP = 559, LOADING_SIZE = 27;
@@ -126,11 +124,9 @@ internal sealed unsafe partial class Picker
     private const int PREVIEW_LIMIT = 265, BORDER = 2, PREVIEW_BORDER_GROWTH = 4, PREVIEW_BLACK = 0x0c100f;
     private const int RULE_LEFT = 835, RULE_TOP = 532, RULE_LENGTH = 380, RULE_HEIGHT = 1, RULE_ALPHA = 65;
     private const int TOUCH_KEY = 867, KEY_TOP = 558;
-    private const string TOUCH_SHORTCUT = "F2";
     private const int TOUCH_X = 954, LABEL_TOP = 547, SMALL_SIZE = 16;
     private const string PAD_LABEL = "GamePad", TOUCH_LABEL = "Touch Screen";
     private const int CYCLE_KEY = 1064;
-    private const string CYCLE_SHORTCUT = "F3";
     private const int CYCLE_X = 1150;
     private const string CYCLE_LABEL = "Cycle Layout";
     private const int MONITOR_Y = 457;
@@ -164,14 +160,13 @@ internal sealed unsafe partial class Picker
     private const int KEY_OFFSET = 107, LABEL_OFFSET = 64, LABEL_RISE = 14, LABEL_SIZE = 22;
     private const int CONTROLS_LABEL_LIMIT = 245, KEY_COLUMN = 494, MOVEMENT_ROW = 0;
     private const string MOVEMENT_KEYS = "WASD", ARROW_KEYS = "Arrows", MOVE_LABEL = "Move";
-    private const string TV_ACTIONS = "Z / X", CTR_ACTIONS = "X / Z", ACTIONS_LABEL = "A / B";
+    private const string ACTIONS_LABEL = "A / B";
     private const int SHOULDER_ROW = 2;
-    private const string TV_SHOULDERS = "Q / E", CTR_SHOULDERS = "Q / W";
     private const string SHOULDERS_LABEL = "Left / Right shoulder";
     private const int START_ROW = 3, LAST_ROW = 4;
     private const string OVERLAY_KEYS = "F1 / L3 + R3", OVERLAY_LABEL = "Recompiled Settings";
-    private const string MINUS_KEY = "Tab", SELECT_KEY = "Backspace", MINUS_ACTION = "Minus", SELECT_ACTION = "Select";
-    private const string START_KEYS = "Esc / Enter", PLUS_LABEL = "Plus";
+    private const string MINUS_ACTION = "Minus", SELECT_ACTION = "Select";
+    private const string PLUS_LABEL = "Plus";
     private const int DISPLAY_COLUMN = 968;
     private const string TOGGLE_PAD = "Toggle GamePad", TOGGLE_TOUCH = "Toggle touch screen";
     private const string CYCLE_HELP = "Cycle layout", MOUSE_LABEL = "Mouse", TOUCH_HELP = "Tap or drag";
@@ -186,7 +181,6 @@ internal sealed unsafe partial class Picker
     private const int NAV_LABEL = 206;
     private const string NAVIGATE_LABEL = "Navigate", CHOOSE_LABEL = "Choose";
     private const int TAB_KEY = 398;
-    private const string SETTINGS_BUTTON = "X", FOOTER_BAR_TAB_KEY = "Tab";
     private const int TAB_LABEL = 491;
     private const string SETTINGS_LABEL = "Settings";
     private const int CHANGE_KEY = 354;
@@ -194,7 +188,6 @@ internal sealed unsafe partial class Picker
     private const int FOOTER_BAR_CHANGE_LABEL = 472;
     private const string ADJUST_LABEL = "Change Value";
     private const int GAME_KEY = 658;
-    private const string CYCLE_BUTTON = "Y", FOOTER_BAR_GAME_KEY = "C";
     private const int GAME_LABEL = 738;
     private const string FOOTER_BAR_GAME_LABEL = "Game";
     private const int CONFIRM_KEY = 893, FOOTER_BAR_CONFIRM_LABEL = 1008, BACK_KEY = 1123;
@@ -215,9 +208,7 @@ internal sealed unsafe partial class Picker
     private const string SETTINGS_TAB = "SETTINGS", EXTRAS_TAB = "EXTRAS";
     private const int TAB_Y = 41, TAB_SIZE = 25, TAB_LIMIT = 168, HEADER_UNDERLINE_INSET = 64;
     private const int HEADER_UNDERLINE_Y = 78, HEADER_UNDERLINE_WIDTH = 132, PREV_X = 355;
-    private const string PREV_BUTTON = "LB", PREV_KEY = "Q";
     private const int NEXT_X = 984;
-    private const string NEXT_BUTTON = "RB", NEXT_KEY = "E";
     private const int MUTED_LIGHT = 0xbcbeb4, MUTED_SHADE = 0x737d79;
     private const uint LYRIC_SHADE = 0xc47c38u, CRYSTAL_SHADE = 0x339e9au;
     private const int ICE_SHADE = 0x9bd3dc, CRYSTAL_LIGHT = 0xd4fff0, SHARD_OFFSET = 24, SHARD_RISE = 50;

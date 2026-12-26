@@ -280,6 +280,7 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Draw(GameFiles?[] files, int selected, bool controller, string message, string? shot,
         ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE, GameRenderer renderer = GameRenderer.Default)
     {
+        _activeGame = selected;
         _UpdateMedia(files, selected, shot != null);
         _Resize();
         if (OperatingSystem.IsIOS())
@@ -301,8 +302,9 @@ internal sealed unsafe partial class Picker : IDisposable
         {
             if (_TitleReady(selected)) _TitlePrompt(selected, controller);
         }
+        else if (Editor is { } editor) _DrawEditor(editor, selected, controller);
         else _DrawShell(files, selected, controller, mode, scale, renderer);
-        if (message.Length > 0)
+        if (Editor == null && message.Length > 0)
         {
             SDL_SetRenderViewport(_r, null);
             _Box(ORIGIN, FOOTER + _layout.FooterOffset - BANNER_HEIGHT, _layout.Width, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);
@@ -369,9 +371,9 @@ internal sealed unsafe partial class Picker : IDisposable
         _Text(CENTER_X, PROMPT_TEXT_TOP, PROMPT_SIZE, PRESS_START, WHITE, PROMPT_LIMIT, Face.BlackItalic);
         _Chevron(LEFT_ARROW+step, ARROW_Y, ADVANCE, _Accent(selected));
         _Chevron(RIGHT_ARROW-step, ARROW_Y, -ADVANCE, _Accent(selected));
-        _Keycap(BACK_KEY_X, KEY_Y, _KeyLabel(controller, BACK_BUTTON, ESCAPE_KEY));
+        _Keycap(BACK_KEY_X, KEY_Y, _KeyLabel(controller, ControlId.Back));
         _Text(BACK_X, HINT_TOP, HINT_SIZE, BACK_LABEL);
-        _Keycap(START_KEY_X, KEY_Y, _KeyLabel(controller, START_BUTTON, ENTER_KEY), _Accent(selected));
+        _Keycap(START_KEY_X, KEY_Y, _KeyLabel(controller, ControlId.Confirm), _Accent(selected));
         _Text(START_X, HINT_TOP, HINT_SIZE, START_LABEL);
     }
 
@@ -387,7 +389,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _Box(BAR_LEFT + offset, BAR_TOP, MARKER_WIDTH, BAR_HEIGHT, _Accent(selected));
         if (!MobileHost.Active)
         {
-            _Keycap(BACK_KEY_X, KEY_Y, ESCAPE_KEY);
+            _Keycap(BACK_KEY_X, KEY_Y, _KeyLabel(false, ControlId.Back));
             _Text(CANCEL_X, HINT_TOP, HINT_SIZE, CANCEL_LABEL);
         }
 

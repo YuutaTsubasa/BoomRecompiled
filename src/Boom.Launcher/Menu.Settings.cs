@@ -8,6 +8,7 @@ internal static unsafe partial class Program
 
         public void BeginSettings(ScreenMode current)
         {
+            _controls.Reset();
             _layouts[_selected] = current;
             _displays[_selected] = library.Displays(Game.All[_selected]);
             _message = EMPTY_MESSAGE;
@@ -34,6 +35,7 @@ internal static unsafe partial class Program
             if (!view.InGame) return mode;
 
             _shortcut.Reset();
+            view.CloseControls();
             _layouts[_selected] = library.Layout(Game.All[_selected]);
             view.InGame = view.ConfirmLeave = false;
             view.Pause(release: true);

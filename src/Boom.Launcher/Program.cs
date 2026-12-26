@@ -122,6 +122,7 @@ internal static unsafe partial class Program
         Library library, string? shot, string message, bool noPreload)
     {
         using var view = new Picker(renderer);
+        if (!MobileHost.Active) view.LoadControls(library);
         var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
         var disabled = MobileHost.Active || noPreload || parent == NO_PARENT && !MenuPipe.UseForLauncher;
         using var preloads = new Preloads(parent, library.Start, disabled);

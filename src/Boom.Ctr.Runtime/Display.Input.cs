@@ -16,21 +16,22 @@ public static unsafe partial class Display
         {
             var pad = (SDL_Gamepad*)pads[index];
             Buttons = _PadButtons(pad, Buttons);
-            if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > TRIGGER_MIN) Buttons = Combine(Buttons, ZL);
-            if (SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > TRIGGER_MIN) Buttons = Combine(Buttons, ZR);
             var ax = SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX) / AXIS_MAX;
             var ay = -SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY) / AXIS_MAX;
             if (MathF.Abs(ax) > DEAD_ZONE) CircleX = ax;
             if (MathF.Abs(ay) > DEAD_ZONE) CircleY = ay;
+            if (GameOverlay.Button(pad, ControlId.MoveUp)) CircleY = PRESSED;
+            if (GameOverlay.Button(pad, ControlId.MoveDown)) CircleY = -PRESSED;
+            if (GameOverlay.Button(pad, ControlId.MoveLeft)) CircleX = -PRESSED;
+            if (GameOverlay.Button(pad, ControlId.MoveRight)) CircleX = PRESSED;
             if (!ScreenComposition.Expand) return;
 
             DeltaX += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX) / AXIS_MAX;
             DeltaY += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY) / AXIS_MAX;
-            Tap = GameOverlay.Stick(pad, left: true) || Tap;
+            Tap = GameOverlay.Button(pad, ControlId.LeftStick) || Tap;
         }
     }
 
-    private const int TRIGGER_MIN = 16000;
     private const float DEAD_ZONE = 0.15f, AXIS_MAX = 32767f;
     private const int START_X = 640, START_Y = 360;
     private const ulong MAX_STEP_MS = 32UL;
@@ -44,38 +45,42 @@ public static unsafe partial class Display
 
     private static uint _PadButtons(SDL_Gamepad* pad, uint b)
     {
-        bool P(SDL_GamepadButton x) => SDL_GetGamepadButton(pad, x);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_EAST)) b = Combine(b, A);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH)) b = Combine(b, B);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH)) b = Combine(b, X);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST)) b = Combine(b, Y);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)) b = Combine(b, L);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)) b = Combine(b, R);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_START)) b = Combine(b, START);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_BACK)) b = Combine(b, SELECT);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_UP)) b = Combine(b, UP);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_DOWN)) b = Combine(b, DOWN);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_LEFT)) b = Combine(b, LEFT);
-        if (P(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_DPAD_RIGHT)) b = Combine(b, RIGHT);
+        bool G(ControlId id) => GameOverlay.Button(pad, id);
+        if (G(ControlId.A)) b = Combine(b, A);
+        if (G(ControlId.B)) b = Combine(b, B);
+        if (G(ControlId.X)) b = Combine(b, X);
+        if (G(ControlId.Y)) b = Combine(b, Y);
+        if (G(ControlId.L)) b = Combine(b, L);
+        if (G(ControlId.R)) b = Combine(b, R);
+        if (G(ControlId.Start) || G(ControlId.AltStart)) b = Combine(b, START);
+        if (G(ControlId.Select)) b = Combine(b, SELECT);
+        if (G(ControlId.Up)) b = Combine(b, UP);
+        if (G(ControlId.Down)) b = Combine(b, DOWN);
+        if (G(ControlId.Left)) b = Combine(b, LEFT);
+        if (G(ControlId.Right)) b = Combine(b, RIGHT);
+        if (G(ControlId.ZL)) b = Combine(b, ZL);
+        if (G(ControlId.ZR)) b = Combine(b, ZR);
         return b;
     }
 
-    private static uint _KeyboardButtons(SDLBool* keys)
+    private static uint _KeyboardButtons(SDLBool* keys, int count)
     {
         uint b = NO_INPUT;
-        bool K(SDL_Scancode s) => keys[(int)s];
-        if (K(SDL_Scancode.SDL_SCANCODE_X)) b = Combine(b, A);
-        if (K(SDL_Scancode.SDL_SCANCODE_Z)) b = Combine(b, B);
-        if (K(SDL_Scancode.SDL_SCANCODE_S)) b = Combine(b, X);
-        if (K(SDL_Scancode.SDL_SCANCODE_A)) b = Combine(b, Y);
-        if (K(SDL_Scancode.SDL_SCANCODE_Q)) b = Combine(b, L);
-        if (K(SDL_Scancode.SDL_SCANCODE_W)) b = Combine(b, R);
-        if (K(SDL_Scancode.SDL_SCANCODE_RETURN) || K(SDL_Scancode.SDL_SCANCODE_ESCAPE)) b = Combine(b, START);
-        if (K(SDL_Scancode.SDL_SCANCODE_BACKSPACE)) b = Combine(b, SELECT);
-        if (K(SDL_Scancode.SDL_SCANCODE_I)) b = Combine(b, UP);
-        if (K(SDL_Scancode.SDL_SCANCODE_K)) b = Combine(b, DOWN);
-        if (K(SDL_Scancode.SDL_SCANCODE_J)) b = Combine(b, LEFT);
-        if (K(SDL_Scancode.SDL_SCANCODE_L)) b = Combine(b, RIGHT);
+        bool K(ControlId id) => GameOverlay.Key(keys, count, id);
+        if (K(ControlId.A)) b = Combine(b, A);
+        if (K(ControlId.B)) b = Combine(b, B);
+        if (K(ControlId.X)) b = Combine(b, X);
+        if (K(ControlId.Y)) b = Combine(b, Y);
+        if (K(ControlId.L)) b = Combine(b, L);
+        if (K(ControlId.R)) b = Combine(b, R);
+        if (K(ControlId.Start) || K(ControlId.AltStart)) b = Combine(b, START);
+        if (K(ControlId.Select)) b = Combine(b, SELECT);
+        if (K(ControlId.Up)) b = Combine(b, UP);
+        if (K(ControlId.Down)) b = Combine(b, DOWN);
+        if (K(ControlId.Left)) b = Combine(b, LEFT);
+        if (K(ControlId.Right)) b = Combine(b, RIGHT);
+        if (K(ControlId.ZL)) b = Combine(b, ZL);
+        if (K(ControlId.ZR)) b = Combine(b, ZR);
         return b;
     }
 
@@ -83,10 +88,15 @@ public static unsafe partial class Display
     {
         int count;
         var keys = SDL_GetKeyboardState(&count);
-        bool K(SDL_Scancode s) => keys[(int)s];
-        float cx = (K(SDL_Scancode.SDL_SCANCODE_RIGHT) ? PRESSED : IDLE) - (K(SDL_Scancode.SDL_SCANCODE_LEFT) ? PRESSED : IDLE);
-        float cy = (K(SDL_Scancode.SDL_SCANCODE_UP) ? PRESSED : IDLE) - (K(SDL_Scancode.SDL_SCANCODE_DOWN) ? PRESSED : IDLE);
-        var input = new PadInput(pads) { Buttons = _KeyboardButtons(keys), CircleX = cx, CircleY = cy };
+        var input = new PadInput(pads)
+        {
+            Buttons = _KeyboardButtons(keys, count),
+            CircleX = (GameOverlay.Key(keys, count, ControlId.MoveRight) ? PRESSED : IDLE) -
+                (GameOverlay.Key(keys, count, ControlId.MoveLeft) ? PRESSED : IDLE),
+            CircleY = (GameOverlay.Key(keys, count, ControlId.MoveUp) ? PRESSED : IDLE) -
+                (GameOverlay.Key(keys, count, ControlId.MoveDown) ? PRESSED : IDLE),
+            Tap = ScreenComposition.Expand && GameOverlay.Key(keys, count, ControlId.LeftStick)
+        };
         PixelTraversal.Apply(ref input, FIRST_ITEM, pads.Count);
         Hid.Keys = MenuStartup.FilterInitialButtons(input.Buttons, Combine(Combine(A, B), START));
         Hid.SetCircle(input.CircleX, input.CircleY);

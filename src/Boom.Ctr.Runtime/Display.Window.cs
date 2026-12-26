@@ -80,6 +80,7 @@ public static unsafe partial class Display
 
     private static void _ProcessWindow(ManualResetEventSlim exited, Thread main, SDL_Window* window, bool headless, bool waiting)
     {
+        GameOverlay.Configure(tv: false);
         var pads = new List<nint>();
         var mouseDown = false;
         using var cancel = MenuStartup.OpenCancelEvent();
@@ -132,7 +133,12 @@ public static unsafe partial class Display
 
             if (cancel?.WaitOne(POLL_ONLY) == true || !MenuStartup.FitWindow()) { Runtime.Exit(EXIT_NORMAL); return true; }
 
-            if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit)) waiting = false;
+            if (waiting && MenuStartup.Reveal(window, headless, deadline, DspMixer.OpenOutput, Runtime.Exit))
+            {
+                GameOverlay.Reload();
+                waiting = false;
+            }
+
             EventPump.RunUntil(drained);
             if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads, ref mouseDown);
 
@@ -179,9 +185,11 @@ public static unsafe partial class Display
 
         if (!waiting)
         {
-            if (GameOverlay.Handle(e, out var expand)) return false;
+            if (GameOverlay.Handle(e, out var released)) return false;
 
-            if (expand) ScreenComposition.Expand = !ScreenComposition.Expand;
+            var shortcut = GameOverlay.Shortcut(e, released);
+            if (shortcut != SDL_Scancode.SDL_SCANCODE_UNKNOWN)
+                _LayoutKey(shortcut, SDL_GetModState(), ref mouseDown);
         }
 
         switch ((SDL_EventType)e.type)
@@ -198,9 +206,6 @@ public static unsafe partial class Display
             case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT: Runtime.Exit(EXIT_NORMAL); break;
             case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add((nint)SDL_OpenGamepad(e.gdevice.which)); break;
-            case SDL_EventType.SDL_EVENT_KEY_DOWN when !waiting && !e.key.repeat:
-                _LayoutKey(e.key, ref mouseDown);
-                break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT:
                 if (TouchWindow.Owns(e.button.windowID))
                 {
@@ -221,16 +226,16 @@ public static unsafe partial class Display
         return false;
     }
 
-    private static void _LayoutKey(SDL_KeyboardEvent key, ref bool mouseDown)
+    private static void _LayoutKey(SDL_Scancode code, SDL_Keymod modifiers, ref bool mouseDown)
     {
-        if (key.scancode == SDL_Scancode.SDL_SCANCODE_F2) ScreenComposition.Expand = !ScreenComposition.Expand;
-        if (key.scancode == SDL_Scancode.SDL_SCANCODE_F4)
+        if (code == SDL_Scancode.SDL_SCANCODE_F2) ScreenComposition.Expand = !ScreenComposition.Expand;
+        if (code == SDL_Scancode.SDL_SCANCODE_F4)
         {
             mouseDown = false;
-            if (TouchWindow.Swap(key.mod)) ScreenComposition.Expand = false;
+            if (TouchWindow.Swap(modifiers)) ScreenComposition.Expand = false;
         }
 
-        if (key.scancode != SDL_Scancode.SDL_SCANCODE_F3) return;
+        if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
         mouseDown = false;
         ScreenComposition.Expand = false;

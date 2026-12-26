@@ -86,8 +86,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
 internal sealed class Library(string work, string? appDirectory = null)
 {
     private const string SETTINGS_DIRECTORY = "launcher", TEMPORARY_EXTENSION = ".tmp";
-    private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play";
-    private const string IOS_IMPORT_MARKER = "{}";
+    private const string WII_RUN_DIRECTORY = "run", CTR_RUN_DIRECTORY = "play", IOS_IMPORT_MARKER = "{}";
     private const string TITLE_FILE = "launcher-title.bmp", GENERATED_DIRECTORY = "gen";
     private const string BINARY_DIRECTORY = "bin", BUILD_TYPE = "Release", FRAMEWORK = "net11.0";
     private const string EXE_EXTENSION = ".exe", READY_DIRECTORY = "ready", COMPLETION_FILE = "complete.txt";
@@ -99,9 +98,7 @@ internal sealed class Library(string work, string? appDirectory = null)
     private const string RESOLUTION_OPTION = "--resolution-scale", PREVIEW_OPTION = "--title-preview";
     private const string LOG_OPTION = "--log", LOG_FILE = "play.log", BINDING_EXTENSION = ".json";
     private const string LAYOUT_EXTENSION = ".layout", SCALE_EXTENSION = ".scale";
-    private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default";
-    private const string NATIVE = "vulkan";
-    private const string VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
+    private const string RENDERER_EXTENSION = ".renderer", ZINK = "zink", DEFAULT_DRIVER = "default", NATIVE = "vulkan", VULKAN_TYPE = "Vulkan", OPEN_METHOD = "Open";
     private const string INSTALL_NATIVE = "Vulkan files missing. Extract the full Windows preview or use OpenGL.";
     private const string MAC_BUNDLE = "Vulkan", MOLTEN = "libMoltenVK.dylib", GLSLANG = "libglslang.dylib";
     private const string EXTRACT_MAC = "Vulkan files missing. Extract the complete Mac preview into a new folder.";
@@ -112,6 +109,8 @@ internal sealed class Library(string work, string? appDirectory = null)
     private const string MESA_DRIVER = "MESA_LOADER_DRIVER_OVERRIDE";
     private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
 
+    internal string ControlPath(Game? game) =>
+        Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, (game?.Id ?? SETTINGS_DIRECTORY) + ControlMap.EXTENSION));
     private string _Binding(Game game) => Path.Combine(work, SETTINGS_DIRECTORY, game.Id + BINDING_EXTENSION);
     private const string WINDOW_SETTING = "fullscreen";
     internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
@@ -383,6 +382,7 @@ internal sealed class Library(string work, string? appDirectory = null)
             info.ArgumentList.Add(game.Id);
         }
 
+        if (!MobileHost.Active) info.Environment[ControlMap.SETTING] = ControlPath(game);
         if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image, DISC_OPTION, files.DiscKey!, COMMON_OPTION, files.CommonKey!]
