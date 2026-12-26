@@ -63,19 +63,26 @@ internal sealed unsafe partial class Picker
                 : BACK_LABEL);
     }
 
-    private void _Keycap(float x, float y, string label, uint fill = WHITE)
+    private void _Hint(int x, string key, string caption, uint fill = WHITE)
+    {
+        float right = _Keycap(x, KEY_Y, key, fill);
+        _Text(right + HINT_GAP, HINT_TOP, HINT_SIZE, caption, alignLeft: true);
+    }
+
+    private float _Keycap(float x, float y, string label, uint fill = WHITE)
     {
         if (Prompts.Style == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
         {
             _Plate(x-ROUND_RADIUS, y-ROUND_RADIUS, KEY_HEIGHT, KEY_HEIGHT, fill, fill, radius: ROUND_RADIUS);
             _Symbol(x, y, label, INK);
-            return;
+            return x + ROUND_RADIUS;
         }
 
         float w = label.Length == SINGLE_CHAR ? SINGLE_WIDTH : Math.Clamp(PADDING + label.Length * CHAR_WIDTH, KEYCAP_MIN_WIDTH, MAX_KEY_WIDTH);
         float r = label.Length == SINGLE_CHAR ? ROUND_RADIUS : CORNER_RADIUS;
         _Plate(x-w/HALVES, y-ROUND_RADIUS, w, KEY_HEIGHT, fill, fill, radius: r);
         _Text(x, y-CHAR_WIDTH, KEYCAP_LABEL_SIZE, label, INK, w-MARGIN, Face.ExtraBold);
+        return x + w / HALVES;
     }
 
     private void _FooterViewport(int fade, byte alpha)

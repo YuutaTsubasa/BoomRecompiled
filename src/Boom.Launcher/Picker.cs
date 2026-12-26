@@ -371,10 +371,8 @@ internal sealed unsafe partial class Picker : IDisposable
         _Text(CENTER_X, PROMPT_TEXT_TOP, PROMPT_SIZE, PRESS_START, WHITE, PROMPT_LIMIT, Face.BlackItalic);
         _Chevron(LEFT_ARROW+step, ARROW_Y, ADVANCE, _Accent(selected));
         _Chevron(RIGHT_ARROW-step, ARROW_Y, -ADVANCE, _Accent(selected));
-        _Keycap(BACK_KEY_X, KEY_Y, _KeyLabel(controller, ControlId.Back));
-        _Text(BACK_X, HINT_TOP, HINT_SIZE, BACK_LABEL);
-        _Keycap(START_KEY_X, KEY_Y, _KeyLabel(controller, ControlId.Confirm), _Accent(selected));
-        _Text(START_X, HINT_TOP, HINT_SIZE, START_LABEL);
+        _Hint(BACK_KEY_X, _KeyLabel(controller, ControlId.Back), BACK_LABEL);
+        _Hint(START_KEY_X, _KeyLabel(controller, ControlId.Confirm), START_LABEL, _Accent(selected));
     }
 
     public void Loading(int selected, bool titleLoaded)
@@ -387,11 +385,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _Box(BAR_LEFT, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, INK);
         var offset = TRAVEL - TRAVEL * MathF.Cos(SDL_GetTicks() * SPEED);
         _Box(BAR_LEFT + offset, BAR_TOP, MARKER_WIDTH, BAR_HEIGHT, _Accent(selected));
-        if (!MobileHost.Active)
-        {
-            _Keycap(BACK_KEY_X, KEY_Y, _KeyLabel(false, ControlId.Back));
-            _Text(CANCEL_X, HINT_TOP, HINT_SIZE, CANCEL_LABEL);
-        }
+        if (!MobileHost.Active) _Hint(BACK_KEY_X, _KeyLabel(false, ControlId.Back), CANCEL_LABEL);
 
         SDL_SetRenderViewport(_r, null);
         SDL_RenderPresent(_r);

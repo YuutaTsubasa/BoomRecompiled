@@ -29,8 +29,14 @@ internal sealed unsafe partial class Picker
 
     internal void CloseControls() => Editor = null;
 
-    internal static string KeyName(SDL_Scancode code) =>
-        code == SDL_SCANCODE_UNKNOWN ? UNBOUND : SDL_GetScancodeName(code) ?? UNBOUND;
+    private const string ESCAPE_KEY = "Esc", ENTER_KEY = "Enter";
+    internal static string KeyName(SDL_Scancode code) => code switch
+    {
+        SDL_SCANCODE_UNKNOWN => UNBOUND,
+        SDL_SCANCODE_ESCAPE => ESCAPE_KEY,
+        SDL_SCANCODE_RETURN => ENTER_KEY,
+        _ => SDL_GetScancodeName(code) ?? UNBOUND
+    };
 
     internal static bool ControlsHit(float x, float y) =>
         x >= EDIT_X && x < EDIT_X + EDIT_WIDTH && y >= EDIT_Y && y < EDIT_Y + EDIT_HEIGHT;
