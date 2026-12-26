@@ -126,6 +126,7 @@ internal static unsafe partial class Program
         var disabled = MobileHost.Active || noPreload || parent == NO_PARENT && !MenuPipe.UseForLauncher;
         using var preloads = new Preloads(parent, library.Start, disabled);
         using var menu = new Menu(window, renderer, parent, root, library, view, preloads, shot, message);
+        menu.RestoreMode();
         menu.LoadPreviews();
         EventPump.RunUntil(menu.Frame);
         return SUCCESS;

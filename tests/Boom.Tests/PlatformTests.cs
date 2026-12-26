@@ -57,8 +57,13 @@ internal static class PlatformTests
             var library = new Library(work.FullName);
             var game = Game.All.First();
             var pair = new DisplayPair(main, touch);
+            Equal(false, library.Fullscreen);
+            library.SaveFullscreen(true);
             library.SaveDisplays(game, pair);
             var reopened = new Library(work.FullName);
+            Equal(true, reopened.Fullscreen);
+            reopened.SaveFullscreen(false);
+            Equal(false, library.Fullscreen);
             Equal(pair, reopened.Displays(game));
             Equal(default, reopened.Displays(Game.All.Last()));
             reopened.SaveDisplays(game, default);
@@ -279,6 +284,11 @@ internal static class PlatformTests
         using var server = Listen(name, inbox.Add);
         using var client = Connect(name, commands.Add);
         _Exchange(client, inbox, Notice.Ready);
+        _Exchange(client, inbox, Notice.ToggleWindow);
+        _Exchange(server, commands, Notice.Fullscreen);
+        _Exchange(client, inbox, Notice.Separate);
+        _Exchange(client, inbox, Notice.Joined);
+        _Exchange(server, commands, Notice.Windowed);
         const int repeats = 8;
         Array.ForEach(Enumerable.Range(EMPTY, repeats).ToArray(), _ =>
             Array.ForEach(Enum.GetValues<ScreenMode>(), current =>
@@ -296,6 +306,11 @@ internal static class PlatformTests
         Equal(false, TryLayout(Notice.Cancel, out _));
         Equal(false, TryLayout(Notice.Ready, out _));
         Equal(false, TryLayout(Notice.Activate, out _));
+        Equal(false, TryLayout(Notice.ToggleWindow, out _));
+        Equal(false, TryLayout(Notice.Fullscreen, out _));
+        Equal(false, TryLayout(Notice.Windowed, out _));
+        Equal(false, TryLayout(Notice.Joined, out _));
+        Equal(false, TryLayout(Notice.Separate, out _));
         Equal(false, TryLayout((Notice)byte.MaxValue, out _));
     }
 

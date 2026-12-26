@@ -1,4 +1,5 @@
 using SDL;
+using Boom.Launcher;
 using static BitHelper;
 using static SDL.SDL3;
 
@@ -14,6 +15,24 @@ internal static unsafe class TouchWindow
     private static volatile bool _visible, _failed;
     private static bool _fullscreen, _changed;
     private static ScreenMode? _applied;
+    private static bool _singleFullscreen;
+
+    private static void _SyncWindow(SDL_Window* main, ScreenMode mode)
+    {
+        if (MenuStartup.Settings is not { } pipe) return;
+
+        if (MenuStartup.Embedded)
+        {
+            if (_applied?.Separate() != mode.Separate())
+                pipe.Send(mode.Separate() ? MenuPipe.Notice.Separate : MenuPipe.Notice.Joined);
+            return;
+        }
+
+        var requested = !mode.Separate() && MenuStartup.WindowFullscreen;
+        if (_singleFullscreen == requested) return;
+
+        if (SDL_SetWindowFullscreen(main, requested)) _singleFullscreen = requested;
+    }
 
     internal static bool Owns(SDL_WindowID id) => _window != null && id == SDL_GetWindowID(_window);
     internal static bool HasMouse => _visible && SDL_GetMouseFocus() == _window;
@@ -71,10 +90,13 @@ internal static unsafe class TouchWindow
             mode = ScreenMode.SideBySide;
         }
 
-        if (_applied == mode && !_changed) return mode;
+        if (_applied == mode && !_changed)
+        {
+            _SyncWindow(main, mode);
+            return mode;
+        }
 
         _changed = false;
-        _applied = mode;
         if (_fullscreen)
         {
             MenuStartup.Fullscreen(main, false);
@@ -83,6 +105,8 @@ internal static unsafe class TouchWindow
             _swapped = false;
         }
 
+        _SyncWindow(main, mode);
+        _applied = mode;
         if (!mode.Separate())
         {
             if (_visible)
@@ -132,7 +156,7 @@ internal static unsafe class TouchWindow
     private static ScreenMode _Fallback()
     {
         Console.Error.WriteLine($"[display] Cannot open touch window: {SDL_GetError()}");
-        _applied = ScreenMode.Single;
+        _applied = null;
         return ScreenMode.Single;
     }
 

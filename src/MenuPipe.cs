@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal sealed class MenuPipe : IDisposable
 {
-    internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen }
+    internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen, ToggleWindow, Windowed, Fullscreen, Joined, Separate }
 
     internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
 

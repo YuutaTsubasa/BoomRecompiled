@@ -4,11 +4,12 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
 
 internal sealed unsafe partial class Picker
 {
     public Page Page { get; private set; }
+    internal bool Fullscreen { get; set; }
     internal bool InGame { get; set; }
     internal bool ConfirmLeave { get; set; }
     private int _row;
@@ -35,8 +36,12 @@ internal sealed unsafe partial class Picker
         [MenuAction.Layout, MenuAction.MainDisplay, MenuAction.TouchDisplay, MenuAction.Swap, .. rows[STEP..]];
     private static readonly MenuAction[] TV_DUAL = _DualRows(TV_OPTIONS), HANDHELD_DUAL = _DualRows(HANDHELD_OPTIONS);
 
+    private static MenuAction[] _WindowRows(MenuAction[] rows) =>
+        MobileHost.Active ? rows : [MenuAction.Layout, MenuAction.WindowMode, .. rows[STEP..]];
+    private static readonly MenuAction[] TV_WINDOW = _WindowRows(TV_OPTIONS), HANDHELD_WINDOW = _WindowRows(HANDHELD_OPTIONS);
+
     private bool _CanExport => LocalBuild.Available && !InGame;
-    private const int EXPORT_STEP = 62, EXPORT_HEIGHT = 51, COMPACT_STEP = 40, COMPACT_HEIGHT = 34;
+    private const int EXPORT_STEP = 53, EXPORT_HEIGHT = 44, COMPACT_STEP = 40, COMPACT_HEIGHT = 34;
     private const int EXPORT_EDGE = 440;
     private static readonly string[] TARGETS = ["Android", "iOS", "Make IPA"];
     public int ExportTarget { get; private set; }
@@ -49,9 +54,9 @@ internal sealed unsafe partial class Picker
 
     private MenuAction[] _GameRows(int selected)
     {
-        if (Game.All[selected].WiiU) return Dual ? TV_DUAL : TV_OPTIONS;
+        if (Game.All[selected].WiiU) return Dual ? TV_DUAL : TV_WINDOW;
 
-        return Dual ? HANDHELD_DUAL : HANDHELD_OPTIONS;
+        return Dual ? HANDHELD_DUAL : HANDHELD_WINDOW;
     }
 
     private int _RowCount(int selected) => _Rows(selected).Length;
@@ -63,6 +68,7 @@ internal sealed unsafe partial class Picker
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
         var vertical = key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
         var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
+        if (!MobileHost.Active && key == SDL_SCANCODE_F11) return MenuAction.WindowMode;
         if (ConfirmLeave) return confirm ? MenuAction.Bind : MenuAction.None;
 
         if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
@@ -118,6 +124,7 @@ internal sealed unsafe partial class Picker
         return action == MenuAction.Bind && !confirm ? MenuAction.None : action;
     }
 
+    private const int DESKTOP_STEP = 63, DESKTOP_HEIGHT = 53;
     private const int DUAL_STEP = 45, DUAL_HEIGHT = 38;
     private int _RowStep => _CanExport
         ? Dual
@@ -125,14 +132,14 @@ internal sealed unsafe partial class Picker
             : EXPORT_STEP
         : Dual
             ? DUAL_STEP
-            : ROW_STEP;
+            : MobileHost.Active ? ROW_STEP : DESKTOP_STEP;
     private int _RowHeight => _CanExport
         ? Dual
             ? COMPACT_HEIGHT
             : EXPORT_HEIGHT
         : Dual
             ? DUAL_HEIGHT
-            : ROW_HEIGHT;
+            : MobileHost.Active ? ROW_HEIGHT : DESKTOP_HEIGHT;
     private int _RowAt(float x, float y, int selected)
     {
         var row = (int)((y - ROW_TOP) / _RowStep);

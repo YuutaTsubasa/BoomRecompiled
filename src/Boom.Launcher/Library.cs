@@ -113,9 +113,14 @@ internal sealed class Library(string work, string? appDirectory = null)
     private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
 
     private string _Binding(Game game) => Path.Combine(work, SETTINGS_DIRECTORY, game.Id + BINDING_EXTENSION);
-    private string? _ReadSetting(Game game, string extension)
+    private const string WINDOW_SETTING = "fullscreen";
+    internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
+    internal void SaveFullscreen(bool enabled) => _SaveSetting(WINDOW_SETTING, enabled.ToString());
+
+    private string? _ReadSetting(Game game, string extension) => _ReadSetting(game.Id + extension);
+    private string? _ReadSetting(string name)
     {
-        try { return File.ReadAllText(Path.Combine(work, SETTINGS_DIRECTORY, game.Id + extension)).Trim(); }
+        try { return File.ReadAllText(Path.Combine(work, SETTINGS_DIRECTORY, name)).Trim(); }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
     }
@@ -232,9 +237,10 @@ internal sealed class Library(string work, string? appDirectory = null)
         _CheckVulkan(game, info.FileName, Layout(game), launching: true);
         info.ArgumentList.Add(game.VulkanOption);
     }
-    private void _SaveSetting(Game game, string extension, string value)
+    private void _SaveSetting(Game game, string extension, string value) => _SaveSetting(game.Id + extension, value);
+    private void _SaveSetting(string name, string value)
     {
-        var path = Path.Combine(work, SETTINGS_DIRECTORY, game.Id + extension);
+        var path = Path.Combine(work, SETTINGS_DIRECTORY, name);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path + TEMPORARY_EXTENSION, value);
         File.Move(path + TEMPORARY_EXTENSION, path, true);
