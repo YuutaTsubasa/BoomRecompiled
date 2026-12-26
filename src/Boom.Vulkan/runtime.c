@@ -53,6 +53,12 @@ static bool packedBlit;
 static bool nativeBC, mirrorClamp;
 #endif
 static bool recording;
+// Keep the single staging arena on mobile devices.
+#if defined(GX2) && !defined(__ANDROID__) && !defined(BOOM_IOS)
+#define GX2_PIPELINED_PRESENT
+static VkFence presentFence;
+static bool presentPending;
+#endif
 #ifdef GX2
 static bool drawPassOpen;
 static void endRendering(void)
@@ -163,6 +169,47 @@ static void allocate(VkMemoryRequirements req, VkMemoryPropertyFlags flags, VkDe
     VK(vkAllocateMemory(device, &info, NULL, out));
 }
 
+static void resetPools(VkCommandPool commands, VkDescriptorPool setsToReset)
+{
+    VK(vkResetCommandPool(device, commands, 0));
+    VK(vkResetDescriptorPool(device, setsToReset, 0));
+}
+
+#ifdef GX2_PIPELINED_PRESENT
+// Keep one submitted frame alive while the CPU records the next. Image
+// transitions stay ordered on the same queue. Only per-batch storage rotates.
+typedef struct {
+    VkCommandPool pool;
+    VkCommandBuffer cmd;
+    VkDescriptorPool descriptors;
+    VkBuffer staging;
+    VkDeviceMemory heap;
+    B *mapped;
+} Batch;
+static Batch previousBatch;
+
+static void swapBatch(void)
+{
+    Batch current = {pool,cmd,descriptors,staging,heap,mapped};
+    pool = previousBatch.pool;
+    cmd = previousBatch.cmd;
+    descriptors = previousBatch.descriptors;
+    staging = previousBatch.staging;
+    heap = previousBatch.heap;
+    mapped = previousBatch.mapped;
+    previousBatch = current;
+}
+
+static void finishPresent(void)
+{
+    if (!presentPending) return;
+    VK(vkWaitForFences(device, 1, &presentFence, VK_TRUE, UINT64_MAX));
+    VK(vkResetFences(device, 1, &presentFence));
+    presentPending = false;
+    resetPools(previousBatch.pool, previousBatch.descriptors);
+}
+#endif
+
 static void begin(void)
 {
     READY();
@@ -187,13 +234,26 @@ static void submit(VkSemaphore wait, VkSemaphore signal)
     VkSubmitInfo info = { .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1, .pCommandBuffers = &cmd,
         .waitSemaphoreCount = wait ? 1 : 0, .pWaitSemaphores = &wait, .pWaitDstStageMask = &stage,
         .signalSemaphoreCount = signal ? 1 : 0, .pSignalSemaphores = &signal };
-    VK(vkQueueSubmit(queue, 1, &info, VK_NULL_HANDLE));
-    VK(vkQueueWaitIdle(queue));
-    VK(vkResetCommandPool(device, pool, 0));
-    VK(vkResetDescriptorPool(device, descriptors, 0));
+    VkFence fence = VK_NULL_HANDLE;
+#ifdef GX2_PIPELINED_PRESENT
+    if (signal) {
+        REQUIRE(!presentPending);
+        fence = presentFence;
+    }
+#endif
+    VK(vkQueueSubmit(queue, 1, &info, fence));
     cursor = draws = 0;
     ++stagingBatch;
     recording = false;
+#ifdef GX2_PIPELINED_PRESENT
+    if (fence) {
+        swapBatch();
+        presentPending = true;
+        return;
+    }
+#endif
+    VK(vkQueueWaitIdle(queue));
+    resetPools(pool, descriptors);
 }
 static void flush(void) { submit(VK_NULL_HANDLE, VK_NULL_HANDLE); }
 
@@ -259,6 +319,35 @@ static U downloadDepth(U bits)
 #endif
 #include "present.h"
 
+static void initBatch(void)
+{
+    VkCommandPoolCreateInfo cp = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .queueFamilyIndex = family };
+    VK(vkCreateCommandPool(device, &cp, NULL, &pool));
+    VkCommandBufferAllocateInfo cb = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = pool, .commandBufferCount = 1 };
+    VK(vkAllocateCommandBuffers(device, &cb, &cmd));
+    VkBufferCreateInfo buf = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = ARENA,
+        .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
+                 VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT };
+    VK(vkCreateBuffer(device, &buf, NULL, &staging));
+    VkMemoryRequirements req;
+    vkGetBufferMemoryRequirements(device, staging, &req);
+    allocate(req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &heap);
+    READY();
+    VK(vkBindBufferMemory(device, staging, heap, 0));
+    VK(vkMapMemory(device, heap, 0, ARENA, 0, (void**)&mapped));
+    initLayouts();
+}
+
+static void closeBatch(void)
+{
+    vkDestroyCommandPool(device, pool, NULL);
+    vkDestroyDescriptorPool(device, descriptors, NULL);
+    if (mapped) vkUnmapMemory(device, heap);
+    vkDestroyBuffer(device, staging, NULL);
+    vkFreeMemory(device, heap, NULL);
+}
+
 API void boomDevice(VkSurfaceKHR window)
 {
     primary.surface = surface = window;
@@ -289,25 +378,21 @@ API void boomDevice(VkSurfaceKHR window)
         .enabledExtensionCount = extensionCount, .ppEnabledExtensionNames = extensions };
     VK(vkCreateDevice(gpu, &create, NULL, &device));
     vkGetDeviceQueue(device, family, 0, &queue);
+#ifdef GX2_PIPELINED_PRESENT
+    VkFenceCreateInfo fence = { .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    VK(vkCreateFence(device, &fence, NULL, &presentFence));
+#endif
     vkGetPhysicalDeviceMemoryProperties(gpu, &memory);
     alignment = properties.limits.minUniformBufferOffsetAlignment;
     if (alignment < properties.limits.minStorageBufferOffsetAlignment) alignment = properties.limits.minStorageBufferOffsetAlignment;
     if (alignment < 16) alignment = 16;
-    VkCommandPoolCreateInfo cp = { .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, .queueFamilyIndex = family };
-    VK(vkCreateCommandPool(device, &cp, NULL, &pool));
-    VkCommandBufferAllocateInfo cb = { .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-        .commandPool = pool, .commandBufferCount = 1 };
-    VK(vkAllocateCommandBuffers(device, &cb, &cmd));
-    VkBufferCreateInfo buf = { .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = ARENA,
-        .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT |
-                 VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT };
-    VK(vkCreateBuffer(device, &buf, NULL, &staging));
-    VkMemoryRequirements req;
-    vkGetBufferMemoryRequirements(device, staging, &req);
-    allocate(req, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, &heap);
+    initBatch();
     READY();
-    VK(vkBindBufferMemory(device, staging, heap, 0));
-    VK(vkMapMemory(device, heap, 0, ARENA, 0, (void**)&mapped));
+#ifdef GX2_PIPELINED_PRESENT
+    swapBatch();
+    initBatch();
+    READY();
+#endif
     VkQueryPoolCreateInfo qi = { .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
         .queryType = VK_QUERY_TYPE_OCCLUSION, .queryCount = 1 };
     VK(vkCreateQueryPool(device, &qi, NULL, &query));
@@ -317,7 +402,6 @@ API void boomDevice(VkSurfaceKHR window)
     compiler = shaderc_compiler_initialize();
 #endif
     REQUIRE(compiler);
-    initLayouts();
 }
 
 #ifdef BOOM_IOS
@@ -342,10 +426,14 @@ API void boomClose(void)
 {
     if (device) {
         vkDeviceWaitIdle(device);
-        vkDestroyCommandPool(device, pool, NULL);
-        vkDestroyDescriptorPool(device, descriptors, NULL);
+        closeBatch();
         vkDestroyQueryPool(device, query, NULL);
         closeWindow(&primary);
+#ifdef GX2_PIPELINED_PRESENT
+        swapBatch();
+        closeBatch();
+        vkDestroyFence(device, presentFence, NULL);
+#endif
 #ifdef GX2
         closeWindow(&secondary);
         destroy(&inactiveImage);
@@ -353,9 +441,6 @@ API void boomClose(void)
 #endif
         closePipelines();
         closeImages();
-        if (mapped) vkUnmapMemory(device, heap);
-        vkDestroyBuffer(device, staging, NULL);
-        vkFreeMemory(device, heap, NULL);
         vkDestroyDevice(device, NULL);
     }
 #ifdef __APPLE__
