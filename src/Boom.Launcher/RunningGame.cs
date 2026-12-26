@@ -26,7 +26,7 @@ internal static unsafe partial class Program
         private bool _playing;
         private long _cancelledAt = NOT_CANCELLED;
         public string? Result { get; private set; }
-        public bool Fullscreen { get; private set; }
+        private bool _dual;
         public bool Hidden { get; private set; }
 
         public bool Finished()
@@ -42,8 +42,14 @@ internal static unsafe partial class Program
             {
                 _playing = true;
                 view.Pause(release: true);
-                if (MenuPipe.UseForLauncher) Hidden = SDL_HideWindow(window);
+                if (MenuPipe.UseForLauncher)
+                {
+                    Hidden = SDL_HideWindow(window);
+                    session.WindowMode(menu.Fullscreen);
+                }
             }
+
+            if (_playing && session.TakeToggle()) _ToggleWindow();
 
             if (_playing && _cancelledAt < 0 && session.SettingsRequested(out var mode))
             {
@@ -83,6 +89,7 @@ internal static unsafe partial class Program
             else
             {
                 if (Hidden) SDL_HideWindow(window);
+                session.WindowMode(menu.Fullscreen);
                 session.Resume(layout);
             }
         }
@@ -132,26 +139,50 @@ internal static unsafe partial class Program
 
         public void RestoreWindow()
         {
-            if (Fullscreen) SDL_SetWindowFullscreen(window, false);
-            Fullscreen = false;
+            _RestorePosition();
+            menu.ApplyFullscreen(menu.Fullscreen);
+        }
+
+        private void _RestorePosition()
+        {
+            _dual = false;
             if (_originalPosition is not { } point) return;
+
+            menu.ApplyFullscreen(false);
 
             SDL_SetWindowPosition(window, point.x, point.y);
             _originalPosition = null;
         }
 
+        private void _ToggleWindow()
+        {
+            if (session.Separate || session.Fullscreen) return;
+
+            menu.ToggleMode();
+            session.WindowMode(menu.Fullscreen);
+        }
+
         private void _SyncFullscreen()
         {
-            var requested = session.Fullscreen;
-            if (requested == Fullscreen) return;
+            if (MenuPipe.UseForLauncher) return;
 
-            if (!requested) { RestoreWindow(); return; }
+            if (session.Fullscreen)
+            {
+                if (_dual)
+                {
+                    menu.ApplyFullscreen(true);
+                    return;
+                }
 
-            _PlaceHost();
-            Fullscreen = SDL_SetWindowFullscreen(window, true);
-            if (Fullscreen) return;
+                menu.ApplyFullscreen(false);
+                _PlaceHost();
+                _dual = menu.ApplyFullscreen(true);
+                if (!_dual) _RestorePosition();
+                return;
+            }
 
-            RestoreWindow();
+            if (_dual) _RestorePosition();
+            menu.ApplyFullscreen(!session.Separate && menu.Fullscreen);
         }
 
         private bool _ReadyToShow() => !_playing && _cancelledAt < 0 && session.Playing;
@@ -165,6 +196,8 @@ internal static unsafe partial class Program
             if (!SDL_PollEvent(&e)) return true;
 
             var type = (SDL_EventType)e.type;
+            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F11)
+                _ToggleWindow();
             if (type == SDL_EventType.SDL_EVENT_GAMEPAD_ADDED) SDL_OpenGamepad(e.gdevice.which);
             if (type == SDL_EventType.SDL_EVENT_QUIT ||
                 !_playing && type == SDL_EventType.SDL_EVENT_KEY_DOWN && e.key.scancode == SDL_Scancode.SDL_SCANCODE_ESCAPE ||

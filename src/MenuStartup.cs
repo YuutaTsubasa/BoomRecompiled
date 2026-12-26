@@ -38,6 +38,8 @@ internal static unsafe class MenuStartup
     private static long _parkedAt, _pausedTicks;
     internal static MenuPipe? Settings { get; private set; }
     private static volatile MenuPipe.Notice _reply;
+    private static volatile bool _fullscreen;
+    internal static bool WindowFullscreen => _fullscreen;
     internal static bool Request(ScreenMode mode)
     {
         _reply = MenuPipe.Notice.Cancel;
@@ -179,6 +181,8 @@ internal static unsafe class MenuStartup
         {
             if (notice == MenuPipe.Notice.Cancel) cancel.Set();
             if (notice == MenuPipe.Notice.Activate) _activate?.Set();
+            if (notice is MenuPipe.Notice.Fullscreen or MenuPipe.Notice.Windowed)
+                _fullscreen = notice == MenuPipe.Notice.Fullscreen;
             if (MenuPipe.TryLayout(notice, out _)) _reply = notice;
         });
         if (Environment.GetEnvironmentVariable(MenuPipe.SETTINGS) == name) Settings = _pipe;

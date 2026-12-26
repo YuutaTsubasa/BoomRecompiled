@@ -36,6 +36,40 @@ internal static unsafe partial class Program
 #endif
         }
 
+        internal bool Fullscreen => view.Fullscreen;
+        private bool _appliedFullscreen;
+        internal bool ApplyFullscreen(bool enabled)
+        {
+            if (_appliedFullscreen == enabled) return true;
+
+            if (!SDL_SetWindowFullscreen(window, enabled)) return false;
+
+            _appliedFullscreen = enabled;
+            return true;
+        }
+
+        internal void RestoreMode()
+        {
+            if (!MobileHost.Active && shot == null && library.Fullscreen) _SetMode(true);
+        }
+
+        internal void ToggleMode() => _SetMode(!Fullscreen, save: true);
+
+        private void _SetMode(bool enabled, bool save = false)
+        {
+            if (!ApplyFullscreen(enabled))
+            {
+                _message = "Cannot change window mode.";
+                return;
+            }
+
+            view.Fullscreen = enabled;
+            if (!save) return;
+
+            try { library.SaveFullscreen(enabled); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _message = SETTINGS_ERROR; }
+        }
+
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
         {
             if (_files[i] == null) return;
@@ -166,6 +200,12 @@ internal static unsafe partial class Program
 
             _message = EMPTY_MESSAGE;
             _action = view.Navigate(key, ref _selected, out int delta);
+            if (_action == MenuAction.WindowMode)
+            {
+                ToggleMode();
+                return false;
+            }
+
             if (view.InGame && _LeaveGame()) return true;
 
             if (_action is MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or

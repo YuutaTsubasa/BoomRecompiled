@@ -108,6 +108,11 @@ and game runtimes. Mobile builds use one window.
 
 ## Playing on one monitor
 
+On desktop, press **F11** or change **Settings → Window Mode** to switch
+between Windowed and Fullscreen. The launcher remembers this choice across
+games and restarts. Single Screen, Picture in Picture and Side by Side keep
+their layout. Two Windows and Dual Fullscreen manage their own windows.
+
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or
 **Side by Side** for each game. In Single Screen mode, *Rise of Lyric* shows
 the TV view. The 3DS games move touch buttons, maps and hints into the main

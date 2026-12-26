@@ -1,4 +1,5 @@
 using SDL;
+using Boom.Launcher;
 using static SDL.SDL3;
 using static SDL.SDL_Scancode;
 using static SDL.SDL_GamepadButton;
@@ -24,6 +25,13 @@ internal static unsafe class GameOverlay
         {
             expand = type == SDL_EVENT_GAMEPAD_BUTTON_DOWN && (SDL_GamepadButton)e.gbutton.button == SDL_GAMEPAD_BUTTON_RIGHT_STICK;
             return false;
+        }
+
+        if (!_open && type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F11)
+        {
+            expand = false;
+            if (!TouchWindow.Visible) MenuStartup.Settings!.Send(MenuPipe.Notice.ToggleWindow);
+            return true;
         }
 
         if (SHORTCUT.Handle(e, _open || _draining, out expand) && !_open && !_draining) _requested = true;

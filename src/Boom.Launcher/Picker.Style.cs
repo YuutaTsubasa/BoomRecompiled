@@ -94,6 +94,8 @@ internal sealed unsafe partial class Picker
     private const int EDGE_PADDING = 2;
     private const string RENDER_NOTE = "Render scale applies to 3D gameplay.";
     private const string SINGLE_NOTE = "Render scale is used in Single Screen mode.";
+    private const string WINDOW_LABEL = "Window Mode", FULLSCREEN_LABEL = "Fullscreen", WINDOWED_LABEL = "Windowed";
+    private const string WINDOW_HINT = "F11   /   Launcher and single-window layouts";
     private const string WINDOWS_NOTE = "Drag each window to the display you want.";
     private const string DUAL_NOTE = "Press F4 to swap screens during play.";
     private const int NOTE_X = 285, NOTE_GAP = 4, NOTE_SIZE = 16;

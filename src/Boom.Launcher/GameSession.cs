@@ -14,6 +14,14 @@ internal sealed class GameSession : IDisposable
     private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate, _fullscreen;
     private readonly MenuPipe _pipe;
     private volatile MenuPipe.Notice _request;
+    private int _toggles;
+    private volatile bool _separate;
+    internal bool Separate => _separate;
+    internal bool TakeToggle() => Interlocked.Exchange(ref _toggles, 0) % 2 != 0;
+    internal void WindowMode(bool fullscreen)
+    {
+        if (MenuPipe.UseForLauncher) _pipe.Send(fullscreen ? MenuPipe.Notice.Fullscreen : MenuPipe.Notice.Windowed);
+    }
     internal bool SettingsRequested(out ScreenMode mode) => MenuPipe.TryLayout(_request, out mode);
     internal void Resume(ScreenMode mode)
     {
@@ -65,6 +73,9 @@ internal sealed class GameSession : IDisposable
         if (MenuPipe.TryLayout(signal, out _)) _request = signal;
         switch (signal)
         {
+            case MenuPipe.Notice.ToggleWindow: Interlocked.Increment(ref _toggles); break;
+            case MenuPipe.Notice.Separate: _separate = true; break;
+            case MenuPipe.Notice.Joined: _separate = false; break;
             case MenuPipe.Notice.Ready: _ready.Set(); break;
             case MenuPipe.Notice.Parked: _parked.Set(); break;
             case MenuPipe.Notice.Title: _title.Set(); break;

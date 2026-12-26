@@ -115,6 +115,7 @@ internal sealed unsafe partial class Picker
         {
             var (label, value) = action switch
             {
+                MenuAction.WindowMode => (WINDOW_LABEL, Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL),
                 MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
@@ -169,6 +170,8 @@ internal sealed unsafe partial class Picker
 
     private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (action == MenuAction.WindowMode) return WINDOW_HINT;
+
         if (action == MenuAction.Renderer) return _RendererNote(selected, mode, renderer);
 
         if (action == MenuAction.Layout && Game.All[selected].WiiU && renderer == GameRenderer.Vulkan)
