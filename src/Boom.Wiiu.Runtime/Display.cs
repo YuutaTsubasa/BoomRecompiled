@@ -24,7 +24,7 @@ internal static unsafe partial class Display
     private const int FAST_PARK = 26, TITLE_PULSE = 6, TITLE_PERIOD = 18, TITLE_READY = 144;
     private const int FAST_PULSE = 2, FAST_PERIOD = 4, FAST_TITLE = 12, HALF_HEIGHT = 360;
     private const int HALF_WIDTH = 640, SIDE_Y = 180, INSET_HEIGHT = 225, INSET_WIDTH = 400;
-    private const int INSET_Y = 471, INSET_X = 856, EDGE = 1, TOUCH_SHIFT = 16, TOUCH_BIT = 30;
+    private const int INSET_Y = 471, INSET_X = 856;
     private const int PIXEL_STRIDE = 4, CHANNEL_MASK = 0xFF, RED_SHIFT = 16, GREEN_SHIFT = 8;
     private const int DELTA_MAX = 45, DELTA_MIN = 15, BLUE_MAX = 180, BLUE_MIN = 115, GREEN_MAX = 205;
     private const int GREEN_MIN = 140, RED_MAX = 30, FAST_PREVIEW = 11, BUTTON_MASK = 0x00FFFFFF;
@@ -155,13 +155,8 @@ internal static unsafe partial class Display
 
         var u = ((x - lx) / scale - pad.x) / pad.w;
         var v = ((y - ly) / scale - pad.y) / pad.h;
-        if (u < 0 || v < 0 || u >= EDGE || v >= EDGE) return NO_INPUT;
-
-        return PackTouch(u, v);
+        return VpadTouch.Pack(u, v);
     }
-
-    internal static int PackTouch(float u, float v) =>
-        Combine(Combine(SignedFlag(TOUCH_BIT), ShiftLeft((int)(u * Renderer.DRC_WIDTH), TOUCH_SHIFT)), (int)(v * Renderer.DRC_HEIGHT));
     public static int TraceImportsFrom = -FRAME_PENDING, TraceImportsTo = -FRAME_PENDING;
     public static readonly int TEAL_SCAN_FROM = int.TryParse(Environment.GetEnvironmentVariable("BOOM_TEAL_SCAN"), out var t) ? t : 0;
     public static readonly List<(int From, int To)> DISPATCH_WINDOWS = new();

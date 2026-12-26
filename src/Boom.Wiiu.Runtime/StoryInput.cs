@@ -56,7 +56,7 @@ internal sealed class StoryInput
             _current = step with { Capture = step.Capture || _steps.Count == 0 };
             _clock.Begin(frame, step);
             Misc.ScriptButtons = step.Buttons;
-            Misc.Touch = step.Touch is { } point ? Display.PackTouch(point.X, point.Y) : 0;
+            Misc.Touch = step.Touch is { } point ? VpadTouch.Pack(point.X, point.Y) : 0;
             Misc.SetSticks(step.Lx, step.Ly, step.Rx, step.Ry);
         }
         catch (Exception ex)

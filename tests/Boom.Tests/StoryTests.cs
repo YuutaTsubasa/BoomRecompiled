@@ -57,6 +57,24 @@ internal static class StoryTests
         }
     }
 
+    internal static void TouchCoordinates()
+    {
+        Equal(0x40000000, VpadTouch.Pack(0, 0));
+        Equal(0x42800168, VpadTouch.Pack(0.5f, 0.5f));
+        Equal(0x44FF02CF, VpadTouch.Pack(0.99999f, 0.99999f));
+        Equal(0, VpadTouch.Pack(-0.1f, 0));
+        Equal(0, VpadTouch.Pack(0, 1));
+        Equal(0, VpadTouch.Pack(float.NaN, 0));
+        var tap = PadStep.Parse("8 touch 0.925 0.415", _Key).Touch!.Value;
+        Equal(0x44A0012A, VpadTouch.Pack(tap.X, tap.Y));
+        var pad = new VpadTouch();
+        Equal(((ushort)0, (ushort)0, false), pad.Read(0));
+        Equal(((ushort)1184, (ushort)298, true), pad.Read(VpadTouch.Pack(tap.X, tap.Y)));
+        Equal(((ushort)1184, (ushort)298, false), pad.Read(0));
+        Equal(((ushort)0, (ushort)0, true), pad.Read(VpadTouch.Pack(0, 0)));
+        Equal(((ushort)0, (ushort)0, false), pad.Read(0));
+    }
+
     internal static void StoryMilestones()
     {
         var clock = new StepClock();

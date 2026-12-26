@@ -28,6 +28,7 @@ Action[] tests =
     AndroidExportTests.Run,
     StoryTests.InputPublication,
     StoryTests.PadInputs,
+    StoryTests.TouchCoordinates,
     StoryTests.StoryMilestones,
     ControlTests.Profiles,
     ControlTests.Edits,
