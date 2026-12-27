@@ -9,11 +9,6 @@ internal sealed unsafe partial class Picker : IDisposable
     private enum Face { SemiBold, ExtraBold, BlackItalic }
     private readonly record struct Metrics(int Em, int Cell, int Columns, int Pad, int Baseline, string Letters, float[] Advance);
 
-    public const int WIDTH = ScreenLayout.CANVAS_WIDTH, HEIGHT = ScreenLayout.CANVAS_HEIGHT;
-    public static int Width => WIDTH;
-    public static int Height => HEIGHT;
-    private const int FOOTER = PickerLayout.FOOTER;
-    private const uint WHITE = 0xfffaf0;
     private readonly SDL_Renderer* _r;
     private readonly SDL_Texture* _font;
     private readonly SDL_Texture* _canvas;
@@ -51,6 +46,8 @@ internal sealed unsafe partial class Picker : IDisposable
         _Resize();
         var dir = Path.Combine(AppContext.BaseDirectory, FONT_DIRECTORY);
         _metrics = JsonSerializer.Deserialize<Metrics>(File.ReadAllText(Path.Combine(dir, FONT_METRICS)))!;
+        _menuTabs = _LayoutTabs(false);
+        _pauseTabs = _LayoutTabs(true);
         var surface = SDL_LoadPNG(Path.Combine(dir, FONT_IMAGE));
         if (surface == null) throw new InvalidOperationException(SDL_GetError());
 
@@ -98,19 +95,21 @@ internal sealed unsafe partial class Picker : IDisposable
         SDL_RenderFillRect(_r, &rect);
     }
 
+    private int _Glyph(char c, Face face)
+    {
+        int index = _metrics.Letters.IndexOf(c);
+        return (int)face * _metrics.Letters.Length + (index >= ORIGIN ? index : _metrics.Letters.IndexOf(MISSING_GLYPH));
+    }
+
+    private float _TextWidth(string text, Face face) =>
+        text.Aggregate(EMPTY_WIDTH, (w, c) => w + _metrics.Advance[_Glyph(c, face)]);
+
     private void _Text(float center, float y, float size, string text, uint color = WHITE,
         float limit = WIDTH - TEXT_MARGIN, Face face = Face.SemiBold, bool alignLeft = false)
     {
         if (text.Length == 0) return;
 
-        int start = (int)face * _metrics.Letters.Length;
-        int Glyph(char c)
-        {
-            int index = _metrics.Letters.IndexOf(c);
-            return start + (index >= 0 ? index : _metrics.Letters.IndexOf(MISSING_GLYPH));
-        }
-
-        float width = text.Aggregate(EMPTY_WIDTH, (w, c) => w + _metrics.Advance[Glyph(c)]);
+        float width = _TextWidth(text, face);
         float scale = Math.Min(size / _metrics.Em, limit / width);
         float x = center - (alignLeft ? ORIGIN : width * scale / HALVES) - _metrics.Pad * scale;
         float baseline = y + size * CAP_RATIO + _metrics.Em * scale * BASELINE_RATIO;
@@ -119,7 +118,7 @@ internal sealed unsafe partial class Picker : IDisposable
         SDL_SetTextureColorMod(_font, BitHelper.Red(color), BitHelper.Green(color), (byte)color);
         Array.ForEach(text.ToCharArray(), c =>
         {
-            int i = Glyph(c);
+            int i = _Glyph(c, face);
             if (c != SPACE_GLYPH)
             {
                 var src = new SDL_FRect { x = i % _metrics.Columns * cell, y = i / _metrics.Columns * cell, w = cell, h = cell };

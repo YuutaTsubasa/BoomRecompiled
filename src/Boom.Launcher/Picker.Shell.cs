@@ -43,18 +43,9 @@ internal sealed unsafe partial class Picker
     {
         Array.ForEach(_tabs, tab =>
         {
-            int cx = TAB_LEFT + _tabWidth * Array.IndexOf(_tabs, tab) + _tabWidth / HALVES;
-            bool on = tab == Page;
-            string label = tab switch
-            {
-                Page.Games => InGame ? RESUME : GAMES_TAB,
-                Page.Settings => SETTINGS_TAB,
-                Page.Controls => CONTROLS_TAB,
-                Page.Mods => MODS_TAB,
-                _ => EXTRAS_TAB
-            };
-            _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, _tabWidth - (TAB_WIDTH - TAB_LIMIT), Face.BlackItalic);
-            if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
+            bool on = tab.Page == Page;
+            _Text(tab.Center, TAB_Y, TAB_SIZE, tab.Label, on ? WHITE : QUIET, face: Face.BlackItalic);
+            if (on) _Brush(tab.Center - tab.Width / HALVES, HEADER_UNDERLINE_Y, tab.Width, UNDERLINE_HEIGHT, _Accent(selected));
         });
         if (MobileHost.Active && !controller)
         {

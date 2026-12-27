@@ -8,6 +8,7 @@ internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect,
 
 internal sealed unsafe partial class Picker
 {
+    private readonly record struct HeaderTab(Page Page, string Label, float Width, float Center, float Right);
     public Page Page { get; private set; }
     internal VideoOptions Video { private get; set; }
     internal bool Fullscreen { get; set; }
@@ -18,15 +19,38 @@ internal sealed unsafe partial class Picker
     private const int ROW_TOP = 294, ROW_STEP = 67, ROW_HEIGHT = 63;
     private const int SIDE_TOP = 212, SIDE_STEP = 88;
     private const int PREVIEW_X = 810, PREVIEW_Y = 183;
-    private const int TAB_LEFT = 393, TAB_WIDTH = 184, COMPACT_TAB_WIDTH = 155;
+    private readonly HeaderTab[] _menuTabs, _pauseTabs;
+    private HeaderTab[] _tabs => InGame ? _pauseTabs : _menuTabs;
 
-    private static readonly Page[] GAME_TABS = MobileHost.Active
-        ? [Page.Games, Page.Settings, Page.Extras]
-        : [Page.Games, Page.Settings, Page.Controls, Page.Extras];
-    private static readonly Page[] DESKTOP_TABS = [Page.Games, Page.Settings, Page.Controls, Page.Mods, Page.Extras];
-    private bool _showMods => !MobileHost.Active && !InGame;
-    private Page[] _tabs => _showMods ? DESKTOP_TABS : GAME_TABS;
-    private int _tabWidth => _showMods ? COMPACT_TAB_WIDTH : TAB_WIDTH;
+    private HeaderTab[] _LayoutTabs(bool playing)
+    {
+        const int desktopWidth = 775, pauseWidth = 736, mobileWidth = 552;
+        (Page[] pages, int span) = (MobileHost.Active, playing) switch
+        {
+            (true, _) => (new[] { Page.Games, Page.Settings, Page.Extras }, mobileWidth),
+            (_, true) => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Extras }, pauseWidth),
+            _ => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Mods, Page.Extras }, desktopWidth)
+        };
+        string Label(Page page) => page switch
+        {
+            Page.Games => playing ? RESUME : GAMES_TAB,
+            Page.Settings => SETTINGS_TAB,
+            Page.Controls => CONTROLS_TAB,
+            Page.Mods => MODS_TAB,
+            _ => EXTRAS_TAB
+        };
+
+        var labels = pages.Select(Label).ToArray();
+        var widths = labels.Select(label => _TextWidth(label, Face.BlackItalic) * TAB_SIZE / _metrics.Em).ToArray();
+        float gap = (span - widths.Sum()) / pages.Length;
+        float right = TAB_LEFT;
+        return pages.Select((page, i) =>
+        {
+            float cell = widths[i] + gap;
+            right += cell;
+            return new HeaderTab(page, labels[i], widths[i], right - cell / HALVES, right);
+        }).ToArray();
+    }
 
     public void Open(Page page, int selected = LYRIC_INDEX)
     {
@@ -103,7 +127,11 @@ internal sealed unsafe partial class Picker
     {
         bool vertical = _Vertical(key), horizontal = _Horizontal(key);
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
-        else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E) Open(_tabs[_Wrap(Array.IndexOf(_tabs, Page), delta, _tabs.Length)], selected);
+        else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E)
+        {
+            int index = Array.FindIndex(_tabs, tab => tab.Page == Page);
+            Open(_tabs[_Wrap(index, delta, _tabs.Length)].Page, selected);
+        }
         else if (Mods is { } mods && key != SDL_SCANCODE_C) return _NavigateMods(mods, delta, vertical, horizontal, confirm);
         else if (key == SDL_SCANCODE_C || !InGame && Page != Page.Settings && (vertical || horizontal))
         {
@@ -223,12 +251,12 @@ internal sealed unsafe partial class Picker
 
     private SDL_Scancode _ClickTab(float x, float y, int selected)
     {
-        float u = x + (y - TAB_MIDLINE) * TAB_SLOPE - TAB_LEFT;
-        if (u is >= -TAB_WING and < 0) return SDL_SCANCODE_Q;
+        x += (y - TAB_MIDLINE) * TAB_SLOPE;
+        if (x < TAB_LEFT) return x >= TAB_LEFT - TAB_WING ? SDL_SCANCODE_Q : SDL_SCANCODE_UNKNOWN;
 
-        int end = _tabWidth * _tabs.Length;
-        if (u >= 0 && u < end) Open(_tabs[(int)(u / _tabWidth)], selected);
-        if (u >= end && u < end + TAB_WING) return SDL_SCANCODE_E;
+        int index = Array.FindIndex(_tabs, tab => x < tab.Right);
+        if (index >= ORIGIN) Open(_tabs[index].Page, selected);
+        else if (x < _tabs[^STEP].Right + TAB_WING) return SDL_SCANCODE_E;
 
         return SDL_SCANCODE_UNKNOWN;
     }

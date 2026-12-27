@@ -2,6 +2,11 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
+    public const int WIDTH = ScreenLayout.CANVAS_WIDTH, HEIGHT = ScreenLayout.CANVAS_HEIGHT;
+    public static int Width => WIDTH;
+    public static int Height => HEIGHT;
+    private const int FOOTER = PickerLayout.FOOTER;
+    private const uint WHITE = 0xfffaf0;
     private const int ORIGIN = 0, HALVES = 2;
     private const float CAP_RATIO = .6f, BASELINE_RATIO = .35f;
     private const char SPACE_GLYPH = ' ';
@@ -59,6 +64,7 @@ internal sealed unsafe partial class Picker
     private const char MISSING_GLYPH = '?';
     private const float EMPTY_WIDTH = 0f;
     private const int LYRIC_INDEX = 0, ICE_INDEX = 2, TAB_MIDLINE = 56;
+    private const int TAB_LEFT = 393;
     private const float TAB_SLOPE = .63f;
     private const int TAB_WING = 78, BACK_LEFT = 1090, NAV_LEFT = 27, NAV_RIGHT = 291;
     private const int SETTING_LEFT = 320, SETTING_RIGHT = 560, SETTING_SPLIT = 354, TAB_MIN = 350;
@@ -198,9 +204,9 @@ internal sealed unsafe partial class Picker
     private const string GAMES_TAB = "GAMES";
     private const string CONTROLS_TAB = "CONTROLS";
     private const string SETTINGS_TAB = "SETTINGS", EXTRAS_TAB = "EXTRAS";
-    private const int TAB_Y = 41, TAB_SIZE = 25, TAB_LIMIT = 168, HEADER_UNDERLINE_INSET = 64;
-    private const int HEADER_UNDERLINE_Y = 78, HEADER_UNDERLINE_WIDTH = 132, PREV_X = 355;
-    private int _nextX => TAB_LEFT + _tabs.Length * _tabWidth + (TAB_LEFT - PREV_X);
+    private const int TAB_Y = 41, TAB_SIZE = 25;
+    private const int HEADER_UNDERLINE_Y = 78, PREV_X = 355;
+    private float _nextX => _tabs[^STEP].Right + (TAB_LEFT - PREV_X);
     private const int MUTED_LIGHT = 0xbcbeb4, MUTED_SHADE = 0x737d79;
     private const uint LYRIC_SHADE = 0xc47c38u, CRYSTAL_SHADE = 0x339e9au;
     private const int ICE_SHADE = 0x9bd3dc, CRYSTAL_LIGHT = 0xd4fff0, SHARD_OFFSET = 24, SHARD_RISE = 50;
