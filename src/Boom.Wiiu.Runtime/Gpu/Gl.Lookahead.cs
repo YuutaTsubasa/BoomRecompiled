@@ -12,7 +12,7 @@ internal static unsafe partial class Gl
     private const int SUBMIT_BUDGET_MS = 8;
     private const string USED = "[gpu] matched a prelinked effect";
     private static readonly ConcurrentDictionary<uint, uint> SOURCES = new();
-    private static readonly Queue<(uint Origin, ShaderPair Pair)> CANDIDATES = new();
+    private static readonly Queue<(uint Origin, ShaderPair Pair, uint Id)> CANDIDATES = new();
     private static readonly Dictionary<string, (uint Id, long Frame)> PREDICTED = new();
     private static volatile bool _predict;
     private static uint _linking;
@@ -31,14 +31,14 @@ internal static unsafe partial class Gl
             Marshal.PtrToStringUTF8((nint)getString(extensions, (uint)index)) == extension);
     }
 
-    private static void _InitializeLookahead(bool hasBinaries)
+    internal static void InitializePredictions(bool enabled)
     {
         _predict = false;
         _linking = INVALID_HANDLE;
         SOURCES.Clear();
         CANDIDATES.Clear();
         PREDICTED.Clear();
-        _predict = hasBinaries && Runtime.Image != null && ShaderDump.Dir == null && !M.CHECKED && _ParallelCompile();
+        _predict = enabled && Runtime.Image != null && ShaderDump.Dir == null && !M.CHECKED;
     }
 
     internal static void RecordPixelSource(uint program, uint source)
@@ -49,15 +49,15 @@ internal static unsafe partial class Gl
         SOURCES[program] = source;
     }
 
-    internal static void Predict(uint program, ShaderPair pair)
+    internal static void Predict(uint program, ShaderPair pair, uint id)
     {
         if (!_predict || CANDIDATES.Count >= MAX_PENDING ||
             !SOURCES.TryRemove(program, out var source) || !GfdVariants.Eligible(pair)) return;
 
-        CANDIDATES.Enqueue((source, pair));
+        CANDIDATES.Enqueue((source, pair, id));
     }
 
-    private static void _AdvanceLookahead()
+    internal static void AdvanceLookahead()
     {
         if (CANDIDATES.Count == 0) return;
 
@@ -70,7 +70,7 @@ internal static unsafe partial class Gl
             _linking = INVALID_HANDLE;
         }
 
-        var (origin, pair) = CANDIDATES.Dequeue();
+        var (origin, pair, program) = CANDIDATES.Dequeue();
         uint start = Math.Max(Runtime.DEFAULT_HEAP_START, origin - SEARCH_BYTES);
         uint end = Math.Min(Runtime.DEFAULT_HEAP_END, origin + SEARCH_BYTES);
         var alternative = GfdVariants.Nearest(M.Span(start, (int)(end - start)), (int)(origin - start), pair);
@@ -81,6 +81,12 @@ internal static unsafe partial class Gl
         {
             var (vs, ps, vertex, pixel) = ShaderDecompiler.Translate(pair);
             if (vertex.Unsupported.Length > 0 || pixel.Unsupported.Length > 0) return;
+
+            if (Vulkan.Requested)
+            {
+                Vulkan.Predict(program, vertex, pixel, ps);
+                return;
+            }
 
             var key = _cache!.Key(vs, ps);
             if (PROGRAMS.ContainsKey(key) || PREDICTED.ContainsKey(key) || File.Exists(key) ||

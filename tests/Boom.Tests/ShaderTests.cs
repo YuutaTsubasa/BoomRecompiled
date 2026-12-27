@@ -133,6 +133,37 @@ internal static partial class ShaderTests
         finally { work.Delete(true); }
     }
 
+    internal static void Gx2PipelineCache()
+    {
+        const string name = "test.vkcache";
+        const uint driver = 123, newer = 124;
+        const byte first = 10, last = 50, changed = 42;
+        byte[] data = [first, last];
+        var work = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(work.FullName, name);
+            Equal(true, ProgramCache.ReadPipelines(path, driver) == null);
+            Equal(true, ProgramCache.Store(path, driver, data));
+            Equal(true, data.SequenceEqual(ProgramCache.ReadPipelines(path, driver)!));
+            Equal(true, ProgramCache.ReadPipelines(path, newer) == null);
+            var damaged = File.ReadAllBytes(path);
+            damaged[^1] = changed;
+            File.WriteAllBytes(path, damaged);
+            Equal(true, ProgramCache.ReadPipelines(path, driver) == null);
+            File.WriteAllBytes(path, data);
+            Equal(true, ProgramCache.ReadPipelines(path, driver) == null);
+            const int padding = 1024;
+            using (var file = File.OpenWrite(path))
+                file.SetLength(ProgramCache.PIPELINE_LIMIT + padding);
+
+            Equal(true, ProgramCache.ReadPipelines(path, driver) == null);
+            Equal(true, ProgramCache.Store(path, newer, data));
+            Equal(true, data.SequenceEqual(ProgramCache.ReadPipelines(path, newer)!));
+        }
+        finally { work.Delete(true); }
+    }
+
     internal static void Validate()
     {
         var pica = _Pica();

@@ -33,15 +33,20 @@ static void initLayouts(void)
     VK(vkCreateDescriptorPool(device,&info,NULL,&descriptors));
 }
 
-static void buildLayout(Resources *r)
+static void destroyLayout(Resources *r)
 {
-    if (r->layout) return;
+    vkDestroyPipelineLayout(device,r->layout,NULL);
+    for (U i = 0; i < 3; ++i) vkDestroyDescriptorSetLayout(device,r->sets[i],NULL);
+}
+
+static VkResult createLayout(Resources *r)
+{
     VkDescriptorSetLayoutBinding slots[3][SLOTS];
     U counts[3] = {0,0,2};
     for (U i = 0; i < r->count; ++i) {
         Binding b = r->bindings[i];
         U set = b.kind >= 0;
-        REQUIRE(counts[set] < SLOTS);
+        if (counts[set] >= SLOTS) return VK_ERROR_INITIALIZATION_FAILED;
         slots[set][counts[set]++] = (VkDescriptorSetLayoutBinding){ .binding = b.slot,
             .descriptorType = set ? VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER : VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
             .descriptorCount = 1, .stageFlags = b.stage };
@@ -51,11 +56,22 @@ static void buildLayout(Resources *r)
     for (U i = 0; i < 3; ++i) {
         VkDescriptorSetLayoutCreateInfo set = { .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
             .bindingCount = counts[i], .pBindings = slots[i] };
-        VK(vkCreateDescriptorSetLayout(device,&set,NULL,&r->sets[i]));
+        VkDescriptorSetLayout handle;
+        VkResult status = vkCreateDescriptorSetLayout(device,&set,NULL,&handle);
+        if (status) return status;
+        r->sets[i] = handle;
     }
     VkPipelineLayoutCreateInfo info = { .sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO,
         .setLayoutCount = 3, .pSetLayouts = r->sets };
-    VK(vkCreatePipelineLayout(device,&info,NULL,&r->layout));
+    VkPipelineLayout handle;
+    VkResult status = vkCreatePipelineLayout(device,&info,NULL,&handle);
+    if (!status) r->layout = handle;
+    return status;
+}
+
+static void buildLayout(Resources *r)
+{
+    if (!r->layout) VK(createLayout(r));
 }
 
 // Large vertex buffers use whole-buffer bindings. Shaders read them through

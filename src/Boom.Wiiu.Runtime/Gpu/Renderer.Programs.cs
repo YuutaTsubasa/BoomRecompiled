@@ -121,7 +121,7 @@ internal static unsafe partial class Renderer
         }
 
         if (Vulkan.Requested) Vulkan.Resources(id, vi, pi);
-        else Gl.Predict(psPtr, pair);
+        Gl.Predict(psPtr, pair, id);
         prog = new GlProgram
         {
             Id = id,

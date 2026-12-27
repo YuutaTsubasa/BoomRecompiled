@@ -1,7 +1,12 @@
 enum { MAX_PROGRAMS = 8192, MAX_MODULES = MAX_PROGRAMS * 2 };
 typedef struct { char *source; size_t length; U stage; VkShaderModule module; } Module;
 typedef struct { VkShaderModule vs, fs; } Program;
-static Module modules[MAX_MODULES];
+#if defined(GX2) && !defined(__APPLE__)
+enum { MAX_VARIANTS = 64 };
+#else
+enum { MAX_VARIANTS = 0 };
+#endif
+static Module modules[MAX_MODULES + MAX_VARIANTS];
 static Program programs[MAX_PROGRAMS];
 static U moduleCount, programCount;
 #ifndef GX2
@@ -32,7 +37,7 @@ API void boomShaderSource(U id,int count,const char **source,int *length)
             return;
         }
     }
-    REQUIRE(moduleCount < MAX_MODULES);
+    REQUIRE(moduleCount < sizeof modules / sizeof *modules);
     Module *m = modules+moduleCount++;
     m->stage = pendingStage;
     m->length = n;
