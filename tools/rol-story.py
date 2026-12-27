@@ -120,14 +120,16 @@ def export_route(args):
     print(target)
 
 
-def first_movement(path, frame):
+def first_movement(path, frame, from_frame=0, *, allow_jump=True):
     for step in path.read_text(encoding="utf-8-sig").splitlines():
         fields = step.split()
         if len(fields) < 2 or fields[1].startswith("@"):
             # An event wait has no fixed duration. Look in the next batch.
             return None
-        if fields[1] != "touch":
-            if "B" in fields[1].upper().split(",") or (len(fields) >= 4 and any(float(x) for x in fields[2:4])):
+        if frame >= from_frame and fields[1] != "touch":
+            if (allow_jump and "B" in fields[1].upper().split(",")) or (
+                len(fields) >= 4 and any(float(x) for x in fields[2:4])
+            ):
                 return frame
         frame += int(fields[0])
     return None
@@ -143,6 +145,8 @@ BYGONE = "levels/hub02_seasidevillage.wiiu.stream -> #"
 LAKE = "levels/hub02b_craterlake.wiiu.stream -> #"
 SLOWPOKE_ROAD = "levels/road_h2-r5.wiiu.stream -> #"
 RUINS = "levels/level05_sunkenruins.wiiu.stream -> #"
+PLANT = "levels/level06_oceanwaterfall.wiiu.stream -> #"
+DIVE = "levels/vehicle_06-su.wiiu.stream -> #"
 
 
 def movie(name):
@@ -223,7 +227,26 @@ def check_ruins(folder):
     ]])[0]
 
 
-def check_transitions(folder, stages):
+def check_metal(folder):
+    return check_transitions(folder, [[
+        RUINS, LOADED, movie("L05-02"), movie("L05-15"), OPENED + "#", BYGONE, LOADED,
+    ]])[0]
+
+
+def check_plant(folder, from_frame=0):
+    return check_transitions(folder, [[
+        BYGONE, LOADED, movie("L06-01"), OPENED + "#", PLANT, LOADED,
+    ]], from_frame=from_frame)[0]
+
+
+def check_dive(folder):
+    return check_transitions(folder, [
+        [PLANT, LOADED, movie("L06-03"), OPENED + "#", DIVE, LOADED],
+        [OPENED + "#", BYGONE, LOADED],
+    ])
+
+
+def check_transitions(folder, stages, *, from_frame=0):
     """Require captures around a new movement batch after each ordered stage."""
     save = folder / "save/game_01.sav"
     if not save.is_file() or not save.stat().st_size:
@@ -257,17 +280,20 @@ def check_transitions(folder, stages):
             raise ValueError("Changed levels before capturing the response")
         batch = re.fullmatch(r"\[story\] applying (step-\d+\.txt) at (\d+)", line)
         if batch and images and movement_at is None:
-            movement_at = first_movement(folder / batch[1], int(batch[2]))
+            movement_at = first_movement(folder / batch[1], int(batch[2]), from_frame,
+                                         allow_jump=DIVE not in stages[len(responses)])
         match = re.fullmatch(r"\[display\] saved frame (\d+) to (story-\d+\.bmp)", line)
-        if match and (movement_at is None or int(match[1]) > movement_at):
+        if match:
             frame = int(match[1])
             if responses and frame <= responses[-1][-1]:
                 raise ValueError("Reused captures across levels")
             path = folder / match[2]
             if path.name != f"story-{frame:07}.bmp" or not path.is_file() or not path.stat().st_size:
                 raise ValueError(f"Missing capture at {frame}")
-            if movement_at is None:
+            if movement_at is None or frame <= movement_at:
                 images = [frame]
+            elif images[-1] < from_frame:
+                raise ValueError("Missing a playable capture before movement")
             elif frame > images[-1]:
                 images.append(frame)
                 if len(images) == 3:
@@ -285,7 +311,7 @@ def check_transitions(folder, stages):
 
 def inspect_transition(args):
     try:
-        frames = args.check(args.folder)
+        frames = args.check(args.folder, args.from_frame) if args.stage == "plant" else args.check(args.folder)
     except (OSError, ValueError) as error:
         raise SystemExit(f"Incomplete {args.stage} evidence: {error}") from None
     print(f"{args.stage} events present. Review TV frames {frames} for resumed control.")
@@ -315,9 +341,13 @@ def main():
                           ("river", check_river), ("pit", check_pit),
                           ("island", check_island), ("lake", check_lake),
                           ("radiant", check_radiant), ("farm", check_farm),
-                          ("ruins", check_ruins)):
+                          ("ruins", check_ruins), ("metal", check_metal),
+                          ("plant", check_plant), ("dive", check_dive)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
+        if stage == "plant":
+            check.add_argument("--from-frame", type=int, required=True,
+                               help="Ignore movement before the first playable frame after the intro.")
         check.set_defaults(action=inspect_transition, check=reader, stage=stage)
     args = parser.parse_args()
     args.action(args)

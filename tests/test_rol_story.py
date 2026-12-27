@@ -188,21 +188,24 @@ class TransitionEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check(ISLAND[ISLAND.index("[fs] open levels/hub02"):], "check_island")
 
-    def test_crater_and_slowpoke_transitions(self):
+    def test_island_transitions(self):
         island = "hub02_seasidevillage"
         lake = "hub02b_craterlake"
         road = "road_h2-r5"
         ruins = "level05_sunkenruins"
+        plant = "level06_oceanwaterfall"
         for check, start, end, before, after in (
             ("check_lake", island, lake, "", ""),
             ("check_radiant", lake, island, "", ""),
             ("check_farm", island, road, "L05-01", ""),
             ("check_ruins", road, ruins, "", "L05-11"),
+            ("check_metal", ruins, island, "L05-02 L05-15", ""),
+            ("check_plant", island, plant, "L06-01", ""),
         ):
             log = (f"[fs] open levels/{start}.wiiu.stream -> #1\n"
                    "[thread] RenderLoadingThread returned 0x0\n")
-            if before:
-                log += f"[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/{before}.bk2'\n"
+            for name in before.split():
+                log += f"[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/{name}.bk2'\n"
             log += "[fs] open /vol/save/game_01.sav -> #2\n"
             arrival = f"[fs] open levels/{end}.wiiu.stream -> #3\n" + RESPONSE
             if after:
@@ -213,9 +216,55 @@ class TransitionEvidence(unittest.TestCase):
                 self.assertEqual(self.check(log + arrival, check), [40, 50, 60])
                 with self.assertRaises(ValueError):
                     self.check(arrival, check)
-                for token in filter(None, (start, end, "game_01.sav", before, after, "applying")):
+                for token in filter(None, (start, end, "game_01.sav", *before.split(), after, "applying")):
                     with self.subTest(marker=token), self.assertRaises(ValueError):
                         self.check((log + arrival).replace(token, "missing"), check)
+
+    def test_plant_intro_does_not_count_as_play(self):
+        self.add_first_response()
+        log = """[fs] open levels/hub02_seasidevillage.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L06-01.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/level06_oceanwaterfall.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[display] saved frame 10 to story-0000010.bmp
+[story] applying step-00001.txt at 10
+[display] saved frame 20 to story-0000020.bmp
+[display] saved frame 30 to story-0000030.bmp
+""" + RESPONSE
+        (self.folder / "step-00002.txt").write_text("10 B *\n10 B *\n10 .", encoding="utf-8")
+        (self.folder / "story-0000070.bmp").write_bytes(b"placeholder")
+        log = log.replace("[story] stopped at 60", "[display] saved frame 70 to story-0000070.bmp\n[story] stopped at 70")
+        (self.folder / "play.log").write_text(log, encoding="utf-8")
+        self.assertEqual(story["check_plant"](self.folder, 50), [50, 60, 70])
+        with self.assertRaises(ValueError):
+            story["check_plant"](self.folder, 51)
+
+    def test_dive_needs_steering_and_the_return_to_land(self):
+        self.add_first_response()
+        log = """[fs] open levels/level06_oceanwaterfall.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L06-03.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/vehicle_06-su.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[display] saved frame 10 to story-0000010.bmp
+[story] applying step-00001.txt at 10
+[display] saved frame 20 to story-0000020.bmp
+[display] saved frame 30 to story-0000030.bmp
+[fs] open /vol/save/game_01.sav -> #4
+[fs] open levels/hub02_seasidevillage.wiiu.stream -> #5
+""" + RESPONSE
+        (self.folder / "step-00001.txt").write_text("10 X,Y -1 0 *\n10 .", encoding="utf-8")
+        self.assertEqual(self.check(log, "check_dive"), [[10, 20, 30], [40, 50, 60]])
+        for marker in ("L06-03", "vehicle_06-su", "game_01.sav -> #4", "hub02", "applying step-00002"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(log.replace(marker, "missing"), "check_dive")
+        for buttons in ("X,Y", "B"):
+            (self.folder / "step-00001.txt").write_text(f"10 {buttons} *\n10 .", encoding="utf-8")
+            with self.subTest(buttons=buttons), self.assertRaises(ValueError):
+                self.check(log, "check_dive")
 
     def test_no_control_input(self):
         for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):
