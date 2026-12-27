@@ -22,7 +22,7 @@ System.Collections.Concurrent System.Collections.Immutable System.Collections.No
 System.Collections.Specialized System.Collections System.ComponentModel.Primitives
 System.ComponentModel.TypeConverter System.ComponentModel System.Console
 System.Diagnostics.DiagnosticSource System.Diagnostics.Process System.Diagnostics.StackTrace
-System.Drawing.Primitives System.Drawing System.IO.Compression System.IO.MemoryMappedFiles
+System.Drawing.Primitives System.Drawing System.IO.Compression System.IO.Compression.ZipFile System.IO.MemoryMappedFiles
 System.IO.Pipelines System.IO.Pipes System.Linq.AsyncEnumerable System.Linq System.Memory
 System.Net.Http System.Net.NameResolution System.Net.Primitives System.Net.Requests
 System.Net.Security System.Net.Sockets System.Numerics.Vectors
