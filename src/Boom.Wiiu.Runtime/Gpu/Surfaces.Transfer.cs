@@ -92,7 +92,70 @@ internal static unsafe partial class Surfaces
         return _staging;
     }
 
-    private static void _Upload(GlSurface s, SurfaceDesc d)
+    public static bool CopyCubeFace(SurfaceDesc source, SurfaceDesc destination, uint address, uint level, uint slice)
+    {
+        if (source.Dim != CUBE || source.Depth != SINGLE_LAYER || source.Mips != MIP_LEVELS || source.TileMode != LINEAR_SPECIAL ||
+            !_HasCubeMips(destination, address) || level >= destination.Mips || slice >= CUBE_FACES ||
+            Mask(source.Format, FORMAT_MASK) != Mask(destination.Format, FORMAT_MASK) ||
+            GlFormat.From(destination.Format, false) is not { Compressed: true } format) return false;
+
+        Span<SurfaceDesc> mips = stackalloc SurfaceDesc[(int)destination.Mips];
+        var levels = _CubeLevels(destination, format, address, mips, MIP_LEVELS, BASE_MIP);
+        if (levels != destination.Mips) return false;
+
+        var target = level == BASE_MIP ? destination : mips[(int)level];
+        if (source.Width != target.Width || source.Height != target.Height || source.ImageSize > int.MaxValue ||
+            target.ImageSize > int.MaxValue || !M.IsMapped(source.Image, source.ImageSize) || !M.IsMapped(target.Image, target.ImageSize)) return false;
+
+        var input = new ReadOnlySpan<byte>(M.Base + source.Image, (int)source.ImageSize);
+        var output = new Span<byte>(M.Base + target.Image, (int)target.ImageSize);
+        if (!CubeFace.Copy(input, source.Pitch, output, target.Pitch, target.Width, (uint)format.Bits, target.TileMode, target.Swizzle, slice)) return false;
+
+        var key = (destination.Image, destination.Width, destination.Height, CUBE_FACES, Mask(destination.Format, FORMAT_MASK), false, levels);
+        if (CACHE.TryGetValue(key, out var surface)) surface.Dirty = true;
+        return true;
+    }
+
+    private static bool _HasCubeMips(SurfaceDesc d, uint texture)
+    {
+        const int maxLevels = 14, descriptorBytes = 0x74;
+        if (d.Dim != CUBE || !Gl.CubeMipmaps || texture == 0 || d.Mips is <= MIP_LEVELS or > maxLevels ||
+            d.Image == 0 || d.MipPtr == 0 || d.MipSize < MIN_BYTES || d.Depth != CUBE_FACES || d.Width != d.Height ||
+            d.Width > CubeFace.MAX_EDGE || !System.Numerics.BitOperations.IsPow2(d.Width) || d.TileMode is not (MICRO_THIN or MACRO_THIN) ||
+            GlFormat.From(d.Format, false) is not { Compressed: true } format || !M.IsMapped(texture, descriptorBytes) ||
+            !M.IsMapped(d.Image, d.ImageSize) || !M.IsMapped(d.MipPtr, d.MipSize)) return false;
+
+        var info = AddrLib.CubeLevel(d.TileMode, (uint)format.Bits, d.Width, BASE_MIP, true);
+        return info.Pitch == d.Pitch && info.Size <= d.ImageSize &&
+            ((ulong)d.Image + d.ImageSize <= d.MipPtr || (ulong)d.MipPtr + d.MipSize <= d.Image);
+    }
+
+    private static int _CubeLevels(SurfaceDesc d, GlFormat format, uint texture, Span<SurfaceDesc> mips, int level, uint minimumOffset)
+    {
+        if (level >= mips.Length) return level;
+
+        var edge = ShiftRight(d.Width, level);
+        if (edge == 0) return level;
+
+        var offset = level == MIP_LEVELS ? BASE_MIP : d.MipOffset(texture, level);
+        if (offset < minimumOffset || offset >= d.MipSize) return level;
+
+        var info = AddrLib.CubeLevel(d.TileMode, (uint)format.Bits, d.Width, (uint)level, format.Compressed);
+        if (info.Size > d.MipSize - offset) return level;
+
+        mips[level] = d with { Image = d.MipPtr + offset, ImageSize = (uint)info.Size, Width = edge, Height = edge, Pitch = info.Pitch, TileMode = info.TileMode };
+        return _CubeLevels(d, format, texture, mips, level + 1, offset + (uint)info.Size);
+    }
+
+    private static void _UploadCubeMips(GlSurface s, ReadOnlySpan<SurfaceDesc> mips, int level)
+    {
+        if (level >= mips.Length) return;
+
+        _Upload(s, mips[level], level);
+        _UploadCubeMips(s, mips, level + 1);
+    }
+
+    private static void _Upload(GlSurface s, SurfaceDesc d, int level)
     {
         var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
         var fmt = s.Fmt;
@@ -108,13 +171,13 @@ internal static unsafe partial class Surfaces
             Gl.PixelStorei(Gl.UNPACK_ALIGNMENT, BYTE_ALIGNMENT);
             if (s.Target is Gl.TEXTURE_2D)
             {
-                if (fmt.Compressed) Gl.CompressedTextureSubImage2D(s.Tex, BASE_MIP, ORIGIN_X, ORIGIN_Y, (int)d.Width, (int)d.Height, fmt.Internal, sliceSize, dst);
-                else Gl.TextureSubImage2D(s.Tex, BASE_MIP, ORIGIN_X, ORIGIN_Y, (int)d.Width, (int)d.Height, fmt.Format, fmt.Type, dst);
+                if (fmt.Compressed) Gl.CompressedTextureSubImage2D(s.Tex, level, ORIGIN_X, ORIGIN_Y, (int)d.Width, (int)d.Height, fmt.Internal, sliceSize, dst);
+                else Gl.TextureSubImage2D(s.Tex, level, ORIGIN_X, ORIGIN_Y, (int)d.Width, (int)d.Height, fmt.Format, fmt.Type, dst);
             }
             else
             {
-                if (fmt.Compressed) Gl.CompressedTextureSubImage3D(s.Tex, BASE_MIP, ORIGIN_X, ORIGIN_Y, FIRST_LAYER, (int)d.Width, (int)d.Height, (int)s.Layers, fmt.Internal, total, dst);
-                else Gl.TextureSubImage3D(s.Tex, BASE_MIP, ORIGIN_X, ORIGIN_Y, FIRST_LAYER, (int)d.Width, (int)d.Height, (int)s.Layers, fmt.Format, fmt.Type, dst);
+                if (fmt.Compressed) Gl.CompressedTextureSubImage3D(s.Tex, level, ORIGIN_X, ORIGIN_Y, FIRST_LAYER, (int)d.Width, (int)d.Height, (int)s.Layers, fmt.Internal, total, dst);
+                else Gl.TextureSubImage3D(s.Tex, level, ORIGIN_X, ORIGIN_Y, FIRST_LAYER, (int)d.Width, (int)d.Height, (int)s.Layers, fmt.Format, fmt.Type, dst);
             }
         }
 

@@ -45,26 +45,28 @@ static void transferBytes(Image *t,U n,B *staged,B *host,bool read,bool bgra)
     } else memcpy(dst,src,(size_t)n*t->bytes);
 }
 
-static void uploadBC(Image *t,U layer,const B *blocks)
+static void uploadBC(Image *t,U level,U layer,const B *blocks)
 {
-    size_t slice = bcSliceBytes(t);
-    memcpy(t->blocks+layer*slice,blocks,slice);
-    U stride = t->width*bcChannels(t->format);
+    size_t slice = bcSliceBytes(t,level);
+    memcpy(t->blocks+bcLevelOffset(t,level)+layer*slice,blocks,slice);
+    U width = t->width>>level, height = t->height>>level;
+    U stride = width*bcChannels(t->format);
     U rows = (ARENA/stride)&~3u;
     REQUIRE(rows);
-    for (U y = 0; y < t->height; y += rows) {
-        U h = t->height-y < rows ? t->height-y : rows;
+    for (U y = 0; y < height; y += rows) {
+        U h = height-y < rows ? height-y : rows;
         VkDeviceSize size = aligned(h*stride);
         reserve(size);
         READY();
-        bcDecode(t->format,t->internal,t->width,h,blocks,mapped+cursor);
+        bcDecode(t->format,t->internal,width,h,blocks,mapped+cursor);
         VkBufferImageCopy copy = {
             .bufferOffset = cursor, .imageSubresource = imageSlice(t,t->aspect,layer),
-            .imageOffset = {0,(int)y,sliceZ(t,layer)}, .imageExtent = {t->width,h,1} };
+            .imageOffset = {0,(int)y,sliceZ(t,layer)}, .imageExtent = {width,h,1} };
+        copy.imageSubresource.mipLevel = level;
         cursor += size;
         transition(t,VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
         vkCmdCopyBufferToImage(cmd,staging,t->image,t->layout,1,&copy);
-        blocks += (size_t)((h+3)/4)*((t->width+3)/4)*t->bytes;
+        blocks += (size_t)((h+3)/4)*((width+3)/4)*t->bytes;
     }
 }
 
@@ -73,21 +75,21 @@ static void uploadBC(Image *t,U layer,const B *blocks)
 static void transferImage(U id,int level,int x,int y,int z,int w,int h,int layers,
                           bool compressed,bool bgra,bool read,size_t capacity,void *data)
 {
-    REQUIRE(id < nextImage && !level && !x && !y && z >= 0 && layers > 0 && data);
+    REQUIRE(id < nextImage && (U)level < images[id].levels && !x && !y && z >= 0 && layers > 0 && data);
     Image *t = images+id;
-    REQUIRE(t->image && t->width == (U)w && t->height == (U)h && (U)z+layers <= t->layers);
+    REQUIRE(t->image && (t->width>>level) == (U)w && (t->height>>level) == (U)h && (U)z+layers <= t->layers);
     REQUIRE(compressed == (t->block == 4) && t->bytes && (!bgra || t->format == VK_FORMAT_R8G8B8A8_UNORM));
     if (t->blocks) {
-        size_t slice = bcSliceBytes(t);
+        size_t slice = bcSliceBytes(t,level);
         REQUIRE(slice <= capacity/(U)layers);
-        if (read) memcpy(data,t->blocks+z*slice,slice*layers);
+        if (read) memcpy(data,t->blocks+bcLevelOffset(t,level)+z*slice,slice*layers);
         else for (int i = 0; i < layers; ++i) {
-            uploadBC(t,z+i,(B*)data+i*slice);
+            uploadBC(t,level,z+i,(B*)data+i*slice);
             READY();
         }
         return;
     }
-    VkDeviceSize n = compressed ? ((t->width+3)/4)*(VkDeviceSize)((t->height+3)/4) : (VkDeviceSize)t->width*t->height;
+    VkDeviceSize n = compressed ? ((w+3)/4)*(VkDeviceSize)((h+3)/4) : (VkDeviceSize)w*h;
     bool separate = (t->aspect & VK_IMAGE_ASPECT_STENCIL_BIT) != 0;
     VkDeviceSize bytes = n * (separate ? 5 : t->bytes);
     REQUIRE(bytes <= ARENA && n*t->bytes <= capacity/(U)layers);
@@ -99,7 +101,8 @@ static void transferImage(U id,int level,int x,int y,int z,int w,int h,int layer
         B *host = (B*)data+i*n*t->bytes;
         VkBufferImageCopy copies[2] = {{
             .bufferOffset = cursor, .imageSubresource = imageSlice(t,aspect,z+i),
-            .imageOffset = {0,0,sliceZ(t,z+i)}, .imageExtent = {t->width,t->height,1} }};
+            .imageOffset = {0,0,sliceZ(t,z+i)}, .imageExtent = {(U)w,(U)h,1} }};
+        copies[0].imageSubresource.mipLevel = level;
         copies[1] = copies[0];
         copies[1].imageSubresource.aspectMask = VK_IMAGE_ASPECT_STENCIL_BIT;
         copies[1].bufferOffset += n*4;
@@ -172,7 +175,7 @@ API void boomCopyImageSubData(U src,U srcType,int level,int x,int y,int z,
     if (a == b && z == dz) return;
     if (a->blocks) {
         REQUIRE(b->blocks);
-        uploadBC(b,dz,a->blocks+z*bcSliceBytes(a));
+        uploadBC(b,0,dz,a->blocks+z*bcSliceBytes(a,0));
         return;
     }
     begin();

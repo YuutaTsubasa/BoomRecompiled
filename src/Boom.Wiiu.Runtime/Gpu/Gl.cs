@@ -153,8 +153,11 @@ internal static unsafe partial class Gl
         return p;
     }
 
+    internal static bool CubeMipmaps { get; private set; }
+
     public static void Load()
     {
+        CubeMipmaps = true;
         Clear = (delegate* unmanaged<uint, void>)_LoadEntry(nameof(Clear));
         Viewport = (delegate* unmanaged<int, int, int, int, void>)_LoadEntry(nameof(Viewport));
         ViewportIndexedf = (delegate* unmanaged<int, float, float, float, float, void>)_LoadEntry(nameof(ViewportIndexedf));

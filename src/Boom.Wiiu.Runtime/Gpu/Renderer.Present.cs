@@ -96,6 +96,8 @@ internal static unsafe partial class Renderer
         if (Tracing) Log.Write(string.Format(COPY_TRACE, src, srcMip, srcSlice, dst, dstMip, dstSlice));
         var sd = SurfaceDesc.Read(src);
         var dd = SurfaceDesc.Read(dst);
+        if (srcMip == 0 && srcSlice == 0 && Surfaces.CopyCubeFace(sd, dd, dst, dstMip, dstSlice)) return;
+
         var isDepth = HasAny(sd.Use, WORD_BYTES);
         var s = Surfaces.TextureOrTarget(src, sd, srcMip, isDepth);
         var d = Surfaces.Target(new TargetDesc(dd, dstMip, dstSlice, HasAny(dd.Use, WORD_BYTES), dst));

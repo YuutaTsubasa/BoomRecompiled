@@ -48,6 +48,14 @@ internal static class AddrLib
         return mode;
     }
 
+    public static Level CubeLevel(uint baseMode, uint bits, uint edge, uint level, bool compressed)
+    {
+        const uint faces = 6;
+        var (w, h) = LevelElements(edge, edge, level, compressed);
+        var tile = MipTileMode(baseMode, bits, level, w, h, faces);
+        return Compute(tile, bits, w, h, faces, false);
+    }
+
     public static Level Compute(uint tileMode, uint bpp, uint width, uint height, uint slices, bool depth)
     {
         width = Math.Max(MIN_EXTENT, width);

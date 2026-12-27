@@ -8,6 +8,8 @@ internal static unsafe partial class Gl
 
     internal static void LoadVulkan(nint library)
     {
+        const string cubeSupport = "boomSupportsCubeMips";
+        CubeMipmaps = NativeLibrary.TryGetExport(library, cubeSupport, out var support) && ((delegate* unmanaged<int>)support)() != 0;
         nint Bind(string name) => NativeLibrary.GetExport(library, VULKAN_PREFIX + name);
         ViewportIndexedf = (delegate* unmanaged<int, float, float, float, float, void>)Bind(nameof(ViewportIndexedf));
         DepthRange = (delegate* unmanaged<double, double, void>)Bind(nameof(DepthRange));
