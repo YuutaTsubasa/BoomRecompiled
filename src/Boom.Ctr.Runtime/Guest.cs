@@ -6,10 +6,10 @@ namespace Boom.Ctr;
 public static unsafe class Guest
 {
     private sealed class Ring { public readonly (uint F, uint R0, uint R1, uint Sp, uint Lr)[] E = new (uint, uint, uint, uint, uint)[TRACE_SIZE]; public int At; }
-    private const long CRYSTAL_ID = 0x0004000000127500;
+    internal const ulong CRYSTAL_ID = 0x0004000000127500;
     private const uint CRYSTAL_INTRO = 0x2F71B4u;
     private const uint CRYSTAL_CALLER = 0x2F7174u;
-    private const long FIRE_ID = 0x0004000000161300;
+    internal const ulong FIRE_ID = 0x0004000000161300;
     private const uint FIRE_INTRO = 0x3472CCu;
     private const uint FIRE_CALLER = 0x347294u;
     private const uint NO_TARGET = 0u;

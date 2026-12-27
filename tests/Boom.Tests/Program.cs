@@ -8,6 +8,7 @@ Action[] tests =
     ReleaseCheckTests.Unavailable,
     WuaTests.Archive,
     VolumeTests.Sources,
+    ModTests.Packages,
     ArmTests.DiscoverMixedModeCalls,
     ArmTests.ConditionalArmBranches,
     ArmTests.ThumbInstructionWidths,
@@ -23,6 +24,8 @@ Action[] tests =
     CpuTests.RegisterAliasing,
     CpuTests.ConditionRegister,
     TitleTests.PickerResizing,
+    ModBrowserTests.ModNavigation,
+    ModBrowserTests.ModRemoval,
     TitleTests.StandaloneTitles,
     TitleTests.BootArtwork,
     TitleTests.GameIcons,
@@ -98,6 +101,7 @@ Action[] tests =
     PlatformTests.EmbeddedPerformanceFocus,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
+    RomFsModTests.RomFsReplacements,
     FormatTests.BackwardCompression
 ];
 

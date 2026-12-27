@@ -75,7 +75,7 @@ internal sealed unsafe partial class Picker
 
             _UpdateScene(i, files[i], shot);
         });
-        if (Page is Page.Settings or Page.Controls or Page.Extras && files[selected] != null)
+        if (Page is Page.Settings or Page.Controls or Page.Mods or Page.Extras && files[selected] != null)
             _scenes[selected]?.UpdateSettings(_r, shot, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);
 
         if (shot || InGame) return;

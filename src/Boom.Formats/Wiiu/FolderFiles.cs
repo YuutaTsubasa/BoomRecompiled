@@ -46,11 +46,17 @@ internal sealed class FolderFiles(string root) : IDisposable
             var name = prefix + SLASH + item.Name;
             if (item is not FileInfo file) return _Enumerate(item.FullName, name, depth - 1);
 
-            if (_paths.Count >= MAX_FILES) throw new InvalidDataException("Too many Wii U files.");
-
-            _paths.Add(item.FullName);
-            return new[] { new FstFile(name, START, file.Length, _paths.Count - 1, NO_FLAGS) };
+            return new[] { Add(name, file) };
         });
+    }
+
+    internal FstFile Add(string name, FileInfo file)
+    {
+        if (_paths.Count >= MAX_FILES) throw new InvalidDataException("Too many Wii U files.");
+
+        var index = _paths.Count;
+        _paths.Add(file.FullName);
+        return new FstFile(name, START, file.Length, index, NO_FLAGS);
     }
 
     private void _CheckParents(string path)

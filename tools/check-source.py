@@ -40,13 +40,13 @@ SPECIAL = {
 FORBIDDEN = {
     "private", "__rom__", "__roms__", "roms", "__work__", "game", "generated",
     "extracted", "romfs", "exefs", "save", "bin", "obj", "out", "ready", "gen", "sonic_crytek",
-    "boom.generated.csproj", "table.cs", "seeds.txt", "missing.txt",
+    "boom.generated.csproj", "table.cs", "seeds.txt", "missing.txt", "mods", "mod.json",
 }
 BAD_SUFFIX = re.compile(
     r"\.(?:3ds|3dz|cci|cia|cxi|cfa|ncch|ncsd|rom|iso|wux|wud|wua|wup|tik|tmd|rpx|rpl|"
     r"ipa|app|xcarchive|framework|xcframework|mobileprovision|p12|pfx|sha256|"
     r"apk|aab|apks|idsig|dex|aar|jar|keystore|jks|so|"
-    r"bin|keys?|disckey|sav|romfs|exefs|exe|dll|zip|7z|rar|bk2|bmp|wav)(?:\.|$)", re.I
+    r"bin|keys?|disckey|sav|romfs|exefs|exe|dll|zip|7z|rar|bk2|bmp|wav|wiiu\.stream)(?:\.|$)", re.I
 )
 # Signatures are matched at the start of a line so emitter templates remain valid.
 BAD_CONTENT = re.compile(

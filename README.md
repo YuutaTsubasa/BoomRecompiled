@@ -35,6 +35,8 @@ Starting with v0.1.4, the launcher checks GitHub for new releases, including pre
 
 See the [desktop launcher guide with screenshots](docs/launcher.md) for display settings, controls and update notifications.
 
+Desktop builds from this branch also have a **Mods** tab. See [Installing and making file replacement mods](docs/mods.md) for ZIP support, load order and a sample package.
+
 All three games reach their menus on Windows x64. You can resize the game
 window and return to the launcher. Full playthroughs have not been verified.
 
@@ -207,7 +209,7 @@ to see which physical buttons match the game’s original controls. The guide
 uses your current bindings. Original prompts baked into game artwork stay
 unchanged.
 
-On desktop, open the **Controls** tab between **Settings** and **Extras**
+On desktop, open the **Controls** tab next to **Settings**
 or press **F6** in the launcher or pause menu. Each game and the launcher
 have separate profiles. Keyboard and controller bindings are saved independently.
 
