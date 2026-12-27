@@ -6,38 +6,42 @@ typedef struct { DrawState key; VkPipeline pipeline; } Pipeline;
 static Pipeline cache[16384];
 static U pipelines;
 
-static void closePipelines(void)
+static VkPipelineCache driverCache;
+
+// The host verifies the file checksum and driver build before supplying a blob.
+// Reject foreign hardware and invalid headers before passing any data to the driver.
+API U boomPipelineCount(void) { return pipelines; }
+API U boomDriverVersion(void) { return properties.driverVersion; }
+API U boomOpenCache(const void *bytes,U size)
 {
-    for (U i = 0; i < pipelines; ++i) vkDestroyPipeline(device,cache[i].pipeline,NULL);
-    for (U i = 0; i < moduleCount; ++i) {
-        vkDestroyShaderModule(device,modules[i].module,NULL);
-        free(modules[i].source);
+    if (driverCache) return 0;
+    VkPipelineCacheCreateInfo info = { .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
+    if (bytes && size >= sizeof(VkPipelineCacheHeaderVersionOne)) {
+        VkPipelineCacheHeaderVersionOne header;
+        memcpy(&header,bytes,sizeof header);
+        if (header.headerSize == sizeof header && header.headerVersion == VK_PIPELINE_CACHE_HEADER_VERSION_ONE &&
+            header.vendorID == properties.vendorID && header.deviceID == properties.deviceID &&
+            !memcmp(header.pipelineCacheUUID,properties.pipelineCacheUUID,VK_UUID_SIZE)) {
+            info.initialDataSize = size;
+            info.pInitialData = bytes;
+            if (!vkCreatePipelineCache(device,&info,NULL,&driverCache)) return size;
+            info.initialDataSize = 0;
+            info.pInitialData = NULL;
+        }
     }
-    for (U p = 1; p <= programCount; ++p) {
-        vkDestroyPipelineLayout(device,resources[p].layout,NULL);
-        for (U i = 0; i < 3; ++i) vkDestroyDescriptorSetLayout(device,resources[p].sets[i],NULL);
-    }
-    for (U i = 1; i <= countBuffers; ++i) free(buffers[i].data);
+    if (vkCreatePipelineCache(device,&info,NULL,&driverCache)) driverCache = VK_NULL_HANDLE;
+    return 0;
 }
 
-static void pipeline(DrawState key,VkPipelineLayout layout)
+API U boomReadCache(void *bytes,U capacity)
 {
-    if (!key.stencilFormat) key.stencil = false;
-    if (!key.stencil) memset(key.sides,0,sizeof key.sides);
-    if (!key.depth) key.depthTest = false;
-    if (!key.depthTest) { key.write = false; key.compare = VK_COMPARE_OP_ALWAYS; }
-    if (!culling) key.cull = VK_CULL_MODE_NONE;
-    for (U i = 0; i < COLORS; ++i) {
-        if (!key.color[i]) memset(&key.blend[i],0,sizeof key.blend[i]);
-        else if (!key.blend[i].blendEnable)
-            key.blend[i] = (VkPipelineColorBlendAttachmentState){ .colorWriteMask = key.blend[i].colorWriteMask };
-    }
-    for (U i = 0; i < pipelines; ++i) if (!memcmp(&cache[i].key,&key,sizeof key)) {
-        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,cache[i].pipeline);
-        return;
-    }
-    REQUIRE(pipelines < sizeof cache / sizeof *cache);
-    Program p = programs[key.program];
+    size_t size = capacity;
+    if (!driverCache || vkGetPipelineCacheData(device,driverCache,&size,bytes) || size > UINT32_MAX) return 0;
+    return (U)size;
+}
+
+static VkResult createPipeline(DrawState key,VkPipelineLayout layout,Program p,VkPipeline *out)
+{
     VkPipelineShaderStageCreateInfo stages[] = {
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .pName = "main",
           .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = p.vs },
@@ -70,8 +74,45 @@ static void pipeline(DrawState key,VkPipelineLayout layout)
         .pVertexInputState = &input, .pInputAssemblyState = &assembly, .pViewportState = &view,
         .pRasterizationState = &raster, .pMultisampleState = &samples, .pDepthStencilState = &depth,
         .pColorBlendState = &color, .pDynamicState = &dyn };
+    return vkCreateGraphicsPipelines(device,driverCache,1,&info,NULL,out);
+}
+
+#include "gx2_lookahead.h"
+
+static void closePipelines(void)
+{
+    closeVariants();
+    vkDestroyPipelineCache(device,driverCache,NULL);
+    for (U i = 0; i < pipelines; ++i) vkDestroyPipeline(device,cache[i].pipeline,NULL);
+    for (U i = 0; i < moduleCount; ++i) {
+        vkDestroyShaderModule(device,modules[i].module,NULL);
+        free(modules[i].source);
+    }
+    for (U p = 1; p <= programCount; ++p) destroyLayout(resources+p);
+    for (U i = 1; i <= countBuffers; ++i) free(buffers[i].data);
+}
+
+static void pipeline(DrawState key,VkPipelineLayout layout)
+{
+    if (!key.stencilFormat) key.stencil = false;
+    if (!key.stencil) memset(key.sides,0,sizeof key.sides);
+    if (!key.depth) key.depthTest = false;
+    if (!key.depthTest) { key.write = false; key.compare = VK_COMPARE_OP_ALWAYS; }
+    if (!culling) key.cull = VK_CULL_MODE_NONE;
+    for (U i = 0; i < COLORS; ++i) {
+        if (!key.color[i]) memset(&key.blend[i],0,sizeof key.blend[i]);
+        else if (!key.blend[i].blendEnable)
+            key.blend[i] = (VkPipelineColorBlendAttachmentState){ .colorWriteMask = key.blend[i].colorWriteMask };
+    }
+    for (U i = 0; i < pipelines; ++i) if (!memcmp(&cache[i].key,&key,sizeof key)) {
+        vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,cache[i].pipeline);
+        return;
+    }
+    REQUIRE(pipelines < sizeof cache / sizeof *cache);
+    Program p = programs[key.program];
     Pipeline *entry = cache+pipelines;
-    VK(vkCreateGraphicsPipelines(device,VK_NULL_HANDLE,1,&info,NULL,&entry->pipeline));
+    entry->pipeline = takeVariant(key,p);
+    if (!entry->pipeline) VK(createPipeline(key,layout,p,&entry->pipeline));
     entry->key = key;
     ++pipelines;
     vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_GRAPHICS,entry->pipeline);

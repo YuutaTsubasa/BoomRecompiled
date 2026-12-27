@@ -7,7 +7,9 @@ internal sealed unsafe partial class Picker
 {
     private string _ActionCaption(int selected, bool ready)
     {
-        if (Page == Page.Settings) return CONFIRM_LABEL;
+        if (Mods is { Actions: false, Current: { Error: null } entry }) return entry.Enabled ? DISABLE_MOD : ENABLE_MOD;
+
+        if (Page is Page.Settings or Page.Mods) return CONFIRM_LABEL;
 
         if (ready && NeedsBuild[selected]) return BuildIndex == selected || Queued[selected] ? WAIT : PREPARE;
 
@@ -50,18 +52,22 @@ internal sealed unsafe partial class Picker
                 Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
         }
 
-        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page == Page.Settings ? NAVIGATE_LABEL : CHOOSE_LABEL);
+        Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page is Page.Settings or Page.Mods ? NAVIGATE_LABEL : CHOOSE_LABEL);
+        if (Mods is { Current: not null } mods) Prompt(CHANGE_KEY, ADJUST_KEYS, mods.Actions ? MOD_LIST : MOD_ACTIONS);
         if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), SETTINGS_LABEL);
         if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
         if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
         if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
 
-        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), Page == Page.Games
-            ? QUIT_LABEL
-            : InGame
-                ? RESUME_LABEL
-                : BACK_LABEL);
+        Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());
+    }
+
+    private string _BackCaption()
+    {
+        if (Page == Page.Games) return QUIT_LABEL;
+
+        return InGame ? RESUME_LABEL : BACK_LABEL;
     }
 
     private void _Hint(int x, string key, string caption, uint fill = WHITE)
@@ -71,7 +77,7 @@ internal sealed unsafe partial class Picker
     }
 
     private float _Keycap(float x, float y, string label, uint fill = WHITE, uint ink = INK,
-        float scale = 1, int maxWidth = MAX_KEY_WIDTH)
+        float scale = STEP, int maxWidth = MAX_KEY_WIDTH)
     {
         float radius = ROUND_RADIUS * scale;
         float height = KEY_HEIGHT * scale;

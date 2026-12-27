@@ -8,6 +8,7 @@ Action[] tests =
     ReleaseCheckTests.Unavailable,
     WuaTests.Archive,
     VolumeTests.Sources,
+    ModTests.Packages,
     ArmTests.DiscoverMixedModeCalls,
     ArmTests.ConditionalArmBranches,
     ArmTests.ThumbInstructionWidths,
@@ -23,6 +24,8 @@ Action[] tests =
     CpuTests.RegisterAliasing,
     CpuTests.ConditionRegister,
     TitleTests.PickerResizing,
+    ModBrowserTests.ModNavigation,
+    ModBrowserTests.ModRemoval,
     TitleTests.StandaloneTitles,
     TitleTests.BootArtwork,
     TitleTests.GameIcons,
@@ -36,6 +39,7 @@ Action[] tests =
     IosTransferTests.Run,
     AndroidExportTests.Run,
     StoryTests.InputPublication,
+    StoryTests.RetryInput,
     StoryTests.PadInputs,
     StoryTests.TouchCoordinates,
     StoryTests.StoryMilestones,
@@ -55,6 +59,7 @@ Action[] tests =
     VideoTests.Cadence,
     VideoTests.Geometry,
     VideoTests.Subtitles,
+    VideoTests.IndexBounds,
     VideoTests.FrameTitle,
     CtrWideTests.Layout,
     DisplayTests.LayoutSelection,
@@ -69,6 +74,7 @@ Action[] tests =
     ShaderTests.Gx2CubeFace,
     ShaderTests.Gx2SurfaceReuse,
     ShaderTests.Gx2ProgramCache,
+    ShaderTests.Gx2PipelineCache,
     ShaderTests.Gx2WarmQueue,
     ShaderTests.Gx2Variants,
     ShaderTests.LcdComposition,
@@ -96,6 +102,7 @@ Action[] tests =
     PlatformTests.EmbeddedPerformanceFocus,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
+    RomFsModTests.RomFsReplacements,
     FormatTests.BackwardCompression
 ];
 

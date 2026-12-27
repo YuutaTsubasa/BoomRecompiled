@@ -22,7 +22,8 @@ internal sealed unsafe partial class Picker
     {
         string name = Game.All[selected].Name;
         var heading = Page == Page.Settings ? SETTINGS_HEADING : CONTROLS_HEADING;
-        _GameHeading(selected, CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, CATEGORY_LIMIT, heading, _Accent(selected), false);
+        if (Page == Page.Mods) _Text(CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, MODS_TAB, _Accent(selected), CATEGORY_LIMIT, Face.ExtraBold, true);
+        else _GameHeading(selected, CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, CATEGORY_LIMIT, heading, _Accent(selected), false);
         if (_DrawHeadingArt(selected, files)) return;
 
         _Text(SHADOW_X, SHADOW_Y, GAME_TITLE_SIZE, name, SHADOW_COLOR, HEADING_LIMIT, Face.BlackItalic, true);

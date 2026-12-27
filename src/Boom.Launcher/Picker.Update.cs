@@ -14,6 +14,11 @@ internal sealed unsafe partial class Picker
     internal bool? UpdateAt(float x, float y)
     {
         var (px, py) = _layout.Pointer(x, y, false);
+        return _DialogAt(px, py);
+    }
+
+    private static bool? _DialogAt(float px, float py)
+    {
         if (py < UPDATE_Y || py >= UPDATE_Y + IMPORT_HEIGHT) return null;
 
         if (px >= UPDATE_LEFT && px < UPDATE_LEFT + UPDATE_WIDTH) return true;
@@ -23,7 +28,10 @@ internal sealed unsafe partial class Picker
         return null;
     }
 
-    private void _DrawUpdate(Version version)
+    private void _DrawUpdate(Version version) => _Dialog(UPDATE_TITLE, string.Format(UPDATE_VERSIONS, LauncherVersion.Current, version),
+        UPDATE_HINT, NOTES, LATER, ViewNotes);
+
+    private void _Dialog(string title, string subtitle, string hint, string first, string second, bool active)
     {
         const int center = WIDTH / HALVES, left = 260, top = 200, width = WIDTH - left * HALVES;
         const int height = 320, line = 5, titleY = 238, titleSize = 43, versionsY = 310, hintY = 353;
@@ -34,14 +42,14 @@ internal sealed unsafe partial class Picker
         _Viewport(_layout.Left, _layout.Top);
         _Box(left, top, width, height, INK);
         _Box(left, top, width, line, LYRIC_COLOR);
-        _Text(center, titleY, titleSize, UPDATE_TITLE, PAPER, width, Face.BlackItalic);
-        _Text(center, versionsY, label, string.Format(UPDATE_VERSIONS, LauncherVersion.Current, version), LYRIC_COLOR, width - inset, Face.ExtraBold);
-        _Text(center, hintY, caption, UPDATE_HINT, QUIET, width - inset);
-        _UpdateButton(UPDATE_LEFT, NOTES, ViewNotes);
-        _UpdateButton(LATER_LEFT, LATER, !ViewNotes);
+        _Text(center, titleY, titleSize, title, PAPER, width, Face.BlackItalic);
+        _Text(center, versionsY, label, subtitle, LYRIC_COLOR, width - inset, Face.ExtraBold);
+        _Text(center, hintY, caption, hint, QUIET, width - inset);
+        _DialogButton(UPDATE_LEFT, first, active);
+        _DialogButton(LATER_LEFT, second, !active);
     }
 
-    private void _UpdateButton(int x, string text, bool active)
+    private void _DialogButton(int x, string text, bool active)
     {
         const int buttonInset = 16, label = 21, inset = 20;
         const byte idle = 24;

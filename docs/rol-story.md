@@ -15,13 +15,31 @@ Use `--vulkan` for a prepared Vulkan build, `--binding PATH` for another
 local rol.json or `--resume DIRECTORY` to copy File 1 from a previous test
 into the new run. A resumed run counts as a checkpoint test only.
 
+## OpenGL timing
+
+Run `python tools/rol-gl-stats.py $run --first 1 --last 900` on a local
+story run. Omit the frame bounds for the entire log. The report ranks
+the ten frames with the most synchronous program work and totals all
+samples in the selected range. Use the frame numbers to check the
+surrounding scene. Loading durations vary even with the same route.
+
+Each sample follows a renderer program miss. Lookup includes checking
+the prelinked effects, waiting for a match and restoring cached binaries.
+Reused counts successful lookups. Builds counts synchronous attempts
+after misses, including compilation, linking, binary storage and cleanup.
+These timings exclude shader translation, background warmup and the
+rest of the frame. The existing 300-frame compiles counter includes
+lookup time. An empty application cache can still benefit from a warm
+driver cache. Keep the driver and test route consistent across runs.
+
 ## Input batches
 
 Write a UTF-8 route. One line holds a state for a number of **game frames**.
 The first input is applied just after frame 1 is presented. No input from the
 desktop is mixed in. Use `.` for no buttons, comma-separated button names
 for chords and optional floating-point stick axes in [-1, 1] in the order
-left X, left Y, right X, right Y. Positive Y moves up. Unspecified axes
+left X, left Y, right X, right Y. Use `STICK_L` or `STICK_R` for a stick
+click, including the objective marker. Positive Y moves up. Unspecified axes
 are reset. Append `*` for a TV capture immediately after that interval.
 Use `**` to capture both the TV and GamePad. The two images have the same
 frame number and separate `story-` and `pad-` prefixes. A line with `---`
@@ -59,6 +77,11 @@ python tools/rol-story.py step $run stop
 ```
 
 The runtime pauses the guest clock while waiting, for at most five minutes.
+In interactive mode submit one batch after each waiting message. If the
+runtime logs `[story] rejected`, correct the batch and submit it again
+before the original deadline. The whole batch stays unapplied. Its file
+is preserved with a unique `.invalid` suffix and the next submission uses
+the same step number. Invalid prequeued routes still fail immediately.
 The overall timeout is 1800 seconds by default. Set `--seconds` for longer
 runs. Without `--interactive` the runner queues a stop after the last batch.
 Keep one writer per run. After stopping, use `python tools/rol-story.py export $run`
@@ -66,6 +89,23 @@ to save the submitted batches logged as applied to `applied.route`. Retain
 the original evidence. The last batch can be partial after a crash.
 Timing, enemy movement and the camera can diverge. Inspect the first
 differing capture before changing a route.
+
+## Check for a stalled picture
+
+Run `python tools/rol-stalls.py $run` on a finished local run. Capture the
+TV at least three times while moving or jumping, preferably every 30 to
+45 frames for several seconds. The tool compares strips of the central
+1280 × 720 TV picture, ignoring most of the HUD where a character change
+can still animate over a stale scene. It reports matching samples spanning
+at least 90 frames with overlapping left stick or B input. It skips level
+loads until the loading thread returns. After an event wait it resumes
+input timing at the next batch.
+
+Exit 1 lists intervals to inspect and any logged draw counts in the interval.
+Exit 2 indicates a read or format error. Exit 0 means no matching intervals
+were found. Sparse sampling and moving effects can hide a stall, and a
+static menu or repeated camera position can trigger a match. Check the
+original frames before reporting a regression.
 
 ## Evidence
 
@@ -75,6 +115,79 @@ response to input, and the next objective. Reopen the saved game in a new
 isolated directory to confirm persistence. For issue #36 follow the entire
 chase through the normal transition. A forced level change, a seeded hub
 save or a log mentioning the hub file cannot certify that route.
+
+For the opening chase, end a batch after the hub loads. In a new batch
+move the left stick or press B, then record at least two TV captures.
+Put event waits in their own batch. After a clean stop run
+`python tools/rol-story.py check-chase $run`. It checks for a missing
+File 1 at startup, ordered level and movie events, the save file, load
+completion and local captures. It rejects a seeded hub load. Inspect the
+listed frames for gameplay and a response to input. A loading screen can
+still be present after the loading thread exits.
+
+For the second transition in #36, start in the excavation site using
+the previous isolated save. Perform the same capture and movement steps
+twice, on the road and inside the research facility. After stopping, run
+`python tools/rol-story.py check-factory $run`. It requires the hub, road
+and facility to load in that order, with a File 1 open before each transfer.
+Review both groups of frames. Loading a facility save directly only checks
+persistence and cannot stand in for the transfer.
+
+For the transition after Shadow, start in the research facility before
+the fight. Play through all three arenas. Once the weapon facility loads
+and the map objective appears, capture the scene, then use a new batch
+to move and jump. Run `python tools/rol-story.py check-shadow $run` after
+stopping. It checks the ordered movie starts around the fight, File 1
+access, the next level load and the opening movie there. Review the
+returned frames, then independently reload the resulting save and check
+that the weapon facility is playable. A File 1 access alone does not
+show where the game will resume.
+
+For the return from the weapon facility, play through the elevator shaft.
+Wait for both movies after the excavation site loads, then capture the
+map tutorial and use a new batch to move and jump. After stopping, run
+`python tools/rol-story.py check-return $run`. Verify movement in the
+listed frames and reopen File 1 separately. This checks the transfer
+from the facility. It can start at the elevator checkpoint and does not
+establish how the player reached that checkpoint.
+
+For River Rush, start at the excavation site and board the boat. Capture
+the river and the landing after the last gate, with a new movement batch
+and two more captures at each stop. Run `python tools/rol-story.py check-river $run`.
+Review both groups, including the landing on the road to The Pit. Starting
+a boat replay and quitting there must fail this check.
+
+Follow the road into the jungle and save there. File 1 can display the
+same level and percentage at both checkpoints. Verify the jungle after
+reloading, then play through the reunion, the Driller Worm fight and the
+crystal pickup. After returning to the docks, capture the new objective
+and test movement in a fresh batch. Run `python tools/rol-story.py check-pit $run`
+after stopping. Review the captures and verify that a separate reload
+returns to the docks. This check starts in the jungle and does not cover
+the preceding road.
+
+To check the flight to Bygone Island, start at the excavation site,
+open the crystal lock and take both roads to the plane. Wait for the
+arrival movie and the beach, then capture the party and try moving and
+jumping in a new batch. Stop and run `python tools/rol-story.py check-island $run`.
+Review the beach captures and independently reopen File 1. A direct
+island load cannot establish that boarding the plane works.
+
+For each of the next four transitions, capture the destination, then move
+in a new batch with two more captures. After a clean stop, run
+`python tools/rol-story.py <check> $run` and review the listed TV frames.
+
+| Check | Start | What to verify |
+| --- | --- | --- |
+| `check-lake` | Bygone Island | Cross into Crater Lake and start the speed section. |
+| `check-radiant` | Crater Lake | Collect the crystal and regain control on Bygone Island. |
+| `check-farm` | Bygone Island | Open the farm gate and enter the road to Slowpoke Isle. |
+| `check-ruins` | Road to Slowpoke Isle | Reach the flooded ruins, complete the first water chase and steer after the team switch. |
+
+Review the crystal pickup and gate opening separately. The log records
+the transfers but cannot confirm inventory. Check that the farm gate
+opens after reloading the island save. The ruins check ends on the first
+bridge, before the second water chase.
 
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful

@@ -351,6 +351,20 @@ surface aliases use normalized or floating-point views. Missing or conflicting
 texture bindings use placeholder images. Synchronous readbacks and shader
 compilation can stall. Only the opening portion of the game has been tested.
 
+On Windows and Linux, the native Wii U backend saves up to 32 MiB of
+driver pipeline data in `__work__/rol/pipelines.v1.vkcache` beside the
+executable. On macOS and mobile, it uses the local application data folder
+when writable. Keep this file private. To test a cold application cache,
+quit the game and move the file aside. On a successful restart, look for
+`[gpu] loaded Vulkan pipeline cache` in the log. A checksum failure or a
+different driver, GPU or pipeline cache UUID causes a fresh start.
+
+With Shaderc, a single worker also prepares likely pixel shaders from nearby
+game data and up to four compatible draw states per prediction. The log
+reports `[gpu] matched a precompiled Vulkan pipeline` when an exact match
+is used. The first draw still compiles on demand if the worker is late or
+the state differs. A loaded driver cache alone does not prove a match.
+
 ## Build the tools
 
 Use Windows x64, PowerShell 7 and the .NET 11 SDK. Both graphics runtimes

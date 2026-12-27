@@ -4,6 +4,7 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Boom.Formats;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
@@ -36,6 +37,9 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     private const string REBUILD_NATIVE = "Rebuild the game runtime for Vulkan, or choose OpenGL.";
     private const string MESA_DRIVER = "MESA_LOADER_DRIVER_OVERRIDE";
     private const int MIN_SCALE = 1, MAX_SCALE = 4, DEFAULT_SCALE = 3;
+
+    private const string MOD_DIRECTORY = "Mods";
+    internal ModLibrary Mods(Game game) => new(Path.Combine(work, MOD_DIRECTORY, game.Assembly), game.Id);
 
     internal string ControlPath(Game? game) =>
         Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, (game?.Id ?? SETTINGS_DIRECTORY) + ControlMap.EXTENSION));
@@ -311,6 +315,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
         if (!MobileHost.Active) info.Environment[ControlMap.SETTING] = ControlPath(game);
         if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
+        if (!MobileHost.Active) info.Environment[ModLibrary.SETTING] = Mods(game).Root;
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image]
             : [dir, CCI_OPTION, files.Image];

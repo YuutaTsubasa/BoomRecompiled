@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Boom.Formats;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
@@ -40,6 +41,7 @@ internal static partial class Fs
     private const string DIRECTORY_LOG = "[fs] opendir {0} -> {1} entries";
     private const string CALLBACK_LOG = "[fs] async callback 0x{0:X8} status {1}";
     private const string MISSING_IMAGE = "Choose a Wii U game source.";
+    private const string LYRIC = "rol", MOD_LOG = "[mods] replaced ";
     private static readonly ReaderWriterLockSlim CONTENT_LOCK = new();
     private static volatile WiiUContent? _content;
     private static Dictionary<string, FstFile> _files = new(StringComparer.OrdinalIgnoreCase);
@@ -63,7 +65,14 @@ internal static partial class Fs
             var options = Runtime.Options;
             var path = options.WuxPath ?? throw new GuestException(MISSING_IMAGE);
             var content = WiiUContent.Open(path, options.DiscKeyPath, options.CommonKeyPath);
-            try { _Mount(content); }
+            try
+            {
+                var mods = Environment.GetEnvironmentVariable(ModLibrary.SETTING);
+                if (!string.IsNullOrEmpty(mods))
+                    content = ModContent.Mount(content, new ModLibrary(mods, LYRIC), name => Log.Write(MOD_LOG + name));
+
+                _Mount(content);
+            }
             catch { content.Dispose(); throw; }
         }
         finally { CONTENT_LOCK.ExitWriteLock(); }

@@ -37,6 +37,7 @@ internal static class VolumeTests
             _Check(Path.Combine(dir, RPX), ORIGINAL);
             _Folder(patch, _Layer(PATCH, VERSION));
             _Check(dir, VERSION);
+            _CheckMods(dir, library);
             Equal((byte)ORIGINAL, File.ReadAllBytes(Path.Combine(dir, SHARED))[0]);
             _Folder(patch, _Layer(GAME, ORIGINAL));
             _Reject(() => WiiUContent.Open(dir).Dispose());
@@ -62,6 +63,39 @@ internal static class VolumeTests
             _Reject(() => WiiUContent.Open(archive).Dispose());
         }
         finally { root.Delete(true); }
+    }
+
+    private static void _CheckMods(string dir, Library library)
+    {
+        const string pack = "Test", manifest = "mod.json", extra = "content/extra";
+        const string info = """{"game":"rol","name":"Test"}""";
+        const int size = 3;
+        var mods = library.Mods(TITLE);
+        var folder = Path.Combine(mods.Root, pack);
+        _Folder(folder, [(SHARED, [ONE_BYTE, ONE_BYTE, ORIGINAL]), (RPX, [ORIGINAL]), (extra, [ORIGINAL])]);
+        File.WriteAllText(Path.Combine(folder, manifest), info);
+        mods.Toggle(pack);
+        var replaced = new List<string>();
+        using (var source = ModContent.Mount(WiiUContent.Open(dir), mods, replaced.Add))
+        {
+            Equal(ROOT + SHARED, replaced.Single());
+            Equal(VERSION, source.Version);
+            Equal(false, source.Files.Any(f => f.Path == ROOT + extra));
+            var file = source.Files.Single(f => f.Path == ROOT + SHARED);
+            Equal((long)size, file.Size);
+            var buffer = new byte[BUFFER_SIZE];
+            Equal(FILE_SIZE, source.ReadAt(file, ONE_BYTE, buffer));
+            Equal((byte)ORIGINAL, buffer[ONE_BYTE]);
+            Equal(EOF, source.ReadAt(file, size, buffer));
+            Equal(ONE_BYTE, source.ReadAt(source.Executable, START, buffer));
+            Equal((byte)VERSION, buffer[START]);
+        }
+
+        mods.Toggle(pack);
+        using var restored = ModContent.Mount(WiiUContent.Open(dir), mods, replaced.Add);
+        Equal(ROOT + SHARED, replaced.Single());
+        Equal((long)FILE_SIZE, restored.Files.Single(f => f.Path == ROOT + SHARED).Size);
+        _Check(dir, VERSION);
     }
 
     private static void _Check(string selected, int version)

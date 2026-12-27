@@ -1,0 +1,89 @@
+using System.IO.Compression;
+using Boom.Formats;
+using static Boom.Tests.Check;
+
+namespace Boom.Tests;
+
+internal static class ModTests
+{
+    private const string LYRIC = "rol", CRYSTAL = "sc", ZIP = "test.zip", MANIFEST = "mod.json";
+    private const string STREAM = "first_load.wiiu.stream", TARGET = "content/Sonic_Crytek/" + STREAM;
+    private const string WRAPPER = "Sample/", DATA = "sample", OTHER = "other";
+    private const string INFO = """{"game":"rol","name":"Sample","version":"1.0","author":"Test"}""";
+    private const int UP = -1, NONE = 0, SHARED_FILE = 1;
+    private const string ESCAPE = "escape", TRAVERSAL = "content/../../escape", CODE = "code/game.rpx";
+    private const string DRIVE = "content/C:/other", DUPLICATE = "content/sonic_crytek/" + STREAM;
+    private const string WRONG = """{"game":"fi","name":"Wrong"}""";
+
+    internal static void Packages()
+    {
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var root = Path.Combine(temp.FullName, LYRIC);
+            var zip = Path.Combine(temp.FullName, ZIP);
+            var mods = new ModLibrary(root, LYRIC);
+            _Invalid(mods, zip);
+            _Zip(zip, (STREAM, DATA));
+            var first = mods.Install(zip);
+            Equal(false, mods.List().Single().Enabled);
+            Equal(NONE, mods.Resolve().Count);
+            mods.Toggle(first);
+            Equal(DATA, File.ReadAllText(mods.Resolve()[TARGET]));
+            _Reject(new ModLibrary(Path.Combine(temp.FullName, CRYSTAL), CRYSTAL), zip);
+
+            _Zip(zip, (WRAPPER + MANIFEST, INFO), (WRAPPER + TARGET, OTHER));
+            var second = mods.Install(zip);
+            _Reject(mods, zip);
+            mods.Toggle(second);
+            Equal(true, mods.List().All(entry => entry.Conflicts == SHARED_FILE));
+            Equal(DATA, File.ReadAllText(mods.Resolve()[TARGET]));
+            mods.Move(second, UP);
+            mods = new ModLibrary(root, LYRIC);
+            Equal(second, mods.List().First().Id);
+            Equal(OTHER, File.ReadAllText(mods.Resolve()[TARGET]));
+            mods.Remove(second);
+            Equal(DATA, File.ReadAllText(mods.Resolve()[TARGET]));
+            Equal(second, mods.Install(zip));
+            Equal(false, mods.List().Single(entry => entry.Id == second).Enabled);
+            mods.Toggle(first);
+            Equal(NONE, mods.Resolve().Count);
+        }
+        finally { temp.Delete(true); }
+    }
+
+    private static void _Invalid(ModLibrary mods, string zip)
+    {
+        _Zip(zip, (MANIFEST, INFO), (TRAVERSAL, DATA));
+        _Reject(mods, zip);
+        Equal(false, File.Exists(Path.Combine(mods.Root, ESCAPE)));
+        _Zip(zip, (MANIFEST, INFO), (CODE, DATA));
+        _Reject(mods, zip);
+        _Zip(zip, (MANIFEST, INFO), (TARGET, DATA), (DUPLICATE, DATA));
+        _Reject(mods, zip);
+        _Zip(zip, (MANIFEST, WRONG), (TARGET, DATA));
+        _Reject(mods, zip);
+        _Zip(zip, (MANIFEST, INFO), (DRIVE, DATA));
+        _Reject(mods, zip);
+        Equal(NONE, mods.Resolve().Count);
+    }
+
+    private static void _Reject(ModLibrary mods, string zip)
+    {
+        var rejected = false;
+        try { mods.Install(zip); }
+        catch (InvalidDataException) { rejected = true; }
+
+        Equal(true, rejected);
+    }
+
+    private static void _Zip(string path, params (string Name, string Text)[] files)
+    {
+        using var zip = new ZipArchive(File.Create(path), ZipArchiveMode.Create);
+        Array.ForEach(files, file =>
+        {
+            using var writer = new StreamWriter(zip.CreateEntry(file.Name).Open());
+            writer.Write(file.Text);
+        });
+    }
+}

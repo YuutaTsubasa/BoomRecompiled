@@ -2,7 +2,8 @@ namespace Boom.Wiiu;
 
 internal sealed class StoryInput
 {
-    private readonly Queue<PadStep> _steps = new();
+    private Queue<PadStep> _steps = new();
+    private readonly bool _interactive = GameLaunch.Arguments.Contains("--retry-step-input");
     private readonly StepClock _clock = new();
     private int _batch;
     private PadStep _current;
@@ -19,27 +20,27 @@ internal sealed class StoryInput
     private bool _ReadBatch(int frame)
     {
         string file = $"step-{++_batch:D5}.txt";
-        string[]? lines;
+        Queue<PadStep>? steps;
         bool paused = false;
         try
         {
-            lines = StepFile.Read(file, () =>
+            steps = StepFile.Read(file, _Button, () =>
             {
                 MenuStartup.PauseGame(true);
                 paused = true;
                 Log.Write($"[story] waiting {file} at {frame}");
-            }, () => Threads.HasExited);
+            }, () => Threads.HasExited, _interactive ?
+                reason => Log.Write($"[story] rejected {file} at {frame}: {reason}") : null);
         }
         finally { if (paused) MenuStartup.PauseGame(false); }
-        if (lines == null) return false;
-        if (lines is ["stop"])
+        if (steps == null) return false;
+        if (steps.Count == 0)
         {
             Log.Write($"[story] stopped at {frame}");
             Threads.Exit(0);
             return false;
         }
-        foreach (var line in lines) _steps.Enqueue(PadStep.Parse(line, _Button));
-        if (_steps.Count == 0) throw new FormatException("Empty input batch.");
+        _steps = steps;
         Log.Write($"[story] applying {file} at {frame}");
         return true;
     }

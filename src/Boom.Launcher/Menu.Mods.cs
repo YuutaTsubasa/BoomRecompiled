@@ -1,0 +1,81 @@
+using Boom.Formats;
+using static SDL.SDL3;
+
+namespace Boom.Launcher;
+
+internal static unsafe partial class Program
+{
+    private sealed partial class Menu
+    {
+        private const string MOD_FILE = "Mod package", MOD_ARCHIVE = "zip", MOD_WII = "zip;stream";
+        private const string MOD_ERROR = "Could not access mods. Check the folder and file permissions.";
+        private const string FOLDER_ERROR = "The mods folder could not be opened.";
+        private const int HIGHER = -1, LOWER = 1;
+
+        private void _SyncMods()
+        {
+            if (view.Page != Page.Mods || view.Mods?.Game == _selected) return;
+
+            view.Mods = new ModBrowser(_selected);
+            _WithMods(view.Mods, refresh: true);
+        }
+
+        private void _ManageMod(ModBrowser browser)
+        {
+            if (browser.Command == ModCommand.Toggle && browser.Current is { Error: { } error })
+            {
+                _message = error;
+                return;
+            }
+
+            if (!browser.Confirm()) return;
+
+            _WithMods(browser, refresh: false);
+        }
+
+        private void _WithMods(ModBrowser browser, bool refresh)
+        {
+            var game = Game.All[_selected];
+            try
+            {
+                if (!refresh) preloads.Reset(_selected);
+                var storage = library.Mods(game);
+                string? id = refresh ? null : _Command(browser, storage, game);
+                browser.Reload(storage.List(), id);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
+            {
+                _message = ex.Message;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _message = MOD_ERROR;
+            }
+        }
+
+        private string? _Command(ModBrowser browser, ModLibrary storage, Game game)
+        {
+            switch (browser.Command)
+            {
+                case ModCommand.Install:
+                    var path = _Choose(window, MOD_FILE, game.WiiU ? MOD_WII : MOD_ARCHIVE, string.Empty);
+                    return path == null ? null : storage.Install(path);
+                case ModCommand.Folder:
+                    Directory.CreateDirectory(storage.Root);
+                    if (!SDL_OpenURL(new Uri(storage.Root).AbsoluteUri)) _message = FOLDER_ERROR;
+                    break;
+                case ModCommand.Toggle:
+                    storage.Toggle(browser.Current!.Value.Id);
+                    break;
+                case ModCommand.Raise or ModCommand.Lower:
+                    storage.Move(browser.Current!.Value.Id, browser.Command == ModCommand.Raise ? HIGHER : LOWER);
+                    break;
+                case ModCommand.Remove:
+                    storage.Remove(browser.Current!.Value.Id);
+                    break;
+            }
+
+            return null;
+        }
+    }
+}

@@ -179,6 +179,7 @@ internal static unsafe partial class Program
             }
 
             var key = _Key(e, released);
+            _SyncMods();
             if (key != SDL_Scancode.SDL_SCANCODE_UNKNOWN) _lastAction = SDL_GetTicks();
             return _Navigate(key);
         }
@@ -205,6 +206,8 @@ internal static unsafe partial class Program
 
             _message = EMPTY_MESSAGE;
             _action = view.Navigate(key, ref _selected, out int delta);
+            _SyncMods();
+            if (_action == MenuAction.Mod && view.Mods is { } mods) _ManageMod(mods);
             if (_action == MenuAction.WindowMode)
             {
                 ToggleMode();

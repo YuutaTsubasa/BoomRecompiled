@@ -20,7 +20,7 @@ internal static unsafe partial class Gl
         DeleteProgram = (delegate* unmanaged<uint, void>)_LoadEntry(nameof(DeleteProgram));
         int formats;
         GetIntegerv(FORMAT_COUNT, &formats);
-        _InitializeLookahead(formats > 0);
+        InitializePredictions(formats > 0 && _ParallelCompile());
         if (formats <= 0) return;
 
         ProgramParameteri = (delegate* unmanaged<uint, uint, int, void>)_LoadEntry(nameof(ProgramParameteri));
@@ -46,7 +46,7 @@ internal static unsafe partial class Gl
 
     internal static void WarmNextProgram()
     {
-        _AdvanceLookahead();
+        AdvanceLookahead();
         if (_cache == null || !_cache.Pending.TryDequeue(out var path)) return;
 
         _LoadProgram(path);

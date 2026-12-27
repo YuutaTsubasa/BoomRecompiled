@@ -3,11 +3,12 @@ using static SDL.SDL_Scancode;
 
 namespace Boom.Launcher;
 
-internal enum Page { Games, Settings, Controls, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Resume, Quit }
+internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Mod, Resume, Quit }
 
 internal sealed unsafe partial class Picker
 {
+    private readonly record struct HeaderTab(Page Page, string Label, float Width, float Center, float Right);
     public Page Page { get; private set; }
     internal VideoOptions Video { private get; set; }
     internal bool Fullscreen { get; set; }
@@ -18,14 +19,42 @@ internal sealed unsafe partial class Picker
     private const int ROW_TOP = 294, ROW_STEP = 67, ROW_HEIGHT = 63;
     private const int SIDE_TOP = 212, SIDE_STEP = 88;
     private const int PREVIEW_X = 810, PREVIEW_Y = 183;
-    private const int TAB_LEFT = 393, TAB_WIDTH = 184;
+    private readonly HeaderTab[] _menuTabs, _pauseTabs;
+    private HeaderTab[] _tabs => InGame ? _pauseTabs : _menuTabs;
 
-    private static readonly Page[] TABS = MobileHost.Active
-        ? [Page.Games, Page.Settings, Page.Extras]
-        : [Page.Games, Page.Settings, Page.Controls, Page.Extras];
+    private HeaderTab[] _LayoutTabs(bool playing)
+    {
+        const int desktopWidth = 775, pauseWidth = 736, mobileWidth = 552;
+        (Page[] pages, int span) = (MobileHost.Active, playing) switch
+        {
+            (true, _) => (new[] { Page.Games, Page.Settings, Page.Extras }, mobileWidth),
+            (_, true) => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Extras }, pauseWidth),
+            _ => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Mods, Page.Extras }, desktopWidth)
+        };
+        string Label(Page page) => page switch
+        {
+            Page.Games => playing ? RESUME : GAMES_TAB,
+            Page.Settings => SETTINGS_TAB,
+            Page.Controls => CONTROLS_TAB,
+            Page.Mods => MODS_TAB,
+            _ => EXTRAS_TAB
+        };
+
+        var labels = pages.Select(Label).ToArray();
+        var widths = labels.Select(label => _TextWidth(label, Face.BlackItalic) * TAB_SIZE / _metrics.Em).ToArray();
+        float gap = (span - widths.Sum()) / pages.Length;
+        float right = TAB_LEFT;
+        return pages.Select((page, i) =>
+        {
+            float cell = widths[i] + gap;
+            right += cell;
+            return new HeaderTab(page, labels[i], widths[i], right - cell / HALVES, right);
+        }).ToArray();
+    }
 
     public void Open(Page page, int selected = LYRIC_INDEX)
     {
+        Mods = null;
         Editor = page == Page.Controls ? new ControlEditor(MenuControls, _profiles[selected], Game.All[selected]) : null;
         Page = page;
         _row = FIRST_ROW;
@@ -72,9 +101,9 @@ internal sealed unsafe partial class Picker
     {
         delta = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_Q ? -STEP : STEP;
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
-        var vertical = key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
-        var horizontal = key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
         if (ConfirmLeave) return confirm ? MenuAction.Bind : MenuAction.None;
+
+        if (Mods is { Confirming: true } dialog) return _ConfirmRemoval(dialog, key, delta, confirm);
 
         if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
 
@@ -85,16 +114,25 @@ internal sealed unsafe partial class Picker
 
         if (Page == Page.Title) return _TitleAction(confirm, selected);
 
-        return _NavigateMenu(key, ref selected, delta, vertical, horizontal, confirm);
+        return _NavigateMenu(key, ref selected, delta, confirm);
     }
 
     private MenuAction _TitleAction(bool confirm, int selected) =>
         confirm && _TitleReady(selected) ? MenuAction.Play : MenuAction.None;
 
-    private MenuAction _NavigateMenu(SDL_Scancode key, ref int selected, int delta, bool vertical, bool horizontal, bool confirm)
+    private static bool _Vertical(SDL_Scancode key) => key is SDL_SCANCODE_UP or SDL_SCANCODE_W or SDL_SCANCODE_DOWN or SDL_SCANCODE_S;
+    private static bool _Horizontal(SDL_Scancode key) => key is SDL_SCANCODE_LEFT or SDL_SCANCODE_A or SDL_SCANCODE_RIGHT or SDL_SCANCODE_D;
+
+    private MenuAction _NavigateMenu(SDL_Scancode key, ref int selected, int delta, bool confirm)
     {
+        bool vertical = _Vertical(key), horizontal = _Horizontal(key);
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
-        else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E) Open(TABS[_Wrap(Array.IndexOf(TABS, Page), delta, TABS.Length)], selected);
+        else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E)
+        {
+            int index = Array.FindIndex(_tabs, tab => tab.Page == Page);
+            Open(_tabs[_Wrap(index, delta, _tabs.Length)].Page, selected);
+        }
+        else if (Mods is { } mods && key != SDL_SCANCODE_C) return _NavigateMods(mods, delta, vertical, horizontal, confirm);
         else if (key == SDL_SCANCODE_C || !InGame && Page != Page.Settings && (vertical || horizontal))
         {
             selected = _Wrap(selected, delta, Game.All.Length);
@@ -189,6 +227,8 @@ internal sealed unsafe partial class Picker
     {
         if (x is < 0 or >= WIDTH || y is < 0 or >= HEIGHT) return SDL_SCANCODE_UNKNOWN;
 
+        if (Mods is { Confirming: true } dialog) return _ClickRemoval(dialog, x, y);
+
         if (Page == Page.Title)
             return y >= FOOTER && x < BACK_EDGE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_RETURN;
 
@@ -211,12 +251,12 @@ internal sealed unsafe partial class Picker
 
     private SDL_Scancode _ClickTab(float x, float y, int selected)
     {
-        float u = x + (y - TAB_MIDLINE) * TAB_SLOPE - TAB_LEFT;
-        if (u is >= -TAB_WING and < 0) return SDL_SCANCODE_Q;
+        x += (y - TAB_MIDLINE) * TAB_SLOPE;
+        if (x < TAB_LEFT) return x >= TAB_LEFT - TAB_WING ? SDL_SCANCODE_Q : SDL_SCANCODE_UNKNOWN;
 
-        int end = TAB_WIDTH * TABS.Length;
-        if (u >= 0 && u < end) Open(TABS[(int)(u / TAB_WIDTH)], selected);
-        if (u >= end && u < end + TAB_WING) return SDL_SCANCODE_E;
+        int index = Array.FindIndex(_tabs, tab => x < tab.Right);
+        if (index >= ORIGIN) Open(_tabs[index].Page, selected);
+        else if (x < _tabs[^STEP].Right + TAB_WING) return SDL_SCANCODE_E;
 
         return SDL_SCANCODE_UNKNOWN;
     }
@@ -226,6 +266,9 @@ internal sealed unsafe partial class Picker
         if (x >= BACK_LEFT) return SDL_SCANCODE_ESCAPE;
 
         if (x is >= NAV_LEFT and < NAV_RIGHT) return SDL_SCANCODE_DOWN;
+
+        if (Mods != null && x is >= SETTING_LEFT and < SETTING_RIGHT)
+            return Mods.Actions ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
 
         if (Page == Page.Settings && x is >= SETTING_LEFT and < SETTING_RIGHT && _row != _RowCount(selected) - 1)
             return x < SETTING_SPLIT ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
@@ -258,6 +301,7 @@ internal sealed unsafe partial class Picker
             }
         }
         else if (Page == Page.Settings) return _ClickSetting(x, y, selected);
+        else if (Mods is { } mods) return _ClickMods(mods, x, y);
 
         return SDL_SCANCODE_UNKNOWN;
     }

@@ -252,6 +252,7 @@ internal static unsafe partial class Display
     {
         nameof(A) => A, nameof(B) => B, nameof(X) => X, nameof(Y) => Y, nameof(LEFT) => LEFT, nameof(RIGHT) => RIGHT, nameof(UP) => UP, nameof(DOWN) => DOWN,
         nameof(ZL) => ZL, nameof(ZR) => ZR, nameof(L) => L, nameof(R) => R, nameof(PLUS) or PLUS_KEY => PLUS, nameof(MINUS) or MINUS_KEY => MINUS,
+        nameof(STICK_L) => STICK_L, nameof(STICK_R) => STICK_R,
         STICK_UP => STICK_BIT_UP, STICK_DOWN => STICK_BIT_DOWN, STICK_LEFT => STICK_BIT_LEFT, STICK_RIGHT => STICK_BIT_RIGHT,
         _ => throw new ArgumentException($"unknown button {name}"),
     };

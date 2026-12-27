@@ -65,9 +65,11 @@ public sealed class Ncch
         return new ExeFs(_stream.Slice(ExeFsOffset, ExeFsSize));
     }
 
-    public RomFs OpenRomFs()
+    public RomFs OpenRomFs() => OpenRomFs(null);
+
+    public RomFs OpenRomFs(IReadOnlyDictionary<string, string>? replacements)
     {
         _RequirePlain();
-        return new RomFs(_stream.Slice(RomFsOffset, RomFsSize));
+        return new RomFs(_stream.Slice(RomFsOffset, RomFsSize), replacements);
     }
 }
