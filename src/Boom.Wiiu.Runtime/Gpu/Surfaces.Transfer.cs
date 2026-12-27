@@ -111,7 +111,9 @@ internal static unsafe partial class Surfaces
         var output = new Span<byte>(M.Base + target.Image, (int)target.ImageSize);
         if (!CubeFace.Copy(input, source.Pitch, output, target.Pitch, target.Width, (uint)format.Bits, target.TileMode, target.Swizzle, slice)) return false;
 
-        var key = (destination.Image, destination.Width, destination.Height, CUBE_FACES, Mask(destination.Format, FORMAT_MASK), false, levels);
+        if (level == BASE_MIP) _Retire(GPU_WRITTEN_AT.Forget(destination.Image, destination.Width, destination.Height));
+
+        var key = new SurfaceKey(destination.Image, destination.Width, destination.Height, CUBE_FACES, destination.Format, _GlTarget(destination.Dim), false, levels);
         if (CACHE.TryGetValue(key, out var surface)) surface.Dirty = true;
         return true;
     }
@@ -203,6 +205,12 @@ internal static unsafe partial class Surfaces
 
             var rows = new SurfaceRows(layout, d.Swizzle, d.ImageSize, M.Base + d.Image, src, z, true);
             PixelTraversal.Apply(ref rows, FIRST_ROW, (int)layout.Height);
+        }
+
+        if (fmt.Compressed && s.Layers == SINGLE_LAYER && d.ImageSize >= MIN_BYTES)
+        {
+            s.WriteBackSize = d.ImageSize;
+            s.ContentHash = _SampleHash(d);
         }
 
         Renderer.Stats.WriteBacks++;
