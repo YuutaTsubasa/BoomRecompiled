@@ -2,7 +2,7 @@ namespace Boom.Launcher;
 
 internal static class LauncherVersion
 {
-    private const string VERSION = "0.1.5";
+    private const string VERSION = "0.1.6";
 
     internal static Version Current { get; } = new(VERSION);
 }
