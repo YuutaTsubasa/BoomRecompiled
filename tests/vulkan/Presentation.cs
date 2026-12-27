@@ -113,3 +113,16 @@ static unsafe void Draw(int width, int height, bool lower = false)
     Gl.ClearNamedFramebufferfv(framebuffer, color, attachment, pixel);
     Vulkan.Present(lower ? 1 : 0);
 }
+
+#if GX2
+namespace Boom.Wiiu.Gpu
+{
+    internal static unsafe partial class Vulkan
+    {
+        // This standalone probe only clears and presents color buffers. It has
+        // no guest shaders or pipeline cache, and must not touch a player's cache.
+        private static void _OpenPipelines() { }
+        private static void _ClosePipelines() { }
+    }
+}
+#endif
