@@ -132,6 +132,10 @@ HUB = "levels/hub01_excavationsite.wiiu.stream -> #"
 FACTORY = "levels/level02_ancientfactorypresent_a.wiiu.stream -> #"
 WEAPON = "levels/level03_ancientfactorypast.wiiu.stream -> #"
 PIT_ROAD = "levels/road_h1-r4.wiiu.stream -> #"
+BYGONE = "levels/hub02_seasidevillage.wiiu.stream -> #"
+LAKE = "levels/hub02b_craterlake.wiiu.stream -> #"
+SLOWPOKE_ROAD = "levels/road_h2-r5.wiiu.stream -> #"
+RUINS = "levels/level05_sunkenruins.wiiu.stream -> #"
 
 
 def movie(name):
@@ -188,7 +192,27 @@ def check_pit(folder):
 def check_island(folder):
     return check_transitions(folder, [[
         HUB, LOADED, movie("H01-12"), OPENED + "#",
-        "levels/hub02_seasidevillage.wiiu.stream -> #", LOADED, movie("H01-12B"),
+        BYGONE, LOADED, movie("H01-12B"),
+    ]])[0]
+
+
+def check_lake(folder):
+    return check_transitions(folder, [[BYGONE, LOADED, OPENED + "#", LAKE, LOADED]])[0]
+
+
+def check_radiant(folder):
+    return check_transitions(folder, [[LAKE, LOADED, OPENED + "#", BYGONE, LOADED]])[0]
+
+
+def check_farm(folder):
+    return check_transitions(folder, [[
+        BYGONE, LOADED, movie("L05-01"), OPENED + "#", SLOWPOKE_ROAD, LOADED,
+    ]])[0]
+
+
+def check_ruins(folder):
+    return check_transitions(folder, [[
+        SLOWPOKE_ROAD, LOADED, OPENED + "#", RUINS, LOADED, movie("L05-11"),
     ]])[0]
 
 
@@ -282,7 +306,9 @@ def main():
     for stage, reader in (("chase", check_chase), ("factory", check_factory),
                           ("shadow", check_shadow), ("return", check_return),
                           ("river", check_river), ("pit", check_pit),
-                          ("island", check_island)):
+                          ("island", check_island), ("lake", check_lake),
+                          ("radiant", check_radiant), ("farm", check_farm),
+                          ("ruins", check_ruins)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         check.set_defaults(action=inspect_transition, check=reader, stage=stage)

@@ -134,6 +134,22 @@ jumping in a new batch. Stop and run `python tools/rol-story.py check-island $ru
 Review the beach captures and independently reopen File 1. A direct
 island load cannot establish that boarding the plane works.
 
+For each of the next four transitions, capture the destination, then move
+in a new batch with two more captures. After a clean stop, run
+`python tools/rol-story.py <check> $run` and review the listed TV frames.
+
+| Check | Start | What to verify |
+| --- | --- | --- |
+| `check-lake` | Bygone Island | Cross into Crater Lake and start the speed section. |
+| `check-radiant` | Crater Lake | Collect the crystal and regain control on Bygone Island. |
+| `check-farm` | Bygone Island | Open the farm gate and enter the road to Slowpoke Isle. |
+| `check-ruins` | Road to Slowpoke Isle | Reach the flooded ruins, complete the first water chase and steer after the team switch. |
+
+Review the crystal pickup and gate opening separately. The log records
+the transfers but cannot confirm inventory. Check that the farm gate
+opens after reloading the island save. The ruins check ends on the first
+bridge, before the second water chase.
+
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful
 load before declaring a full story pass. Report hangs, crashes, incomplete

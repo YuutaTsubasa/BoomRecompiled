@@ -188,6 +188,35 @@ class TransitionEvidence(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check(ISLAND[ISLAND.index("[fs] open levels/hub02"):], "check_island")
 
+    def test_crater_and_slowpoke_transitions(self):
+        island = "hub02_seasidevillage"
+        lake = "hub02b_craterlake"
+        road = "road_h2-r5"
+        ruins = "level05_sunkenruins"
+        for check, start, end, before, after in (
+            ("check_lake", island, lake, "", ""),
+            ("check_radiant", lake, island, "", ""),
+            ("check_farm", island, road, "L05-01", ""),
+            ("check_ruins", road, ruins, "", "L05-11"),
+        ):
+            log = (f"[fs] open levels/{start}.wiiu.stream -> #1\n"
+                   "[thread] RenderLoadingThread returned 0x0\n")
+            if before:
+                log += f"[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/{before}.bk2'\n"
+            log += "[fs] open /vol/save/game_01.sav -> #2\n"
+            arrival = f"[fs] open levels/{end}.wiiu.stream -> #3\n" + RESPONSE
+            if after:
+                arrival = arrival.replace("[display] saved frame 40",
+                    f"[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/{after}.bk2'\n"
+                    "[display] saved frame 40")
+            with self.subTest(stage=check):
+                self.assertEqual(self.check(log + arrival, check), [40, 50, 60])
+                with self.assertRaises(ValueError):
+                    self.check(arrival, check)
+                for token in filter(None, (start, end, "game_01.sav", before, after, "applying")):
+                    with self.subTest(marker=token), self.assertRaises(ValueError):
+                        self.check((log + arrival).replace(token, "missing"), check)
+
     def test_no_control_input(self):
         for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):
             with self.subTest(steps=steps), self.assertRaises(ValueError):
