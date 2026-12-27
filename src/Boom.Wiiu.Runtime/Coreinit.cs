@@ -94,6 +94,8 @@ internal static partial class Coreinit
     {
         if (c.r5 == 0) return;
 
+        if (c.lr == Runtime.RoadNormalCopy && c.lr != RoadNormal.UNKNOWN && RoadNormal.TryCopyOppositeNormal(c)) return;
+
         M.Span(c.r4, (int)c.r5).CopyTo(M.Span(c.r3, (int)c.r5));
         const uint usGfdPixelCopyReturn = 0x04158704;
         if (c.lr != usGfdPixelCopyReturn) return;
