@@ -28,7 +28,7 @@ internal static unsafe partial class Gl
         ProgramBinary = (delegate* unmanaged<uint, uint, byte*, int, void>)_LoadEntry(nameof(ProgramBinary));
         const string work = "__work__", game = "rol", cache = "gl-programs";
         var path = Path.Combine(AppContext.BaseDirectory, work, game, cache);
-        _cache = new(path, driver);
+        _cache = new(path, driver, fullGame: Runtime.Image != null);
     }
 
     internal static uint Restore(string vs, string ps, out string? path)

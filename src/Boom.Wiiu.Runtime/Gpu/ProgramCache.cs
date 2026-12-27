@@ -15,11 +15,13 @@ internal sealed class ProgramCache
     internal const int LIMIT = 4 * 1024 * 1024;
     private const int PRELOAD_COUNT = 160;
     private const long PRELOAD_BYTES = 12L * 1024 * 1024;
+    private const int GAME_COUNT = 512;
+    private const long GAME_BYTES = 32L * 1024 * 1024;
     private readonly string _directory;
     internal Queue<string> Pending { get; } = new();
     private long _remaining;
 
-    internal ProgramCache(string directory, string driver)
+    internal ProgramCache(string directory, string driver, bool fullGame = false)
     {
         _directory = Path.Combine(directory, _Hash(driver));
         try
@@ -27,8 +29,9 @@ internal sealed class ProgramCache
             var cache = Directory.CreateDirectory(_directory);
             var entries = cache.GetFiles(PATTERN);
             _remaining = BUDGET - entries.Sum(file => file.Length);
-            var budget = PRELOAD_BYTES;
-            entries.OrderByDescending(file => file.LastWriteTimeUtc).Take(PRELOAD_COUNT).ToList().ForEach(entry =>
+            var budget = fullGame ? GAME_BYTES : PRELOAD_BYTES;
+            var count = fullGame ? GAME_COUNT : PRELOAD_COUNT;
+            entries.OrderByDescending(file => file.LastWriteTimeUtc).Take(count).ToList().ForEach(entry =>
             {
                 if (entry.Length > budget) return;
 

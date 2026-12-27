@@ -164,6 +164,24 @@ internal static partial class ShaderTests
         finally { work.Delete(true); }
     }
 
+    internal static void Gx2WarmQueue()
+    {
+        const int game = 512, title = 160, extra = 1, first = 0;
+        const byte sentinel = 1;
+        const uint format = 123;
+        const string driver = "gl", vertex = "vertex";
+        var work = Directory.CreateTempSubdirectory();
+        try
+        {
+            var cache = new ProgramCache(work.FullName, driver);
+            Enumerable.Range(first, game + extra).ToList().ForEach(i =>
+                cache.Write(cache.Key(vertex, i.ToString()), format, [sentinel]));
+            Equal(title, new ProgramCache(work.FullName, driver).Pending.Count);
+            Equal(game, new ProgramCache(work.FullName, driver, fullGame: true).Pending.Distinct().Count());
+        }
+        finally { work.Delete(true); }
+    }
+
     internal static void Validate()
     {
         var pica = _Pica();
