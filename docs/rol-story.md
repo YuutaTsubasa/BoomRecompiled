@@ -112,6 +112,21 @@ listed frames and reopen File 1 separately. This checks the transfer
 from the facility. It can start at the elevator checkpoint and does not
 establish how the player reached that checkpoint.
 
+For River Rush, start at the excavation site and board the boat. Capture
+the river and the landing after the last gate, with a new movement batch
+and two more captures at each stop. Run `python tools/rol-story.py check-river $run`.
+Review both groups, including the landing on the road to The Pit. Starting
+a boat replay and quitting there must fail this check.
+
+Follow the road into the jungle and save there. File 1 can display the
+same level and percentage at both checkpoints. Verify the jungle after
+reloading, then play through the reunion, the Driller Worm fight and the
+crystal pickup. After returning to the docks, capture the new objective
+and test movement in a fresh batch. Run `python tools/rol-story.py check-pit $run`
+after stopping. Review the captures and verify that a separate reload
+returns to the docks. This check starts in the jungle and does not cover
+the preceding road.
+
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful
 load before declaring a full story pass. Report hangs, crashes, incomplete

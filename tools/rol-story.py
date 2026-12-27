@@ -131,6 +131,7 @@ LOADED = "[thread] RenderLoadingThread returned 0x0"
 HUB = "levels/hub01_excavationsite.wiiu.stream -> #"
 FACTORY = "levels/level02_ancientfactorypresent_a.wiiu.stream -> #"
 WEAPON = "levels/level03_ancientfactorypast.wiiu.stream -> #"
+PIT_ROAD = "levels/road_h1-r4.wiiu.stream -> #"
 
 
 def movie(name):
@@ -166,6 +167,21 @@ def check_return(folder):
     return check_transitions(folder, [[
         WEAPON, LOADED, movie("L03-05"), OPENED + "#", HUB, LOADED,
         movie("L03-06"), movie("L03-07"),
+    ]])[0]
+
+
+def check_river(folder):
+    return check_transitions(folder, [
+        [HUB, LOADED, OPENED + "#", "levels/vehicle_h1-bo.wiiu.stream -> #", LOADED],
+        [movie("Boat-10"), movie("L04-01"), OPENED + "#", PIT_ROAD, LOADED],
+    ])
+
+
+def check_pit(folder):
+    return check_transitions(folder, [[
+        "levels/level04_lyricsdigsite.wiiu.stream -> #", LOADED,
+        movie("L04-06"), movie("L04-07"), movie("L04-02"), movie("L04-03"),
+        OPENED + "#", HUB, LOADED,
     ]])[0]
 
 
@@ -257,7 +273,8 @@ def main():
     export.add_argument("folder", type=Path)
     export.set_defaults(action=export_route)
     for stage, reader in (("chase", check_chase), ("factory", check_factory),
-                          ("shadow", check_shadow), ("return", check_return)):
+                          ("shadow", check_shadow), ("return", check_return),
+                          ("river", check_river), ("pit", check_pit)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         check.set_defaults(action=inspect_transition, check=reader, stage=stage)

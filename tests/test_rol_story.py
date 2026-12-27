@@ -64,6 +64,34 @@ RETURN = """[fs] open levels/level03_ancientfactorypast.wiiu.stream -> #1
 """ + RESPONSE[RESPONSE.index("[display]"):]
 
 
+RIVER = """[fs] open levels/hub01_excavationsite.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/vehicle_h1-bo.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[display] saved frame 10 to story-0000010.bmp
+[story] applying step-00001.txt at 10
+[display] saved frame 20 to story-0000020.bmp
+[display] saved frame 30 to story-0000030.bmp
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/Boat-10.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L04-01.bk2'
+[fs] open /vol/save/game_01.sav -> #4
+[fs] open levels/road_h1-r4.wiiu.stream -> #5
+""" + RESPONSE
+
+
+PIT = """[fs] open levels/level04_lyricsdigsite.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L04-06.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L04-07.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L04-02.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L04-03.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[thread] RenderLoadingThread returned 0x0
+[fs] open levels/hub01_excavationsite.wiiu.stream -> #3
+""" + RESPONSE
+
+
 class TransitionEvidence(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -79,10 +107,13 @@ class TransitionEvidence(unittest.TestCase):
         (self.folder / "play.log").write_text(log, encoding="utf-8")
         return story[reader](self.folder)
 
-    def test_factory_needs_both_responses(self):
+    def add_first_response(self):
         (self.folder / "step-00001.txt").write_text("10 B *\n10 .", encoding="utf-8")
         for frame in (10, 20, 30):
             (self.folder / f"story-{frame:07}.bmp").write_bytes(b"placeholder")
+
+    def test_factory_needs_both_responses(self):
+        self.add_first_response()
         self.assertEqual(self.check(FACTORY, "check_factory"), [[10, 20, 30], [40, 50, 60]])
         for marker in ("hub01", "road_h1-r2", "applying step-00001", "saved frame 30",
                        "game_01.sav -> #4", "level02", "applying step-00002", "saved frame 60"):
@@ -115,6 +146,27 @@ class TransitionEvidence(unittest.TestCase):
         swapped = RETURN.replace("L03-06", "L03-temp").replace("L03-07", "L03-06")
         with self.assertRaises(ValueError):
             self.check(swapped.replace("L03-temp", "L03-07"), "check_return")
+
+    def test_river_needs_the_boat_and_the_landing(self):
+        self.add_first_response()
+        self.assertEqual(self.check(RIVER, "check_river"), [[10, 20, 30], [40, 50, 60]])
+        for marker in ("vehicle_h1-bo", "saved frame 30", "Boat-10", "L04-01",
+                       "game_01.sav -> #4", "road_h1-r4", "applying step-00002"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(RIVER.replace(marker, "missing"), "check_river")
+        with self.assertRaises(ValueError):
+            self.check(RIVER.split("[OSReport]")[0] + "[story] stopped at 30\n", "check_river")
+
+    def test_pit_requires_the_reunion_and_boss_before_the_docks(self):
+        self.assertEqual(self.check(PIT, "check_pit"), [40, 50, 60])
+        for marker in ("level04", "L04-06", "L04-07", "L04-02", "L04-03",
+                       "game_01.sav", "hub01", "saved frame 60"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(PIT.replace(marker, "missing"), "check_pit")
+        with self.assertRaises(ValueError):
+            self.check(PIT.replace(RESPONSE, RESPONSE[RESPONSE.index("[display]"):]), "check_pit")
+        with self.assertRaises(ValueError):
+            self.check(PIT[PIT.index("[fs] open levels/hub01"):], "check_pit")
 
     def test_no_control_input(self):
         for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):
