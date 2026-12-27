@@ -127,6 +127,13 @@ after stopping. Review the captures and verify that a separate reload
 returns to the docks. This check starts in the jungle and does not cover
 the preceding road.
 
+To check the flight to Bygone Island, start at the excavation site,
+open the crystal lock and take both roads to the plane. Wait for the
+arrival movie and the beach, then capture the party and try moving and
+jumping in a new batch. Stop and run `python tools/rol-story.py check-island $run`.
+Review the beach captures and independently reopen File 1. A direct
+island load cannot establish that boarding the plane works.
+
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful
 load before declaring a full story pass. Report hangs, crashes, incomplete

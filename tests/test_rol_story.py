@@ -92,6 +92,17 @@ PIT = """[fs] open levels/level04_lyricsdigsite.wiiu.stream -> #1
 """ + RESPONSE
 
 
+ISLAND = """[fs] open levels/hub01_excavationsite.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/H01-12.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[thread] RenderLoadingThread returned 0x0
+[fs] open levels/hub02_seasidevillage.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/H01-12B.bk2'
+""" + RESPONSE[RESPONSE.index("[display]"):]
+
+
 class TransitionEvidence(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -167,6 +178,15 @@ class TransitionEvidence(unittest.TestCase):
             self.check(PIT.replace(RESPONSE, RESPONSE[RESPONSE.index("[display]"):]), "check_pit")
         with self.assertRaises(ValueError):
             self.check(PIT[PIT.index("[fs] open levels/hub01"):], "check_pit")
+
+    def test_island_requires_both_sides_of_the_flight(self):
+        self.assertEqual(self.check(ISLAND, "check_island"), [40, 50, 60])
+        for marker in ("hub01", "H01-12.bk2", "game_01.sav", "hub02", "H01-12B.bk2",
+                       "#3\n[thread]", "applying step-00002"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(ISLAND.replace(marker, "missing"), "check_island")
+        with self.assertRaises(ValueError):
+            self.check(ISLAND[ISLAND.index("[fs] open levels/hub02"):], "check_island")
 
     def test_no_control_input(self):
         for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):

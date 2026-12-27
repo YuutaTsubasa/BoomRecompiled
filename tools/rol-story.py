@@ -185,6 +185,13 @@ def check_pit(folder):
     ]])[0]
 
 
+def check_island(folder):
+    return check_transitions(folder, [[
+        HUB, LOADED, movie("H01-12"), OPENED + "#",
+        "levels/hub02_seasidevillage.wiiu.stream -> #", LOADED, movie("H01-12B"),
+    ]])[0]
+
+
 def check_transitions(folder, stages):
     """Require captures around a new movement batch after each ordered stage."""
     save = folder / "save/game_01.sav"
@@ -274,7 +281,8 @@ def main():
     export.set_defaults(action=export_route)
     for stage, reader in (("chase", check_chase), ("factory", check_factory),
                           ("shadow", check_shadow), ("return", check_return),
-                          ("river", check_river), ("pit", check_pit)):
+                          ("river", check_river), ("pit", check_pit),
+                          ("island", check_island)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         check.set_defaults(action=inspect_transition, check=reader, stage=stage)
