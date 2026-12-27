@@ -36,6 +36,7 @@ Action[] tests =
     IosTransferTests.Run,
     AndroidExportTests.Run,
     StoryTests.InputPublication,
+    StoryTests.RetryInput,
     StoryTests.PadInputs,
     StoryTests.TouchCoordinates,
     StoryTests.StoryMilestones,
