@@ -1,6 +1,7 @@
 using static BitHelper;
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -100,15 +101,23 @@ internal static unsafe partial class Renderer
             File.WriteAllText(Path.Combine(ShaderDump.Dir, name + PIXEL_EXT), psSrc);
         }
 
-        var tc = System.Diagnostics.Stopwatch.GetTimestamp();
+        var tc = Stopwatch.GetTimestamp();
         if (ShaderDump.Dir is not null && Directory.Exists(ShaderDump.Dir))
         {
             var ov = Directory.GetFiles(ShaderDump.Dir, string.Format(OVERRIDE_PATTERN, Mask(key, HALF_MASK))).FirstOrDefault();
             if (ov is not null) { psSrc = File.ReadAllText(ov); Log.Write(string.Format(OVERRIDE_TRACE, name, Path.GetFileName(ov))); }
         }
 
-        var id = _Link(vsSrc, psSrc, out var vlog, out var flog, out var llog);
-        Stats.CompileTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tc;
+        var id = _Link(vsSrc, psSrc, out var vlog, out var flog, out var llog, out var sample);
+        var end = Stopwatch.GetTimestamp();
+        Stats.CompileTicks += end - tc;
+        if (sample is { } timing)
+        {
+            // Present increments the surface counter after these draws.
+            var lookup = Stopwatch.GetElapsedTime(timing.Start, timing.Restored).TotalMilliseconds;
+            var build = timing.Hit ? 0 : Stopwatch.GetElapsedTime(timing.Restored, end).TotalMilliseconds;
+            Log.Write(FormattableString.Invariant($"[gpu] GL frame={Surfaces.Frame + 1} reused={timing.Hit} lookup_ms={lookup:F3} build_ms={build:F3}"));
+        }
         if (id == 0)
         {
             _Warn(string.Format(COMPILE_FAILURE, name, vlog, flog, llog));
@@ -139,10 +148,14 @@ internal static unsafe partial class Renderer
         return prog;
     }
 
-    private static uint _Link(string vsSrc, string psSrc, out string vlog, out string flog, out string llog)
+    private static uint _Link(string vsSrc, string psSrc, out string vlog, out string flog, out string llog,
+        out (long Start, long Restored, bool Hit)? sample)
     {
+        var profile = Display.STORY != null && !Vulkan.Requested;
+        var start = profile ? Stopwatch.GetTimestamp() : 0;
         string? path = null;
         var id = Vulkan.Requested ? EMPTY : Gl.Restore(vsSrc, psSrc, out path);
+        sample = profile ? (start, Stopwatch.GetTimestamp(), id != 0) : null;
         vlog = flog = llog = string.Empty;
         if (id == 0)
         {

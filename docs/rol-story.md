@@ -15,6 +15,23 @@ Use `--vulkan` for a prepared Vulkan build, `--binding PATH` for another
 local rol.json or `--resume DIRECTORY` to copy File 1 from a previous test
 into the new run. A resumed run counts as a checkpoint test only.
 
+## OpenGL timing
+
+Run `python tools/rol-gl-stats.py $run --first 1 --last 900` on a local
+story run. Omit the frame bounds for the entire log. The report ranks
+the ten frames with the most synchronous program work and totals all
+samples in the selected range. Use the frame numbers to check the
+surrounding scene. Loading durations vary even with the same route.
+
+Each sample follows a renderer program miss. Lookup includes checking
+the prelinked effects, waiting for a match and restoring cached binaries.
+Reused counts successful lookups. Builds counts synchronous attempts
+after misses, including compilation, linking, binary storage and cleanup.
+These timings exclude shader translation, background warmup and the
+rest of the frame. The existing 300-frame compiles counter includes
+lookup time. An empty application cache can still benefit from a warm
+driver cache. Keep the driver and test route consistent across runs.
+
 ## Input batches
 
 Write a UTF-8 route. One line holds a state for a number of **game frames**.
