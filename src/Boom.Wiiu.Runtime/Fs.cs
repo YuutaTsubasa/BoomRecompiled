@@ -177,7 +177,7 @@ internal static partial class Fs
         {
             if (!_files.TryGetValue(disc, out var f)) return STATUS_NOT_FOUND;
 
-            Runtime.CraterLake?.Opened(disc);
+            Runtime.Occlusion?.Opened(disc);
             handle = (uint)Interlocked.Increment(ref _nextHandle);
             FILES[handle] = new OpenFile { Disc = f };
             return STATUS_OK;

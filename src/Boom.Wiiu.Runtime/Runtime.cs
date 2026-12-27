@@ -37,7 +37,7 @@ public static unsafe partial class Runtime
     private const char WINDOW_SEPARATOR = '-', LIST_SEPARATOR = ',', BUTTON_SEPARATOR = '@';
 
     public static RpxImage Image { get; private set; } = null!;
-    internal static CraterLakeOcclusion? CraterLake { get; private set; }
+    internal static LevelOcclusion? Occlusion { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
     public static uint SdaBase, Sda2Base;
 
@@ -78,7 +78,7 @@ public static unsafe partial class Runtime
         _BindImports(Image.Imports.Values);
 
         var symbols = Image.Rpl.Symbols().ToList();
-        CraterLake = new(symbols);
+        Occlusion = new(symbols);
         symbols.ForEach(sym =>
         {
             if (sym.Name == SMALL_DATA) SdaBase = sym.Value;
@@ -98,7 +98,7 @@ public static unsafe partial class Runtime
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
         try { return Threads.RunMain(Image.Rpl.Entry); }
-        finally { CraterLake = null; Fs.CloseContent(); }
+        finally { Occlusion = null; Fs.CloseContent(); }
     }
 
     private static (int Start, int End) _Range(string value)

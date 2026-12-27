@@ -4,9 +4,13 @@ using static Boom.Tests.Check;
 
 namespace Boom.Tests;
 
-internal static class CraterLakeTests
+internal static class LevelOcclusionTests
 {
     private const string CRATER = "/content/sonic_crytek/levels/hub02b_craterlake.wiiu.stream";
+    private const string SLOWPOKE = "/content/sonic_crytek/levels/level05_sunkenruins.wiiu.stream";
+    private const string GATE = "occlarea_occluder.z_16";
+    private const float GATE_WIDTH = 3.16f, GATE_DEPTH = 63.59f, GATE_HEIGHT = 173.46f;
+    private const int LOAD_POLLS = 60;
     private const string NEXT = "/content/sonic_crytek/levels/hub02_seasidevillage.wiiu.stream";
     private const string NAME = "occlarea_occluder.z_11";
     private const string OTHER_NAME = NAME + "0";
@@ -36,7 +40,7 @@ internal static class CraterLakeTests
         M.WriteCString(address + NAME_BASE + WORD, name);
     }
 
-    internal static void Visibility()
+    private static void _Setup()
     {
         M.Initialize();
         M.Map(MANAGER, PAGE_SIZE);
@@ -44,15 +48,20 @@ internal static class CraterLakeTests
         M.W32(MANAGER + COUNT, VOLUME_COUNT);
         M.W32(LIST, OTHER);
         M.W32(LIST + WORD, TARGET);
+    }
+
+    internal static void Visibility()
+    {
+        _Setup();
         _Volume(OTHER, OTHER_NAME);
         _Volume(TARGET, NAME);
 
-        var unknown = new CraterLakeOcclusion(SYMBOLS[..^1]);
+        var unknown = new LevelOcclusion(SYMBOLS[..^1]);
         unknown.Opened(CRATER);
         unknown.Apply(MANAGER);
         Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
 
-        var fix = new CraterLakeOcclusion(SYMBOLS);
+        var fix = new LevelOcclusion(SYMBOLS);
         fix.Opened(CRATER);
         fix.Opened(NEXT);
         fix.Apply(MANAGER);
@@ -73,6 +82,45 @@ internal static class CraterLakeTests
         Equal((double)ORIGINAL, M.RF32(OTHER + VIEW_DISTANCE));
 
         _Volume(TARGET, NAME);
+        fix.Apply(MANAGER);
+        Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
+    }
+
+    internal static void SlowpokeGate()
+    {
+        _Setup();
+        _Volume(OTHER, NAME);
+        _Volume(TARGET, GATE);
+        var fix = new LevelOcclusion(SYMBOLS);
+        fix.Opened(SLOWPOKE);
+        fix.Apply(MANAGER);
+        Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
+        Equal((double)ORIGINAL, M.RF32(OTHER + VIEW_DISTANCE));
+
+        M.WF32(TARGET + MAX_X, GATE_WIDTH);
+        M.WF32(TARGET + MAX_Y, GATE_DEPTH);
+        M.WF32(TARGET + MAX_Z, GATE_HEIGHT);
+        fix.Opened(CRATER);
+        fix.Apply(MANAGER);
+        Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
+        Equal(DISABLED, M.RF32(OTHER + VIEW_DISTANCE));
+
+        fix.Opened(SLOWPOKE);
+        fix.Opened(NEXT);
+        fix.Apply(MANAGER);
+        Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
+
+        fix.Opened(SLOWPOKE);
+        Array.ForEach(Enumerable.Repeat(uint.MaxValue, LOAD_POLLS).ToArray(), fix.Apply);
+        fix.Apply(MANAGER);
+        Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
+
+        _Volume(OTHER, NAME);
+        fix.Opened(SLOWPOKE.ToUpperInvariant());
+        fix.Apply(MANAGER);
+        Equal(DISABLED, M.RF32(TARGET + VIEW_DISTANCE));
+        Equal((double)ORIGINAL, M.RF32(OTHER + VIEW_DISTANCE));
+        M.WF32(TARGET + VIEW_DISTANCE, ORIGINAL);
         fix.Apply(MANAGER);
         Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
     }

@@ -53,7 +53,7 @@ internal static class Misc
         if (c.r5 == 0 || status == 0) { c.r3 = NO_SAMPLES; return; }
 
         M.Span(status, STATUS_SIZE).Clear();
-        Runtime.CraterLake?.OnInput();
+        Runtime.Occlusion?.OnInput();
         var hold = GamePadButtons;
         if (Interlocked.Increment(ref _reads) == FIRST_READ || (hold != 0 && hold != _previous)) Log.Write(string.Format(VPAD_LOG, _reads, c.r3, c.r5, hold, c.lr));
         M.W32(status + HELD, hold);
