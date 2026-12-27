@@ -38,6 +38,7 @@ public static unsafe partial class Runtime
 
     public static RpxImage Image { get; private set; } = null!;
     internal static LevelOcclusion? Occlusion { get; private set; }
+    internal static SplitRoute? Split { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
     public static uint SdaBase, Sda2Base;
@@ -80,6 +81,7 @@ public static unsafe partial class Runtime
 
         var symbols = Image.Rpl.Symbols().ToList();
         Occlusion = new(symbols);
+        Split = new(symbols);
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);
         symbols.ForEach(sym =>
         {
@@ -100,7 +102,7 @@ public static unsafe partial class Runtime
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
         try { return Threads.RunMain(Image.Rpl.Entry); }
-        finally { Occlusion = null; RoadNormalCopy = RoadNormal.UNKNOWN; Fs.CloseContent(); }
+        finally { Split = null; Occlusion = null; RoadNormalCopy = RoadNormal.UNKNOWN; Fs.CloseContent(); }
     }
 
     private static (int Start, int End) _Range(string value)

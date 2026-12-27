@@ -90,6 +90,7 @@ Action[] tests =
     LevelOcclusionTests.Visibility,
     LevelOcclusionTests.SlowpokeGate,
     RoadNormalTests.OppositeNormals,
+    SplitRouteTests.WaterPlant,
     HostTests.SharedHostPage,
     HostTests.AndroidLauncher,
     HostTests.IosLauncher,

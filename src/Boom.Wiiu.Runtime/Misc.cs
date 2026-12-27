@@ -54,6 +54,7 @@ internal static class Misc
 
         M.Span(status, STATUS_SIZE).Clear();
         Runtime.Occlusion?.OnInput();
+        Runtime.Split?.OnInput();
         var hold = GamePadButtons;
         if (Interlocked.Increment(ref _reads) == FIRST_READ || (hold != 0 && hold != _previous)) Log.Write(string.Format(VPAD_LOG, _reads, c.r3, c.r5, hold, c.lr));
         M.W32(status + HELD, hold);
