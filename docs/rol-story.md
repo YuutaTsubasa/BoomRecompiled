@@ -104,6 +104,14 @@ returned frames, then independently reload the resulting save and check
 that the weapon facility is playable. A File 1 access alone does not
 show where the game will resume.
 
+For the return from the weapon facility, play through the elevator shaft.
+Wait for both movies after the excavation site loads, then capture the
+map tutorial and use a new batch to move and jump. After stopping, run
+`python tools/rol-story.py check-return $run`. Verify movement in the
+listed frames and reopen File 1 separately. This checks the transfer
+from the facility. It can start at the elevator checkpoint and does not
+establish how the player reached that checkpoint.
+
 A successful process exit only confirms the input ended. Require direct
 evidence of the last boss, ending, credits and a subsequent successful
 load before declaring a full story pass. Report hangs, crashes, incomplete

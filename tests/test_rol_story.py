@@ -53,6 +53,17 @@ SHADOW = """[fs] open levels/level02_ancientfactorypresent_a.wiiu.stream -> #1
 """ + RESPONSE[RESPONSE.index("[display]"):]
 
 
+RETURN = """[fs] open levels/level03_ancientfactorypast.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L03-05.bk2'
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/hub01_excavationsite.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L03-06.bk2'
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L03-07.bk2'
+""" + RESPONSE[RESPONSE.index("[display]"):]
+
+
 class TransitionEvidence(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -93,6 +104,17 @@ class TransitionEvidence(unittest.TestCase):
         swapped = SHADOW.replace("L02-11", "L02-temp").replace("L02-12", "L02-11")
         with self.assertRaises(ValueError):
             self.check(swapped.replace("L02-temp", "L02-12"), "check_shadow")
+
+    def test_return_requires_the_weapon_facility_and_both_hub_movies(self):
+        self.assertEqual(self.check(RETURN, "check_return"), [40, 50, 60])
+        for marker in ("level03", "L03-05", "game_01.sav", "hub01", "L03-06", "L03-07", "saved frame 50"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                self.check(RETURN.replace(marker, "missing"), "check_return")
+        with self.assertRaises(ValueError):
+            self.check(RETURN[RETURN.index("[fs] open levels/hub01"):], "check_return")
+        swapped = RETURN.replace("L03-06", "L03-temp").replace("L03-07", "L03-06")
+        with self.assertRaises(ValueError):
+            self.check(swapped.replace("L03-temp", "L03-07"), "check_return")
 
     def test_no_control_input(self):
         for steps in ("20 .", "20 touch 0.3 0.4", "20 . 0 0 1 0", "10 . *\n10 B"):

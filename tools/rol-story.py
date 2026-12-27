@@ -130,6 +130,7 @@ OPENED = "[fs] open /vol/save/game_01.sav -> "
 LOADED = "[thread] RenderLoadingThread returned 0x0"
 HUB = "levels/hub01_excavationsite.wiiu.stream -> #"
 FACTORY = "levels/level02_ancientfactorypresent_a.wiiu.stream -> #"
+WEAPON = "levels/level03_ancientfactorypast.wiiu.stream -> #"
 
 
 def movie(name):
@@ -156,8 +157,15 @@ def check_shadow(folder):
     return check_transitions(folder, [[
         FACTORY, LOADED,
         movie("L02-06"), movie("L02-11"), movie("L02-12"), movie("L02-07"),
-        OPENED + "#", "levels/level03_ancientfactorypast.wiiu.stream -> #", LOADED,
+        OPENED + "#", WEAPON, LOADED,
         movie("L02-13"),
+    ]])[0]
+
+
+def check_return(folder):
+    return check_transitions(folder, [[
+        WEAPON, LOADED, movie("L03-05"), OPENED + "#", HUB, LOADED,
+        movie("L03-06"), movie("L03-07"),
     ]])[0]
 
 
@@ -248,7 +256,8 @@ def main():
     export = commands.add_parser("export")
     export.add_argument("folder", type=Path)
     export.set_defaults(action=export_route)
-    for stage, reader in (("chase", check_chase), ("factory", check_factory), ("shadow", check_shadow)):
+    for stage, reader in (("chase", check_chase), ("factory", check_factory),
+                          ("shadow", check_shadow), ("return", check_return)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         check.set_defaults(action=inspect_transition, check=reader, stage=stage)
