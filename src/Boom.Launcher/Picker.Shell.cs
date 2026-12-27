@@ -19,6 +19,7 @@ internal sealed unsafe partial class Picker
                 _Options(selected, mode, scale, files[selected] != null, renderer);
                 _Preview(selected, mode, files[selected] != null, controller);
             }
+            else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }
@@ -40,18 +41,19 @@ internal sealed unsafe partial class Picker
 
     private void _Tabs(int selected, bool controller)
     {
-        Array.ForEach(TABS, tab =>
+        Array.ForEach(_tabs, tab =>
         {
-            int cx = TAB_LEFT + TAB_WIDTH * Array.IndexOf(TABS, tab) + TAB_WIDTH / HALVES;
+            int cx = TAB_LEFT + _tabWidth * Array.IndexOf(_tabs, tab) + _tabWidth / HALVES;
             bool on = tab == Page;
             string label = tab switch
             {
                 Page.Games => InGame ? RESUME : GAMES_TAB,
                 Page.Settings => SETTINGS_TAB,
                 Page.Controls => CONTROLS_TAB,
+                Page.Mods => MODS_TAB,
                 _ => EXTRAS_TAB
             };
-            _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, TAB_LIMIT, Face.BlackItalic);
+            _Text(cx, TAB_Y, TAB_SIZE, label, on ? WHITE : QUIET, _tabWidth - (TAB_WIDTH - TAB_LIMIT), Face.BlackItalic);
             if (on) _Brush(cx-HEADER_UNDERLINE_INSET, HEADER_UNDERLINE_Y, HEADER_UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
         });
         if (MobileHost.Active && !controller)

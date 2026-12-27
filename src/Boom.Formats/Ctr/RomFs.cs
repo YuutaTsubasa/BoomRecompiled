@@ -14,7 +14,9 @@ public sealed class RomFs
 
     public SubStream Level3 => _stream.Slice(_level3, _stream.Length - _level3);
 
-    public RomFs(SubStream stream)
+    public RomFs(SubStream stream) : this(stream, null) { }
+
+    public RomFs(SubStream stream, IReadOnlyDictionary<string, string>? replacements)
     {
         _stream = stream;
         const int ivfcBytes = 0x60, masterSizeField = 0x08, exponentField = 0x4C;
@@ -42,7 +44,11 @@ public sealed class RomFs
         var fileMeta = _ReadBlock(U(files), U(filesSize));
         _fileData = _level3 + U(content);
 
-        Files = _Walk(dirMeta, fileMeta, root, string.Empty).ToArray();
+        var overlay = replacements is { Count: > 0 }
+            ? new RomFsOverlay(stream, _level3 + U(files), fileMeta, _fileData, replacements)
+            : null;
+        Files = _Walk(dirMeta, fileMeta, root, string.Empty, overlay).ToArray();
+        if (overlay is not null) _stream = new SubStream(overlay, start, overlay.Length);
     }
 
     private byte[] _ReadBlock(uint offset, uint size)
@@ -73,27 +79,29 @@ public sealed class RomFs
             });
     }
 
-    private static IEnumerable<RomFsFile> _Walk(byte[] dirs, byte[] files, uint dir, string path)
+    private static IEnumerable<RomFsFile> _Walk(byte[] dirs, byte[] files, uint dir, string path, RomFsOverlay? overlay)
     {
         const int firstFile = 0x0C, firstChild = 0x08, nameSize = 0x14, name = 0x18;
-        var entries = _Siblings(files, _Field(dirs, dir, firstFile)).Select(node => _File(files, node, path));
+        var entries = _Siblings(files, _Field(dirs, dir, firstFile)).Select(node => _File(files, node, path, overlay));
         var children = _Siblings(dirs, _Field(dirs, dir, firstChild)).SelectMany(child =>
         {
             var length = (int)_Field(dirs, child, nameSize);
             var childName = Encoding.Unicode.GetString(dirs, (int)child + name, length);
-            return _Walk(dirs, files, child, path + PATH_SEPARATOR + childName);
+            return _Walk(dirs, files, child, path + PATH_SEPARATOR + childName, overlay);
         });
         return entries.Concat(children);
     }
 
-    private static RomFsFile _File(byte[] files, uint node, string path)
+    private static RomFsFile _File(byte[] files, uint node, string path, RomFsOverlay? overlay)
     {
         const int position = 0x08, length = 0x10, nameSize = 0x1C, nameField = 0x20;
         var entry = files.AsSpan((int)node);
+        var name = Encoding.Unicode.GetString(files, (int)node + nameField, (int)_Field(files, node, nameSize));
+        var fullPath = path + PATH_SEPARATOR + name;
+        overlay?.Replace(fullPath, entry[position..], entry[length..]);
         var offset = (long)BinaryPrimitives.ReadUInt64LittleEndian(entry[position..]);
         var size = (long)BinaryPrimitives.ReadUInt64LittleEndian(entry[length..]);
-        var name = Encoding.Unicode.GetString(files, (int)node + nameField, (int)_Field(files, node, nameSize));
-        return new RomFsFile(path + PATH_SEPARATOR + name, offset, size);
+        return new RomFsFile(fullPath, offset, size);
     }
 
     public byte[] Read(RomFsFile file)

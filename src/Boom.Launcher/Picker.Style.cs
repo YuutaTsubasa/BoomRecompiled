@@ -200,7 +200,7 @@ internal sealed unsafe partial class Picker
     private const string SETTINGS_TAB = "SETTINGS", EXTRAS_TAB = "EXTRAS";
     private const int TAB_Y = 41, TAB_SIZE = 25, TAB_LIMIT = 168, HEADER_UNDERLINE_INSET = 64;
     private const int HEADER_UNDERLINE_Y = 78, HEADER_UNDERLINE_WIDTH = 132, PREV_X = 355;
-    private static int _nextX => TAB_LEFT + TABS.Length * TAB_WIDTH + (TAB_LEFT - PREV_X);
+    private int _nextX => TAB_LEFT + _tabs.Length * _tabWidth + (TAB_LEFT - PREV_X);
     private const int MUTED_LIGHT = 0xbcbeb4, MUTED_SHADE = 0x737d79;
     private const uint LYRIC_SHADE = 0xc47c38u, CRYSTAL_SHADE = 0x339e9au;
     private const int ICE_SHADE = 0x9bd3dc, CRYSTAL_LIGHT = 0xd4fff0, SHARD_OFFSET = 24, SHARD_RISE = 50;

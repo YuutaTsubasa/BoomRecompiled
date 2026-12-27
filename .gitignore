@@ -1,5 +1,8 @@
 # Game files and anything derived from them never go into Git.
 __ROMs__/
+Mods/
+mod.json
+*.wiiu.stream
 __ROM__/
 roms/
 __work__/

@@ -1,0 +1,56 @@
+# Desktop mods
+
+The launcher can replace existing game files when a game starts. Your source image, extracted game folder and local build stay unchanged. Mods can affect gameplay and saves, so use trusted files for your game version and back up your saves before experimenting.
+
+## Try a mod
+
+1. Return to the three-game picker. Choose the game, press **Tab**, then select **Mods**. You can also press **E** twice from Settings. The tab is hidden during play and on mobile.
+2. Select **Install mod** and choose a ZIP. To install a folder, use **Open mods folder**, copy the complete package folder there, then choose **Refresh list**.
+3. Select the new entry and choose **Enable**. New installations start disabled. With the list focused, **Enter** toggles the selected mod. Left and right switch between the list and its actions.
+4. Return to Games and start the game. To restore the original files, disable all mods for that game and start it again. Use **Refresh list** after editing files outside the launcher to discard preloaded game state.
+
+For *Rise of Lyric*, the [Better Drawing Configuration](https://gamebanana.com/mods/54027) download containing only `first_load.wiiu.stream` works directly. You can also select that file on its own. The launcher maps it to `content/Sonic_Crytek/first_load.wiiu.stream`. These packages have no manifest, so look for **First Load** in the list. The mod is a separate download. Its effects on performance depend on your setup.
+
+## Priority and removal
+
+When two enabled mods replace the same path, **the highest enabled entry wins for that file**. Use **Move up** and **Move down** to change priority. Other files still load from both mods. An exclamation mark indicates overlapping paths. A disabled entry can show which files would conflict if enabled. Counts refer to paths declared by packages. A path missing from the game has no effect.
+
+**Remove** asks for confirmation and moves the package into the game's `.removed` folder. To recover it, move it back out under an unused name and refresh. Each game has its own order and enabled list. Keep the original ZIP if you want to reinstall later.
+
+## Package layout
+
+Use **Open mods folder** to find the active directory. The paths below are relative to the launcher's `__work__` directory.
+
+| Game | Directory | Manifest game ID | Replacement root |
+| --- | --- | --- | --- |
+| Rise of Lyric | `Mods/RiseOfLyric` | `rol` | `content/` |
+| Shattered Crystal | `Mods/ShatteredCrystal` | `sc` | `romfs/` |
+| Fire & Ice | `Mods/FireAndIce` | `fi` | `romfs/` |
+
+Here is a small original example for testing installation and priority without game data.
+
+```text
+Sample/
+  mod.json
+  content/
+    demo/
+      greeting.txt
+```
+
+Put the following in `mod.json` and write `Hello from Sample!` in `greeting.txt`.
+
+```json
+{
+  "game": "rol",
+  "name": "Sample",
+  "version": "1.0",
+  "author": "Example",
+  "description": "A sample for testing the mod list."
+}
+```
+
+Only `game` and `name` are required. Zip the folder or its contents. Make a second copy with a different name in its manifest, install both and enable them. Both entries should show one conflict. The fictional path leaves gameplay unchanged.
+
+For an actual mod, mirror the target path under the replacement root and supply a compatible file you have permission to use. On 3DS the target is a file in the game's RomFS. To change an item inside a packed archive, supply the entire replacement archive. The loader has no plug-in API, code patches, save overrides or automatic merging of settings inside files.
+
+Keep ZIPs to the manifest and matching replacement tree. Use ordinary relative paths with no links or duplicate names, including case-only duplicates. ZIPs are limited to 4 GiB expanded and 16,385 entries including the manifest and directory entries. A mod can have up to 16,384 files and 32 directory levels including the replacement root. Keep game data, keys and installed mods out of source control.

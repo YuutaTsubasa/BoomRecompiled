@@ -1,5 +1,6 @@
 using static BitHelper;
 using Boom.Ctr.Gpu;
+using Boom.Formats;
 using Boom.Formats.Ctr;
 
 namespace Boom.Ctr;
@@ -65,7 +66,15 @@ public sealed class Fs() : Service(PORT)
         if (Hle.CciPath is null) throw new InvalidOperationException("--cci <path> is required for RomFS.");
 
         var card = new Ncsd(Hle.CciPath);
-        _romfs = card.OpenPartition(EMPTY).OpenRomFs().Level3;
+        var partition = card.OpenPartition(EMPTY);
+        const string crystal = "sc", fire = "fi";
+        var replacements = partition.ProgramId switch
+        {
+            Guest.CRYSTAL_ID => ModLibrary.Active(crystal),
+            Guest.FIRE_ID => ModLibrary.Active(fire),
+            _ => null
+        };
+        _romfs = partition.OpenRomFs(replacements).Level3;
         return _romfs;
     }
 

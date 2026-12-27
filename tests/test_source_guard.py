@@ -18,6 +18,11 @@ class SourceGuard(unittest.TestCase):
             with self.assertRaises(ValueError):
                 guard["check_path"](path, "100644")
 
+    def test_local_mod_files(self):
+        for path in ("Mods/Example/readme.md", "backup/mods/sample.cs", "first_load.wiiu.stream.md"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                guard["check_path"](path, "100644")
+
     def test_ios_sources(self):
         prefix = "platforms/ios/"
         guard["check_path"](prefix + "Info.plist", "100644")

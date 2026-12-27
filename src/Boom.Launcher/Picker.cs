@@ -183,7 +183,7 @@ internal sealed unsafe partial class Picker : IDisposable
     private void _Panel(int i, float left, float width, bool focus, bool ready, float expansion)
     {
         var rendered = false;
-        bool scenery = Page is Page.Settings or Page.Controls or Page.Extras;
+        bool scenery = Page is Page.Settings or Page.Controls or Page.Mods or Page.Extras;
         if (ready) _DrawMedia(i, new SDL_FRect { x = left, w = width, h = _layout.Height }, ref rendered, scenery, expansion);
         if (rendered) return;
 
@@ -307,6 +307,8 @@ internal sealed unsafe partial class Picker : IDisposable
         else _DrawShell(files, selected, controller, mode, scale, renderer);
         if (Prompt is { } prompt) _DrawImport(prompt);
         else if (UpdateVersion is { } version) _DrawUpdate(version);
+        else if (Mods is { Confirming: true, Current: { } entry } mods)
+            _Dialog(REMOVE_TITLE, entry.Name, REMOVE_NOTE, REMOVE_MOD, CANCEL_LABEL, mods.Accept);
         else if (Editor == null && message.Length > 0)
         {
             SDL_SetRenderViewport(_r, null);

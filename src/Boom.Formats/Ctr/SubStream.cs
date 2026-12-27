@@ -18,10 +18,13 @@ public sealed class SubStream(Stream inner, long start, long length) : Stream
         if (remaining <= 0) return eof;
 
         if (buffer.Length > remaining) buffer = buffer[..(int)remaining];
-        inner.Position = start + _position;
-        var n = inner.Read(buffer);
-        _position += n;
-        return n;
+        lock (inner)
+        {
+            inner.Position = start + _position;
+            var n = inner is RomFsOverlay ? inner.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false) : inner.Read(buffer);
+            _position += n;
+            return n;
+        }
     }
 
     public override long Seek(long offset, SeekOrigin origin) => _position = origin switch
