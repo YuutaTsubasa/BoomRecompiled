@@ -147,6 +147,8 @@ SLOWPOKE_ROAD = "levels/road_h2-r5.wiiu.stream -> #"
 RUINS = "levels/level05_sunkenruins.wiiu.stream -> #"
 PLANT = "levels/level06_oceanwaterfall.wiiu.stream -> #"
 DIVE = "levels/vehicle_06-su.wiiu.stream -> #"
+GORGE_ROAD = "levels/road_h2-r7.wiiu.stream -> #"
+GORGE = "levels/level07_mysteryisland.wiiu.stream -> #"
 
 
 def movie(name):
@@ -246,6 +248,20 @@ def check_dive(folder):
     ])
 
 
+def check_bay(folder):
+    return check_transitions(folder, [[BYGONE, LOADED, OPENED + "#", GORGE_ROAD, LOADED]])[0]
+
+
+def check_gorge(folder):
+    return check_transitions(folder, [[GORGE_ROAD, LOADED, OPENED + "#", GORGE, LOADED]])[0]
+
+
+def check_eggman(folder):
+    return check_transitions(folder, [[
+        GORGE, LOADED, movie("L07-01"), OPENED + "#", BYGONE, LOADED,
+    ]])[0]
+
+
 def check_transitions(folder, stages, *, from_frame=0):
     """Require captures around a new movement batch after each ordered stage."""
     save = folder / "save/game_01.sav"
@@ -342,7 +358,9 @@ def main():
                           ("island", check_island), ("lake", check_lake),
                           ("radiant", check_radiant), ("farm", check_farm),
                           ("ruins", check_ruins), ("metal", check_metal),
-                          ("plant", check_plant), ("dive", check_dive)):
+                          ("plant", check_plant), ("dive", check_dive),
+                          ("bay", check_bay), ("gorge", check_gorge),
+                          ("eggman", check_eggman)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         if stage == "plant":

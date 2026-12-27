@@ -194,6 +194,8 @@ class TransitionEvidence(unittest.TestCase):
         road = "road_h2-r5"
         ruins = "level05_sunkenruins"
         plant = "level06_oceanwaterfall"
+        gorge_road = "road_h2-r7"
+        gorge = "level07_mysteryisland"
         for check, start, end, before, after in (
             ("check_lake", island, lake, "", ""),
             ("check_radiant", lake, island, "", ""),
@@ -201,6 +203,9 @@ class TransitionEvidence(unittest.TestCase):
             ("check_ruins", road, ruins, "", "L05-11"),
             ("check_metal", ruins, island, "L05-02 L05-15", ""),
             ("check_plant", island, plant, "L06-01", ""),
+            ("check_bay", island, gorge_road, "", ""),
+            ("check_gorge", gorge_road, gorge, "", ""),
+            ("check_eggman", gorge, island, "L07-01", ""),
         ):
             log = (f"[fs] open levels/{start}.wiiu.stream -> #1\n"
                    "[thread] RenderLoadingThread returned 0x0\n")

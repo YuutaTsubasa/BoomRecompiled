@@ -186,6 +186,13 @@ in a new batch with two more captures. After a clean stop, run
 | `check-metal` | Sunken Ruins | Defeat Metal Sonic and move on Bygone Island. |
 | `check-plant` | Bygone Island | Open the Coral Bay gate and move in the Ocean Purification Plant. |
 | `check-dive` | Ocean Purification Plant | Retrieve the Tidal Crystal, steer in Undersea Bolt and move on the beach after the Guardians. |
+| `check-bay` | Bygone Island | Unlock Mystery Bay and start running on the road to Creeper Gorge. |
+| `check-gorge` | Road to Creeper Gorge | Enter the gorge and move after the camera settles. |
+| `check-eggman` | Creeper Gorge | Reach the first Eggman movie, defeat Eggman and move back on Bygone Island. |
+
+For `check-eggman`, review all three cockpit attacks, the crystal pickup
+and the new objective at Seaside Harbor Light. The movie precedes the
+battle and the log alone cannot distinguish a victory from an early exit.
 
 For `check-plant`, also pass `--from-frame N`. Review the TV captures
 first and use the frame where the in-engine intro finishes. Earlier
