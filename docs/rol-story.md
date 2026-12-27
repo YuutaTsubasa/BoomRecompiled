@@ -90,6 +90,23 @@ the original evidence. The last batch can be partial after a crash.
 Timing, enemy movement and the camera can diverge. Inspect the first
 differing capture before changing a route.
 
+## Check for a stalled picture
+
+Run `python tools/rol-stalls.py $run` on a finished local run. Capture the
+TV at least three times while moving or jumping, preferably every 30 to
+45 frames for several seconds. The tool compares strips of the central
+1280 × 720 TV picture, ignoring most of the HUD where a character change
+can still animate over a stale scene. It reports matching samples spanning
+at least 90 frames with overlapping left stick or B input. It skips level
+loads until the loading thread returns. After an event wait it resumes
+input timing at the next batch.
+
+Exit 1 lists intervals to inspect and any logged draw counts in the interval.
+Exit 2 indicates a read or format error. Exit 0 means no matching intervals
+were found. Sparse sampling and moving effects can hide a stall, and a
+static menu or repeated camera position can trigger a match. Check the
+original frames before reporting a regression.
+
 ## Evidence
 
 Record the commit, renderer, starting save state and last demonstrated
