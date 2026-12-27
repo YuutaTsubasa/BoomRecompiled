@@ -176,8 +176,33 @@ internal static partial class ShaderTests
             var cache = new ProgramCache(work.FullName, driver);
             Enumerable.Range(first, game + extra).ToList().ForEach(i =>
                 cache.Write(cache.Key(vertex, i.ToString()), format, [sentinel]));
-            Equal(title, new ProgramCache(work.FullName, driver).Pending.Count);
-            Equal(game, new ProgramCache(work.FullName, driver, fullGame: true).Pending.Distinct().Count());
+            var oldest = cache.Key(vertex, first.ToString());
+            var newest = cache.Key(vertex, game.ToString());
+            File.SetLastWriteTimeUtc(oldest, DateTime.UnixEpoch);
+            File.SetLastWriteTimeUtc(newest, DateTime.UtcNow.AddDays(extra));
+            const int keys = 64, frames = 30;
+            const string history = "startup.keys";
+            var path = Path.Combine(Path.GetDirectoryName(oldest)!, history);
+            var training = new ProgramCache(work.FullName, driver, fullGame: true);
+            Equal(newest, training.Pending.Peek());
+            Enumerable.Range(first, keys - extra).ToList().ForEach(i => training.RecordUse(cache.Key(vertex, i.ToString())));
+            training.RecordUse(oldest);
+            Enumerable.Range(first, frames).ToList().ForEach(_ => training.FinishStartup());
+            Equal(false, File.Exists(path));
+            training.RecordUse(cache.Key(vertex, (keys - extra).ToString()));
+            Enumerable.Range(first, frames - extra).ToList().ForEach(_ => training.FinishStartup());
+            Equal(false, File.Exists(path));
+            training.FinishStartup();
+            var preview = new ProgramCache(work.FullName, driver).Pending;
+            Equal(title, preview.Count);
+            Equal(newest, preview.Peek());
+            var full = new ProgramCache(work.FullName, driver, fullGame: true).Pending;
+            Equal(game, full.Distinct().Count());
+            Equal(oldest, full.Peek());
+            Equal(true, full.Contains(newest));
+            Equal(newest, full.ElementAt(keys));
+            File.WriteAllBytes(path, [sentinel]);
+            Equal(newest, new ProgramCache(work.FullName, driver, fullGame: true).Pending.Peek());
         }
         finally { work.Delete(true); }
     }
