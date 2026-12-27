@@ -89,6 +89,7 @@ Action[] tests =
     PlatformTests.GuestMemoryMapping,
     LevelOcclusionTests.Visibility,
     LevelOcclusionTests.SlowpokeGate,
+    RoadNormalTests.OppositeNormals,
     HostTests.SharedHostPage,
     HostTests.AndroidLauncher,
     HostTests.IosLauncher,
