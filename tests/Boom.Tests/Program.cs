@@ -80,6 +80,7 @@ Action[] tests =
     ShaderTests.LightingPayload,
     ShaderTests.ReplayContinuity,
     PlatformTests.GuestMemoryMapping,
+    CraterLakeTests.Visibility,
     HostTests.SharedHostPage,
     HostTests.AndroidLauncher,
     HostTests.IosLauncher,
