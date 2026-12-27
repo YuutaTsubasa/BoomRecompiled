@@ -130,7 +130,7 @@ internal static unsafe partial class Renderer
 
         var dd = SurfaceDesc.Read(dst);
         var addr = mip == 0 ? dd.Image : dd.MipPtr + dd.MipOffset(dst, (int)mip);
-        Surfaces.Alias(addr, Math.Max(ENABLED, ShiftRight(dd.Width, (int)mip)), Math.Max(ENABLED, ShiftRight(dd.Height, (int)mip)), dd.Format, src);
+        Surfaces.Alias(addr, Math.Max(ENABLED, ShiftRight(dd.Width, (int)mip)), Math.Max(ENABLED, ShiftRight(dd.Height, (int)mip)), src);
     }
 
     public static void CopyToScanBuffer(uint cb, uint target)
