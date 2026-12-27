@@ -69,6 +69,7 @@ Action[] tests =
     ShaderTests.Gx2CubeFace,
     ShaderTests.Gx2SurfaceReuse,
     ShaderTests.Gx2ProgramCache,
+    ShaderTests.Gx2WarmQueue,
     ShaderTests.Gx2Variants,
     ShaderTests.LcdComposition,
     ShaderTests.DisplayTransfers,

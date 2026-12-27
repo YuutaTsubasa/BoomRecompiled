@@ -12,7 +12,13 @@ To check a change, compare generated GLSL and both stages' resource lists on syn
 
 Rise of Lyric stores linked OpenGL programs locally under `__work__/rol/gl-programs` beside the executable when the driver supports program binaries. Keep this game-derived directory private. Each driver and GPU has its own directory. The exact translated vertex and fragment sources, including any debugging override, identify a program.
 
-On subsequent launches the renderer restores at most one program per frame during startup, up to 160 programs or 12 MiB. It loads other entries on demand. Each driver directory stops accepting new writes at 256 MiB. Missing, corrupted or rejected entries fall back to normal compilation and linking before the draw. With the game closed, removing the cache has no effect on saves.
+On subsequent launches the renderer restores at most one program per frame,
+starting with the newest entries. The game queues up to 512 programs or 32 MiB.
+The title preview keeps the smaller limit of 160 programs or 12 MiB. These
+limits apply to the stored binaries. Driver memory use can differ. Entries
+that haven't been restored by the first draw still load on demand.
+
+Each driver directory stops accepting new writes at 256 MiB. Missing, corrupted or rejected entries fall back to normal compilation and linking before the draw. With the game closed, removing the cache has no effect on saves.
 
 To measure the change, compare a scene's first 3D frame on consecutive launches. Keep the renderer, driver and save fixed. The GPU log counts eager restores under present time and on-demand restores under compile time. A driver can keep a separate shader cache, so an empty application cache does not guarantee a cold driver.
 
