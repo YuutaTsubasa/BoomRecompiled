@@ -7,6 +7,10 @@ namespace Boom.Tests;
 internal static class SplitRouteTests
 {
     private const string PLANT = "/content/sonic_crytek/levels/level06_oceanwaterfall.wiiu.stream";
+    private const string PIT = "/content/sonic_crytek/levels/level04_lyricsdigsite.wiiu.stream";
+    private const uint KNUCKLES = ACTOR + 2 * STRIDE, PIT_SONIC = 0x1094B440, PIT_KNUCKLES = PIT_SONIC + 2 * STEP;
+    private const uint PIT_PAGE = 0x10940000, DYING = 10;
+    private const float BRIDGE_X = 411.1f, BRIDGE_Y = 891, BRIDGE_Z = 247.4f, PLATFORM_Z = 272;
     private const string OTHER = "/content/sonic_crytek/levels/level05_sunkenruins.wiiu.stream";
     private const uint PAGE = 0x10000, ROSTER = 0x114707A4, TABLE_PAGE = 0x11470000, WORD = 4;
     private const uint ACTOR = 0x12020000, STRIDE = 0x3000, ENTITY = 8, POSITION = 0x10918DD0, STEP = 0x2E0, ENTITY_PAGE = 0x10910000;
@@ -72,6 +76,76 @@ internal static class SplitRouteTests
         fix.OnInput();
         M.W32(ROSTER, uint.MaxValue);
         _Respawn(fix, FREE);
+    }
+
+    private static void _EnterPit(SplitRoute fix, float height = BRIDGE_Z)
+    {
+        _Reset();
+        M.W32(SONIC + ENTITY, PIT_SONIC);
+        M.W32(KNUCKLES + ENTITY, PIT_KNUCKLES);
+        M.W32(SONIC + STATE, IDLE);
+        M.W32(KNUCKLES + STATE, IDLE);
+        M.WF32(PIT_SONIC + X, BRIDGE_X);
+        M.WF32(PIT_SONIC + Y, BRIDGE_Y);
+        M.WF32(PIT_SONIC + Z, height);
+        fix.Opened(PIT);
+        fix.OnInput();
+        M.WF32(PIT_SONIC + Z, PLATFORM_Z);
+    }
+
+    private static void _Fall(SplitRoute fix, uint actor, uint expected)
+    {
+        M.W32(actor + LOCK, FREE);
+        M.W32(actor + STATE, DYING);
+        fix.OnInput();
+        Equal(FREE, M.R32(actor + LOCK));
+        M.W32(actor + STATE, RESPAWNING);
+        fix.OnInput();
+        Equal(expected, M.R32(actor + LOCK));
+        M.W32(actor + STATE, IDLE);
+        fix.OnInput();
+    }
+
+    internal static void PitRespawn()
+    {
+        M.Initialize();
+        M.Map(TABLE_PAGE, PAGE);
+        M.Map(ACTOR, PAGE);
+        M.Map(ENTITY_PAGE, PAGE);
+        M.Map(PIT_PAGE, PAGE);
+        var fix = new SplitRoute(SYMBOLS);
+        _EnterPit(fix);
+        M.W8(SONIC + HUMAN, BOT);
+        M.W8(KNUCKLES + HUMAN, PLAYER);
+        _Fall(fix, KNUCKLES, STOP);
+        M.W8(KNUCKLES + HUMAN, BOT);
+        M.W8(SONIC + HUMAN, PLAYER);
+        _Fall(fix, SONIC, STOP);
+        _Fall(fix, KNUCKLES, STOP);
+
+        // Reunite, then die elsewhere without changing levels.
+        M.W32(SONIC + LOCK, FREE);
+        M.W32(KNUCKLES + LOCK, FREE);
+        fix.OnInput();
+        Equal(FREE, M.R32(SONIC + LOCK));
+        _Fall(fix, KNUCKLES, FREE);
+
+        _EnterPit(fix, PLATFORM_Z);
+        _Fall(fix, SONIC, FREE);
+        _EnterPit(fix);
+        M.W32(KNUCKLES + LOCK, FREE);
+        M.W32(KNUCKLES + STATE, RESPAWNING);
+        fix.OnInput();
+        Equal(FREE, M.R32(KNUCKLES + LOCK));
+        _EnterPit(fix);
+        M.W8(KNUCKLES + HUMAN, PLAYER);
+        _Fall(fix, SONIC, FREE);
+        _EnterPit(fix);
+        M.W32(AMY + LOCK, FREE);
+        _Fall(fix, SONIC, FREE);
+        _EnterPit(fix);
+        fix.Opened(PIT);
+        _Fall(fix, SONIC, FREE);
     }
 
     internal static void WaterPlant()

@@ -6,6 +6,7 @@ internal sealed class SplitRoute
 {
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string PLANT = LEVELS + "level06_oceanwaterfall" + STREAM;
+    private const string PIT = LEVELS + "level04_lyricsdigsite" + STREAM;
     private const string HUMAN_COUNT = "GetHumanCount__15CBrbAICompanionSFv";
     private const string CLEAR = "Cleanup_FollowCount__15CBrbAICompanionFv";
     private const string DEATH = "StateEnter_Death__15CBrbAICompanionF17BRBCharacterState";
@@ -13,6 +14,8 @@ internal sealed class SplitRoute
     private const int COUNT_SIZE = 76, CLEAR_SIZE = 12, DEATH_SIZE = 936;
     private const uint ROSTER = 0x114707A4, WORD = 4, TAILS = WORD, KNUCKLES = 2 * WORD, AMY = 3 * WORD;
     private const uint SONIC_ENTITY = 0x10918DD0, AMY_ENTITY = 0x10919670;
+    private const uint PIT_SONIC = 0x1094B440, PIT_KNUCKLES = 0x1094BA00, DYING = 10;
+    private const float BRIDGE_X = 411, BRIDGE_Y = 891, BRIDGE_Z = 247, BRIDGE_REACH = 8;
     private const uint ENTITY = 8, X = 40, Y = 44, Z = 48, STATE = 6984, HUMAN = 7184, LOCK = 7196;
     private const uint PULLING = 44, RELEASING = 46;
     private const uint RESPAWNING = 11, STOP = 1, FREE = 0;
@@ -20,8 +23,11 @@ internal sealed class SplitRoute
     private const float LEVER_X = 1118, LEVER_Y = 616, FLOOR = 68, REACH = 12, HEIGHT = 3;
     private readonly bool _supported;
     private readonly Lock _gate = new();
-    private volatile bool _plant;
-    private uint _sonic, _amy;
+    private volatile Route _route;
+    private uint _sonic, _partner;
+    private bool _sonicDied, _knucklesDied;
+
+    private enum Route { None, Plant, Pit }
 
     internal SplitRoute(IReadOnlyList<RplSymbol> symbols)
     {
@@ -37,9 +43,34 @@ internal sealed class SplitRoute
 
         lock (_gate)
         {
-            _sonic = _amy = FREE;
-            _plant = path.Equals(PLANT, StringComparison.OrdinalIgnoreCase);
+            _Reset();
+            _route = path.Equals(PLANT, StringComparison.OrdinalIgnoreCase) ? Route.Plant :
+                path.Equals(PIT, StringComparison.OrdinalIgnoreCase) ? Route.Pit : Route.None;
         }
+    }
+
+    private void _Reset()
+    {
+        _sonic = _partner = FREE;
+        _sonicDied = _knucklesDied = false;
+    }
+
+    private static bool _AtBridge(uint entity) =>
+        Math.Abs(M.RF32(entity + X) - BRIDGE_X) <= BRIDGE_REACH &&
+        Math.Abs(M.RF32(entity + Y) - BRIDGE_Y) <= BRIDGE_REACH &&
+        Math.Abs(M.RF32(entity + Z) - BRIDGE_Z) <= HEIGHT;
+
+    // At the minecart split, death clears just the fallen actor's follow count.
+    // A normal unlock (including the reunion) must disarm the pair immediately.
+    private static bool _StillSplit(uint actor, ref bool died)
+    {
+        var count = M.R32(actor + LOCK);
+        if (count == STOP) { died = false; return true; }
+        if (count != FREE) return false;
+
+        var state = M.R32(actor + STATE);
+        if (state == DYING) { died = true; return true; }
+        return died && state == RESPAWNING;
     }
 
     private static bool _Valid(uint address, uint bytes) =>
@@ -61,44 +92,54 @@ internal sealed class SplitRoute
 
     internal void OnInput()
     {
-        if (!_plant) return;
+        if (_route == Route.None) return;
 
         lock (_gate)
         {
-            if (_plant) _Update();
+            if (_route != Route.None) _Update(_route == Route.Pit);
         }
     }
 
-    private void _Update()
+    private void _Update(bool pit)
     {
         var sonic = M.R32(ROSTER);
         var tails = M.R32(ROSTER + TAILS);
-        var knuckles = M.R32(ROSTER + KNUCKLES);
-        var amy = M.R32(ROSTER + AMY);
-        if (!_Valid(sonic, LOCK + WORD) || !_Valid(amy, LOCK + WORD) ||
-            !_Valid(tails, LOCK + WORD) || !_Valid(knuckles, LOCK + WORD) ||
-            M.R32(sonic + ENTITY) != SONIC_ENTITY || M.R32(amy + ENTITY) != AMY_ENTITY ||
-            M.R32(tails + LOCK) != STOP || M.R32(knuckles + LOCK) != STOP ||
-            M.R8(tails + HUMAN) != FREE || M.R8(knuckles + HUMAN) != FREE ||
-            M.R8(sonic + HUMAN) + M.R8(amy + HUMAN) != ONE_PLAYER)
+        var partner = M.R32(ROSTER + (pit ? KNUCKLES : AMY));
+        var inactive = M.R32(ROSTER + (pit ? AMY : KNUCKLES));
+        if (!_Valid(sonic, LOCK + WORD) || !_Valid(partner, LOCK + WORD) ||
+            !_Valid(tails, LOCK + WORD) || !_Valid(inactive, LOCK + WORD) ||
+            M.R32(sonic + ENTITY) != (pit ? PIT_SONIC : SONIC_ENTITY) ||
+            M.R32(partner + ENTITY) != (pit ? PIT_KNUCKLES : AMY_ENTITY) ||
+            M.R32(tails + LOCK) != STOP || M.R32(inactive + LOCK) != STOP ||
+            M.R8(tails + HUMAN) != FREE || M.R8(inactive + HUMAN) != FREE ||
+            M.R8(sonic + HUMAN) + M.R8(partner + HUMAN) != ONE_PLAYER)
         {
-            _sonic = _amy = FREE;
+            _Reset();
             return;
         }
 
-        if (_sonic != sonic || _amy != amy)
+        if (_sonic != sonic || _partner != partner)
         {
-            _sonic = _amy = FREE;
-            if (M.R32(sonic + LOCK) == STOP && M.R32(amy + LOCK) == STOP && _AtLever(sonic, SONIC_ENTITY) && _AtLever(amy, AMY_ENTITY))
+            _Reset();
+            if (M.R32(sonic + LOCK) != STOP || M.R32(partner + LOCK) != STOP) return;
+
+            if (pit ? _AtBridge(PIT_SONIC) || _AtBridge(PIT_KNUCKLES) :
+                _AtLever(sonic, SONIC_ENTITY) && _AtLever(partner, AMY_ENTITY))
             {
                 _sonic = sonic;
-                _amy = amy;
+                _partner = partner;
             }
 
             return;
         }
 
+        if (pit && (!_StillSplit(sonic, ref _sonicDied) || !_StillSplit(partner, ref _knucklesDied)))
+        {
+            _Reset();
+            return;
+        }
+
         _KeepLock(sonic);
-        _KeepLock(amy);
+        _KeepLock(partner);
     }
 }
