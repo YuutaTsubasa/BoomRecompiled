@@ -159,6 +159,31 @@ internal static class DisplayTests
             Array.Clear(bottom);
             Screens.Observe(top, bottom, frame++);
             Equal(false, Screens.ToggleHint(buttonX, buttonY));
+
+            const uint magenta = 0xff55ff;
+            const int left = 0, right = 280, beamY = 14, beamWidth = 40, beamHeight = 16;
+            const int center = 1032, grab = 430, release = 640;
+            const int target = 160, origin = 50, end = 200;
+            Paint(EXIT, blue);
+            Paint(new(left, beamY, beamWidth, beamHeight), magenta);
+            Screens.Observe(top, bottom, frame++);
+            Equal(false, Screens.Map(center, grab, out _, out _));
+            Paint(new(right, beamY, beamWidth, beamHeight), magenta);
+            Screens.Observe(top, bottom, frame++);
+            Equal(!fire, Screens.Map(center, grab, out x, out y));
+            if (fire) return;
+
+            Equal((target, origin), ((int)x, (int)y));
+            Equal(true, Screens.Map(center, release, out x, out y));
+            Equal((target, end), ((int)x, (int)y));
+            Screens.Expand = true;
+            const int expandedCenter = 640, expandedGrab = 150;
+            Equal(true, Screens.Map(expandedCenter, expandedGrab, out x, out y));
+            Equal((target, origin), ((int)x, (int)y));
+            Screens.Expand = false;
+            Array.Clear(bottom);
+            Screens.Observe(top, bottom, frame++);
+            Equal(false, Screens.Map(center, grab, out _, out _));
         });
     }
 }

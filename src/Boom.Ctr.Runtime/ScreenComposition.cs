@@ -139,6 +139,7 @@ internal static partial class ScreenComposition
         new(false, new(252, 119, 88, 103), new(1038, 530, 138, 161), Style.Tile)];
     private static readonly Layer[] LOADING = [BACKDROP, new(true, BOTTOM, new(200, 30, 880, 660))];
     private static readonly Layer[] STAGE_ONLY = [WIDE];
+    private static readonly Layer[] SLINGSHOT = [WIDE, new(true, BOTTOM, new(808, 360, 448, 336), Style.Card)];
     private static readonly Rect HINT_STRIP = new(24, 528, 622, 168);
     private static readonly Layer HINT_DETAIL = new(true, BOTTOM, new(184, 234, 448, 336));
     private static readonly Layer[] HINT_FALLBACK = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240))];
@@ -317,6 +318,8 @@ internal static partial class ScreenComposition
 
     private static Layer[] _Stage(uint[] bottom, bool controls)
     {
+        if (!FireAndIce && !controls && _SlingshotVisible(bottom)) return SLINGSHOT;
+
         if (!FireAndIce && Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN &&
             Count(bottom, BOTTOM.W, BUBBLE, static p =>
                 _Red(p) > BUBBLE_RED && _Green(p) > BUBBLE_GREEN && _BlueChannel(p) > BUBBLE_BLUE &&
