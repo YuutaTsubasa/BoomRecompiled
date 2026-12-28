@@ -19,7 +19,19 @@ internal static partial class ScreenComposition
     private static readonly Rect FIRE_HEADING = new(56, 28, 208, 34), CRYSTAL_HEADING = new(102, 10, 204, 52);
     private static readonly Rect FIRE_FRAME = new(306, 76, 8, 52), CRYSTAL_PAPER = new(302, 134, 10, 20);
     private const int COLUMN_WIDTH = 1, TITLE_PAD = 2, BANNER_INDEX = 1, BAR_TOP = 64, BAR_LEFT = 132, BAR_RIGHT = 615;
-    private const float BAR_SLOPE = .123f, BAR_CENTER = 116f;
+    private static readonly Rect THIRD_LINE = new(108, 107, 194, 21), LOWER_LINES = new(108, 128, 194, 30);
+    private const int INK_RED = 110, INK_SAMPLES = 4, THIRD_LINE_SPACE = 32, FULL_TEXT_SPACE = 76;
+    private const float BAR_SLOPE = .123f;
+
+    private static int _HintSpace(uint[] bottom)
+    {
+        if (FireAndIce) return EMPTY;
+
+        bool Ink(Rect area) => Count(bottom, BOTTOM.W, area, static p => _Red(p) < INK_RED) >= INK_SAMPLES;
+        if (Ink(LOWER_LINES)) return FULL_TEXT_SPACE;
+
+        return Ink(THIRD_LINE) ? THIRD_LINE_SPACE : EMPTY;
+    }
 
     private static Layer[] _Hint(uint[] bottom)
     {
@@ -34,11 +46,15 @@ internal static partial class ScreenComposition
         if (heading.Right <= heading.Left) return HINT_FALLBACK;
 
         var title = new Rect(heading.Left - TITLE_PAD, area.Y, heading.Right - heading.Left + COLUMN_WIDTH + TITLE_PAD + TITLE_PAD, area.H);
-        var banner = new Layer(true, title, HINT_STRIP, FireAndIce ? Style.FireHint : Style.CrystalHint);
+        int extra = _HintSpace(bottom);
+        var strip = HINT_STRIP with { Y = HINT_STRIP.Y - extra, H = HINT_STRIP.H + extra };
+        var banner = new Layer(true, title, strip, FireAndIce ? Style.FireHint : Style.CrystalHint);
         if (_brief.Length == 0 || _brief[BANNER_INDEX] != banner)
         {
             _brief = [WIDE, banner];
-            _detail = [WIDE, banner with { Style = FireAndIce ? Style.FireOpen : Style.CrystalOpen }, HINT_DETAIL];
+            var detail = HINT_DETAIL.Destination;
+            _detail = [WIDE, banner with { Style = FireAndIce ? Style.FireOpen : Style.CrystalOpen },
+                HINT_DETAIL with { Destination = detail with { Y = detail.Y - extra } }];
         }
 
         return open ? _detail : _brief;
@@ -49,8 +65,8 @@ internal static partial class ScreenComposition
         var layers = Current;
         if (layers != _brief && layers != _detail) return false;
 
-        var r = FillStage ? Anchor(HINT_STRIP, ViewWidth) : HINT_STRIP;
-        float localX = x - r.X + (y - r.Y - BAR_CENTER) * BAR_SLOPE;
+        var r = Destination(layers[BANNER_INDEX], layers);
+        float localX = x - r.X + (y - r.Y - (BAR_TOP + r.H) * HALF) * BAR_SLOPE;
         if (localX < BAR_LEFT || localX >= BAR_RIGHT || y < r.Y + BAR_TOP || y >= r.Y + r.H) return false;
 
         _scene = layers == _brief ? _detail : _brief;

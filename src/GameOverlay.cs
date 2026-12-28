@@ -60,6 +60,9 @@ internal static unsafe class GameOverlay
 
     internal static SDL_Scancode Shortcut(SDL_Event e, bool released, ControlMap? map = null)
     {
+        if ((SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && SettingsShortcut.IsSystemChord(e.key))
+            return SDL_SCANCODE_UNKNOWN;
+
         var button = EVENTS.Press(e);
         if (Available && button is SDL_GAMEPAD_BUTTON_LEFT_STICK or SDL_GAMEPAD_BUTTON_RIGHT_STICK)
             return SDL_SCANCODE_UNKNOWN;

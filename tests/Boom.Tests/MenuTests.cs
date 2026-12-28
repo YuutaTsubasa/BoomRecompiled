@@ -17,7 +17,23 @@ internal static class MenuTests
         e.key.repeat = true;
         Equal(false, input.Handle(e, true, out _));
         e.key.repeat = false;
+        e.key.mod = SDL_Keymod.SDL_KMOD_LALT;
+        Equal(false, input.Handle(e, false, out _));
+        e.key.mod = SDL_Keymod.SDL_KMOD_RALT;
+        Equal(false, input.Handle(e, true, out _));
+        e.key.mod = SDL_Keymod.SDL_KMOD_LGUI;
+        Equal(false, input.Handle(e, false, out _));
+        e.key.mod = SDL_Keymod.SDL_KMOD_NUM;
+        Equal(true, input.Handle(e, false, out _));
+        e.key.scancode = SDL_Scancode.SDL_SCANCODE_F2;
+        Equal(false, SettingsShortcut.IsSystemChord(e.key));
+        e.key.mod = SDL_Keymod.SDL_KMOD_LALT;
+        Equal(true, SettingsShortcut.IsSystemChord(e.key));
+        e.key.scancode = SDL_Scancode.SDL_SCANCODE_F4;
+        Equal(true, SettingsShortcut.IsSystemChord(e.key));
         e.key.scancode = SDL_Scancode.SDL_SCANCODE_ESCAPE;
+        Equal(false, SettingsShortcut.IsSystemChord(e.key));
+        e.key.mod = default;
         Equal(false, input.Handle(e, false, out _));
 
         bool Button(uint pad, SDL_GamepadButton button, bool inMenu)

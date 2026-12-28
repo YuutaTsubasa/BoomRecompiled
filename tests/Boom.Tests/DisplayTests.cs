@@ -128,6 +128,30 @@ internal static class DisplayTests
             Equal((touchX, touchY), ((int)x, (int)y));
             Equal(true, Screens.ToggleHint(buttonX, buttonY));
             Equal(false, Screens.Map(exitX, exitY, out _, out _));
+            if (!fire)
+            {
+                const int textX = 140, thirdY = 110, lastY = 146, glyph = 10;
+                var shortStrip = Screens.Current[strip].Destination;
+                const uint ink = 0x101010;
+                Paint(new(textX, thirdY, glyph, glyph), ink);
+                Screens.Observe(top, bottom, frame++);
+                var tall = Screens.Current[strip].Destination;
+                Equal(true, tall.H > shortStrip.H);
+                Equal(shortStrip.Y + shortStrip.H, tall.Y + tall.H);
+                Paint(new(textX, lastY, glyph, glyph), blue);
+                Screens.Observe(top, bottom, frame++);
+                var full = Screens.Current[strip].Destination;
+                Equal(true, full.H > tall.H);
+                int delta = shortStrip.Y - full.Y;
+                Equal(true, Screens.ToggleHint(buttonX, buttonY - delta));
+                Equal(true, Screens.Map(exitX, exitY - delta, out x, out y));
+                Equal((touchX, touchY), ((int)x, (int)y));
+                Equal(true, Screens.ToggleHint(buttonX, buttonY));
+                Paint(PAPER, tan);
+                Screens.Observe(top, bottom, frame++);
+                Equal(shortStrip, Screens.Current[strip].Destination);
+            }
+
             Screens.Expand = true;
             Equal(false, Screens.ToggleHint(buttonX, buttonY));
             Screens.Expand = false;
