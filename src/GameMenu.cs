@@ -34,11 +34,17 @@ internal sealed class SettingsShortcut
     internal bool Pressed(SDL_JoystickID id, bool left, ulong now) =>
         _sticks.TryGetValue(id, out var state) && state.Pressed(left, now);
 
+    internal static bool IsSystemChord(SDL_KeyboardEvent key) =>
+        key.scancode is >= SDL_Scancode.SDL_SCANCODE_F1 and <= SDL_Scancode.SDL_SCANCODE_F4 &&
+        (key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LALT) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RALT) ||
+         key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LGUI) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RGUI));
+
     internal bool Handle(SDL_Event e, bool inMenu, out bool released)
     {
         released = false;
         var type = (SDL_EventType)e.type;
-        if (type == SDL_EVENT_KEY_DOWN) return !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F1;
+        if (type == SDL_EVENT_KEY_DOWN)
+            return !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F1 && !IsSystemChord(e.key);
 
         if (type == SDL_EVENT_GAMEPAD_REMOVED) _sticks.Remove(e.gdevice.which);
         if (type is not (SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EVENT_GAMEPAD_BUTTON_UP)) return false;

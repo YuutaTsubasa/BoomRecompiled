@@ -247,9 +247,6 @@ internal static unsafe partial class Program
             return _suspended;
         }
 
-        private static bool _AltF4(SDL_KeyboardEvent key) => key.scancode == SDL_Scancode.SDL_SCANCODE_F4 &&
-            (key.mod.HasFlag(SDL_Keymod.SDL_KMOD_LALT) || key.mod.HasFlag(SDL_Keymod.SDL_KMOD_RALT));
-
         private SDL_GamepadButton _Press(SDL_Event e, bool released)
         {
             if (view.InGame && view.Editor == null &&
@@ -273,7 +270,7 @@ internal static unsafe partial class Program
             if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat)
             {
                 _controller = false;
-                if (!_AltF4(e.key)) key = e.key.scancode;
+                if (!SettingsShortcut.IsSystemChord(e.key)) key = e.key.scancode;
             }
 
             if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID)
