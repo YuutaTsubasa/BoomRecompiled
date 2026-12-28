@@ -165,8 +165,7 @@ public static unsafe partial class Display
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_SecondaryReady())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
-        // SDL can retain the last stick value while unfocused. Keep the second window playable.
-        var inactive = MenuStartup.Embedded && !foreground && SDL_GetKeyboardFocus() == null;
+        var embeddedWindowsUnfocused = MenuStartup.Embedded && !foreground && SDL_GetKeyboardFocus() == null;
         if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static () =>
         {
             lock (GATE) return Launcher.MenuPreview.Handheld(TOP, BOTTOM);
@@ -174,7 +173,7 @@ public static unsafe partial class Display
         {
             ScreenComposition.Mode = mode;
             ScreenComposition.Expand = false;
-        }) || inactive)
+        }) || embeddedWindowsUnfocused)
         {
             mouseDown = false;
             Hid.Keys = NO_INPUT;

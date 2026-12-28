@@ -23,7 +23,7 @@ class IosPreview(unittest.TestCase):
         self.personal = self.base / "personal.ipa"
         self.info = dict(CFBundleIdentifier="org.boomrecompiled.preview",
                          CFBundleSupportedPlatforms=["iPhoneOS"], CFBundleExecutable="BoomRecompiled",
-                         CFBundleShortVersionString="0.1.7", CFBundleVersion="107",
+                         CFBundleShortVersionString="0.1.8", CFBundleVersion="108",
                          UIFileSharingEnabled=True, LSSupportsOpeningDocumentsInPlace=True)
         with zipfile.ZipFile(self.ipa, "x") as archive:
             archive.writestr(ios.PREFIX + "Info.plist", plistlib.dumps(self.info))
