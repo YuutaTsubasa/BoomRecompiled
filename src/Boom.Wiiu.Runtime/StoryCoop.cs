@@ -1,0 +1,75 @@
+using Boom.Formats.Wiiu;
+
+namespace Boom.Wiiu;
+
+internal sealed class StoryCoop
+{
+    private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
+    private const string STAGE = LEVELS + "level", HUB = LEVELS + "hub";
+    private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
+    private const string COUNT = "GetHumanCount__15CBrbAICompanionSFv";
+    private const string CONTROL = "IsPlayerControlled__15CBrbAICompanionCFv";
+    private const uint COUNT_ADDRESS = 0x031F57B0, CONTROL_ADDRESS = 0x031F57A8;
+    private const int COUNT_SIZE = 76, CONTROL_SIZE = 8;
+    private const uint ROSTER = 0x114707A4, HUMAN = 7184, WORD = 4;
+    private const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
+    private const int NONE = 0, SOLO = 1, PAIR = 2, STABLE_POLLS = 6;
+    private readonly bool _supported;
+    private readonly Lock _gate = new();
+    private volatile bool _active;
+    private bool _story;
+    private int _changes;
+
+    internal bool Active => _active;
+
+    internal StoryCoop(IReadOnlyList<RplSymbol> symbols)
+    {
+        _supported = symbols.Any(s => s.Name == COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
+            symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
+    }
+
+    internal void Opened(string path)
+    {
+        if (!_supported) return;
+
+        const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
+        if (!path.Equals(TITLE, comparison) &&
+            !(path.StartsWith(LEVELS, comparison) && path.EndsWith(STREAM, comparison))) return;
+
+        lock (_gate)
+        {
+            _story = path.StartsWith(STAGE, comparison) || path.StartsWith(HUB, comparison);
+            _changes = NONE;
+            if (!_story) _active = false;
+        }
+    }
+
+    private static int? _PlayerControlled(uint slot)
+    {
+        var actor = M.R32(slot);
+        if (actor < Runtime.DEFAULT_HEAP_START || actor >= Runtime.DEFAULT_HEAP_END - HUMAN ||
+            actor % WORD != NONE) return null;
+
+        var human = M.R8(actor + HUMAN);
+        return human <= SOLO ? human : null;
+    }
+
+    internal void OnInput()
+    {
+        if (!_supported) return;
+
+        lock (_gate)
+        {
+            if (!_story) return;
+
+            var players = _PlayerControlled(ROSTER) + _PlayerControlled(TAILS) +
+                _PlayerControlled(KNUCKLES) + _PlayerControlled(AMY);
+            if (players != (_active ? SOLO : PAIR)) _changes = NONE;
+            else if (++_changes >= STABLE_POLLS)
+            {
+                _active = players == PAIR;
+                _changes = NONE;
+            }
+        }
+    }
+}

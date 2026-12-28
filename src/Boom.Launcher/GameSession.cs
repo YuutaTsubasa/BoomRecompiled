@@ -29,7 +29,7 @@ internal sealed class GameSession : IDisposable
         _pipe.Send(fullscreen ? MenuPipe.Notice.Fullscreen : MenuPipe.Notice.Windowed);
     }
     internal MenuPreview? TakePreview() => _pipe.TakePreview();
-    internal bool SettingsRequested(out ScreenMode mode) => MenuPipe.TryLayout(_request, out mode);
+    internal bool SettingsRequested(out MenuPipe.Request request) => MenuPipe.TryRequest(_request, out request);
     internal void Resume(ScreenMode mode)
     {
         _request = MenuPipe.Notice.Cancel;
@@ -84,7 +84,7 @@ internal sealed class GameSession : IDisposable
             return;
         }
 
-        if (MenuPipe.TryLayout(signal, out _)) _request = signal;
+        if (MenuPipe.TryRequest(signal, out _)) _request = signal;
         switch (signal)
         {
             case MenuPipe.Notice.ToggleWindow: Interlocked.Increment(ref _toggles); break;

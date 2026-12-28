@@ -179,6 +179,7 @@ internal static partial class Fs
 
             Runtime.Occlusion?.Opened(disc);
             Runtime.Split?.Opened(disc);
+            Runtime.Coop?.Opened(disc);
             handle = (uint)Interlocked.Increment(ref _nextHandle);
             FILES[handle] = new OpenFile { Disc = f };
             return STATUS_OK;

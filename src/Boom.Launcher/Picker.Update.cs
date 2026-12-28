@@ -28,10 +28,33 @@ internal sealed unsafe partial class Picker
         return null;
     }
 
+    private void _DrawMessage(string message)
+    {
+        if (ConfirmSingle) _DrawSingle();
+        else if (Prompt is { } prompt) _DrawImport(prompt);
+        else if (UpdateVersion is { } version) _DrawUpdate(version);
+        else if (Mods is { Confirming: true, Current: { } entry } mods)
+            _Dialog(REMOVE_TITLE, entry.Name, REMOVE_NOTE, REMOVE_MOD, CANCEL_LABEL, mods.Accept);
+        else if (Editor == null && message.Length > 0)
+        {
+            SDL_SetRenderViewport(_r, null);
+            _Box(ORIGIN, FOOTER + _layout.FooterOffset - BANNER_HEIGHT, _layout.Width, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);
+            _Viewport(_layout.Left, _layout.FooterOffset);
+            _Text(WIDTH / SUPERSAMPLE, FOOTER - ERROR_OFFSET, ERROR_SIZE, message, ERROR_COLOR);
+        }
+    }
+
     private void _DrawUpdate(Version version) => _Dialog(UPDATE_TITLE, string.Format(UPDATE_VERSIONS, LauncherVersion.Current, version),
         UPDATE_HINT, NOTES, LATER, ViewNotes);
 
     private void _Dialog(string title, string subtitle, string hint, string first, string second, bool active)
+    {
+        _DialogPanel(title, subtitle, hint);
+        _DialogButton(UPDATE_LEFT, first, active);
+        _DialogButton(LATER_LEFT, second, !active);
+    }
+
+    private void _DialogPanel(string title, string subtitle, string hint)
     {
         const int center = WIDTH / HALVES, left = 260, top = 200, width = WIDTH - left * HALVES;
         const int height = 320, line = 5, titleY = 238, titleSize = 43, versionsY = 310, hintY = 353;
@@ -45,16 +68,14 @@ internal sealed unsafe partial class Picker
         _Text(center, titleY, titleSize, title, PAPER, width, Face.BlackItalic);
         _Text(center, versionsY, label, subtitle, LYRIC_COLOR, width - inset, Face.ExtraBold);
         _Text(center, hintY, caption, hint, QUIET, width - inset);
-        _DialogButton(UPDATE_LEFT, first, active);
-        _DialogButton(LATER_LEFT, second, !active);
     }
 
-    private void _DialogButton(int x, string text, bool active)
+    private void _DialogButton(int x, string text, bool active, int width = UPDATE_WIDTH)
     {
         const int buttonInset = 16, label = 21, inset = 20;
         const byte idle = 24;
-        if (active) _Brush(x, UPDATE_Y, UPDATE_WIDTH, IMPORT_HEIGHT, LYRIC_COLOR);
-        else _Box(x, UPDATE_Y, UPDATE_WIDTH, IMPORT_HEIGHT, WHITE, idle);
-        _Text(x + UPDATE_WIDTH / HALVES, UPDATE_Y + buttonInset, label, text, active ? INK : WHITE, UPDATE_WIDTH - inset, Face.ExtraBold);
+        if (active) _Brush(x, UPDATE_Y, width, IMPORT_HEIGHT, LYRIC_COLOR);
+        else _Box(x, UPDATE_Y, width, IMPORT_HEIGHT, WHITE, idle);
+        _Text(x + width / HALVES, UPDATE_Y + buttonInset, label, text, active ? INK : WHITE, width - inset, Face.ExtraBold);
     }
 }

@@ -304,17 +304,7 @@ internal sealed unsafe partial class Picker : IDisposable
         }
         else if (Editor is { } editor) _DrawEditor(editor, selected, controller);
         else _DrawShell(files, selected, controller, mode, scale, renderer);
-        if (Prompt is { } prompt) _DrawImport(prompt);
-        else if (UpdateVersion is { } version) _DrawUpdate(version);
-        else if (Mods is { Confirming: true, Current: { } entry } mods)
-            _Dialog(REMOVE_TITLE, entry.Name, REMOVE_NOTE, REMOVE_MOD, CANCEL_LABEL, mods.Accept);
-        else if (Editor == null && message.Length > 0)
-        {
-            SDL_SetRenderViewport(_r, null);
-            _Box(ORIGIN, FOOTER + _layout.FooterOffset - BANNER_HEIGHT, _layout.Width, BANNER_HEIGHT, ERROR_RED, ERROR_ALPHA);
-            _Viewport(_layout.Left, _layout.FooterOffset);
-            _Text(WIDTH / SUPERSAMPLE, FOOTER - ERROR_OFFSET, ERROR_SIZE, message, ERROR_COLOR);
-        }
+        _DrawMessage(message);
 
         SDL_SetRenderViewport(_r, null);
         if (scaled)

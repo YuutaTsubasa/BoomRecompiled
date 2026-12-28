@@ -5,7 +5,8 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    public (float X, float Y) Pointer(float x, float y) => _layout.Pointer(x, y, Page is Page.Games or Page.Title);
+    public (float X, float Y) Pointer(float x, float y) =>
+        _layout.Pointer(x, y, !ConfirmSingle && (Page is Page.Games or Page.Title));
 
     private void _Resize()
     {

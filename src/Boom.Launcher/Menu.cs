@@ -159,6 +159,13 @@ internal static unsafe partial class Program
 
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             bool released = false;
+            if (view.ConfirmSingle)
+            {
+                var (code, button) = _ReadInput(e, false);
+                _ChooseSingle(e, code, button);
+                return _action == MenuAction.Resume;
+            }
+
             if (view.Editor == null && view.InGame && _shortcut.Handle(e, false, out released))
             {
                 _action = MenuAction.Resume;
@@ -253,7 +260,7 @@ internal static unsafe partial class Program
             return _controls.Press(e);
         }
 
-        private SDL_Scancode _Key(SDL_Event e, bool released)
+        private (SDL_Scancode, SDL_GamepadButton) _ReadInput(SDL_Event e, bool released)
         {
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_DISPLAY_ADDED or SDL_EventType.SDL_EVENT_DISPLAY_REMOVED or
@@ -276,6 +283,14 @@ internal static unsafe partial class Program
                 view.Prompts.Activate(device);
             }
 
+            return (key, button);
+        }
+
+        private SDL_Scancode _Key(SDL_Event e, bool released)
+        {
+            const SDL_Scancode none = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
+            var (key, button) = _ReadInput(e, released);
+
             if (key == SDL_Scancode.SDL_SCANCODE_F11) return key;
 
             if (view.Editor is { } editor)
@@ -291,7 +306,7 @@ internal static unsafe partial class Program
             if (button != SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID)
                 return ControlMap.Navigation(view.MenuControls.Controller(button));
 
-            return _Pointer(e, type);
+            return _Pointer(e, (SDL_EventType)e.type);
         }
 
         private void _OpenGame(bool replace)
