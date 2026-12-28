@@ -179,10 +179,14 @@ internal static class PlatformTests
         var dir = Path.Combine(root, game.Id);
         var bin = Directory.CreateDirectory(Path.Combine(dir, generated, binaries, configuration, framework)).FullName;
         var exe = Path.Combine(bin, game.Assembly + (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? string.Empty : extension));
+        const string managed = ".dll";
         File.WriteAllBytes(exe, []);
         File.WriteAllBytes(Path.Combine(dir, code), []);
         File.WriteAllBytes(Path.Combine(dir, header), []);
         File.WriteAllBytes(Path.Combine(Directory.CreateDirectory(Path.Combine(dir, folder)).FullName, rpx), []);
+        if (!game.WiiU) Equal(false, library.HasBuild(game));
+        File.WriteAllBytes(Path.ChangeExtension(exe, managed), []);
+        Equal(true, library.HasBuild(game));
         var files = new GameFiles(image, disc, common);
         void Reject(Action action)
         {

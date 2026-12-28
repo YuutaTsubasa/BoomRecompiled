@@ -1,4 +1,4 @@
-#if BOOM_PORTABLE
+#if BOOM_DESKTOP
 using System.Reflection;
 using Boom.Cli;
 using Boom.Compiler;
@@ -13,6 +13,10 @@ internal static class PortableHost
     private const string INCOMPLETE = ".incomplete-", INVALID = "Unexpected game assembly.";
     private const string CARD_SOURCE = "--cci";
 
+    internal static bool Handles(string? option) =>
+        option is LocalBuild.PREPARE or LocalBuild.RUN ||
+        LocalBuild.Portable && option is MobileJob.ANDROID or MobileJob.IOS or MobileJob.PERSONALIZE;
+
     internal static int Run(Library library, string[] args)
     {
         try
@@ -26,6 +30,8 @@ internal static class PortableHost
             if (args.Length <= GAME_ARGUMENTS) return FAILURE;
 
             var game = Game.All.Single(g => g.Id == args[GAME_ID]);
+            if (!LocalBuild.CanPrepare(game)) return FAILURE;
+
             if (args[0] != LocalBuild.RUN) return _Prepare(library, game, args[GAME_ARGUMENTS..], args[0]);
 
             var version = WiiUContent.BASE_VERSION;
@@ -109,10 +115,10 @@ internal static class PortableHost
         if (args.Length < minimum || !Guid.TryParse(args[0], out var job)) return FAILURE;
 
         var files = _Inputs(game, args);
-        var cache = library.BuildDirectory(game, files.Version);
+        var cache = library.PreparedDirectory(game, files.Version);
         var parent = Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
         using var lease = File.Open(Path.Combine(parent.FullName, LOCK), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
-        var scratch = LocalBuild.Scratch(game, job);
+        var scratch = library.Scratch(game, job);
         if (Directory.Exists(scratch)) return FAILURE;
 
         try

@@ -128,6 +128,9 @@ internal static class TitleTests
             Equal(true, LocalBuild.Package(root.FullName));
             var library = new Library(root.FullName);
             var files = new GameFiles(image, disc, common);
+            const string dotnet = "dotnet";
+            var managed = LocalBuild.Command(root.FullName, dotnet, Game.All.First(game => !game.WiiU), files, job);
+            Equal(typeof(LocalBuild).Assembly.Location, managed.ArgumentList.First());
             Array.ForEach(Game.All, game =>
             {
                 Equal(false, library.HasBuild(game));
@@ -141,6 +144,43 @@ internal static class TitleTests
                 string[] args = [prepare, game.Id, job.ToString(), files.Image];
                 if (game.WiiU) args = [..args, files.DiscKey!, files.CommonKey!];
                 Equal(true, args.SequenceEqual(info.ArgumentList));
+            });
+        }
+        finally { root.Delete(true); }
+    }
+
+    internal static void DesktopCardPreparation()
+    {
+        const string entry = "Program.cs", body = "return 0;", image = "card.3ds", bin = "bin";
+        const string code = "code.bin", header = "exheader.bin", run = "--run-local";
+        const int original = 0, alternate = 1;
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            const string folder = "source", table = "Table.cs";
+            var library = new Library(root.FullName);
+            var source = root.CreateSubdirectory(folder);
+            File.WriteAllText(Path.Combine(source.FullName, entry), body);
+            File.WriteAllText(Path.Combine(source.FullName, table), string.Empty);
+            Equal(false, LocalBuild.CanPrepare(Game.All.Single(game => game.WiiU)));
+            Array.ForEach(Game.All.Where(game => !game.WiiU).ToArray(), game =>
+            {
+                Equal(true, LocalBuild.CanPrepare(game));
+                var cache = library.PreparedDirectory(game, original);
+                Equal(false, cache == library.BuildDirectory(game));
+                Equal(Path.GetDirectoryName(cache), Path.GetDirectoryName(library.Scratch(game, Guid.NewGuid())));
+                Compiler.GameCompiler.Compile(source.FullName, Path.Combine(cache, bin), game.Assembly);
+                File.WriteAllBytes(Path.Combine(cache, code), []);
+                Equal(false, library.HasBuild(game));
+                File.WriteAllBytes(Path.Combine(cache, header), []);
+                Equal(true, library.HasBuild(game));
+                Equal(false, library.HasBuild(game, alternate));
+                if (Library.RequiresVulkan) return;
+
+                var start = library.Start(game, new GameFiles(image));
+                Equal(LocalBuild.Host, start.FileName);
+                string[] prefix = [run, game.Id, cache];
+                Equal(true, start.ArgumentList.SkipWhile(value => value != run).Take(prefix.Length).SequenceEqual(prefix));
             });
         }
         finally { root.Delete(true); }

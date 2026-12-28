@@ -83,8 +83,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     {
         if (renderer == GameRenderer.Vulkan)
         {
-            var version = !LocalBuild.Available && !MobileHost.Active ? Load(game)?.Version ?? WiiUContent.BASE_VERSION : WiiUContent.BASE_VERSION;
-            var exe = _GameExecutable(BuildDirectory(game, version), game.Assembly);
+            var version = !LocalBuild.Portable && !MobileHost.Active ? Load(game)?.Version ?? WiiUContent.BASE_VERSION : WiiUContent.BASE_VERSION;
+            var (_, exe) = _BuildTarget(game, version);
             _CheckVulkan(game, exe, launching: false);
         }
 
@@ -101,7 +101,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (MobileHost.Active) return;
 
         var app = appDirectory ?? AppContext.BaseDirectory;
-        if (LocalBuild.Available && RequiresVulkan)
+        if (game.UsesHost(exe) && RequiresVulkan)
         {
             var dir = Path.Combine(app, MAC_BUNDLE);
             string[] modules = [game.VulkanModule, MOLTEN, GLSLANG];
@@ -111,7 +111,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         }
 
         var bundle = WindowsVulkan.Bundle(app, game);
-        if (LocalBuild.Available)
+        if (game.UsesHost(exe))
         {
             if (bundle == null) throw new InvalidOperationException(INSTALL_NATIVE);
 
@@ -203,16 +203,41 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
     internal string BuildDirectory(Game game, int version = WiiUContent.BASE_VERSION)
     {
-        var dir = LocalBuild.Available
-            ? Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE)
-            : MobileHost.GameDirectory(work, game);
+        if (LocalBuild.Portable) return PreparedDirectory(game, version);
+
+        var dir = MobileHost.GameDirectory(work, game);
         return version == WiiUContent.BASE_VERSION || MobileHost.Active ? dir : dir + VERSION_SUFFIX + version;
     }
 
+    internal string Scratch(Game game, Guid job) => LocalBuild.Scratch(game, job, work);
+
+    internal string PreparedDirectory(Game game, int version)
+    {
+        var dir = Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE);
+        return version == WiiUContent.BASE_VERSION ? dir : dir + VERSION_SUFFIX + version;
+    }
+
+    private (string Directory, string Executable) _BuildTarget(Game game, int version)
+    {
+        if (!LocalBuild.Portable)
+        {
+            var dir = BuildDirectory(game, version);
+            var exe = _GameExecutable(dir, game.Assembly);
+            if (!LocalBuild.CanPrepare(game) || _HasStandaloneCard(dir, exe)) return (dir, exe);
+        }
+
+        var cache = PreparedDirectory(game, version);
+        return (cache, Path.Combine(cache, BINARY_DIRECTORY, game.Assembly + ASSEMBLY_EXTENSION));
+    }
+
+    private static bool _HasStandaloneCard(string dir, string exe) =>
+        File.Exists(exe) && File.Exists(Path.ChangeExtension(exe, ASSEMBLY_EXTENSION)) && _HasCardFiles(dir);
+
+    private static bool _HasCardFiles(string dir) =>
+        File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE));
+
     private static string _GameExecutable(string dir, string assembly)
     {
-        if (LocalBuild.Available) return Path.Combine(dir, BINARY_DIRECTORY, assembly + ASSEMBLY_EXTENSION);
-
         var bin = Path.Combine(dir, GENERATED_DIRECTORY, BINARY_DIRECTORY, BUILD_TYPE, FRAMEWORK);
         if (MobileHost.Active) return Path.Combine(bin, assembly + ASSEMBLY_EXTENSION);
 
@@ -280,8 +305,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public (string Assembly, string Rpx) TitleBuild(int version = WiiUContent.BASE_VERSION)
     {
         var game = Game.All.Single(g => g.WiiU);
-        var dir = BuildDirectory(game, version);
-        var assembly = Path.ChangeExtension(_GameExecutable(dir, game.Assembly), ASSEMBLY_EXTENSION);
+        var (dir, exe) = _BuildTarget(game, version);
+        var assembly = Path.ChangeExtension(exe, ASSEMBLY_EXTENSION);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
         if (!File.Exists(assembly) || !_HasProgram(rpx, version))
             throw new InvalidOperationException("Build Rise of Lyric locally to enable the animated title.");
@@ -293,7 +318,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     {
         if (!File.Exists(path)) return false;
 
-        if (!LocalBuild.Available && version == WiiUContent.BASE_VERSION) return true;
+        if (!LocalBuild.Portable && version == WiiUContent.BASE_VERSION) return true;
 
         try
         {
@@ -307,11 +332,10 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
     private (string Directory, string Executable, string Rpx) _CheckBuild(Game game, int version = WiiUContent.BASE_VERSION)
     {
-        var dir = BuildDirectory(game, version);
-        var exe = _GameExecutable(dir, game.Assembly);
+        var (dir, exe) = _BuildTarget(game, version);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
-        if (!File.Exists(exe) || LocalBuild.Available && !PortableAssembly(exe, game.Assembly) || !(game.WiiU ? _HasProgram(rpx, version) :
-            File.Exists(Path.Combine(dir, CODE_FILE)) && File.Exists(Path.Combine(dir, HEADER_FILE))))
+        if (!File.Exists(exe) || game.UsesHost(exe) && !PortableAssembly(exe, game.Assembly) ||
+            !(game.WiiU ? _HasProgram(rpx, version) : _HasCardFiles(dir)))
             throw new InvalidOperationException(MobileHost.Active ? MobileHost.ImportMessage(game) : $"Missing local build for {game.Name}. See README.");
 
         return (dir, exe, rpx);
@@ -332,9 +356,10 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         var run = _RunDirectory(game, files.Version);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
-        if (LocalBuild.Available)
+        if (game.UsesHost(exe))
         {
             info.FileName = LocalBuild.Host;
+            LocalBuild.AppendLauncher(info);
             info.ArgumentList.Add(LocalBuild.RUN);
             info.ArgumentList.Add(game.Id);
         }

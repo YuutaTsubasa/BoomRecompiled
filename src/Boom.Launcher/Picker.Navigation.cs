@@ -91,7 +91,7 @@ internal sealed unsafe partial class Picker
         MobileHost.Active ? rows : [MenuAction.Layout, MenuAction.WindowMode, .. rows[STEP..]];
     private static readonly MenuAction[] TV_WINDOW = _WindowRows(TV_OPTIONS), HANDHELD_WINDOW = _WindowRows(HANDHELD_OPTIONS);
 
-    private bool _CanExport => LocalBuild.Available && !InGame;
+    private bool _CanExport => LocalBuild.Portable && !InGame;
     private const int EXPORT_EDGE = 440;
     private static readonly string[] TARGETS = ["Android", "iOS", "Make IPA"];
     public int ExportTarget { get; private set; }

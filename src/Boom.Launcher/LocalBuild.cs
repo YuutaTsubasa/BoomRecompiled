@@ -28,14 +28,26 @@ internal sealed class LocalBuild : IDisposable
         File.Exists(Path.Combine(root, START)) && File.Exists(Path.Combine(root, SCRIPTS, SCRIPT));
 
 #if BOOM_PORTABLE
-    internal static bool Available => true;
+    internal static bool Portable => true;
 #else
-    internal static bool Available => false;
+    internal static bool Portable => false;
 #endif
+    internal static bool CanPrepare(Game game) => !MobileHost.Active && (Portable || !game.WiiU);
+
     internal static string Host => Environment.ProcessPath ?? throw new InvalidOperationException(START_FAILED);
 
-    internal static string Scratch(Game game, Guid job) =>
-        Path.Combine(AppContext.BaseDirectory, WORK, game.Id, PREFIX + job);
+    internal static void AppendLauncher(ProcessStartInfo info)
+    {
+#if !BOOM_PORTABLE
+        const string dotnet = "dotnet";
+        if (!Path.GetFileNameWithoutExtension(info.FileName).Equals(dotnet, StringComparison.OrdinalIgnoreCase)) return;
+
+        info.ArgumentList.Add(typeof(LocalBuild).Assembly.Location);
+#endif
+    }
+
+    internal static string Scratch(Game game, Guid job, string? work = null) =>
+        Path.Combine(work ?? Path.Combine(AppContext.BaseDirectory, WORK), game.Id, PREFIX + job);
 
     internal static ProcessStartInfo Command(string root, string host, Game game, GameFiles files, Guid job)
     {
@@ -49,6 +61,7 @@ internal sealed class LocalBuild : IDisposable
         };
         info.Environment.Remove(COMPUTED);
         info.Environment.Remove(RETURN);
+        AppendLauncher(info);
         string[] args = [PREPARE, game.Id, job.ToString(), files.Image];
         Array.ForEach(args, info.ArgumentList.Add);
         if (game.WiiU && !Formats.Wiiu.WiiUContent.IsUnpacked(files.Image))
@@ -60,14 +73,14 @@ internal sealed class LocalBuild : IDisposable
         return info;
     }
 
-    public void Start(int index, GameFiles files)
+    public void Start(Library library, int index, GameFiles files)
     {
         if (_process != null) throw new InvalidOperationException("Wait for the current build to finish.");
 
-        if (!Available) throw new InvalidOperationException(MANUAL);
+        if (!CanPrepare(Game.All[index])) throw new InvalidOperationException(MANUAL);
 
         var job = Guid.NewGuid();
-        _scratch = Scratch(Game.All[index], job);
+        _scratch = library.Scratch(Game.All[index], job);
         _stage = VERIFYING;
         _invalidImage = false;
         var process = new Process { StartInfo = Command(AppContext.BaseDirectory, Host, Game.All[index], files, job) };

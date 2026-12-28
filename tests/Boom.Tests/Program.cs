@@ -35,6 +35,7 @@ Action[] tests =
     MenuPreviewTests.Transfer,
     TitleTests.LocalGameImport,
     KeyImportTests.KeyPaste,
+    TitleTests.DesktopCardPreparation,
     TitleTests.PortableCompiler,
     IosTransferTests.Run,
     AndroidExportTests.Run,

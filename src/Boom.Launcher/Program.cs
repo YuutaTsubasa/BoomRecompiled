@@ -60,14 +60,14 @@ internal static unsafe partial class Program
     internal static int Main(string[] args)
     {
         var message = BeginSession();
-        var root = LocalBuild.Available
+        var root = LocalBuild.Portable
             ? AppContext.BaseDirectory
             : MobileHost.Active
                 ? Directory.GetCurrentDirectory()
                 : _FindRoot(AppContext.BaseDirectory) ?? _FindRoot(Environment.CurrentDirectory) ?? AppContext.BaseDirectory;
         var library = new Library(Path.Combine(root, WORK_DIRECTORY));
-#if BOOM_PORTABLE
-        if (args.FirstOrDefault() is LocalBuild.PREPARE or LocalBuild.RUN or MobileJob.ANDROID or MobileJob.IOS or MobileJob.PERSONALIZE) return PortableHost.Run(library, args);
+#if BOOM_DESKTOP
+        if (PortableHost.Handles(args.FirstOrDefault())) return PortableHost.Run(library, args);
 
 #endif
         if (args.FirstOrDefault() == TitleWorker.OPTION) return TitleWorker.Run(library, args);
