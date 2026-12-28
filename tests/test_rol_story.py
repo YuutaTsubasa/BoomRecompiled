@@ -136,6 +136,68 @@ class TransitionEvidence(unittest.TestCase):
     def test_ordered_chase(self):
         self.assertEqual(self.check(LOG), [40, 50, 60])
 
+    def test_ending_needs_all_movies_and_play_after_the_unlock(self):
+        self.add_first_response()
+        log = """[fs] open levels/level10_lyricslair.wiiu.stream -> #1
+[thread] RenderLoadingThread returned 0x0
+"""
+        for name in ("L10-10", "L10-03", "L10-11", "L10-12", "L10-13", "L10-14"):
+            log += f"[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/{name}.bk2'\n"
+        log += """[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L10-Finale.bk2'
+[display] saved frame 10 to story-0000010.bmp
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/UI/boom_credits.bk2'
+[display] saved frame 20 to story-0000020.bmp
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/L10-05-All.bk2'
+[display] saved frame 30 to story-0000030.bmp
+[fs] open /vol/save/game_01.sav -> #2
+[fs] open levels/hub02_seasidevillage.wiiu.stream -> #3
+[thread] RenderLoadingThread returned 0x0
+[OSReport] Playing BINK Video '/vol/content/Sonic_Crytek/Movies/ui/logbook_bg_01.bk2'
+""" + RESPONSE[RESPONSE.index("[display]"):]
+
+        def ending(text, movies=(10, 20, 30), playable=40):
+            (self.folder / "play.log").write_text(text, encoding="utf-8")
+            return story["check_ending"](self.folder, movies, playable)
+
+        self.assertEqual(ending(log), [40, 50, 60])
+        for marker in ("level10", "L10-03", "L10-11", "L10-12", "L10-13", "L10-14", "L10-Finale",
+                       "boom_credits", "L10-05-All", "game_01.sav", "hub02", "logbook_bg", "stopped",
+                       "saved frame 10", "saved frame 20", "saved frame 30", "saved frame 60"):
+            with self.subTest(marker=marker), self.assertRaises(ValueError):
+                ending(log.replace(marker, "missing"))
+        with self.assertRaises(ValueError):
+            ending(log, (10, 30, 20))
+        with self.assertRaises(ValueError):
+            ending(log, playable=41)
+        (self.folder / "story-0000020.bmp").write_bytes(b"")
+        with self.assertRaises(ValueError):
+            ending(log)
+
+    def test_reload_uses_the_ending_file_before_autosave(self):
+        ending = self.folder / "ending"
+        (ending / "save").mkdir(parents=True)
+        (ending / "save/game_01.sav").write_bytes(b"before autosave")
+        digest = self.folder / "resume.sha256"
+        digest.write_text(story["file1_digest"](ending), encoding="ascii")
+        log = ("[fs] open /vol/save/game_01.sav -> #1\n"
+               "[fs] open levels/hub02_seasidevillage.wiiu.stream -> #2\n" + RESPONSE)
+        (self.folder / "play.log").write_text(log, encoding="utf-8")
+        check = story["check_reload"]
+        self.assertEqual(check(ending, self.folder), [40, 50, 60])
+        with self.assertRaises(ValueError):
+            check(self.folder, self.folder)
+        digest.write_text(story["file1_digest"](self.folder), encoding="ascii")
+        with self.assertRaises(ValueError):
+            check(ending, self.folder)
+        digest.write_text(story["file1_digest"](ending), encoding="ascii")
+        (self.folder / "play.log").write_text(log.replace("hub02", "other"), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            check(ending, self.folder)
+        (self.folder / "play.log").write_text(log, encoding="utf-8")
+        (self.folder / "step-00002.txt").write_text("10 B *\n10 .", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            check(ending, self.folder)
+
     def test_shadow_requires_the_fight_before_the_weapon_facility(self):
         self.assertEqual(self.check(SHADOW, "check_shadow"), [40, 50, 60])
         for marker in ("L02-06", "L02-11", "L02-12", "L02-07", "game_01.sav", "level03", "L02-13"):
@@ -206,6 +268,8 @@ class TransitionEvidence(unittest.TestCase):
             ("check_bay", island, gorge_road, "", ""),
             ("check_gorge", gorge_road, gorge, "", ""),
             ("check_eggman", gorge, island, "L07-01", ""),
+            ("check_harbor", island, "level09_cloudcity", "L09-01", ""),
+            ("check_sky", "level09_cloudcity", "level10_lyricslair", "L09-02 L09-04", "L10-10"),
         ):
             log = (f"[fs] open levels/{start}.wiiu.stream -> #1\n"
                    "[thread] RenderLoadingThread returned 0x0\n")

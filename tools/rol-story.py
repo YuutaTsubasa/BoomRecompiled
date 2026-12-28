@@ -1,6 +1,7 @@
 """Run a local, muted Wii U input route. No game data belongs in this tree."""
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import re
@@ -43,6 +44,10 @@ def submit(folder, lines):
     return path.name
 
 
+def file1_digest(folder):
+    return hashlib.sha256((folder / "save/game_01.sav").read_bytes()).hexdigest()
+
+
 def play(args):
     root = args.app.resolve().parent / "__work__"
     files = json.loads((args.binding or root / "launcher/rol.json").read_text(encoding="utf-8-sig"))
@@ -62,6 +67,8 @@ def play(args):
         save = folder / "save"
         save.mkdir()
         shutil.copyfile(args.resume / "save/game_01.sav", save / "game_01.sav")
+        # Record what the new process actually starts with before it can autosave.
+        (folder / "resume.sha256").write_text(file1_digest(folder), encoding="ascii")
     for lines in batches:
         submit(folder, lines)
     if not args.interactive:
@@ -149,6 +156,8 @@ PLANT = "levels/level06_oceanwaterfall.wiiu.stream -> #"
 DIVE = "levels/vehicle_06-su.wiiu.stream -> #"
 GORGE_ROAD = "levels/road_h2-r7.wiiu.stream -> #"
 GORGE = "levels/level07_mysteryisland.wiiu.stream -> #"
+SKY = "levels/level09_cloudcity.wiiu.stream -> #"
+LAIR = "levels/level10_lyricslair.wiiu.stream -> #"
 
 
 def movie(name):
@@ -262,7 +271,49 @@ def check_eggman(folder):
     ]])[0]
 
 
-def check_transitions(folder, stages, *, from_frame=0):
+def check_harbor(folder):
+    return check_transitions(folder, [[
+        BYGONE, LOADED, movie("L09-01"), OPENED + "#", SKY, LOADED,
+    ]])[0]
+
+
+def check_sky(folder):
+    return check_transitions(folder, [[
+        SKY, LOADED, movie("L09-02"), movie("L09-04"),
+        OPENED + "#", LAIR, LOADED, movie("L10-10"),
+    ]])[0]
+
+
+def reviewed_capture(folder, frame):
+    path = folder / f"story-{frame:07}.bmp"
+    if not path.is_file() or not path.stat().st_size:
+        raise ValueError(f"Missing capture at {frame}")
+    return f"[display] saved frame {frame} to {path.name}"
+
+
+def check_ending(folder, movies, from_frame):
+    finale, credits, epilogue = movies
+    if not 0 < finale < credits < epilogue < from_frame:
+        raise ValueError("Expected finale, credits, epilogue and free play in order")
+    return check_transitions(folder, [[
+        LAIR, LOADED, movie("L10-10"), movie("L10-03"),
+        movie("L10-11"), movie("L10-12"), movie("L10-13"), movie("L10-14"),
+        movie("L10-Finale"), reviewed_capture(folder, finale),
+        movie("UI/boom_credits"), reviewed_capture(folder, credits),
+        movie("L10-05-All"), reviewed_capture(folder, epilogue),
+        OPENED + "#", BYGONE, LOADED, movie("ui/logbook_bg_01"),
+    ]], from_frame=from_frame, require_stick=True)[0]
+
+
+def check_reload(folder, reload):
+    if reload.resolve() == folder.resolve():
+        raise ValueError("Reopen File 1 in a new run")
+    if (reload / "resume.sha256").read_text(encoding="ascii") != file1_digest(folder):
+        raise ValueError("The reloaded File 1 does not match the ending save")
+    return check_transitions(reload, [[OPENED + "#", BYGONE, LOADED]], require_stick=True)[0]
+
+
+def check_transitions(folder, stages, *, from_frame=0, require_stick=False):
     """Require captures around a new movement batch after each ordered stage."""
     save = folder / "save/game_01.sav"
     if not save.is_file() or not save.stat().st_size:
@@ -287,7 +338,7 @@ def check_transitions(folder, stages, *, from_frame=0):
         if target:
             if target == OPENED + "-6" and line.startswith(OPENED + "#"):
                 raise ValueError("File 1 already existed")
-            if target in line:
+            if line == target or (not target.startswith("[display]") and target in line):
                 target = next(expected, None)
             elif new_level:
                 raise ValueError(f"Unexpected level while waiting for {target}")
@@ -297,15 +348,14 @@ def check_transitions(folder, stages, *, from_frame=0):
         batch = re.fullmatch(r"\[story\] applying (step-\d+\.txt) at (\d+)", line)
         if batch and images and movement_at is None:
             movement_at = first_movement(folder / batch[1], int(batch[2]), from_frame,
-                                         allow_jump=DIVE not in stages[len(responses)])
+                                         allow_jump=not require_stick and DIVE not in stages[len(responses)])
         match = re.fullmatch(r"\[display\] saved frame (\d+) to (story-\d+\.bmp)", line)
         if match:
             frame = int(match[1])
             if responses and frame <= responses[-1][-1]:
                 raise ValueError("Reused captures across levels")
-            path = folder / match[2]
-            if path.name != f"story-{frame:07}.bmp" or not path.is_file() or not path.stat().st_size:
-                raise ValueError(f"Missing capture at {frame}")
+            if line != reviewed_capture(folder, frame):
+                raise ValueError(f"Unexpected capture path at {frame}")
             if movement_at is None or frame <= movement_at:
                 images = [frame]
             elif images[-1] < from_frame:
@@ -327,6 +377,12 @@ def check_transitions(folder, stages, *, from_frame=0):
 
 def inspect_transition(args):
     try:
+        if args.stage == "ending":
+            frames = check_ending(args.folder, args.movies, args.from_frame)
+            reopened = check_reload(args.folder, args.reload)
+            print(f"Review finale, credits and epilogue at {args.movies}, "
+                  f"then check movement at {frames} and after reloading at {reopened}.")
+            return
         frames = args.check(args.folder, args.from_frame) if args.stage == "plant" else args.check(args.folder)
     except (OSError, ValueError) as error:
         raise SystemExit(f"Incomplete {args.stage} evidence: {error}") from None
@@ -352,6 +408,12 @@ def main():
     export = commands.add_parser("export")
     export.add_argument("folder", type=Path)
     export.set_defaults(action=export_route)
+    ending = commands.add_parser("check-ending")
+    ending.add_argument("folder", type=Path)
+    ending.add_argument("--movies", type=int, nargs=3, required=True, metavar=("FINALE", "CREDITS", "EPILOGUE"))
+    ending.add_argument("--from-frame", type=int, required=True, help="First playable frame after the unlock menus.")
+    ending.add_argument("--reload", type=Path, required=True, help="Separate run resumed from the ending save.")
+    ending.set_defaults(action=inspect_transition, stage="ending")
     for stage, reader in (("chase", check_chase), ("factory", check_factory),
                           ("shadow", check_shadow), ("return", check_return),
                           ("river", check_river), ("pit", check_pit),
@@ -360,7 +422,8 @@ def main():
                           ("ruins", check_ruins), ("metal", check_metal),
                           ("plant", check_plant), ("dive", check_dive),
                           ("bay", check_bay), ("gorge", check_gorge),
-                          ("eggman", check_eggman)):
+                          ("eggman", check_eggman), ("harbor", check_harbor),
+                          ("sky", check_sky)):
         check = commands.add_parser(f"check-{stage}")
         check.add_argument("folder", type=Path)
         if stage == "plant":

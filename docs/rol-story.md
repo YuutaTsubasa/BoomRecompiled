@@ -198,6 +198,12 @@ in a new batch with two more captures. After a clean stop, run
 | `check-bay` | Bygone Island | Unlock Mystery Bay and start running on the road to Creeper Gorge. |
 | `check-gorge` | Road to Creeper Gorge | Enter the gorge and move after the camera settles. |
 | `check-eggman` | Creeper Gorge | Reach the first Eggman movie, defeat Eggman and move back on Bygone Island. |
+| `check-harbor` | Bygone Island | Use Seaside Harbor Light to reach Sky Citadel and move after the flight. |
+| `check-sky` | Sky Citadel | Recover the last crystal, escape to the plane and move after the crash in Lyric's Lair. |
+
+For `check-sky`, review the last crystal, both locks above the gate,
+the flight and the first playable frames beside the wreck. Allow the
+arrival movie to end or skip it before sending a movement batch.
 
 For `check-eggman`, review all three cockpit attacks, the crystal pickup
 and the new objective at Seaside Harbor Light. The movie precedes the
@@ -214,7 +220,31 @@ the transfers but cannot confirm inventory. Check that the farm gate
 opens after reloading the island save. The ruins check ends on the first
 bridge, before the second water chase.
 
-A successful process exit only confirms the input ended. Require direct
-evidence of the last boss, ending, credits and a subsequent successful
-load before declaring a full story pass. Report hangs, crashes, incomplete
-routes and unexpected menus separately.
+## Ending and reload
+
+Start the last segment in Lyric's Lair. Capture the four barrier pulls,
+the four character routes and the final attack. Let the finale, credits
+and post-credits movie play through. Send neutral input with periodic TV
+captures during playback. Keep a clear frame from each movie and the
+Extreme Mode unlock prompt. Close the menus, capture free play on Bygone
+Island, then move with the left stick in a new batch and capture twice.
+Use Save + Quit and stop at the title.
+
+Launch another run with `--resume $ending` and select File 1. The runner
+stores a local SHA-256 digest of the copied save in `resume.sha256` before
+the game can overwrite it. Capture the island, then move and capture twice
+in a new batch. Verify the remaining exploration objective and Extreme Mode
+in Options. Stop and supply both run directories and the reviewed frame numbers.
+
+```powershell
+python tools/rol-story.py check-ending $ending --movies $finale $credits $epilogue --from-frame $freePlay --reload $reopened
+```
+
+The check requires the ordered movies, captures, save access, island loads,
+matching initial save digest and clean stops. Closing the menus with B
+does not count as movement. Inspect the listed pictures for the correct
+content and actual movement. The checker cannot tell whether playback
+was skipped between captures. A successful final segment alone cannot
+prove a playthrough from an empty slot. Keep the earlier runs and review
+their transitions too. Report hangs, crashes, incomplete routes and
+unexpected menus separately.
