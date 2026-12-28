@@ -24,6 +24,7 @@ public abstract class WiiUContent : IDisposable
     private const int BUFFER_SIZE = 128 * 1024, MAX_PROGRAM = 128 * 1024 * 1024;
 
     public abstract IReadOnlyList<FstFile> Files { get; }
+    public virtual FstFile Resolve(FstFile file) => file;
     public abstract int ReadAt(FstFile file, long position, Span<byte> destination);
     public abstract void Dispose();
     public virtual int Version => BASE_VERSION;
@@ -56,6 +57,7 @@ public abstract class WiiUContent : IDisposable
 
     public void CopyTo(FstFile file, Stream output)
     {
+        file = Resolve(file);
         var buffer = ArrayPool<byte>.Shared.Rent(BUFFER_SIZE);
         try
         {

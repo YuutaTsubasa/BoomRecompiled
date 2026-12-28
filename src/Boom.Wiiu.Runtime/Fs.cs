@@ -41,7 +41,7 @@ internal static partial class Fs
     private const string DIRECTORY_LOG = "[fs] opendir {0} -> {1} entries";
     private const string CALLBACK_LOG = "[fs] async callback 0x{0:X8} status {1}";
     private const string MISSING_IMAGE = "Choose a Wii U game source.";
-    private const string LYRIC = "rol", MOD_LOG = "[mods] replaced ";
+    private const string LYRIC = "rol", MOD_LOG = "[mods] replaced ", SKIP_LOG = "[mods] skipped materials: ";
     private static readonly ReaderWriterLockSlim CONTENT_LOCK = new();
     private static volatile WiiUContent? _content;
     private static Dictionary<string, FstFile> _files = new(StringComparer.OrdinalIgnoreCase);
@@ -69,7 +69,8 @@ internal static partial class Fs
             {
                 var mods = Environment.GetEnvironmentVariable(ModLibrary.SETTING);
                 if (!string.IsNullOrEmpty(mods))
-                    content = ModContent.Mount(content, new ModLibrary(mods, LYRIC), name => Log.Write(MOD_LOG + name));
+                    content = ModContent.Mount(content, new ModLibrary(mods, LYRIC),
+                        name => Log.Write(MOD_LOG + name), name => Log.Write(SKIP_LOG + name));
 
                 if (GameLaunch.Arguments.Contains(LyricAddOn.OPTION)) _addOn = LyricAddOn.OpenLocal(path);
                 _Mount(content);
@@ -180,7 +181,7 @@ internal static partial class Fs
             Runtime.Split?.Opened(disc);
             Runtime.Coop?.Opened(disc);
             handle = (uint)Interlocked.Increment(ref _nextHandle);
-            FILES[handle] = new OpenFile { Disc = f };
+            FILES[handle] = new OpenFile { Disc = _ResolveFile(f) };
             return STATUS_OK;
         }
 
@@ -367,7 +368,7 @@ internal static partial class Fs
         var disc = _DiscPath(path);
         if (disc is not null)
         {
-            if (_files.TryGetValue(disc, out var f)) { _WriteStat(c.r6, false, f.Size); c.r3 = STATUS_OK; return; }
+            if (_files.TryGetValue(disc, out var f)) { _WriteStat(c.r6, false, _ResolveFile(f).Size); c.r3 = STATUS_OK; return; }
 
             if (_dirs.Contains(disc) || disc.Length == 0) { _WriteStat(c.r6, true, DIRECTORY_SIZE); c.r3 = STATUS_OK; return; }
 

@@ -1,3 +1,4 @@
+using Boom.Formats.Wiiu;
 using System.IO.Compression;
 using Boom.Titles.Collections;
 using static System.Buffers.Binary.BinaryPrimitives;
