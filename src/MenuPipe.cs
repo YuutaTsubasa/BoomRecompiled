@@ -9,6 +9,8 @@ internal sealed class MenuPipe : IDisposable
     {
         Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen,
         ToggleWindow, Windowed, Fullscreen, Joined, Separate,
+        LinkBack = 234, LinkEnabled, LinkQuick, LinkLyric, LinkTier0, LinkTier1, LinkTier2, LinkTier3,
+        LinkAccepted, LinkAbort, LinkRestore, LinkSplit,
         CoopSingle = 246, CoopInset, CoopSideBySide, CoopWindows, CoopDual,
         AskSingle, AskInset, AskSideBySide, AskWindows, AskDual
     }
@@ -18,12 +20,15 @@ internal sealed class MenuPipe : IDisposable
         internal Notice Signal => _First(Coop, Confirm) + (byte)Mode;
     }
 
+    internal const string PARTNER = "BOOM_CONNECT_PARTNER", LYRIC = "rol", CRYSTAL = "sc";
+    internal static bool LinkSignal(Notice notice) => notice is >= Notice.LinkBack and <= Notice.LinkSplit;
+    internal static bool LinkRequest(Notice notice) => notice is >= Notice.LinkLyric and <= Notice.LinkTier3;
     internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
-    private const int RATE_BASE = (int)Notice.Separate + 1, MIN_RATE = 0, MAX_RATE = (int)Notice.CoopSingle - RATE_BASE - 1;
+    private const int RATE_BASE = (int)Notice.Separate + 1, MIN_RATE = 0, MAX_RATE = (int)Notice.LinkBack - RATE_BASE - 1;
     private const string RATE_TITLE = "{0} [{1} FPS]";
     internal static Notice Rate(int fps) => (Notice)(RATE_BASE + Math.Clamp(fps, MIN_RATE, MAX_RATE));
     internal static int? ReadRate(Notice notice) =>
-        notice is > Notice.Separate and < Notice.CoopSingle ? (int)notice - RATE_BASE : null;
+        notice is > Notice.Separate and < Notice.LinkBack ? (int)notice - RATE_BASE : null;
     internal static string WithRate(string title, int fps) => string.Format(RATE_TITLE, title, fps);
 
     internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;

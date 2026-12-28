@@ -6,7 +6,7 @@ namespace Boom.Launcher;
 
 internal static unsafe partial class Program
 {
-    private sealed class RunningGame(Menu menu, SDL_Window* window, GameSession session, Picker view, int selected)
+    private sealed partial class RunningGame(Menu menu, SDL_Window* window, GameSession session, Picker view, int selected)
     {
         private const int NOT_CANCELLED = -1, WAIT_MS = 12, SHUTDOWN_TIMEOUT_MS = 3000;
         private const int STARTUP_TIMEOUT_MS = 45000;
@@ -35,12 +35,14 @@ internal static unsafe partial class Program
             if (process.WaitForExit(WAIT_MS))
             {
                 Result = _ExitMessage();
+                if (Result == SUCCESS_MESSAGE && _linkError != null) Result = _linkError;
                 return true;
             }
 
             if (_ReadyToShow())
             {
                 _playing = true;
+                _ConfigureLink();
                 view.Pause(release: true);
                 if (MenuPipe.UseForLauncher)
                 {
@@ -60,6 +62,7 @@ internal static unsafe partial class Program
             EventPump.RunUntil(_EventsDrained);
             if (_playing)
             {
+                _CheckLink();
                 var rate = session.TakeRate();
                 if (rate >= 0) SDL_SetWindowTitle(window, MenuPipe.WithRate(TITLE, rate));
                 _SyncFullscreen();
@@ -93,6 +96,7 @@ internal static unsafe partial class Program
             {
                 if (Hidden) SDL_HideWindow(window);
                 session.WindowMode(menu.Fullscreen);
+                _ConfigureLink();
                 session.Resume(layout);
             }
         }

@@ -5,6 +5,7 @@ namespace Boom.Launcher;
 
 internal static class BitHelper
 {
+    internal static uint Xor(uint left, uint right) => left ^ right;
     internal static uint Mask(uint value, uint mask) => value & mask;
     internal static PipeOptions Combine(PipeOptions left, PipeOptions right) => left | right;
 

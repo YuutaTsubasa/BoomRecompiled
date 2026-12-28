@@ -13,6 +13,9 @@ internal sealed class GameSession : IDisposable
 
     private readonly EventWaitHandle _cancel, _title, _ready, _parked, _activate, _fullscreen;
     private readonly MenuPipe _pipe;
+    private readonly System.Collections.Concurrent.ConcurrentQueue<MenuPipe.Notice> _link = new();
+    internal bool SendLink(MenuPipe.Notice notice) => _pipe.Send(notice);
+    internal bool ReadLink(out MenuPipe.Notice notice) => _link.TryDequeue(out notice);
     private volatile MenuPipe.Notice _request;
     private int _toggles;
     private volatile bool _separate;
@@ -84,6 +87,7 @@ internal sealed class GameSession : IDisposable
             return;
         }
 
+        if (MenuPipe.LinkSignal(signal)) _link.Enqueue(signal);
         if (MenuPipe.TryRequest(signal, out _)) _request = signal;
         switch (signal)
         {

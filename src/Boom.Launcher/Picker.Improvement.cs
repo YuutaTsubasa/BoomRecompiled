@@ -7,6 +7,9 @@ internal sealed unsafe partial class Picker
 {
     private const string IMPROVEMENT_LABEL = "Improvement", TOGGLE_LABEL = "Toggle", CYCLE_VALUE = "Change";
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
+    private const string LINK_SCOPE = "LC + SC";
+    private const string LINK_GROUP = "LOCAL LINK", LINK_MODE = "Wii U / Nintendo 3DS", LIVE = "Live", QUICK = "Quick";
+    private const string LINK_HINT = "Live opens both games. Quick uses saved progress. F1 or L3 + R3 cancels a live link.";
     private const string MUTE_HINT = "Mute game audio when neither game window has focus.";
     private const string PAUSE_HINT = "Pause gameplay when neither game window has focus.";
     private const string IMPROVEMENT_RANGE = "{0} - {1}  /  {2}";
@@ -37,12 +40,14 @@ internal sealed unsafe partial class Picker
 
     private static string _Group(Improvement item) => item switch
     {
+        Improvement.Link => LINK_GROUP,
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
         _ => GRAPHICS_GROUP
     };
 
     private string _ImprovementHint(Improvement item) => item switch
     {
+        Improvement.Link => LINK_HINT,
         Improvement.Mute => MUTE_HINT,
         Improvement.Pause => PAUSE_HINT,
         _ => _GraphicsNote(_GraphicsAction(item))
@@ -110,6 +115,7 @@ internal sealed unsafe partial class Picker
 
             var (label, value) = item switch
             {
+                Improvement.Link => (LINK_MODE, page.Quick ? QUICK : LIVE),
                 Improvement.Mute => (MUTE_BACKGROUND, page.Muted ? MOD_ON : MOD_OFF),
                 Improvement.Pause => (PAUSE_BACKGROUND, page.Paused ? MOD_ON : MOD_OFF),
                 _ => _GraphicsValue(_GraphicsAction(item), scale)
@@ -120,6 +126,13 @@ internal sealed unsafe partial class Picker
             page.Message == null ? QUIET : accent, GUIDE_WIDTH, alignLeft: true);
     }
 
+    private static string _Scope(string group) => group switch
+    {
+        LINK_GROUP => LINK_SCOPE,
+        BACKGROUND_GROUP => GLOBAL_SCOPE,
+        _ => TITLE_SCOPE
+    };
+
     private void _ImprovementHeader(ExtraPages page, int index, int y, uint accent)
     {
         string group = _Group(page.Items[index]);
@@ -127,7 +140,7 @@ internal sealed unsafe partial class Picker
 
         int header = y - GROUP_STEP + GROUP_PAD;
         _Text(GUIDE_X, header, GROUP_SIZE, group, accent, GROUP_W, Face.ExtraBold, true);
-        _Text(SCOPE_X, header, HEAD_SIZE, group == BACKGROUND_GROUP ? GLOBAL_SCOPE : TITLE_SCOPE, QUIET, RANGE_W, Face.ExtraBold);
+        _Text(SCOPE_X, header, HEAD_SIZE, _Scope(group), QUIET, RANGE_W, Face.ExtraBold);
     }
 
     private void _ImprovementRow(int y, string label, string value, uint accent, bool active)

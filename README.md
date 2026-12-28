@@ -228,6 +228,21 @@ your choices per game. Render scale and renderer changes apply on the next
 launch. **Return to Games** asks for confirmation before closing the game.
 Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
+## Local Nintendo 3DS Connect
+
+Import both games and choose a connection mode in **Extras → Improvement → Local Link** on Windows. The same preference applies to both games. No second device or network is needed.
+
+**Live** (Windows default when both games are ready) opens the other game alongside the one you are playing. Start from either menu, then use the same steps in the other game.
+
+- **Rise of Lyric** on the left — load the file that should receive the reward and select **Nintendo 3DS Connect**. Confirm to start searching.
+- **Shattered Crystal** on the right — load a save, then use **Start → Connect to Wii U → Start connection** on the world map. Both 3DS screens appear on the right.
+
+Only the newly opened game receives gameplay input. Press **F1** or **L3 + R3** to cancel while waiting. Once both games acknowledge the transfer, the results remain visible for five seconds before the second game closes and the original layout returns.
+
+**Quick** (also used on other desktop platforms) uses saved progress. Create a *Shattered Crystal* save. From the world map, press **Start → Connect to Wii U → Start connection** to choose the current slot. Return to the launcher, start *Rise of Lyric*, select the file to receive the rewards and open **Nintendo 3DS Connect**.
+
+In Quick mode the launcher reads the selected slot when starting *Rise of Lyric*. Before choosing a slot it uses the highest valid progress in the currently imported region. An empty or unreadable selected slot cannot grant rewards. Select another slot in *Shattered Crystal* to switch. The first link increases ring capacity. Winning the Sticks race, winning the Metal Sonic race and defeating Lyric unlock further Money Bags upgrades.
+
 ## Desktop Extras
 
 Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act. The **Control Guide** still lists your bindings.

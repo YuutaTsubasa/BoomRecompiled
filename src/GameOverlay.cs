@@ -100,6 +100,12 @@ internal static unsafe class GameOverlay
             return false;
         }
 
+        if (LiveLink.Active)
+        {
+            if (SHORTCUT.Handle(e, false, out released)) MenuStartup.Settings!.Send(MenuPipe.Notice.LinkBack);
+            return type is SDL_EVENT_KEY_DOWN or SDL_EVENT_GAMEPAD_BUTTON_DOWN or SDL_EVENT_GAMEPAD_BUTTON_UP;
+        }
+
         if (!_open && type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_SCANCODE_F11)
         {
             released = false;
@@ -114,6 +120,21 @@ internal static unsafe class GameOverlay
 
     internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current,
         Func<MenuPreview?> snapshot, Action<ScreenMode> apply, ControlMap[]? profiles = null, bool coop = false)
+    {
+        LiveLink.Layout(current, apply);
+        if (LiveLink.Blocked)
+        {
+            _requested = false;
+            _draining = true;
+            _Background(window);
+            return true;
+        }
+
+        return _Capture(window, pads, current, snapshot, apply, profiles, coop);
+    }
+
+    private static bool _Capture(SDL_Window* window, List<nint> pads, ScreenMode current,
+        Func<MenuPreview?> snapshot, Action<ScreenMode> apply, ControlMap[]? profiles, bool coop)
     {
         if (_requested)
         {

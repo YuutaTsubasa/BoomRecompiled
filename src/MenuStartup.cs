@@ -25,7 +25,7 @@ internal static unsafe class MenuStartup
     private static readonly nint PARENT = Waiting && OperatingSystem.IsWindows() &&
         nint.TryParse(Environment.GetEnvironmentVariable("BOOM_LAUNCHER_HWND"), out var parent) ? parent : 0;
     private static nint _child;
-    private static int _width, _height;
+    private static int _width, _height, _left;
     private static string? _session;
     private static readonly bool LAUNCHED = PARENT != 0 || MenuPipe.UseForLauncher && Waiting &&
         GameLaunch.Arguments.Contains(CANCEL_OPTION);
@@ -180,6 +180,7 @@ internal static unsafe class MenuStartup
         _pipe = Settings = MenuPipe.Connect(name, notice =>
         {
             if (notice == MenuPipe.Notice.Cancel) handle.Set();
+            else if (MenuPipe.LinkSignal(notice)) LiveLink.Receive(notice);
             else _reply = notice;
         });
     }
@@ -294,16 +295,20 @@ internal static unsafe class MenuStartup
 
         if (!_GetClientRect(PARENT, out var rect)) return false;
 
-        if (rect.Right > 0 && rect.Bottom > 0 && (_width != rect.Right || _height != rect.Bottom))
+        var linked = LiveLink.Split;
+        var (left, width) = LiveLink.Bounds(rect.Right, linked);
+        if (width > 0 && rect.Bottom > 0 && (_width != width || _height != rect.Bottom || _left != left))
         {
             const uint FrameChanged = 0x20, NoActivate = 0x10;
-            if (!_SetWindowPos(_child, TOP_WINDOW, ORIGIN, ORIGIN, rect.Right, rect.Bottom, Combine(FrameChanged, NoActivate))) return false;
+            if (!_SetWindowPos(_child, TOP_WINDOW, left, ORIGIN, width, rect.Bottom, Combine(FrameChanged, NoActivate))) return false;
 
-            _width = rect.Right;
+            _width = width;
+            _left = left;
             _height = rect.Bottom;
         }
 
-        if (PLAYING.IsSet && _GetFocus() == PARENT) _SetFocus(_child);
+        if (PLAYING.IsSet && !LiveLink.Blocked && (_GetFocus() == PARENT || linked && ParentForeground && _GetFocus() != _child))
+            _SetFocus(_child);
         return true;
     }
 
