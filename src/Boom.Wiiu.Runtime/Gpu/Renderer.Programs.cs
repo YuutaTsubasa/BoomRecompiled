@@ -45,7 +45,18 @@ internal static unsafe partial class Renderer
         return w;
     }
 
-    private static GlProgram? _Program(GpuState s, TexKind[] vsKinds, TexKind[] psKinds)
+    private static bool _DoublePixels(GpuState state)
+    {
+        if (RenderQuality.CURRENT is { Television: RenderQuality.NATIVE, Shadows: RenderQuality.NATIVE }) return false;
+
+        var target = state.Color[EMPTY] ?? state.Depth;
+        if (target == null) return false;
+
+        var d = target.Surface;
+        return RenderQuality.CURRENT.Scale(d.Width, d.Height, d.Format, target.IsDepth, d.Dim) > RenderQuality.NATIVE;
+    }
+
+    private static GlProgram? _Program(GpuState s, TexKind[] vsKinds, TexKind[] psKinds, bool doublePixels)
     {
         uint vs = s.VertexShader, ps = s.PixelShader;
         uint vsSize = M.R32(vs + VS_LENGTH), vsPtr = M.R32(vs + VS_POINTER), psSize = M.R32(ps + PS_LENGTH), psPtr = M.R32(ps + PS_POINTER);
@@ -63,17 +74,19 @@ internal static unsafe partial class Renderer
         const int kindShift = 8;
         IndexRange.Apply(TEXTURE_SLOTS, i =>
             key = _Mix(key, Combine((ulong)vsKinds[i], ShiftLeft((ulong)psKinds[i], kindShift))));
+        if (doublePixels) key = _Mix(key, HASH_SEED);
         if (PROGRAMS.TryGetValue(key, out var prog)) return prog;
 
-        return _Compile(s, vsKinds, psKinds, key, vs, ps, vsSize, psSize, vsPtr, psPtr);
+        return _Compile(s, vsKinds, psKinds, key, vs, ps, vsSize, psSize, vsPtr, psPtr, doublePixels);
     }
 
     private static GlProgram? _Compile(GpuState s, TexKind[] vsKinds, TexKind[] psKinds, ulong key,
-        uint vs, uint ps, uint vsSize, uint psSize, uint vsPtr, uint psPtr)
+        uint vs, uint ps, uint vsSize, uint psSize, uint vsPtr, uint psPtr, bool doublePixels)
     {
         GlProgram? prog;
         var pair = new ShaderPair
         {
+            DoublePixels = doublePixels,
             VsCode = _ReadWords(vsPtr, vsSize, false),
             PsCode = _ReadWords(psPtr, psSize, false),
             VsRegs = _ReadWords(vs, VS_LENGTH, true),

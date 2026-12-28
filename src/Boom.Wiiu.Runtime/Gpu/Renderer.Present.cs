@@ -55,9 +55,9 @@ internal static unsafe partial class Renderer
         Gl.Disable(Gl.SCISSOR_TEST);
         Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
         var mask = src.IsDepth ? Gl.DEPTH_BUFFER_BIT : Gl.COLOR_BUFFER_BIT;
-        var filter = src.IsDepth || (src.Width == dst.Width && src.Height == dst.Height) ? Gl.NEAREST : Gl.LINEAR;
-        Gl.BlitNamedFramebuffer(_readFbo, _drawFbo, EMPTY, EMPTY, (int)src.Width, (int)src.Height,
-            EMPTY, flipY ? (int)dst.Height : EMPTY, (int)dst.Width, flipY ? EMPTY : (int)dst.Height, mask, filter);
+        var filter = src.IsDepth || (src.RenderWidth == dst.RenderWidth && src.RenderHeight == dst.RenderHeight) ? Gl.NEAREST : Gl.LINEAR;
+        Gl.BlitNamedFramebuffer(_readFbo, _drawFbo, EMPTY, EMPTY, src.RenderWidth, src.RenderHeight,
+            EMPTY, flipY ? dst.RenderHeight : EMPTY, dst.RenderWidth, flipY ? EMPTY : dst.RenderHeight, mask, filter);
         Gl.Enable(Gl.SCISSOR_TEST);
     }
 
@@ -88,7 +88,7 @@ internal static unsafe partial class Renderer
         if (Tracing) { Log.Write(string.Format(SOURCE_TRACE, s.Address, s.Format, s.Width, s.Height, d.Address, d.Format, d.Width, d.Height)); DumpSurface(s, COPY_SOURCE); }
 
         Gl.CopyImageSubData(s.Tex, s.Target, EMPTY, EMPTY, EMPTY, (int)(s.Target == Gl.TEXTURE_2D ? EMPTY : srcSlice),
-            d.Tex, d.Target, EMPTY, EMPTY, EMPTY, (int)(d.Target == Gl.TEXTURE_2D ? EMPTY : dstSlice), (int)s.Width, (int)s.Height, ENABLED);
+            d.Tex, d.Target, EMPTY, EMPTY, EMPTY, (int)(d.Target == Gl.TEXTURE_2D ? EMPTY : dstSlice), s.RenderWidth, s.RenderHeight, ENABLED);
     }
 
     public static void CopySurface(uint src, uint srcMip, uint srcSlice, uint dst, uint dstMip, uint dstSlice)
@@ -100,13 +100,13 @@ internal static unsafe partial class Renderer
 
         var isDepth = HasAny(sd.Use, WORD_BYTES);
         var s = Surfaces.TextureOrTarget(src, sd, srcMip, isDepth);
-        var d = Surfaces.Target(new TargetDesc(dd, dstMip, dstSlice, HasAny(dd.Use, WORD_BYTES), dst));
+        var d = Surfaces.Target(new TargetDesc(dd, dstMip, dstSlice, HasAny(dd.Use, WORD_BYTES), dst), copy: true);
         if (s is null || d is null) return;
 
         if (s.IsDepth != d.IsDepth) { _Warn(DEPTH_COPY_ERROR); return; }
 
         var sameFormat = _Compatible(s, d);
-        if (sameFormat && s.Width == d.Width && s.Height == d.Height)
+        if (sameFormat && s.RenderWidth == d.RenderWidth && s.RenderHeight == d.RenderHeight)
         {
             _CopyImage(s, d, srcSlice, dstSlice);
         }
@@ -144,7 +144,8 @@ internal static unsafe partial class Renderer
 
         if (HasAny(target, ENABLED))
         {
-            _tv ??= Surfaces.Standalone(Display.WIDTH, Display.HEIGHT, Gl.RGBA8);
+            var scale = RenderQuality.CURRENT.Television;
+            _tv ??= Surfaces.Standalone(Display.WIDTH * scale, Display.HEIGHT * scale, Gl.RGBA8);
             _Blit(src, t.Slice, _tv, EMPTY);
         }
 
@@ -197,7 +198,7 @@ internal static unsafe partial class Renderer
         if (_tv is not null && tv.w > 0)
         {
             _Attach(_readFbo, _tv, EMPTY);
-            Blit(tv, Display.WIDTH, Display.HEIGHT, wide);
+            Blit(tv, _tv.RenderWidth, _tv.RenderHeight, wide);
         }
 
         if (_drc is not null && pad.w > 0)

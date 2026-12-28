@@ -295,6 +295,7 @@ internal static partial class ShaderDecompiler
         private const string VARYING_INIT = "    R[{0}] = floatBitsToInt(v{1});\n";
         private const string DEFAULT_INIT = "    R[{0}] = floatBitsToInt(vec4({1}));\n";
         private const string COORD_INIT = "    R[{0}] = floatBitsToInt(gl_FragCoord);\n";
+        private const string DOUBLE_COORD_INIT = "    R[{0}] = floatBitsToInt(gl_FragCoord * vec4(0.5, 0.5, 1.0, 1.0));\n";
         private const string FACE_BITS = "gl_FrontFacing ? -1 : 0";
         private const string FACE_FLOAT = "floatBitsToInt(gl_FrontFacing ? 1.0 : -1.0)";
         private const string FACE_INIT = "    R[{0}].{1} = {2};\n";

@@ -132,6 +132,19 @@ in-game menu take effect the next time you start the game.
   native presentation. OpenGL interpolates the main game image and keeps
   a separate touch window at its original rate.
 
+### Rise of Lyric graphics quality
+
+Desktop players can adjust two independent options in **Settings**. Both
+default to **1× Native**. Restart the game to apply a change.
+
+- **TV Resolution** at **2× Native** renders the main 1280 × 720 view at
+  2560 × 1440. The GamePad keeps its original resolution.
+- **Shadow Maps** at **2× Native** increases supported 256 × 256 shadow
+  maps to 512 × 512. Try this on its own to improve shadow edges.
+
+Higher settings use more GPU memory and can lower the frame rate. Original
+textures, UI artwork and video retain their source detail.
+
 ## Playing on two displays
 
 In **Settings → Screen Layout**, choose a layout for each game.

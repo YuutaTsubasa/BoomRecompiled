@@ -1,7 +1,7 @@
 namespace Boom.Wiiu.Gpu;
 
 internal readonly record struct SurfaceKey(
-    uint Address, uint Width, uint Height, uint Layers, uint Format, uint Target, bool Depth, int Levels);
+    uint Address, uint Width, uint Height, uint Layers, uint Format, uint Target, bool Depth, int Levels, int Scale = RenderQuality.NATIVE);
 
 internal sealed class SurfaceWriters<T> where T : class
 {

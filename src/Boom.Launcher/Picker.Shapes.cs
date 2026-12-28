@@ -130,7 +130,7 @@ internal sealed unsafe partial class Picker
             const int chipHalf = 7, chipSize = 14;
             _Box(x-chipHalf, y-chipHalf, chipSize, chipSize, color);
         }
-        else if (kind is MenuAction.Scale or MenuAction.WindowMode or MenuAction.Aspect)
+        else if (kind is MenuAction.Scale or MenuAction.TvScale or MenuAction.ShadowScale or MenuAction.WindowMode or MenuAction.Aspect)
         {
             _Outline(x-SCREEN_HALF, y-SCREEN_RISE, SCREEN_WIDTH, SCREEN_HEIGHT, OUTLINE_STROKE, color);
             Array.ForEach(CORNERS, i => Array.ForEach(CORNERS, j =>

@@ -224,7 +224,8 @@ internal static unsafe partial class Program
             if (view.InGame && _LeaveGame()) return true;
 
             if (_action is MenuAction.Aspect or MenuAction.Interpolation or MenuAction.Scale or MenuAction.Layout or MenuAction.Renderer or
-                MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap) _ApplySetting(_action, delta);
+                MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap or MenuAction.TvScale or MenuAction.ShadowScale)
+                _ApplySetting(_action, delta);
 
             return _action is MenuAction.Quit or MenuAction.Play or MenuAction.Bind or MenuAction.Export;
         }

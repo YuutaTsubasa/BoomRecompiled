@@ -61,6 +61,8 @@ Action[] tests =
     TitleTests.LyricPlayback,
     TitleTests.InvalidLyricStream,
     VideoTests.Preferences,
+    VideoTests.QualityPreferences,
+    QualityTests.RenderTargets,
     CoopLayoutTests.Preferences,
     CoopLayoutTests.Requests,
     StoryCoopTests.StoryPlayers,
