@@ -83,13 +83,40 @@ internal static class DisplayTests
         Equal((horizontal, origin, enlarged), ScreenLayout.Fit(wide, fullHeight));
     }
 
+    internal static void CrystalShopTransition()
+    {
+        const int topWidth = 400, bottomWidth = 320, height = 240, start = 600;
+        long frame = start;
+        const int headingStart = 12, textWidth = 100, row = 16, plankHeight = 12;
+        const uint gold = 0xffb000, wood = 0xa34a16;
+        var top = new uint[topWidth * height];
+        var bottom = new uint[bottomWidth * height];
+        Screens.Mode = ScreenMode.Single;
+        Screens.FireAndIce = false;
+        Array.Fill(bottom, gold, row * bottomWidth + headingStart, textWidth);
+        Screens.Observe(top, bottom, frame++);
+        var loading = Screens.Current;
+        Equal(true, loading[^1].Touch);
+
+        Array.ForEach(Enumerable.Range(row + 1, plankHeight).ToArray(), y =>
+            Array.Fill(bottom, wood, y * bottomWidth + headingStart, textWidth));
+        Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.Current[^1].Touch);
+        Array.Clear(bottom);
+        Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.Current[^1].Touch);
+        Array.Fill(bottom, gold, row * bottomWidth + headingStart, textWidth);
+        Screens.Observe(top, bottom, frame++);
+        Equal(loading, Screens.Current);
+    }
+
     internal static void StageHints()
     {
         const int topWidth = 400, bottomWidth = 320, height = 240;
         const uint white = 0xffffff, gold = 0xffb000, blue = 0x0055ff, tan = 0xe8ccaa;
         var top = new uint[topWidth * height];
         var bottom = new uint[bottomWidth * height];
-        const int clock = 180, clockWidth = 40, rings = 805, ringWidth = 35, start = 100;
+        const int clock = 180, clockWidth = 40, rings = 805, ringWidth = 35, start = 700;
         const int buttonX = 610, buttonY = 644, outside = 500, exitX = 604, exitY = 528, touchX = 300, touchY = 210;
         const int strip = 1;
         void Paint(Screens.Rect r, uint color) =>
@@ -131,6 +158,13 @@ internal static class DisplayTests
             if (!fire)
             {
                 const int textX = 140, thirdY = 110, lastY = 146, glyph = 10;
+                const uint glint = 0xb48068, shadow = 0x243024;
+                const int iconX = 282, iconY = 20, handX = 110;
+                var original = Screens.Current[strip];
+                Paint(new(iconX, iconY, glyph, glyph), glint);
+                Paint(new(handX, lastY, glyph, glyph), shadow);
+                Screens.Observe(top, bottom, frame++);
+                Equal(original, Screens.Current[strip]);
                 var shortStrip = Screens.Current[strip].Destination;
                 const uint ink = 0x101010;
                 Paint(new(textX, thirdY, glyph, glyph), ink);
@@ -150,6 +184,14 @@ internal static class DisplayTests
                 Paint(PAPER, tan);
                 Screens.Observe(top, bottom, frame++);
                 Equal(shortStrip, Screens.Current[strip].Destination);
+
+                const int edge = 302, topEdge = 134, edgeWidth = 10, edgeHeight = 20, pixel = 1;
+                Paint(new(edge, topEdge, edgeWidth, edgeHeight), ink);
+                Paint(new(edge, topEdge, pixel, pixel), tan);
+                Screens.Observe(top, bottom, frame++);
+                Equal(false, Screens.Current[^1].Touch);
+                Paint(PAPER, tan);
+                Screens.Observe(top, bottom, frame++);
             }
 
             Screens.Expand = true;

@@ -80,6 +80,7 @@ Action[] tests =
     CtrWideTests.Layout,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
+    DisplayTests.CrystalShopTransition,
     DisplayTests.StageHints,
     DisplayTests.SlingshotStick,
     DisplayTests.SeparateScreens,

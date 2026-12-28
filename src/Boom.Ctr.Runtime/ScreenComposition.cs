@@ -100,6 +100,7 @@ internal static partial class ScreenComposition
     private const int BUBBLE_BLUE = 110, BUBBLE_WARMTH = 12, BUBBLE_PIXELS = 310, TEXT_PIXELS = 16;
     private const int PANEL_PIXELS = 650, DARK_HEADER = 550, DARK_TIP = 900, LOADING_RED = 200;
     private const int LOADING_GREEN = 110, LOADING_BLUE = 85, HEADING_PIXELS = 18, SKY_PIXELS = 560;
+    private const int PLANK_PIXELS = 18;
     private const int ISLAND_BLUE = 190, ISLAND_RED = 200, ISLAND_PIXELS = 440, CLOUD_MIN = 10;
 
     private const int FIRST_SAMPLE = 0, SAMPLE_STEP = 2, COARSE = 4;
@@ -213,10 +214,6 @@ internal static partial class ScreenComposition
     private static readonly Rect FIRE_RIGHT = new(287, 3, 26, 26);
     private static readonly Rect CRYSTAL_RIGHT = new(246, 180, 74, 60);
     private static readonly Rect CRYSTAL_LEFT = new(0, 180, 74, 60);
-    private static readonly Rect EXIT = new(260, 184, 60, 56);
-    private static readonly Rect BUBBLE = new(106, 90, 156, 68);
-    private static readonly Rect HINT_TEXT = new(80, 66, 176, 104);
-    private static readonly Rect HINT_PANEL = new(70, 66, 196, 112);
     private static readonly Rect HEADER = new(0, 0, 320, 40);
     private static readonly Rect TIP = new(0, 176, 320, 64);
     private static readonly Rect HEADING = new(12, 8, 296, 26);
@@ -358,10 +355,12 @@ internal static partial class ScreenComposition
         static int Samples(uint[] pixels, int stride, Rect r, Func<uint, bool> test) => Count(pixels, stride, r, test, COARSE);
         static bool Dark(uint p) => !HasAny(p, WHITE_MASK);
         static bool Cloud(uint p) => Mask(p, WHITE_MASK) == WHITE_MASK;
+        static bool Plank(uint p) => _Wood(p) && _Green(p) <= LOADING_GREEN;
         int header = Samples(bottom, BOTTOM.W, HEADER, Dark);
         if (header > DARK_HEADER && Samples(bottom, BOTTOM.W, TIP, Dark) > DARK_TIP &&
             Samples(bottom, BOTTOM.W, HEADING, static p =>
-                _Red(p) > LOADING_RED && _Green(p) > LOADING_GREEN && _BlueChannel(p) < LOADING_BLUE) >= HEADING_PIXELS)
+                _Red(p) > LOADING_RED && _Green(p) > LOADING_GREEN && _BlueChannel(p) < LOADING_BLUE) >= HEADING_PIXELS &&
+            (FireAndIce || Samples(bottom, BOTTOM.W, HEADER, Plank) < PLANK_PIXELS))
             return LOADING;
 
         if (FireAndIce && Samples(top, TOP.W, SKY, Cloud) > SKY_PIXELS &&
