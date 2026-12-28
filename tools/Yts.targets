@@ -1,7 +1,18 @@
 <Project>
+  <PropertyGroup>
+    <RunAnalyzersDuringBuild>true</RunAnalyzersDuringBuild>
+    <WarningsAsErrors>$(WarningsAsErrors);AD0001;CS8032;CS8034;CS9057</WarningsAsErrors>
+  </PropertyGroup>
   <ItemGroup>
-    <Analyzer Include="$(YtsAnalyzerPath)" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)Yts.Analyzers/Yts.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all"
+                      GlobalPropertiesToRemove="OutputPath;OutDir" />
     <CompilerVisibleProperty Include="YtsBitHelperType" />
-    <CustomAdditionalCompileInputs Include="$(IntermediateOutputPath)$(YtsCheckId).force" />
   </ItemGroup>
+  <Target Name="RequireYtsAnalyzer" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Error Condition="'$(RunAnalyzers)' == 'false' or '$(RunAnalyzersDuringBuild)' == 'false'"
+           Text="YTS analysis is required for $(MSBuildProjectName). Remove the analyzer override." />
+    <Error Condition="'@(Analyzer->WithMetadataValue('Filename', 'Yts.Analyzers'))' == ''"
+           Text="Missing Yts.Analyzers for $(MSBuildProjectName). Build with project references enabled." />
+  </Target>
 </Project>

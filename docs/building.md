@@ -529,10 +529,26 @@ Run `dotnet run --project tests/Boom.Tests -c Release` for the
 `python tests/test_source_guard.py` and `python tools/check-source.py`.
 Check each outgoing commit with `--ref <commit>` before pushing.
 
-After building the solution, run `pwsh -File tools/check-yts.ps1 -Summary`
-with a local Yts.Analyzers checkout. Use `-AnalyzerRoot <directory>` if it
-is outside `../Codex/Analyzers`. Omit `-Summary` for individual diagnostics.
-The check includes the title library and counts shared sources once.
+### YTS analysis
+
+`dotnet build BoomRecompiled.slnx -c Release` builds Yts.Analyzers from
+[the included sources](../tools/Yts.Analyzers/) with the .NET 11 SDK's Roslyn
+assemblies. Each C# project under `src/`, `tests/` and `platforms/` loads
+the analyzer through [Directory.Build.props](../Directory.Build.props).
+This also applies when building a single project. Violations fail the build.
+The analyzer stays out of the launcher and its runtime dependencies.
+
+For a fresh pass, run `pwsh -File tools/check-yts.ps1`. Add `-Project Boom.Launcher`
+to build just the launcher and its dependencies. Use `-Summary` to count unique
+diagnostics reported before the build stops. The analyzer comes from this
+checkout, so the old `-AnalyzerRoot` parameter has been removed.
+
+The source workflow runs `python tests/check-yts-build.py` to verify that a
+magic number fails with YTS0001, named constants compile, and disabling
+analysis fails. Locally generated ARM and PowerPC translation projects turn
+off analysis only for their generated code. Referenced runtime projects
+still enforce YTS. The included analyzer sources match revision `ecfe0d6`
+and use the repository's [license](../LICENSE).
 
 ### Local desktop preview checks
 

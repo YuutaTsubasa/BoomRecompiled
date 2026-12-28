@@ -18,6 +18,7 @@ public sealed partial class PpcEmitter
                 <TargetFramework>net11.0</TargetFramework>
                 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
                 <Nullable>disable</Nullable>
+                <RunAnalyzers>false</RunAnalyzers>
                 <ImplicitUsings>disable</ImplicitUsings>
                 <AssemblyName>RiseOfLyric</AssemblyName>
                 <RootNamespace>Boom.Generated</RootNamespace>

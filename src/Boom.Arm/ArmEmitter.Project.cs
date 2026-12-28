@@ -17,6 +17,7 @@ public sealed partial class ArmEmitter
                 <TargetFramework>net11.0</TargetFramework>
                 <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
                 <Nullable>disable</Nullable>
+                <RunAnalyzers>false</RunAnalyzers>
                 <ImplicitUsings>disable</ImplicitUsings>
                 <AssemblyName>{0}</AssemblyName>
                 <DebugType>none</DebugType>
