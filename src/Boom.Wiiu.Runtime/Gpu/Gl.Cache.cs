@@ -36,17 +36,22 @@ internal static unsafe partial class Gl
         path = _cache?.Key(vs, ps);
         if (path == null) return INVALID_HANDLE;
 
-        if (_UsePrediction(path) is { } predicted) return predicted;
+        var id = _UsePrediction(path) ?? _LoadProgram(path);
+        var used = path;
+        if (id == INVALID_HANDLE && _cache?.LegacyKey(vs, ps) is { } legacy)
+        {
+            id = _LoadProgram(legacy);
+            if (id != INVALID_HANDLE) used = legacy;
+        }
 
-        var id = _LoadProgram(path);
-        if (id != INVALID_HANDLE || _cache?.LegacyKey(vs, ps) is not { } legacy) return id;
-
-        return _LoadProgram(legacy);
+        _cache?.RecordUse(used);
+        return id;
     }
 
     internal static void WarmNextProgram()
     {
         AdvanceLookahead();
+        _cache?.FinishStartup();
         if (_cache == null || !_cache.Pending.TryDequeue(out var path)) return;
 
         _LoadProgram(path);

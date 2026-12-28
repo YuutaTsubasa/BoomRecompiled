@@ -32,6 +32,15 @@ rest of the frame. The existing 300-frame compiles counter includes
 lookup time. An empty application cache can still benefit from a warm
 driver cache. Keep the driver and test route consistent across runs.
 
+For a warm-cache comparison, keep the same save and run the same route
+twice. The full game saves up to 192 program digests in `startup.keys`
+alongside the local OpenGL binaries. It records one batch after at least
+64 distinct requests and 30 frames without a new entry. On the next
+launch, up to 12 MiB of matching programs get priority within the existing
+512-program, 32 MiB queue. The rest are selected by write time. Loading
+a different scene can give different results. A missing binary still
+needs compilation. Compare total elapsed time as well as peak lookup time.
+
 ## Input batches
 
 Write a UTF-8 route. One line holds a state for a number of **game frames**.

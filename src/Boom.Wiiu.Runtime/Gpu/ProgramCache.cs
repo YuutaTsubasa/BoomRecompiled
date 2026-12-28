@@ -17,6 +17,13 @@ internal sealed class ProgramCache
     private const long PRELOAD_BYTES = 12L * 1024 * 1024;
     private const int GAME_COUNT = 512;
     private const long GAME_BYTES = 32L * 1024 * 1024;
+    private const string STARTUP = "startup.keys";
+    private const uint VERSION = 1;
+    private const int MIN_KEYS = 64, MAX_KEYS = 192, QUIET_FRAMES = 30;
+    private const long STARTUP_BYTES = 12L * 1024 * 1024;
+    private readonly List<string> _keys = new();
+    private bool _collect;
+    private int _quiet;
     private readonly string _directory;
     internal Queue<string> Pending { get; } = new();
     private long _remaining;
@@ -31,7 +38,10 @@ internal sealed class ProgramCache
             _remaining = BUDGET - entries.Sum(file => file.Length);
             var budget = fullGame ? GAME_BYTES : PRELOAD_BYTES;
             var count = fullGame ? GAME_COUNT : PRELOAD_COUNT;
-            entries.OrderByDescending(file => file.LastWriteTimeUtc).Take(count).ToList().ForEach(entry =>
+            var newest = entries.OrderByDescending(file => file.LastWriteTimeUtc).ToArray();
+            _collect = fullGame;
+            var ordered = fullGame ? _Startup(newest).Union(newest) : newest;
+            ordered.Take(count).ToList().ForEach(entry =>
             {
                 if (entry.Length > budget) return;
 
@@ -40,6 +50,42 @@ internal sealed class ProgramCache
             });
         }
         catch (Exception e) when (_Unavailable(e)) { }
+    }
+
+    private IEnumerable<FileInfo> _Startup(FileInfo[] newest)
+    {
+        var bytes = Read(Path.Combine(_directory, STARTUP), out var version, MAX_KEYS * DIGEST);
+        if (bytes == null || version != VERSION || bytes.Length % DIGEST != START) return [];
+
+        // Only reorder files already present for this driver. Never open a path from history.
+        var budget = STARTUP_BYTES;
+        var startup = new List<FileInfo>();
+        bytes.Chunk(DIGEST).Join(newest, key => Convert.ToHexString(key) + EXTENSION, file => file.Name,
+            (_, file) => file).Distinct().ToList().ForEach(entry =>
+        {
+            if (entry.Length > budget) return;
+
+            budget -= entry.Length;
+            startup.Add(entry);
+        });
+        return startup;
+    }
+
+    internal void RecordUse(string path)
+    {
+        if (!_collect || _keys.Count >= MAX_KEYS || _keys.Contains(path)) return;
+
+        _keys.Add(path);
+        _quiet = START;
+    }
+
+    internal void FinishStartup()
+    {
+        if (!_collect || _keys.Count < MIN_KEYS || ++_quiet < QUIET_FRAMES) return;
+
+        _collect = false;
+        var bytes = _keys.SelectMany(path => Convert.FromHexString(Path.GetFileNameWithoutExtension(path))).ToArray();
+        Store(Path.Combine(_directory, STARTUP), VERSION, bytes);
     }
 
     private static string _Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
