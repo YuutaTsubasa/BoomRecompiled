@@ -1,20 +1,24 @@
 using SDL;
 using static SDL.SDL3;
+using static Boom.Wiiu.VpadButtons;
 
 namespace Boom.Wiiu;
 
 internal static unsafe partial class Display
 {
-    // The overlay sees every pad. Only gameplay is partitioned by player.
     private sealed partial class LocalPlayers : IDisposable
     {
+        private const int FIRST_EXTRA_PLAYER = 1, UNLOADED = -1;
+        private static readonly int[] EXTRA_PLAYERS =
+            Enumerable.Range(FIRST_EXTRA_PLAYER, PlayerSlots.COUNT - FIRST_EXTRA_PLAYER).ToArray();
+
         private readonly Dictionary<SDL_JoystickID, nint> _opened = new();
         internal List<nint> Pads { get; } = [];
-        private readonly List<nint>[] _assigned = Enumerable.Range(0, PlayerSlots.Count).Select(_ => new List<nint>()).ToArray();
-        internal readonly ControlMap[] Profiles = Enumerable.Range(0, PlayerSlots.Count)
+        private readonly List<nint>[] _assigned = Enumerable.Range(0, PlayerSlots.COUNT).Select(_ => new List<nint>()).ToArray();
+        internal readonly ControlMap[] Profiles = Enumerable.Range(0, PlayerSlots.COUNT)
             .Select(i => i == 0 ? GameOverlay.Controls : ControlMap.Gameplay(true)).ToArray();
         private PlayerSlots _slots = null!;
-        private int _revision = -1;
+        private int _revision = UNLOADED;
 
         internal LocalPlayers(SDL_Window* window)
         {
@@ -30,20 +34,20 @@ internal static unsafe partial class Display
             var path = Environment.GetEnvironmentVariable(ControlMap.SETTING);
             if (_slots == null) _slots = PlayerSlots.Load(path);
             else _slots.Reload();
-            for (var i = 1; i < PlayerSlots.Count; i++)
-                Profiles[i].Load(path == null ? null : PlayerSlots.ControlPath(path, i));
+            Array.ForEach(EXTRA_PLAYERS, i =>
+                Profiles[i].Load(path == null ? null : PlayerSlots.ControlPath(path, i)));
 
             _Assign();
         }
 
         private void _Assign()
         {
-            foreach (var list in _assigned) list.Clear();
-            foreach (var (id, pad) in _opened)
+            Array.ForEach(_assigned, static list => list.Clear());
+            _opened.ToList().ForEach(pair =>
             {
-                var owner = _slots.Owner(id);
-                if (owner >= 0) _assigned[owner].Add(pad);
-            }
+                var owner = _slots.Owner(pair.Key);
+                if (owner >= 0) _assigned[owner].Add(pair.Value);
+            });
         }
 
         internal void Refresh()
@@ -92,24 +96,25 @@ internal static unsafe partial class Display
         {
             _Reload();
             _UpdateMouse(captured);
-            for (var player = 1; player < PlayerSlots.Count; player++)
-            {
-                var connected = _slots.KeyboardOwner == player || _assigned[player].Count != 0;
-                if (captured || !connected)
-                {
-                    Misc.SetExtraPad(player - 1, connected, 0, 0, 0, 0, 0);
-                    continue;
-                }
+            _PollExtra(FIRST_EXTRA_PLAYER, captured);
+        }
 
-                var buttons = Read(player, out var lx, out var ly, out var rx, out var ry);
-                Misc.SetExtraPad(player - 1, true, buttons, lx, ly, rx, ry);
-            }
+        private void _PollExtra(int player, bool captured)
+        {
+            if (player >= PlayerSlots.COUNT) return;
+
+            var connected = _slots.KeyboardOwner == player || _assigned[player].Count != 0;
+            uint buttons = NO_INPUT;
+            float lx = NO_INPUT, ly = NO_INPUT, rx = NO_INPUT, ry = NO_INPUT;
+            if (!captured && connected) buttons = Read(player, out lx, out ly, out rx, out ry);
+            Misc.SetExtraPad(player - FIRST_EXTRA_PLAYER, connected, buttons, lx, ly, rx, ry);
+            _PollExtra(player + 1, captured);
         }
 
         public void Dispose()
         {
             _ReleaseMouse();
-            foreach (var pad in Pads) SDL_CloseGamepad((SDL_Gamepad*)pad);
+            Pads.ForEach(static pad => SDL_CloseGamepad((SDL_Gamepad*)pad));
             Pads.Clear();
             _opened.Clear();
         }

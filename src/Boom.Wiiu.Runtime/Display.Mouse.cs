@@ -1,5 +1,6 @@
 using SDL;
 using static SDL.SDL3;
+using static Boom.Wiiu.VpadButtons;
 using static SDL.SDL_EventType;
 
 namespace Boom.Wiiu;

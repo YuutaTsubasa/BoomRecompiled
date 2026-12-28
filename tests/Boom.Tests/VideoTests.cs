@@ -8,7 +8,8 @@ internal static class VideoTests
 {
     internal static void Preferences()
     {
-        var work = Directory.CreateTempSubdirectory("Boom-Video-");
+        const string prefix = "Boom-Video-", interpolation = "--interpolate", unsupported = "240";
+        var work = Directory.CreateTempSubdirectory(prefix);
         try
         {
             var library = new Library(work.FullName);
@@ -23,8 +24,8 @@ internal static class VideoTests
             const int next = 1, back = -1;
             Equal(VideoOptions.HIGH, original.ChangeRate(back).Rate);
             Equal(original, original.ChangeRate(next).ChangeRate(next).ChangeRate(next));
-            Equal(original, VideoOptions.Parse(["--interpolate", "240"]));
-            Equal(original, VideoOptions.Parse(["--interpolate"]));
+            Equal(original, VideoOptions.Parse([interpolation, unsupported]));
+            Equal(original, VideoOptions.Parse([interpolation]));
             library.SaveVideo(game, original);
             Equal(original, reopened.Video(game));
         }
@@ -79,6 +80,7 @@ internal static class VideoTests
     {
         const uint caption = 1, tutorial = 2, glyph = 8, panel = 20, slices = 52;
         const uint width = 128, height = 64, bc3 = 0x33, rgba = 0x1A;
+        const uint tutorialWidth = 1024, tutorialHeight = 512;
         var batch = new Wiiu.Gpu.SubtitleBatch();
         Equal(false, batch.Continue(caption, glyph));
         Equal(true, Wiiu.Gpu.SubtitleBatch.Panel(panel, slices));
@@ -90,7 +92,7 @@ internal static class VideoTests
         Equal(false, batch.Continue(caption, glyph));
 
         Equal(true, batch.Begin(caption, width, height, bc3));
-        Equal(false, batch.Begin(tutorial, 1024, 512, rgba));
+        Equal(false, batch.Begin(tutorial, tutorialWidth, tutorialHeight, rgba));
         Equal(false, batch.Continue(tutorial, glyph));
         Equal(false, batch.Begin(caption, width, height, rgba));
         Equal(true, batch.Begin(caption, width, height, bc3));
@@ -100,13 +102,13 @@ internal static class VideoTests
 
     internal static void IndexBounds()
     {
-        const int batches = 17, tail = 3, seed = 71, shortCount = 2, scalarOnly = 0;
+        const int firstIndex = 0, batches = 17, tail = 3, seed = 71, shortCount = 2, scalarOnly = 0;
         const ushort marker = 523, vertexOrigin = 0;
         var lanes = System.Numerics.Vector<ushort>.Count;
         var count = lanes * batches + tail;
         var random = new Random(seed);
-        var values = Enumerable.Range(0, count).Select(_ => (ushort)random.Next(ushort.MaxValue)).ToArray();
-        values[0] = marker;
+        var values = Enumerable.Range(firstIndex, count).Select(_ => (ushort)random.Next(ushort.MaxValue)).ToArray();
+        values[firstIndex] = marker;
         values[lanes] = marker;
         values[lanes - 1] = ushort.MaxValue;
         values[count - 1] = vertexOrigin;
@@ -138,20 +140,23 @@ internal static class VideoTests
 
     internal static void FrameTitle()
     {
+        const string title = "Boom", expectedTitle = "Boom [60 FPS]";
+        const int start = 0, idleEnd = 2, resumedEnd = 4;
+        const int idle = 0, native = 30, standard = 60, high = 120;
         var rate = new FrameRate();
         long second = Stopwatch.Frequency;
         rate.Presented(true);
-        Equal<int?>(null, rate.Sample(0));
-        Array.ForEach(Enumerable.Range(0, 120).ToArray(), _ => rate.Presented(true));
+        Equal<int?>(null, rate.Sample(start));
+        Array.ForEach(Enumerable.Range(start, high).ToArray(), _ => rate.Presented(true));
         rate.Presented(false);
         Equal<int?>(null, rate.Sample(second - 1));
-        Equal<int?>(120, rate.Sample(second));
-        Equal<int?>(0, rate.Sample(2 * second));
-        Array.ForEach(Enumerable.Range(0, 120).ToArray(), _ => rate.Presented(true));
-        Equal<int?>(60, rate.Sample(4 * second));
-        Equal("Boom [60 FPS]", MenuPipe.WithRate("Boom", 60));
+        Equal<int?>(high, rate.Sample(second));
+        Equal<int?>(idle, rate.Sample(idleEnd * second));
+        Array.ForEach(Enumerable.Range(start, high).ToArray(), _ => rate.Presented(true));
+        Equal<int?>(standard, rate.Sample(resumedEnd * second));
+        Equal(expectedTitle, MenuPipe.WithRate(title, standard));
         Array.ForEach(Enum.GetValues<MenuPipe.Notice>(), notice => Equal<int?>(null, MenuPipe.ReadRate(notice)));
-        Array.ForEach(new[] { 0, 30, 60, 120 }, fps =>
+        Array.ForEach(new[] { idle, native, standard, high }, fps =>
         {
             var notice = MenuPipe.Rate(fps);
             Equal<int?>(fps, MenuPipe.ReadRate(notice));
@@ -161,18 +166,18 @@ internal static class VideoTests
 
     internal static void Cadence()
     {
-        const int source = 30, second = 1;
+        const int source = 30, second = 1, firstFrame = 0;
         const float full = 1;
         Array.ForEach(new[] { VideoOptions.STANDARD, VideoOptions.HIGH }, fps =>
         {
             var clock = new FramePacer(fps);
             long At(int i) => (long)Math.Round((double)i * Stopwatch.Frequency / fps);
             var ratio = fps / source;
-            clock.Push(At(0));
-            Equal(true, clock.Due(At(0), out var first));
+            clock.Push(At(firstFrame));
+            Equal(true, clock.Due(At(firstFrame), out var first));
             Equal(full, first);
             clock.Push(At(ratio));
-            Array.ForEach(Enumerable.Range(0, ratio).ToArray(), i =>
+            Array.ForEach(Enumerable.Range(firstFrame, ratio).ToArray(), i =>
             {
                 long now = At(ratio + i);
                 Equal(true, clock.Due(now, out var phase));

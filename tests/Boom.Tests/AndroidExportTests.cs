@@ -11,6 +11,8 @@ internal static class AndroidExportTests
     internal static void Run()
     {
         const string header = "BOOMPK01", name = "sample", dash = "-";
+        const char padding = '\0';
+        const int headerOffset = 0, lengthBytes = sizeof(long);
         const int codeLength = 16, prefix = 11, card = 4, disc = 5;
         var root = Directory.CreateTempSubdirectory();
         try
@@ -25,12 +27,12 @@ internal static class AndroidExportTests
                 var code = AndroidExport.Write(stream, game, paths);
                 var data = stream.ToArray();
                 Equal(Convert.ToHexString(SHA256.HashData(data))[..codeLength], code.Replace(dash, string.Empty));
-                Equal(header + game.Id, Encoding.ASCII.GetString(data, 0, prefix).TrimEnd('\0'));
+                Equal(header + game.Id, Encoding.ASCII.GetString(data, headerOffset, prefix).TrimEnd(padding));
                 var offset = prefix;
                 Array.ForEach(paths, _ =>
                 {
                     Equal((long)payload.Length, BinaryPrimitives.ReadInt64BigEndian(data.AsSpan(offset)));
-                    offset += sizeof(long);
+                    offset += lengthBytes;
                     Equal(true, data.AsSpan(offset, SHA256.HashSizeInBytes).SequenceEqual(SHA256.HashData(payload)));
                     offset += SHA256.HashSizeInBytes;
                     Equal(true, data.AsSpan(offset, payload.Length).SequenceEqual(payload));

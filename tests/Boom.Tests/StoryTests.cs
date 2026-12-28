@@ -5,120 +5,150 @@ namespace Boom.Tests;
 
 internal static class StoryTests
 {
+    private const string BUTTON_A = "A", BUTTON_B = "B";
+    private const uint MASK_A = 1, MASK_B = 2;
+
     private static uint _Key(string name) => name switch
     {
-        "A" => 1, "B" => 2, _ => throw new FormatException(name)
+        BUTTON_A => MASK_A,
+        BUTTON_B => MASK_B,
+        _ => throw new FormatException(name)
     };
 
     internal static void InputPublication()
     {
+        if (!OperatingSystem.IsWindows()) return;
+
+        const string published = "5 B";
+        const int initialRetries = 0, expectedRetries = 1;
         var file = Path.GetTempFileName();
         try
         {
-            if (!OperatingSystem.IsWindows()) return;
-            File.WriteAllText(file, "5 B");
-            int retries = 0;
+            File.WriteAllText(file, published);
+            int retries = initialRetries;
             using var writer = File.Open(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             var steps = StepFile.Read(file, _Key, () =>
             {
                 retries++;
                 writer.Dispose();
             }, () => false);
-            Equal(1, retries);
-            Equal(PadStep.Parse("5 B", _Key), steps!.Single());
-            Equal(true, StepFile.Read(file, _Key, () => throw new InvalidOperationException(), () => true) == null);
+            Equal(expectedRetries, retries);
+            Equal(PadStep.Parse(published, _Key), steps!.Single());
+            var waitedAfterCancellation = false;
+            Equal(true, StepFile.Read(file, _Key, () => waitedAfterCancellation = true, () => true) == null);
+            Equal(false, waitedAfterCancellation);
         }
         finally { File.Delete(file); }
     }
 
     internal static void RetryInput()
     {
+        const string invalid = "1 A\n101 . 1 0 * *", retry = "6 B", stop = "stop", rejectedSuffix = ".*.invalid";
+        const int initialRejections = 0, expectedRejections = 1, emptyQueue = 0;
         var file = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
-        string invalid = "1 A\n101 . 1 0 * *";
         try
         {
-            int rejected = 0;
+            int rejected = initialRejections;
             var steps = StepFile.Read(file, _Key, () => File.WriteAllText(file, invalid), () => false, _ =>
             {
                 Equal(false, File.Exists(file));
                 rejected++;
-                File.WriteAllText(file, "6 B");
+                File.WriteAllText(file, retry);
             });
-            Equal(1, rejected);
-            Equal(PadStep.Parse("6 B", _Key), steps!.Single());
-            File.WriteAllText(file, "stop");
-            Equal(0, StepFile.Read(file, _Key, () => { }, () => false)!.Count);
+            Equal(expectedRejections, rejected);
+            Equal(PadStep.Parse(retry, _Key), steps!.Single());
+            File.WriteAllText(file, stop);
+            Equal(emptyQueue, StepFile.Read(file, _Key, () => { }, () => false)!.Count);
             File.WriteAllText(file, invalid);
-            try { StepFile.Read(file, _Key, () => { }, () => false, _ => throw new InvalidOperationException()); }
-            catch (FormatException) { return; }
-            throw new InvalidOperationException("Invalid queued batch was accepted.");
+            var retriedQueuedBatch = false;
+            Throws<FormatException>(() => StepFile.Read(file, _Key, () => { }, () => retriedQueuedBatch,
+                _ => retriedQueuedBatch = true));
+            Equal(false, retriedQueuedBatch);
         }
         finally
         {
             File.Delete(file);
-            foreach (var copy in Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(file) + ".*.invalid"))
-                File.Delete(copy);
+            var copies = Directory.GetFiles(Path.GetTempPath(), Path.GetFileName(file) + rejectedSuffix);
+            Array.ForEach(copies, File.Delete);
         }
     }
 
     internal static void PadInputs()
     {
-        var step = PadStep.Parse("3 A,B -1 0.5 0 1 *", _Key);
-        Equal(new PadStep(3, 3, -1, 0.5f, 0, 1, true), step);
-        Equal(new PadStep(1, 0, 0, 0, 0, 0, false), PadStep.Parse("1 .", _Key));
-        Equal(new PadStep(4, 0, 0, 0, 0, 0, true, CapturePad: true, Touch: (0, 0.75f)),
-            PadStep.Parse("4 touch 0 0.75 **", _Key));
-        Equal(true, PadStep.Parse("2 @pad.movie **", _Key).CapturePad);
-        Equal(true, PadStep.Parse("3 A **", _Key).CapturePad);
+        const string axes = "3 A,B -1 0.5 0 1 *", idle = "1 .", tap = "4 touch 0 0.75 **";
+        const string captureMovie = "2 @pad.movie **", captureButton = "3 A **", unrelated = "unrelated";
+        const int axisFrames = 3, idleFrames = 1, tapFrames = 4;
+        const uint both = 3, noButtons = 0;
+        const float left = -1, halfUp = 0.5f, center = 0, up = 1, leftEdge = 0, tapY = 0.75f;
+        const int start = 24, lastActive = 26, complete = 27;
+        var step = PadStep.Parse(axes, _Key);
+        Equal(new PadStep(axisFrames, both, left, halfUp, center, up, true), step);
+        Equal(new PadStep(idleFrames, noButtons, center, center, center, center, false), PadStep.Parse(idle, _Key));
+        Equal(new PadStep(tapFrames, noButtons, center, center, center, center, true, CapturePad: true,
+            Touch: (leftEdge, tapY)), PadStep.Parse(tap, _Key));
+        Equal(true, PadStep.Parse(captureMovie, _Key).CapturePad);
+        Equal(true, PadStep.Parse(captureButton, _Key).CapturePad);
         var clock = new StepClock();
-        clock.Begin(24, step);
-        clock.Opened("unrelated");
-        Equal(false, clock.Done(26, step));
-        Equal(true, clock.Done(27, step));
+        clock.Begin(start, step);
+        clock.Opened(unrelated);
+        Equal(false, clock.Done(lastActive, step));
+        Equal(true, clock.Done(complete, step));
 
-        string[] invalid = ["", "*", "0 A", "-1 B", "1 Bad", "2 A,", "1 . 1", "1 . NaN 0",
-            "5 B 1.1 0", "1 . 1,0 1", "1 @", "1 @foo/bar", "1 @file 1 1",
-            "3 touch", "3 touch 1 0", "3 touch 0 -0.1", "3 touch 0 0 0 0"];
-        foreach (string line in invalid)
-        {
-            try { PadStep.Parse(line, _Key); }
-            catch (FormatException) { continue; }
-            throw new InvalidOperationException($"Accepted '{line}'.");
-        }
+        _RejectMalformedInputs();
+    }
+
+    private static void _RejectMalformedInputs()
+    {
+        const string captureOnly = "*", zeroFrames = "0 A", negativeFrames = "-1 B";
+        const string unknownButton = "1 Bad", trailingComma = "2 A,", missingAxis = "1 . 1";
+        const string notFinite = "1 . NaN 0", overRange = "5 B 1.1 0", decimalComma = "1 . 1,0 1";
+        const string emptyTarget = "1 @", pathTarget = "1 @foo/bar", targetWithAxes = "1 @file 1 1";
+        const string missingTap = "3 touch", rightEdge = "3 touch 1 0", aboveScreen = "3 touch 0 -0.1";
+        const string extraAxes = "3 touch 0 0 0 0";
+        string[] invalid = [string.Empty, captureOnly, zeroFrames, negativeFrames, unknownButton, trailingComma,
+            missingAxis, notFinite, overRange, decimalComma, emptyTarget, pathTarget, targetWithAxes,
+            missingTap, rightEdge, aboveScreen, extraAxes];
+        Array.ForEach(invalid, line => Throws<FormatException>(() => PadStep.Parse(line, _Key), line));
     }
 
     internal static void TouchCoordinates()
     {
-        Equal(0x40000000, VpadTouch.Pack(0, 0));
-        Equal(0x42800168, VpadTouch.Pack(0.5f, 0.5f));
-        Equal(0x44FF02CF, VpadTouch.Pack(0.99999f, 0.99999f));
-        Equal(0, VpadTouch.Pack(-0.1f, 0));
-        Equal(0, VpadTouch.Pack(0, 1));
-        Equal(0, VpadTouch.Pack(float.NaN, 0));
-        var tap = PadStep.Parse("8 touch 0.925 0.415", _Key).Touch!.Value;
-        Equal(0x44A0012A, VpadTouch.Pack(tap.X, tap.Y));
+        const float start = 0, center = 0.5f, last = 0.99999f, outside = -0.1f, end = 1;
+        const int topLeft = 0x40000000, midpoint = 0x42800168, bottomRight = 0x44FF02CF, released = 0;
+        const string tapStep = "8 touch 0.925 0.415";
+        const int packedTap = 0x44A0012A;
+        const ushort origin = 0, tapX = 1184, tapY = 298;
+        Equal(topLeft, VpadTouch.Pack(start, start));
+        Equal(midpoint, VpadTouch.Pack(center, center));
+        Equal(bottomRight, VpadTouch.Pack(last, last));
+        Equal(released, VpadTouch.Pack(outside, start));
+        Equal(released, VpadTouch.Pack(start, end));
+        Equal(released, VpadTouch.Pack(float.NaN, start));
+        var tap = PadStep.Parse(tapStep, _Key).Touch!.Value;
+        Equal(packedTap, VpadTouch.Pack(tap.X, tap.Y));
         var pad = new VpadTouch();
-        Equal(((ushort)0, (ushort)0, false), pad.Read(0));
-        Equal(((ushort)1184, (ushort)298, true), pad.Read(VpadTouch.Pack(tap.X, tap.Y)));
-        Equal(((ushort)1184, (ushort)298, false), pad.Read(0));
-        Equal(((ushort)0, (ushort)0, true), pad.Read(VpadTouch.Pack(0, 0)));
-        Equal(((ushort)0, (ushort)0, false), pad.Read(0));
+        Equal((origin, origin, false), pad.Read(released));
+        Equal((tapX, tapY, true), pad.Read(VpadTouch.Pack(tap.X, tap.Y)));
+        Equal((tapX, tapY, false), pad.Read(released));
+        Equal((origin, origin, true), pad.Read(VpadTouch.Pack(start, start)));
+        Equal((origin, origin, false), pad.Read(released));
     }
 
     internal static void StoryMilestones()
     {
+        const string waitStep = "60 @entry.movie *", entry = "entry.movie", stale = "old-entry.movie";
+        const string match = "movies/Entry.movie";
+        const int start = 100, unmatched = 101, matched = 102, pending = 161, deadline = 162;
         var clock = new StepClock();
-        var wait = PadStep.Parse("60 @entry.movie *", _Key);
-        clock.Opened("entry.movie");
-        clock.Begin(100, wait);
-        clock.Opened("old-entry.movie");
-        Equal(false, clock.Done(101, wait));
-        clock.Opened("movies/Entry.movie");
-        Equal(true, clock.Done(102, wait));
-        clock.Begin(102, wait);
-        Equal(false, clock.Done(161, wait));
-        try { clock.Done(162, wait); }
-        catch (TimeoutException) { return; }
-        throw new InvalidOperationException("Expected timeout on a missing second open.");
+        var wait = PadStep.Parse(waitStep, _Key);
+        clock.Opened(entry);
+        clock.Begin(start, wait);
+        clock.Opened(stale);
+        Equal(false, clock.Done(unmatched, wait));
+        clock.Opened(match);
+        Equal(true, clock.Done(matched, wait));
+        clock.Begin(matched, wait);
+        Equal(false, clock.Done(pending, wait));
+        Throws<TimeoutException>(() => clock.Done(deadline, wait));
     }
 }

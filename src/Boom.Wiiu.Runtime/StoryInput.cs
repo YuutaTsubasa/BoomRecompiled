@@ -2,8 +2,15 @@ namespace Boom.Wiiu;
 
 internal sealed class StoryInput
 {
+    private const string RETRY_INPUT = "--retry-step-input", STEP_FILE = "step-{0:D5}.txt";
+    private const string WAITING = "[story] waiting {0} at {1}", REJECTED = "[story] rejected {0} at {1}: {2}";
+    private const string STOPPED = "[story] stopped at {0}", APPLYING = "[story] applying {0} at {1}";
+    private const string FAILED = "[story] failed at {0}: {1}";
+    private const int SUCCESS = 0;
+    private const uint FIRST_STICK_BIT = 0x01000000;
+
     private Queue<PadStep> _steps = new();
-    private readonly bool _interactive = GameLaunch.Arguments.Contains("--retry-step-input");
+    private readonly bool _interactive = GameLaunch.Arguments.Contains(RETRY_INPUT);
     private readonly StepClock _clock = new();
     private int _batch;
     private PadStep _current;
@@ -13,13 +20,14 @@ internal sealed class StoryInput
     private static uint _Button(string name)
     {
         uint bit = Display.ButtonByName(name);
-        if (bit >= 0x01000000) throw new FormatException("Use numeric stick axes.");
+        if (bit >= FIRST_STICK_BIT) throw new FormatException("Use numeric stick axes.");
+
         return bit;
     }
 
     private bool _ReadBatch(int frame)
     {
-        string file = $"step-{++_batch:D5}.txt";
+        string file = string.Format(STEP_FILE, ++_batch);
         Queue<PadStep>? steps;
         bool paused = false;
         try
@@ -28,20 +36,23 @@ internal sealed class StoryInput
             {
                 MenuStartup.PauseGame(true);
                 paused = true;
-                Log.Write($"[story] waiting {file} at {frame}");
+                Log.Write(string.Format(WAITING, file, frame));
             }, () => Threads.HasExited, _interactive ?
-                reason => Log.Write($"[story] rejected {file} at {frame}: {reason}") : null);
+                reason => Log.Write(string.Format(REJECTED, file, frame, reason)) : null);
         }
         finally { if (paused) MenuStartup.PauseGame(false); }
+
         if (steps == null) return false;
+
         if (steps.Count == 0)
         {
-            Log.Write($"[story] stopped at {frame}");
-            Threads.Exit(0);
+            Log.Write(string.Format(STOPPED, frame));
+            Threads.Exit(SUCCESS);
             return false;
         }
+
         _steps = steps;
-        Log.Write($"[story] applying {file} at {frame}");
+        Log.Write(string.Format(APPLYING, file, frame));
         return true;
     }
 
@@ -50,6 +61,7 @@ internal sealed class StoryInput
         try
         {
             if (!_clock.Done(frame, _current)) return;
+
             if (_current.Capture) capture(_current.CapturePad);
             if (_steps.Count == 0 && !_ReadBatch(frame)) return;
 
@@ -57,12 +69,12 @@ internal sealed class StoryInput
             _current = step with { Capture = step.Capture || _steps.Count == 0 };
             _clock.Begin(frame, step);
             Misc.ScriptButtons = step.Buttons;
-            Misc.Touch = step.Touch is { } point ? VpadTouch.Pack(point.X, point.Y) : 0;
+            Misc.Touch = step.Touch is { } point ? VpadTouch.Pack(point.X, point.Y) : VpadTouch.RELEASED;
             Misc.SetSticks(step.Lx, step.Ly, step.Rx, step.Ry);
         }
         catch (Exception ex)
         {
-            Log.Write($"[story] failed at {frame}: {ex.Message}");
+            Log.Write(string.Format(FAILED, frame, ex.Message));
             Threads.Exit(Display.DISPLAY_ERROR);
         }
     }

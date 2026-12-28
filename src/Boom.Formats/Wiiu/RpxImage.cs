@@ -53,9 +53,11 @@ public sealed class RpxImage
 
         var symbols = rpl.Symbols();
         if (!dataOnly) symbols = symbols.ToList();
-        var imports = new Dictionary<uint, RpxImport>();
-        foreach (var symbol in symbols) _AddImport(symbol, imports);
-        Imports = imports;
+        Imports = symbols.Aggregate(new Dictionary<uint, RpxImport>(), (imports, symbol) =>
+        {
+            _AddImport(symbol, imports);
+            return imports;
+        });
 
         Functions = dataOnly ? [] : symbols
             .Where(s => BitHelper.IsFunction(s.Info) && InCode(s.Value))
@@ -108,6 +110,7 @@ public sealed class RpxImage
             if (offset >= DataStart && offset < DataEnd) _Apply(type, offset, address);
             return;
         }
+
         _counts[type] = _counts.GetValueOrDefault(type) + 1;
         if (InCode(address) && type is ADDR32 or ADDR16_LO or ADDR16_HA or ADDR16_HI)
             _pointers.Add(address);

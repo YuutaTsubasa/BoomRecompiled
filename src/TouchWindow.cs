@@ -31,7 +31,9 @@ internal static unsafe class TouchWindow
         var requested = !mode.Separate() && MenuStartup.WindowFullscreen;
         if (_singleFullscreen == requested) return;
 
-        if (SDL_SetWindowFullscreen(main, requested)) _singleFullscreen = requested;
+        if (!SDL_SetWindowFullscreen(main, requested)) return;
+
+        _singleFullscreen = requested;
     }
 
     internal static bool Owns(SDL_WindowID id) => _window != null && id == SDL_GetWindowID(_window);

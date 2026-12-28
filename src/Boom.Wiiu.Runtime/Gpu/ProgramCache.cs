@@ -52,15 +52,14 @@ internal sealed class ProgramCache
         catch (Exception e) when (_Unavailable(e)) { }
     }
 
-    private IEnumerable<FileInfo> _Startup(FileInfo[] newest)
+    private IEnumerable<FileInfo> _Startup(FileInfo[] driverFiles)
     {
         var bytes = Read(Path.Combine(_directory, STARTUP), out var version, MAX_KEYS * DIGEST);
         if (bytes == null || version != VERSION || bytes.Length % DIGEST != START) return [];
 
-        // Only reorder files already present for this driver. Never open a path from history.
         var budget = STARTUP_BYTES;
         var startup = new List<FileInfo>();
-        bytes.Chunk(DIGEST).Join(newest, key => Convert.ToHexString(key) + EXTENSION, file => file.Name,
+        bytes.Chunk(DIGEST).Join(driverFiles, key => Convert.ToHexString(key) + EXTENSION, file => file.Name,
             (_, file) => file).Distinct().ToList().ForEach(entry =>
         {
             if (entry.Length > budget) return;

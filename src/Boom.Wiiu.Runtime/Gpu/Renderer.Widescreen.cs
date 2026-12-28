@@ -79,6 +79,7 @@ internal static unsafe partial class Renderer
         var x = (matrix[TRANSLATE_X] + IDENTITY) * Display.WIDTH * HALF;
         var y = (IDENTITY - matrix[TRANSLATE_Y]) * Display.HEIGHT * HALF;
         if (matrix[ROW_W] != IDENTITY || matrix[ORTHO_DEPTH] != EMPTY) return (IDENTITY, EMPTY);
+
         if (_Subtitle(state, range)) return (scale, EMPTY);
 
         var anchor = WideView.Anchor(x, y, _viewWidth, Display.HEIGHT);

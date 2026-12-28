@@ -26,7 +26,7 @@ internal sealed unsafe class VulkanInterpolation
         _capture = null;
         _present = null;
         _selected = MAIN;
-        _didPresent = (delegate* unmanaged<uint>)(NativeLibrary.TryGetExport(module, DID_PRESENT, out var did) ? did : 0);
+        _didPresent = NativeLibrary.TryGetExport(module, DID_PRESENT, out var did) ? (delegate* unmanaged<uint>)did : null;
         MAIN._pacer.Reset();
         OTHER._pacer.Reset();
         if (VideoOptions.TargetFps == VideoOptions.NATIVE) return;
@@ -72,7 +72,9 @@ internal sealed unsafe class VulkanInterpolation
 
     private void _Count()
     {
-        if (_game) FrameRate.Game.Presented(_didPresent == null || _didPresent() != 0);
+        if (!_game) return;
+
+        FrameRate.Game.Presented(_didPresent == null || _didPresent() != 0);
     }
 
     internal static void Tick()

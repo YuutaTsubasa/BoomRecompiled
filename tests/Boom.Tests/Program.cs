@@ -60,6 +60,7 @@ Action[] tests =
     MenuTests.NativeMenuInput,
     MenuTests.StickChords,
     MenuTests.SeparateSticks,
+    TitleTests.LegacyTitleCache,
     TitleTests.LyricPlayback,
     TitleTests.InvalidLyricStream,
     VideoTests.Preferences,

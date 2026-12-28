@@ -2,6 +2,7 @@ using static BitHelper;
 using SDL;
 using Boom.Wiiu.Gpu;
 using static SDL.SDL3;
+using static Boom.Wiiu.VpadButtons;
 
 namespace Boom.Wiiu;
 
@@ -278,9 +279,6 @@ internal static unsafe partial class Display
         Misc.Touch = SDL_GetMouseFocus() == window && HasAny((uint)buttons, LEFT_MOUSE)
             ? TouchAt(mx, my, ww, wh, secondary != TouchWindow.Swapped) : NO_INPUT;
     }
-
-    private const uint A = 0x8000, B = 0x4000, X = 0x2000, Y = 0x1000, LEFT = 0x0800, RIGHT = 0x0400, UP = 0x0200, DOWN = 0x0100;
-    private const uint ZL = 0x0080, ZR = 0x0040, L = 0x0020, R = 0x0010, PLUS = 0x0008, MINUS = 0x0004, STICK_R = 0x20000, STICK_L = 0x40000;
 
     private const uint STICK_BIT_UP = 0x01000000, STICK_BIT_DOWN = 0x02000000, STICK_BIT_LEFT = 0x04000000, STICK_BIT_RIGHT = 0x08000000;
 
