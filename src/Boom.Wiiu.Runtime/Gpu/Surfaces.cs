@@ -12,6 +12,7 @@ internal sealed class GlSurface
     public bool IsDepth;
     public GlFormat Fmt;
     public bool GpuWritten;
+    public uint WriterTileMode;
     public bool Dirty = true;
     public uint ByteSize, WriteBackSize, MipAddress, MipBytes;
     public long LastUse, CheckedFrame = UNCHECKED_FRAME;
@@ -141,6 +142,7 @@ internal static unsafe partial class Surfaces
         if (!s.GpuWritten) _Retire(GPU_WRITTEN_AT.Publish(key, s));
 
         s.WriteBackSize = EMPTY_RANGE;
+        s.WriterTileMode = d.TileMode;
         s.GpuWritten = true;
         s.Dirty = false;
         s.LastUse = Frame;
@@ -158,6 +160,13 @@ internal static unsafe partial class Surfaces
     {
         var addr = mip == 0 ? d.Image : d.MipPtr + d.MipOffset(surfStruct, (int)mip);
         var gpu = _FindGpuWritten(addr, Math.Max(MIN_SIZE, ShiftRight(d.Width, (int)mip)), Math.Max(MIN_SIZE, ShiftRight(d.Height, (int)mip)));
+        if (mip == BASE_MIP && !depth && gpu is { IsDepth: false } && Tiling.ReplacesTiledWriter(d.TileMode, d.Use, gpu.WriterTileMode))
+        {
+            // Remove the stale writer before _FromMemory consults the same cache again.
+            _Retire(GPU_WRITTEN_AT.Forget(addr, d.Width, d.Height));
+            gpu = null;
+        }
+
         if (gpu is not null && (mip != BASE_MIP || !gpu.Fmt.Compressed || _CanReuse(gpu, d, true))) return gpu;
 
         if (mip != 0) { _Warn(CPU_MIP); return null; }

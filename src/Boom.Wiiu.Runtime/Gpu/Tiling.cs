@@ -18,6 +18,13 @@ internal static class Tiling
     private const ulong GROUP_MASK = 0xFFul;
     private const int CHANNEL_BITS = 3, LOW_BYTE = 0xFF, BANK_SHIFT = 9, PIPE_SHIFT = 8;
 
+    private const uint TEXTURE_ONLY = 1;
+
+    // GX2CopySurface uploads texture-only linear buffers into tiled images.
+    // A tiled writer left at the staging address belongs to a previous allocation.
+    internal static bool ReplacesTiledWriter(uint sourceMode, uint sourceUse, uint writerMode) =>
+        sourceMode == LINEAR_SPECIAL && sourceUse == TEXTURE_ONLY && writerMode is >= MICRO_THIN and < LINEAR_SPECIAL;
+
     private static uint _PixelIndex(uint x, uint y, uint bpp, bool depth)
     {
         uint x0 = Mask(x, BIT), x1 = Extract(x, SECOND_BIT, BIT), x2 = Extract(x, THIRD_BIT, BIT);
