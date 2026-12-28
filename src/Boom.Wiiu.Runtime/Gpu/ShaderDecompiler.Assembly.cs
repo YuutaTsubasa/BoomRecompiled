@@ -82,7 +82,8 @@ internal static partial class ShaderDecompiler
                 });
 
                 var ctl0 = pair.PsRegs[COORD_CONTROL];
-                if (HasAny(ctl0, Flag(INPUT_ENABLE))) sb.Append(Format(COORD_INIT, Extract(ctl0, COORD_REG_SHIFT, COMPACT_MASK)));
+                var coords = pair.DoublePixels ? DOUBLE_COORD_INIT : COORD_INIT;
+                if (HasAny(ctl0, Flag(INPUT_ENABLE))) sb.Append(Format(coords, Extract(ctl0, COORD_REG_SHIFT, COMPACT_MASK)));
                 var ctl1 = pair.PsRegs[FACE_CONTROL];
                 if (HasAny(ctl1, Flag(INPUT_ENABLE)))
                 {

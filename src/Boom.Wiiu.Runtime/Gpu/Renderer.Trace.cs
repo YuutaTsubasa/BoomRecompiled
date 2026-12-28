@@ -35,7 +35,7 @@ internal static unsafe partial class Renderer
     {
         if (s.IsDepth || s.Fmt.Integer) return;
 
-        var w = (int)s.Width; var h = (int)s.Height * Math.Max(ENABLED, (int)s.Layers);
+        var w = s.RenderWidth; var h = s.RenderHeight * Math.Max(ENABLED, (int)s.Layers);
         var px = new uint[w * h];
         fixed (uint* p = px) Gl.GetTextureImage(s.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, px.Length * WORD_BYTES, p);
         var path = string.Format(BITMAP_PATH, _dumps++, name, s.Address);

@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, Renderer, Mod, Resume, Quit }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit }
 
 internal sealed unsafe partial class Picker
 {
@@ -62,9 +62,16 @@ internal sealed unsafe partial class Picker
         _row = FIRST_ROW;
     }
 
-    private static readonly MenuAction[] TV_OPTIONS = Library.RendererSetting
-        ? [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Renderer, MenuAction.Bind]
-        : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Bind];
+    private static readonly MenuAction[] TV_OPTIONS = _TvOptions();
+    private static MenuAction[] _TvOptions()
+    {
+        List<MenuAction> rows = [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation];
+        if (!MobileHost.Active) rows.AddRange([MenuAction.TvScale, MenuAction.ShadowScale]);
+        if (Library.RendererSetting) rows.Add(MenuAction.Renderer);
+        rows.Add(MenuAction.Bind);
+        return rows.ToArray();
+    }
+
     private static readonly MenuAction[] HANDHELD_OPTIONS = Library.RendererSetting
         ? [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
         : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Bind];
@@ -171,7 +178,18 @@ internal sealed unsafe partial class Picker
 
     private const int DESKTOP_STEP = 46, DESKTOP_HEIGHT = 39;
     private const int DUAL_STEP = 36, DUAL_HEIGHT = 31;
-    private int _RowStep => _CanExport
+    private const int TV_DUAL_STEP = 30, TV_DUAL_HEIGHT = 27, TV_EXPORT_STEP = 28, TV_EXPORT_HEIGHT = 25;
+    private bool _tvDesktop => _activeGame == LYRIC_INDEX && !MobileHost.Active;
+    private int _RowStep => _tvDesktop ? _TvSpacing.Step : _StandardStep;
+    private int _RowHeight => _tvDesktop ? _TvSpacing.Height : _StandardHeight;
+    private (int Step, int Height) _TvSpacing => (Dual, _CanExport) switch
+    {
+        (true, true) => (TV_EXPORT_STEP, TV_EXPORT_HEIGHT),
+        (true, false) => (TV_DUAL_STEP, TV_DUAL_HEIGHT),
+        (false, true) => (COMPACT_STEP, COMPACT_HEIGHT),
+        _ => (DUAL_STEP, DUAL_HEIGHT)
+    };
+    private int _StandardStep => _CanExport
         ? Dual
             ? COMPACT_STEP
             : EXPORT_STEP
@@ -180,7 +198,7 @@ internal sealed unsafe partial class Picker
             : MobileHost.Active
                 ? ROW_STEP
                 : DESKTOP_STEP;
-    private int _RowHeight => _CanExport
+    private int _StandardHeight => _CanExport
         ? Dual
             ? COMPACT_HEIGHT
             : EXPORT_HEIGHT

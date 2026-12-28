@@ -39,6 +39,42 @@ internal static class VideoTests
         Equal(new WideView(start, start, unit, width, height), WideView.Fit(width, height, true));
     }
 
+    internal static void QualityPreferences()
+    {
+        const string prefix = "Boom-Resolution-", doubled = "2", unsupported = "3";
+        var work = Directory.CreateTempSubdirectory(prefix);
+        try
+        {
+            var library = new Library(work.FullName);
+            var game = Game.All.First(g => g.WiiU);
+            var handheld = Game.All.First(g => !g.WiiU);
+            var original = new VideoOptions(true, VideoOptions.STANDARD);
+            Equal(default(VideoOptions), library.Video(game));
+            var tv = original with { DoubleTv = true };
+            var shadows = original with { DoubleShadows = true };
+            var both = tv with { DoubleShadows = true };
+            Array.ForEach(new[] { tv, shadows, both, original }, value =>
+            {
+                library.SaveVideo(game, value);
+                var restored = new Library(work.FullName).Video(game);
+                Equal(value, restored);
+                var args = new List<string>();
+                restored.Append(args);
+                Equal(value.DoubleTv, args.Contains(VideoOptions.TV_OPTION));
+                Equal(value.DoubleShadows, args.Contains(VideoOptions.SHADOW_OPTION));
+            });
+            library.SaveVideo(handheld, both);
+            Equal(original, library.Video(handheld));
+            Equal(default(VideoOptions), VideoOptions.Parse([VideoOptions.TV_OPTION, unsupported, VideoOptions.SHADOW_OPTION]));
+            var simple = new VideoOptions(false, VideoOptions.NATIVE, DoubleShadows: true);
+            Equal(simple, VideoOptions.Parse([VideoOptions.SHADOW_OPTION, doubled]));
+            var options = new List<string>();
+            simple.Append(options);
+            Equal(simple, VideoOptions.Parse(options.ToArray()));
+        }
+        finally { work.Delete(true); }
+    }
+
     internal static void Subtitles()
     {
         const uint caption = 1, tutorial = 2, glyph = 8, panel = 20, slices = 52;

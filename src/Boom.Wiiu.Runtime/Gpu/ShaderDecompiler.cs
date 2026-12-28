@@ -10,6 +10,7 @@ internal readonly record struct Attrib(uint Location, uint Buffer, uint Offset, 
 
 internal sealed class ShaderPair
 {
+    public bool DoublePixels;
     public required uint[] VsCode;
     public required uint[] PsCode;
     public required uint[] VsRegs;

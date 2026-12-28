@@ -108,6 +108,10 @@ internal sealed unsafe partial class Picker
     private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
     private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
     private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
+    private const string TV_SCALE = "TV Resolution", SHADOW_SCALE = "Shadow Maps";
+    private const string ORIGINAL_SCALE = "1× Native", HIGH_SCALE = "2× Native";
+    private const string TV_NOTE = "Higher TV resolution uses more GPU memory.";
+    private const string SHADOW_NOTE = "Increase shadow detail at a higher GPU cost.";
     private void _Options(int selected, ScreenMode mode, int scale, bool bound, GameRenderer renderer)
     {
         var rows = _Rows(selected);
@@ -124,6 +128,8 @@ internal sealed unsafe partial class Picker
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
                 MenuAction.Swap => (SWAP_LABEL, KeyName(MenuControls.Key(ControlId.Swap))),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
+                MenuAction.TvScale => (TV_SCALE, Video.DoubleTv ? HIGH_SCALE : ORIGINAL_SCALE),
+                MenuAction.ShadowScale => (SHADOW_SCALE, Video.DoubleShadows ? HIGH_SCALE : ORIGINAL_SCALE),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 MenuAction.Export => (MOBILE_EXPORT, TARGETS[ExportTarget]),
                 MenuAction.Bind when InGame => (ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME, string.Empty),
@@ -161,7 +167,12 @@ internal sealed unsafe partial class Picker
 
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
-        if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation) return NEXT_START;
+        if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation
+            or MenuAction.TvScale or MenuAction.ShadowScale) return NEXT_START;
+
+        if (action == MenuAction.TvScale) return TV_NOTE;
+
+        if (action == MenuAction.ShadowScale) return SHADOW_NOTE;
 
         if (action == MenuAction.Aspect) return WIDE_NOTE;
 

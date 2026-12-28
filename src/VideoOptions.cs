@@ -1,8 +1,13 @@
 namespace Boom;
 
-internal readonly record struct VideoOptions(bool Wide, int Rate)
+internal readonly record struct VideoOptions(bool Wide, int Rate, bool DoubleTv = false, bool DoubleShadows = false)
 {
     internal const string WIDE_OPTION = "--widescreen", RATE_OPTION = "--interpolate";
+    internal const string TV_OPTION = "--tv-scale", SHADOW_OPTION = "--shadow-scale";
+    private const string DOUBLE = "2";
+    private const int ORIGINAL_SCALE = 1, DOUBLE_SCALE = 2;
+    internal static int TvScale => CURRENT.DoubleTv ? DOUBLE_SCALE : ORIGINAL_SCALE;
+    internal static int ShadowScale => CURRENT.DoubleShadows ? DOUBLE_SCALE : ORIGINAL_SCALE;
     internal const int NATIVE = 0, STANDARD = 60, HIGH = 120;
     private static readonly VideoOptions CURRENT = Parse(GameLaunch.Arguments);
     internal static bool Widescreen => CURRENT.Wide;
@@ -13,7 +18,13 @@ internal readonly record struct VideoOptions(bool Wide, int Rate)
         var index = Array.IndexOf(args, RATE_OPTION);
         var rate = index >= 0 && index + 1 < args.Length && int.TryParse(args[index + 1], out var fps)
             && fps is STANDARD or HIGH ? fps : NATIVE;
-        return new(args.Contains(WIDE_OPTION), rate);
+        bool Twice(string option)
+        {
+            var at = Array.IndexOf(args, option);
+            return at >= 0 && at + 1 < args.Length && args[at + 1] == DOUBLE;
+        }
+
+        return new(args.Contains(WIDE_OPTION), rate, Twice(TV_OPTION), Twice(SHADOW_OPTION));
     }
 
     private static readonly int[] RATES = [NATIVE, STANDARD, HIGH];
@@ -26,6 +37,10 @@ internal readonly record struct VideoOptions(bool Wide, int Rate)
     internal void Append(ICollection<string> args)
     {
         if (Wide) args.Add(WIDE_OPTION);
+        if (DoubleTv) { args.Add(TV_OPTION); args.Add(DOUBLE); }
+
+        if (DoubleShadows) { args.Add(SHADOW_OPTION); args.Add(DOUBLE); }
+
         if (Rate is not (STANDARD or HIGH)) return;
 
         args.Add(RATE_OPTION);

@@ -9,6 +9,9 @@ internal sealed class GlSurface
     public uint Tex;
     public uint Target;
     public uint Address, Width, Height, Layers, Format;
+    public int Scale = RenderQuality.NATIVE;
+    internal int RenderWidth => (int)Width * Scale;
+    internal int RenderHeight => (int)Height * Scale;
     public bool IsDepth;
     public GlFormat Fmt;
     public bool GpuWritten;
@@ -109,19 +112,20 @@ internal static unsafe partial class Surfaces
         _ => TexKind.Tex2D,
     };
 
-    private static GlSurface _Create(uint addr, uint w, uint h, uint layers, uint dim, uint format, bool depth, GlFormat fmt, int levels = MIP_LEVELS)
+    private static GlSurface _Create(uint addr, uint w, uint h, uint layers, uint dim, uint format, bool depth, GlFormat fmt, int levels = MIP_LEVELS, int scale = RenderQuality.NATIVE)
     {
         var s = new GlSurface { Address = addr, Width = w, Height = h, Layers = layers, Format = format, IsDepth = depth, Fmt = fmt, Target = _GlTarget(dim) };
         uint tex;
         Gl.CreateTextures(s.Target, TEXTURE_COUNT, &tex);
         s.Tex = tex;
+        s.Scale = scale;
         if (s.Target is Gl.TEXTURE_2D_ARRAY or Gl.TEXTURE_3D) Gl.TextureStorage3D(tex, MIP_LEVELS, fmt.Internal, (int)w, (int)h, (int)layers);
-        else Gl.TextureStorage2D(tex, levels, fmt.Internal, (int)w, (int)h);
+        else Gl.TextureStorage2D(tex, levels, fmt.Internal, s.RenderWidth, s.RenderHeight);
         Gl.TextureParameteri(tex, Gl.TEXTURE_MAX_LEVEL, levels - 1);
         return s;
     }
 
-    public static GlSurface? Target(TargetDesc t)
+    public static GlSurface? Target(TargetDesc t, bool copy = false)
     {
         var d = t.Surface;
         var fmt = GlFormat.From(d.Format, t.IsDepth);
@@ -131,10 +135,11 @@ internal static unsafe partial class Surfaces
         var h = Math.Max(MIN_SIZE, ShiftRight(d.Height, (int)t.Mip));
         var addr = t.Mip == 0 ? d.Image : d.MipPtr + d.MipOffset(t.Struct, (int)t.Mip);
         var layers = _Layers(d);
-        var key = new SurfaceKey(addr, w, h, layers, d.Format, _GlTarget(d.Dim), t.IsDepth, MIP_LEVELS);
+        var scale = fmt.Value.Compressed ? RenderQuality.NATIVE : RenderQuality.CURRENT.Scale(w, h, d.Format, t.IsDepth, d.Dim, copy);
+        var key = new SurfaceKey(addr, w, h, layers, d.Format, _GlTarget(d.Dim), t.IsDepth, MIP_LEVELS, scale);
         if (!CACHE.TryGetValue(key, out var s))
         {
-            s = _Create(addr, w, h, layers, d.Dim, d.Format, t.IsDepth, fmt.Value);
+            s = _Create(addr, w, h, layers, d.Dim, d.Format, t.IsDepth, fmt.Value, scale: scale);
             CACHE[key] = s;
             if (d.TileMode <= LINEAR_ALIGNED) Log.Write(string.Format(LINEAR_TARGET, addr, w, h, d.Format, (t.IsDepth ? DEPTH_LABEL : string.Empty)));
         }

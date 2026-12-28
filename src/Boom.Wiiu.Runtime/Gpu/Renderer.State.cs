@@ -111,7 +111,7 @@ internal static unsafe partial class Renderer
         return fbo;
     }
 
-    private static uint _BindTargets(GpuState s, int[] outputs, out int width, out int height)
+    private static int _BindTargets(GpuState s, int[] outputs)
     {
         var colors = new GlSurface?[COLOR_SLOTS];
         var slices = new uint[COLOR_SLOTS];
@@ -125,12 +125,10 @@ internal static unsafe partial class Renderer
 
         GlSurface? depth = s.Depth is null ? null : Surfaces.Target(s.Depth);
         var primary = Array.Find(colors, color => color is not null) ?? depth;
-        width = (int)(primary?.Width ?? EMPTY);
-        height = (int)(primary?.Height ?? EMPTY);
 
         var fbo = _Framebuffer(colors, slices, depth, s.Depth?.Slice ?? EMPTY);
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, fbo);
-        return fbo;
+        return primary?.Scale ?? RenderQuality.NATIVE;
     }
 
     private static readonly uint[] BLEND_FACTORS =
@@ -162,11 +160,11 @@ internal static unsafe partial class Renderer
         Gl.ColorMaski(i, (byte)Mask(m, ENABLED), (byte)Extract(m, ENABLED, ENABLED), (byte)Extract(m, HALF_BYTES, ENABLED), (byte)Extract(m, CHANNEL_MASK, ENABLED));
     }
 
-    private static void _ApplyState(GpuState s)
+    private static void _ApplyState(GpuState s, int scale)
     {
-        Gl.ViewportIndexedf(EMPTY, s.VpX, s.VpY, s.VpW, s.VpH);
+        Gl.ViewportIndexedf(EMPTY, s.VpX * scale, s.VpY * scale, s.VpW * scale, s.VpH * scale);
         Gl.DepthRange(s.VpNear, s.VpFar);
-        Gl.Scissor((int)s.ScX, (int)s.ScY, (int)s.ScW, (int)s.ScH);
+        Gl.Scissor((int)s.ScX * scale, (int)s.ScY * scale, (int)s.ScW * scale, (int)s.ScH * scale);
 
         IndexRange.Apply(COLOR_SLOTS, slot => _Blend(s, (uint)slot));
         Gl.BlendColor(s.BlendR, s.BlendG, s.BlendB, s.BlendA);

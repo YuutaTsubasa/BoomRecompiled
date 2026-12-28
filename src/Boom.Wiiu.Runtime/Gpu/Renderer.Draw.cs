@@ -33,12 +33,19 @@ internal static unsafe partial class Renderer
         var vsKinds = _Kinds(s.VsTex);
         var psKinds = _Kinds(s.PsTex);
         _phaseT = System.Diagnostics.Stopwatch.GetTimestamp();
-        var prog = _Program(s, vsKinds, psKinds);
+        var doublePixels = _DoublePixels(s);
+        var prog = _Program(s, vsKinds, psKinds, doublePixels);
         if (prog is null) { Stats.Skipped++; return; }
 
         _Phase(PROGRAM_PHASE);
-        _BindTargets(s, prog.Ps.ColorOutputs, out _, out _);
-        _ApplyState(s);
+        var scale = _BindTargets(s, prog.Ps.ColorOutputs);
+        if (doublePixels != (scale > RenderQuality.NATIVE))
+        {
+            prog = _Program(s, vsKinds, psKinds, !doublePixels);
+            if (prog is null) { Stats.Skipped++; return; }
+        }
+
+        _ApplyState(s, scale);
         Gl.UseProgram(prog.Id);
 
         _Phase(STATE_PHASE);
