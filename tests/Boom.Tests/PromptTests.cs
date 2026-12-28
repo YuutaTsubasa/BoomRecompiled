@@ -8,8 +8,12 @@ namespace Boom.Tests;
 
 internal static class PromptTests
 {
+    private const string PS_CROSS = "Cross", PS_CIRCLE = "Circle", PS_LEFT_TRIGGER = "L2";
+    private const string FACE_A = "A", FACE_B = "B", XBOX_LEFT_TRIGGER = "LT";
+
     internal static void MenuDefaults()
     {
+        const int initialPage = 0, nextPage = 1;
         var prompts = new ButtonPrompts();
         var menu = ControlMap.Launcher(prompts.PlayStation);
         var game = ControlMap.Gameplay(false);
@@ -25,15 +29,15 @@ internal static class PromptTests
             prompts.Connect(xbox, SDL_GAMEPAD_TYPE_XBOXONE);
             Equal(ControlId.Confirm, menu.Controller(SDL_GAMEPAD_BUTTON_SOUTH));
             Equal(ControlId.Back, menu.Controller(SDL_GAMEPAD_BUTTON_EAST));
-            Equal("Cross", prompts.Label(menu.Pad(ControlId.Confirm)));
-            Equal("Circle", prompts.Label(menu.Pad(ControlId.Back)));
+            Equal(PS_CROSS, prompts.Label(menu.Pad(ControlId.Confirm)));
+            Equal(PS_CIRCLE, prompts.Label(menu.Pad(ControlId.Back)));
             Equal(ControlId.A, game.Controller(SDL_GAMEPAD_BUTTON_EAST));
-            var editor = new ControlEditor(menu, game, Game.All[0]);
+            var editor = new ControlEditor(menu, game, Game.All.First());
             bool Press(SDL_GamepadButton button) => editor.Handle(SDL_Scancode.SDL_SCANCODE_UNKNOWN, button, library);
             Equal(false, Press(ControlMap.RT));
-            Equal(1, editor.Page);
+            Equal(nextPage, editor.Page);
             Equal(false, Press(ControlMap.LT));
-            Equal(0, editor.Page);
+            Equal(initialPage, editor.Page);
             Equal(false, Press(SDL_GAMEPAD_BUTTON_SOUTH));
             Equal(true, editor.Capturing);
             Equal(false, Press(SDL_GAMEPAD_BUTTON_EAST));
@@ -73,23 +77,23 @@ internal static class PromptTests
         var menu = ControlMap.Launcher();
         var game = ControlMap.Gameplay(true);
 
-        Equal("A", prompts.Label(menu.Pad(ControlId.Confirm)));
+        Equal(FACE_A, prompts.Label(menu.Pad(ControlId.Confirm)));
         prompts.Connect(xbox, SDL_GAMEPAD_TYPE_XBOXONE);
         prompts.Connect(ps, SDL_GAMEPAD_TYPE_PS5);
-        Equal("B", prompts.Label(menu.Pad(ControlId.Confirm)));
+        Equal(FACE_B, prompts.Label(menu.Pad(ControlId.Confirm)));
         prompts.Activate(ps);
-        Equal("Circle", prompts.Label(game.Pad(ControlId.A)));
+        Equal(PS_CIRCLE, prompts.Label(game.Pad(ControlId.A)));
         game.Assign(ControlId.A, SDL_GAMEPAD_BUTTON_SOUTH);
-        Equal("Cross", prompts.Label(game.Pad(ControlId.A)));
-        Equal("Circle", prompts.Label(game.Pad(ControlId.B)));
-        Equal("L2", prompts.Label(game.Pad(ControlId.ZL)));
+        Equal(PS_CROSS, prompts.Label(game.Pad(ControlId.A)));
+        Equal(PS_CIRCLE, prompts.Label(game.Pad(ControlId.B)));
+        Equal(PS_LEFT_TRIGGER, prompts.Label(game.Pad(ControlId.ZL)));
         prompts.Choice = PromptStyle.Xbox;
-        Equal("A", prompts.Label(game.Pad(ControlId.A)));
-        Equal("LT", prompts.Label(game.Pad(ControlId.ZL)));
+        Equal(FACE_A, prompts.Label(game.Pad(ControlId.A)));
+        Equal(XBOX_LEFT_TRIGGER, prompts.Label(game.Pad(ControlId.ZL)));
         Equal(SDL_GAMEPAD_BUTTON_SOUTH, game.Pad(ControlId.A));
         prompts.Choice = PromptStyle.Auto;
         prompts.Disconnect(ps);
-        Equal("B", prompts.Label(menu.Pad(ControlId.Confirm)));
+        Equal(FACE_B, prompts.Label(menu.Pad(ControlId.Confirm)));
         prompts.Disconnect(xbox);
         Equal(PromptStyle.Nintendo, prompts.Style);
     }

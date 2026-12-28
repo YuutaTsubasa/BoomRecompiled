@@ -167,8 +167,8 @@ internal static unsafe partial class Surfaces
         var gpu = _FindGpuWritten(addr, Math.Max(MIN_SIZE, ShiftRight(d.Width, (int)mip)), Math.Max(MIN_SIZE, ShiftRight(d.Height, (int)mip)));
         if (mip == BASE_MIP && !depth && gpu is { IsDepth: false } && Tiling.ReplacesTiledWriter(d.TileMode, d.Use, gpu.WriterTileMode))
         {
-            // Remove the stale writer before _FromMemory consults the same cache again.
-            _Retire(GPU_WRITTEN_AT.Forget(addr, d.Width, d.Height));
+            var staleWriter = GPU_WRITTEN_AT.Forget(addr, d.Width, d.Height);
+            _Retire(staleWriter);
             gpu = null;
         }
 

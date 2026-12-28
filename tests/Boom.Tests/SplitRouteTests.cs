@@ -123,12 +123,7 @@ internal static class SplitRouteTests
         _Fall(fix, SONIC, STOP);
         _Fall(fix, KNUCKLES, STOP);
 
-        // Reunite, then die elsewhere without changing levels.
-        M.W32(SONIC + LOCK, FREE);
-        M.W32(KNUCKLES + LOCK, FREE);
-        fix.OnInput();
-        Equal(FREE, M.R32(SONIC + LOCK));
-        _Fall(fix, KNUCKLES, FREE);
+        _FallAfterReunion(fix);
 
         _EnterPit(fix, PLATFORM_Z);
         _Fall(fix, SONIC, FREE);
@@ -146,6 +141,15 @@ internal static class SplitRouteTests
         _EnterPit(fix);
         fix.Opened(PIT);
         _Fall(fix, SONIC, FREE);
+    }
+
+    private static void _FallAfterReunion(SplitRoute fix)
+    {
+        M.W32(SONIC + LOCK, FREE);
+        M.W32(KNUCKLES + LOCK, FREE);
+        fix.OnInput();
+        Equal(FREE, M.R32(SONIC + LOCK));
+        _Fall(fix, KNUCKLES, FREE);
     }
 
     internal static void WaterPlant()

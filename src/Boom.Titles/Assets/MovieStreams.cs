@@ -8,8 +8,8 @@ internal sealed class MovieStreams : IDisposable
     private readonly CancellationTokenRegistration _registration;
     public int Width { get; }
     public int Height { get; }
-    public int ChromaWidth => Width / 2;
-    public int ChromaHeight => Height / 2;
+    public int ChromaWidth => Width / LyricStream.CHROMA_SCALE;
+    public int ChromaHeight => Height / LyricStream.CHROMA_SCALE;
     public double FrameSeconds { get; }
     public byte[] Pixels { get; }
     public TitleTheme? Music { get; }
@@ -24,7 +24,7 @@ internal sealed class MovieStreams : IDisposable
             var header = LyricStream.ReadHeader(_worker.StandardOutput.BaseStream);
             (Width, Height, FrameSeconds) = (header.Width, header.Height, header.FrameSeconds);
             Music = header.Music is { } music ? new TitleTheme(music) : null;
-            Pixels = new byte[checked(Width * Height * 3 / 2)];
+            Pixels = new byte[LyricStream.FrameBytes(Width, Height)];
         }
         catch
         {
@@ -38,7 +38,7 @@ internal sealed class MovieStreams : IDisposable
     private void _Stop()
     {
         try { if (!_worker.HasExited) _worker.Kill(); }
-        catch (InvalidOperationException) { } // Worker exited between the check and Kill.
+        catch (InvalidOperationException) { }
     }
 
     public void Dispose()

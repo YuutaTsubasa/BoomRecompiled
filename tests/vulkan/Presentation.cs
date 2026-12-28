@@ -41,18 +41,14 @@ static unsafe void Present()
             if (dual && Vulkan.DualOutput != (VideoOptions.TargetFps > 0))
                 throw new InvalidOperationException("Unexpected 3DS dual Vulkan mode.");
 
-            dual &= Vulkan.DualOutput;
+            dual = dual && Vulkan.DualOutput;
 #endif
             if (dual)
             {
                 secondary = VulkanWindow.Create(title, height, width, flags);
-                if (secondary == null || !Vulkan.AttachWindow(secondary)) throw new InvalidOperationException(SDL_GetError());
-
-                DrawPair(secondary, width, height);
-                DrawPair(secondary, height, width);
-                if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, secondary);
-                Console.WriteLine($"PASS {typeof(Vulkan).FullName} independent Vulkan swapchains");
+                ExercisePair(secondary, width, height);
             }
+
             Console.WriteLine($"PASS {typeof(Vulkan).FullName} presentation and resize");
         }
         finally { Vulkan.Close(); }
@@ -62,6 +58,16 @@ static unsafe void Present()
         if (secondary != null) SDL_DestroyWindow(secondary);
         SDL_DestroyWindow(window);
     }
+}
+
+static unsafe void ExercisePair(SDL_Window* secondary, int width, int height)
+{
+    if (secondary == null || !Vulkan.AttachWindow(secondary)) throw new InvalidOperationException(SDL_GetError());
+
+    DrawPair(secondary, width, height);
+    DrawPair(secondary, height, width);
+    if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, secondary);
+    Console.WriteLine($"PASS {typeof(Vulkan).FullName} independent Vulkan swapchains");
 }
 
 static unsafe void DrawPair(SDL_Window* secondary, int width, int height)
@@ -80,9 +86,10 @@ static unsafe void ExercisePacer(int width, int height, SDL_Window* second)
 {
     const int sourceFps = 30, samples = 31, pollMs = 1;
     var timer = System.Diagnostics.Stopwatch.StartNew();
-    for (var i = 0; i < samples; ++i)
+    const int firstSample = 0, halves = 2, nextSample = 1;
+    Array.ForEach(Enumerable.Range(firstSample, samples).ToArray(), i =>
     {
-        var swapped = i >= samples / 2;
+        var swapped = i >= samples / halves;
         Draw(width, height, swapped);
         if (second != null)
         {
@@ -91,14 +98,18 @@ static unsafe void ExercisePacer(int width, int height, SDL_Window* second)
             finally { Vulkan.SelectWindow(secondary: false); }
         }
 
-        while (timer.Elapsed.TotalSeconds < (double)(i + 1) / sourceFps)
+        var deadline = (double)(i + nextSample) / sourceFps;
+        Enumerable.InfiniteSequence(firstSample, nextSample).First(_ =>
         {
+            if (timer.Elapsed.TotalSeconds >= deadline) return true;
+
             Vulkan.Tick();
             Vulkan.Check();
             SDL_PumpEvents();
             Thread.Sleep(pollMs);
-        }
-    }
+            return false;
+        });
+    });
 
     Console.WriteLine($"PASS {VideoOptions.TargetFps} FPS presentation loop");
 }
@@ -106,12 +117,12 @@ static unsafe void ExercisePacer(int width, int height, SDL_Window* second)
 static unsafe void Draw(int width, int height, bool lower = false)
 {
     const uint framebuffer = 0, color = 0x1800;
-    const int attachment = 0;
+    const int attachment = 0, upperScreen = 0, lowerScreen = 1;
     const float red = 0.25f, green = 0.5f, blue = 1, opaque = 1;
     float* pixel = stackalloc float[] { lower ? blue : red, green, lower ? red : blue, opaque };
     Vulkan.Resize(width, height);
     Gl.ClearNamedFramebufferfv(framebuffer, color, attachment, pixel);
-    Vulkan.Present(lower ? 1 : 0);
+    Vulkan.Present(lower ? lowerScreen : upperScreen);
 }
 
 #if GX2
@@ -119,8 +130,6 @@ namespace Boom.Wiiu.Gpu
 {
     internal static unsafe partial class Vulkan
     {
-        // This standalone probe only clears and presents color buffers. It has
-        // no guest shaders or pipeline cache, and must not touch a player's cache.
         private static void _OpenPipelines() { }
         private static void _ClosePipelines() { }
     }

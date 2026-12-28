@@ -13,7 +13,7 @@ internal sealed class LocalControls
     internal LocalControls(string path, ControlMap first)
     {
         Slots = PlayerSlots.Load(path);
-        _maps = Enumerable.Range(0, PlayerSlots.Count).Select(player =>
+        _maps = Enumerable.Range(0, PlayerSlots.COUNT).Select(player =>
         {
             if (player == 0) return first;
 
@@ -157,7 +157,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
             return;
         }
 
-        Player = key == SDL_SCANCODE_C ? (Player + STEP) % PlayerSlots.Count : (int)key - (int)SDL_SCANCODE_1;
+        Player = key == SDL_SCANCODE_C ? (Player + STEP) % PlayerSlots.COUNT : (int)key - (int)SDL_SCANCODE_1;
         Row = FIRST;
     }
 

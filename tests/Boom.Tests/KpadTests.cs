@@ -15,8 +15,10 @@ internal static class KpadTests
         const byte pro = 0x1F, proFormat = 0x16, guard = 0xCC;
         const uint aPlus = 0x8008, aPlusPro = 0x0410, leftZr = 0x0840, leftZrPro = 0x0006;
         const uint sticks = 0x60000, sticksPro = 0x30000, none = 0;
+        const int guardBytes = 1, baseHeld = 0;
+        const float center = 0, leftX = 1, leftY = -1, rightX = 0.25f, rightY = -0.5f;
         var pads = new Kpad();
-        var status = new byte[Kpad.STATUS_SIZE + 1];
+        var status = new byte[Kpad.STATUS_SIZE + guardBytes];
         uint Buttons(int offset) => BinaryPrimitives.ReadUInt32BigEndian(status.AsSpan(offset));
         float Axis(int offset) => BinaryPrimitives.ReadSingleBigEndian(status.AsSpan(offset));
 
@@ -26,39 +28,39 @@ internal static class KpadTests
         Equal(missing, pads.Read(uint.MaxValue, status));
         Equal(guard, status[held]);
 
-        pads.Set((int)p2, true, aPlus, 1, -1, 0.25f, -0.5f);
-        pads.Set((int)p3, true, leftZr, 0, 0, 0, 0);
-        pads.Set((int)p4, true, sticks, 0, 0, 0, 0);
+        pads.Set((int)p2, true, aPlus, leftX, leftY, rightX, rightY);
+        pads.Set((int)p3, true, leftZr, center, center, center, center);
+        pads.Set((int)p4, true, sticks, center, center, center, center);
         Equal(noSamples, pads.Read(p2, Span<byte>.Empty));
         Equal(ok, pads.Read(p2, status));
         Equal(pro, status[extension]);
         Equal(proFormat, status[format]);
-        Equal(none, Buttons(0));
+        Equal(none, Buttons(baseHeld));
         Equal(aPlusPro, Buttons(held));
         Equal(aPlusPro, Buttons(trigger));
         Equal(none, Buttons(release));
-        Equal(1f, Axis(lx));
-        Equal(-1f, Axis(ly));
-        Equal(0.25f, Axis(rx));
-        Equal(-0.5f, Axis(ry));
+        Equal(leftX, Axis(lx));
+        Equal(leftY, Axis(ly));
+        Equal(rightX, Axis(rx));
+        Equal(rightY, Axis(ry));
         Equal(guard, status[Kpad.STATUS_SIZE]);
 
         Equal(ok, pads.Read(p4, status));
         Equal(sticksPro, Buttons(trigger));
         Equal(ok, pads.Read(p3, status));
         Equal(leftZrPro, Buttons(trigger));
-        Equal(0f, Axis(lx));
+        Equal(center, Axis(lx));
         Equal(ok, pads.Read(p2, status));
         Equal(aPlusPro, Buttons(held));
         Equal(none, Buttons(trigger));
-        pads.Set((int)p2, true, leftZr, 0, 0, 0, 0);
+        pads.Set((int)p2, true, leftZr, center, center, center, center);
         Equal(ok, pads.Read(p2, status));
         Equal(leftZrPro, Buttons(trigger));
         Equal(aPlusPro, Buttons(release));
 
-        pads.Set((int)p3, false, none, 0, 0, 0, 0);
+        pads.Set((int)p3, false, none, center, center, center, center);
         Equal(missing, pads.Read(p3, status));
-        pads.Set((int)p3, true, leftZr, 0, 0, 0, 0);
+        pads.Set((int)p3, true, leftZr, center, center, center, center);
         Equal(ok, pads.Read(p3, status));
         Equal(leftZrPro, Buttons(trigger));
         Equal(ok, pads.Read(p4, status));

@@ -5,7 +5,7 @@ namespace Boom.Titles.Assets;
 internal sealed class AwbBank
 {
     private const int MIN_OFFSET = 0;
-    private const int COUNT = 8;
+    private const int MIN_HEADER_BYTES = 24, FORMAT_OFFSET = 8;
     private const int NEXT_BYTE = 1;
     private const int HCA_CHANNELS = 12, HCA_RATE = 13, BYTE_RADIX = 256;
     private const int HCA_SIZE = 6, DELAY = 20, BLOCK_SAMPLES = 1024;
@@ -29,7 +29,7 @@ internal sealed class AwbBank
         var item = _tracks.Find(checked((uint)track));
         var data = _data.AsMemory(checked((int)item.Offset), checked((int)item.Length));
         var header = data.Span;
-        if (header.Length < 24 || !header.StartsWith(HCA) || !header[COUNT..].StartsWith(FMT))
+        if (header.Length < MIN_HEADER_BYTES || !header.StartsWith(HCA) || !header[FORMAT_OFFSET..].StartsWith(FMT))
             throw new InvalidDataException("Unsupported AWB codec");
 
         var channels = header[HCA_CHANNELS];

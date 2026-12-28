@@ -2,6 +2,7 @@ using static BitHelper;
 using SDL;
 using Boom.Wiiu.Gpu;
 using static SDL.SDL3;
+using static Boom.Wiiu.VpadButtons;
 
 namespace Boom.Wiiu;
 

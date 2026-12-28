@@ -51,7 +51,11 @@ internal sealed class ButtonPrompts
 
     internal PromptStyle Style => Choice != PromptStyle.Auto ? Choice : _deviceStyle;
     internal PromptStyle Resolve(PromptStyle choice, SDL_GamepadType device) =>
-        choice != PromptStyle.Auto ? choice : device == SDL_GAMEPAD_TYPE_UNKNOWN ? _deviceStyle : _Style(device);
+        choice != PromptStyle.Auto
+            ? choice
+            : device == SDL_GAMEPAD_TYPE_UNKNOWN
+                ? _deviceStyle
+                : _Style(device);
     private PromptStyle _deviceStyle => _Style(_connected.GetValueOrDefault(_active));
     private static PromptStyle _Style(SDL_GamepadType device) => device switch
     {

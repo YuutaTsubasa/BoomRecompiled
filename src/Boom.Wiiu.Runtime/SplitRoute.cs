@@ -4,6 +4,8 @@ namespace Boom.Wiiu;
 
 internal sealed class SplitRoute
 {
+    private enum Route { None, Plant, Pit }
+
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string PLANT = LEVELS + "level06_oceanwaterfall" + STREAM;
     private const string PIT = LEVELS + "level04_lyricsdigsite" + STREAM;
@@ -27,8 +29,6 @@ internal sealed class SplitRoute
     private uint _sonic, _partner;
     private bool _sonicDied, _knucklesDied;
 
-    private enum Route { None, Plant, Pit }
-
     internal SplitRoute(IReadOnlyList<RplSymbol> symbols)
     {
         _supported = symbols.Any(s => s.Name == HUMAN_COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
@@ -44,8 +44,11 @@ internal sealed class SplitRoute
         lock (_gate)
         {
             _Reset();
-            _route = path.Equals(PLANT, StringComparison.OrdinalIgnoreCase) ? Route.Plant :
-                path.Equals(PIT, StringComparison.OrdinalIgnoreCase) ? Route.Pit : Route.None;
+            _route = path.Equals(PLANT, StringComparison.OrdinalIgnoreCase)
+                ? Route.Plant
+                : path.Equals(PIT, StringComparison.OrdinalIgnoreCase)
+                    ? Route.Pit
+                    : Route.None;
         }
     }
 
@@ -60,16 +63,16 @@ internal sealed class SplitRoute
         Math.Abs(M.RF32(entity + Y) - BRIDGE_Y) <= BRIDGE_REACH &&
         Math.Abs(M.RF32(entity + Z) - BRIDGE_Z) <= HEIGHT;
 
-    // At the minecart split, death clears just the fallen actor's follow count.
-    // A normal unlock (including the reunion) must disarm the pair immediately.
     private static bool _StillSplit(uint actor, ref bool died)
     {
         var count = M.R32(actor + LOCK);
         if (count == STOP) { died = false; return true; }
+
         if (count != FREE) return false;
 
         var state = M.R32(actor + STATE);
         if (state == DYING) { died = true; return true; }
+
         return died && state == RESPAWNING;
     }
 
@@ -100,6 +103,20 @@ internal sealed class SplitRoute
         }
     }
 
+    private void _TryArm(bool pit, uint sonic, uint partner)
+    {
+        _Reset();
+        if (M.R32(sonic + LOCK) != STOP || M.R32(partner + LOCK) != STOP) return;
+
+        var atSplit = pit
+            ? _AtBridge(PIT_SONIC) || _AtBridge(PIT_KNUCKLES)
+            : _AtLever(sonic, SONIC_ENTITY) && _AtLever(partner, AMY_ENTITY);
+        if (!atSplit) return;
+
+        _sonic = sonic;
+        _partner = partner;
+    }
+
     private void _Update(bool pit)
     {
         var sonic = M.R32(ROSTER);
@@ -120,16 +137,7 @@ internal sealed class SplitRoute
 
         if (_sonic != sonic || _partner != partner)
         {
-            _Reset();
-            if (M.R32(sonic + LOCK) != STOP || M.R32(partner + LOCK) != STOP) return;
-
-            if (pit ? _AtBridge(PIT_SONIC) || _AtBridge(PIT_KNUCKLES) :
-                _AtLever(sonic, SONIC_ENTITY) && _AtLever(partner, AMY_ENTITY))
-            {
-                _sonic = sonic;
-                _partner = partner;
-            }
-
+            _TryArm(pit, sonic, partner);
             return;
         }
 

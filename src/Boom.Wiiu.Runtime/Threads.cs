@@ -150,7 +150,8 @@ internal static class Threads
 
     internal static Cpu TitleThread()
     {
-        _current = _MainThread(0);
+        const uint noEntryPoint = 0;
+        _current = _MainThread(noEntryPoint);
         return _current.Cpu = _NewCpu(_current, MAIN_CORE);
     }
 

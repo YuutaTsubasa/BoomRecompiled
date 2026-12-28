@@ -49,14 +49,13 @@ public static unsafe partial class Runtime
     public const uint SYSTEM_AREA_START = 0x4C000000;
     public const uint SYSTEM_AREA_END = 0x50000000;
 
-    private static void _BindImports(IEnumerable<RpxImport> imports)
+    private static void _BindImports(IEnumerable<RpxImport> imports) => imports.ToList().ForEach(_BindImport);
+
+    private static void _BindImport(RpxImport import)
     {
-        foreach (var import in imports)
-        {
-            var name = string.Format(IMPORT_NAME, import.Library, import.Name);
-            if (import.IsData) M.W32(import.Address, Hle.ThunkAddress(name));
-            else Hle.RegisterImportAddress(import.Address, name);
-        }
+        var name = string.Format(IMPORT_NAME, import.Library, import.Name);
+        if (import.IsData) M.W32(import.Address, Hle.ThunkAddress(name));
+        else Hle.RegisterImportAddress(import.Address, name);
     }
 
     public static int Run(RuntimeOptions options, uint[] addresses, delegate*<Cpu, void>[] entries, string[] importNames)

@@ -3,17 +3,15 @@ using System.Collections.Concurrent;
 
 namespace Boom;
 
-// The GPU thread counts completed swaps. The window thread samples them
-// independently, so a stalled renderer still reports zero.
 internal sealed class FrameRate
 {
-    internal static readonly FrameRate Game = new();
-    private int _frames;
+    internal static FrameRate Game { get; } = new();
+    private int _presentedFrames;
     private long? _start;
 
     internal bool Presented(bool success)
     {
-        if (success) Interlocked.Increment(ref _frames);
+        if (success) Interlocked.Increment(ref _presentedFrames);
         return success;
     }
 
@@ -23,7 +21,8 @@ internal sealed class FrameRate
         if (elapsed < Stopwatch.Frequency) return null;
 
         _start = now;
-        var frames = Interlocked.Exchange(ref _frames, 0);
+        const int resetCount = 0;
+        var frames = Interlocked.Exchange(ref _presentedFrames, resetCount);
         return elapsed is long ticks ? (int)Math.Round((double)frames * Stopwatch.Frequency / ticks) : null;
     }
 }

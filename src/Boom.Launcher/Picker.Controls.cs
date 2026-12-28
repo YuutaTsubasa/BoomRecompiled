@@ -19,6 +19,7 @@ internal sealed unsafe partial class Picker
     private const int PLAYER_TOP = 96, PLAYER_HEIGHT = 41, PLAYER_SPACE = 44;
     private const int PLAYER_LEFT = 240, PLAYER_WIDTH = 82, DEVICE_LEFT = 744, DEVICE_INSET = 21;
     private const int EDIT_HEIGHT = 46, ROW_GAP = 2, CELL_CENTER = (BIND_ROW - ROW_GAP) / HALVES;
+    private const int BIND_SIZE = 18, BIND_INSET = 6;
     private const float BIND_SCALE = .82f;
     private const int COMMAND_Y = 600, COMMAND_WIDTH = 188;
     private const string CAPTURE = "Press...", UNBOUND = "-";
@@ -34,8 +35,10 @@ internal sealed unsafe partial class Picker
     internal void ObserveDevice(SDL_Event e)
     {
         Prompts.ObserveDevice(e);
-        if ((SDL_EventType)e.type is SDL_EventType.SDL_EVENT_GAMEPAD_ADDED or SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED
-            or SDL_EventType.SDL_EVENT_GAMEPAD_REMAPPED) _local?.Slots.Refresh();
+        if ((SDL_EventType)e.type is not (SDL_EventType.SDL_EVENT_GAMEPAD_ADDED or SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED
+            or SDL_EventType.SDL_EVENT_GAMEPAD_REMAPPED)) return;
+
+        _local?.Slots.Refresh();
     }
 
     private const string ESCAPE_KEY = "Esc", ENTER_KEY = "Enter";
@@ -72,7 +75,7 @@ internal sealed unsafe partial class Picker
     {
         if (x < PLAYER_LEFT) return SDL_SCANCODE_C;
 
-        if (x < PLAYER_LEFT + PLAYER_WIDTH * PlayerSlots.Count)
+        if (x < PLAYER_LEFT + PLAYER_WIDTH * PlayerSlots.COUNT)
             return (SDL_Scancode)((int)SDL_SCANCODE_1 + (int)(x - PLAYER_LEFT) / PLAYER_WIDTH);
 
         if (x < KEY_LEFT) return SDL_SCANCODE_UNKNOWN;
@@ -97,21 +100,21 @@ internal sealed unsafe partial class Picker
 
     private static int _BindingTop(ControlEditor editor) => BIND_TOP + (editor.ShowPlayers ? PLAYER_SPACE : ORIGIN);
 
-    private static readonly int[] PLAYERS = Enumerable.Range(ORIGIN, PlayerSlots.Count).ToArray();
+    private static readonly int[] PLAYERS = Enumerable.Range(ORIGIN, PlayerSlots.COUNT).ToArray();
     private void _DrawPlayers(ControlEditor editor, bool controller, uint accent)
     {
         const int size = 18, gap = 4, inset = 9, shortcutX = 32, deviceX = 48, labelX = 96, labelWidth = 78;
         const int center = PLAYER_TOP + PLAYER_HEIGHT / HALVES, middle = (DEVICE_LEFT + GRID_RIGHT) / HALVES;
         const int nameWidth = GRID_RIGHT - DEVICE_LEFT - DEVICE_INSET * 3;
         const byte alpha = 22;
-        const string playerKey = "C", deviceKey = "D", device = "Device";
+        const string playerLabel = "P{0}", playerKey = "C", deviceKey = "D", device = "Device";
         _Keycap(GRID_LEFT + shortcutX, center, controller ? Prompts.Label(SDL_GAMEPAD_BUTTON_RIGHT_STICK) : playerKey, accent, scale: BIND_SCALE);
         Array.ForEach(PLAYERS, player =>
         {
             var x = PLAYER_LEFT + player * PLAYER_WIDTH;
             var active = player == editor.Player;
             _Box(x, PLAYER_TOP, PLAYER_WIDTH - gap, PLAYER_HEIGHT, active ? accent : WHITE, active ? (byte)OPAQUE : alpha);
-            _Text(x + (PLAYER_WIDTH - gap) / HALVES, PLAYER_TOP + inset, size, $"P{player + STEP}", active ? INK : WHITE,
+            _Text(x + (PLAYER_WIDTH - gap) / HALVES, PLAYER_TOP + inset, size, string.Format(playerLabel, player + STEP), active ? INK : WHITE,
                 PLAYER_WIDTH - gap, Face.BlackItalic);
         });
 
@@ -190,7 +193,7 @@ internal sealed unsafe partial class Picker
 
     private void _DrawBindings(ControlEditor editor, uint accent)
     {
-        const int labelInset = 19, size = 18, labelWidth = 355, rowInset = 6;
+        const int labelInset = 19, labelWidth = 355;
         const byte selectedAlpha = 43, idleAlpha = 13;
         var start = editor.Page * editor.PageSize;
         var style = editor.Style(Prompts);
@@ -201,27 +204,28 @@ internal sealed unsafe partial class Picker
             var active = row == editor.Row;
             var binding = editor.Map[id];
             _Box(GRID_LEFT, y, GRID_RIGHT - GRID_LEFT, BIND_ROW - ROW_GAP, WHITE, active ? selectedAlpha : idleAlpha);
-            _Text(GRID_LEFT + labelInset, y + rowInset, size, binding.Name, active ? accent : WHITE, labelWidth, Face.ExtraBold, true);
-            void Cell(int x, bool pad, string? name)
-            {
-                var focus = active && pad == editor.Pad;
-                int center = x + BIND_WIDTH / HALVES;
-                if (focus) _Box(x, y, BIND_WIDTH, BIND_ROW - ROW_GAP, accent);
-                var capturing = focus && editor.Capturing;
-                if (capturing || name == null)
-                {
-                    _Text(center, y + rowInset, size, capturing ? CAPTURE : UNBOUND,
-                        focus ? INK : QUIET, BIND_WIDTH - size, Face.ExtraBold);
-                    return;
-                }
-
-                _Keycap(center, y + CELL_CENTER, name, focus ? INK : WHITE, focus ? accent : INK, BIND_SCALE, BIND_WIDTH, style);
-            }
-
+            _Text(GRID_LEFT + labelInset, y + BIND_INSET, BIND_SIZE, binding.Name, active ? accent : WHITE, labelWidth, Face.ExtraBold, true);
             var button = editor.Map.Pad(id);
-            Cell(KEY_LEFT, false, binding.Key == SDL_SCANCODE_UNKNOWN ? null : KeyName(binding.Key));
-            Cell(PAD_LEFT, true, button == SDL_GAMEPAD_BUTTON_INVALID ? null : ButtonPrompts.Label(button, style));
+            var keyName = binding.Key == SDL_SCANCODE_UNKNOWN ? null : KeyName(binding.Key);
+            var padName = button == SDL_GAMEPAD_BUTTON_INVALID ? null : ButtonPrompts.Label(button, style);
+            _DrawBindingCell(KEY_LEFT, y, keyName, active && !editor.Pad, editor.Capturing, accent, style);
+            _DrawBindingCell(PAD_LEFT, y, padName, active && editor.Pad, editor.Capturing, accent, style);
         });
+    }
+
+    private void _DrawBindingCell(int x, int y, string? name, bool focus, bool capturing, uint accent, PromptStyle style)
+    {
+        int center = x + BIND_WIDTH / HALVES;
+        if (focus) _Box(x, y, BIND_WIDTH, BIND_ROW - ROW_GAP, accent);
+        var listening = focus && capturing;
+        if (listening || name == null)
+        {
+            _Text(center, y + BIND_INSET, BIND_SIZE, listening ? CAPTURE : UNBOUND,
+                focus ? INK : QUIET, BIND_WIDTH - BIND_SIZE, Face.ExtraBold);
+            return;
+        }
+
+        _Keycap(center, y + CELL_CENTER, name, focus ? INK : WHITE, focus ? accent : INK, BIND_SCALE, BIND_WIDTH, style);
     }
 
     private static readonly (SDL_Scancode Code, string Key, SDL_GamepadButton? Pad, string Name)[] EDIT_COMMANDS =

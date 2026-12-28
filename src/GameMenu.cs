@@ -4,7 +4,6 @@ using static SDL.SDL_GamepadButton;
 
 namespace Boom;
 
-// SDL can treat the embedded game as background while the launcher owns the foreground window.
 internal sealed class EmbeddedGamepadInput : IDisposable
 {
     private const string ENABLED = "1";

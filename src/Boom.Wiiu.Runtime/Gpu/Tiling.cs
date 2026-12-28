@@ -20,8 +20,6 @@ internal static class Tiling
 
     private const uint TEXTURE_ONLY = 1;
 
-    // GX2CopySurface uploads texture-only linear buffers into tiled images.
-    // A tiled writer left at the staging address belongs to a previous allocation.
     internal static bool ReplacesTiledWriter(uint sourceMode, uint sourceUse, uint writerMode) =>
         sourceMode == LINEAR_SPECIAL && sourceUse == TEXTURE_ONLY && writerMode is >= MICRO_THIN and < LINEAR_SPECIAL;
 

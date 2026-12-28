@@ -126,11 +126,15 @@ internal static unsafe partial class Renderer
         Stats.CompileTicks += end - tc;
         if (sample is { } timing)
         {
-            // Present increments the surface counter after these draws.
+            const int pendingFrame = 1;
+            const double cacheHitBuildMs = 0;
+            const string timingLog = "[gpu] GL frame={0} reused={1} lookup_ms={2:F3} build_ms={3:F3}";
             var lookup = Stopwatch.GetElapsedTime(timing.Start, timing.Restored).TotalMilliseconds;
-            var build = timing.Hit ? 0 : Stopwatch.GetElapsedTime(timing.Restored, end).TotalMilliseconds;
-            Log.Write(FormattableString.Invariant($"[gpu] GL frame={Surfaces.Frame + 1} reused={timing.Hit} lookup_ms={lookup:F3} build_ms={build:F3}"));
+            var build = timing.Hit ? cacheHitBuildMs : Stopwatch.GetElapsedTime(timing.Restored, end).TotalMilliseconds;
+            Log.Write(string.Format(System.Globalization.CultureInfo.InvariantCulture, timingLog,
+                Surfaces.Frame + pendingFrame, timing.Hit, lookup, build));
         }
+
         if (id == 0)
         {
             _Warn(string.Format(COMPILE_FAILURE, name, vlog, flog, llog));
@@ -165,7 +169,8 @@ internal static unsafe partial class Renderer
         out (long Start, long Restored, bool Hit)? sample)
     {
         var profile = Display.STORY != null && !Vulkan.Requested;
-        var start = profile ? Stopwatch.GetTimestamp() : 0;
+        const long noTimestamp = 0;
+        var start = profile ? Stopwatch.GetTimestamp() : noTimestamp;
         string? path = null;
         var id = Vulkan.Requested ? EMPTY : Gl.Restore(vsSrc, psSrc, out path);
         sample = profile ? (start, Stopwatch.GetTimestamp(), id != 0) : null;

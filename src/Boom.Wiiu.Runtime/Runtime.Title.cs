@@ -5,18 +5,19 @@ namespace Boom.Wiiu;
 
 public static unsafe partial class Runtime
 {
-    internal const uint TITLE_HEAP_END = 0x15000000;
     private delegate delegate*<Cpu, void>[] Entries();
 
-    // Only called in a dedicated worker. Load the same function table as the
-    // generated entry point, without entering the game or starting its display.
+    internal const uint TITLE_HEAP_END = 0x15000000;
+    private const string TITLE_CODE_TYPE = "Boom.Generated.Code", TITLE_ADDRESSES = "Addresses";
+    private const string TITLE_IMPORTS = "ImportNames";
+
     public static TitleVideo OpenTitle(RuntimeOptions options, string assemblyPath)
     {
         Options = options;
-        var code = Assembly.LoadFrom(assemblyPath).GetType("Boom.Generated.Code", throwOnError: true)!;
-        var addresses = (uint[])code.GetField("Addresses")!.GetValue(null)!;
-        var imports = (string[])code.GetField("ImportNames")!.GetValue(null)!;
-        var entries = code.GetMethod("Entries")!.CreateDelegate<Entries>()();
+        var code = Assembly.LoadFrom(assemblyPath).GetType(TITLE_CODE_TYPE, throwOnError: true)!;
+        var addresses = (uint[])code.GetField(TITLE_ADDRESSES)!.GetValue(null)!;
+        var imports = (string[])code.GetField(TITLE_IMPORTS)!.GetValue(null)!;
+        var entries = code.GetMethod(nameof(Entries))!.CreateDelegate<Entries>()();
         var (info, data) = TitleImage.Load(options.RpxPath);
         if (addresses.Length != entries.Length || info.DataStart != MEM2_BASE ||
             data.Length > DEFAULT_HEAP_START - MEM2_BASE)
