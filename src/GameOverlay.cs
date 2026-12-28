@@ -19,6 +19,9 @@ internal static unsafe class GameOverlay
         .Where(pad => pad > SDL_GAMEPAD_BUTTON_INVALID && pad < SDL_GAMEPAD_BUTTON_COUNT).ToArray();
     private static ControlMap _controls = null!;
 
+    internal static ControlMap Controls => _controls;
+    internal static int Revision { get; private set; }
+
     internal static void Configure(bool tv)
     {
         _controls = ControlMap.Gameplay(tv);
@@ -27,17 +30,18 @@ internal static unsafe class GameOverlay
 
     internal static void Reload()
     {
+        Revision++;
         EVENTS.Reset();
         _controls.Load(Environment.GetEnvironmentVariable(ControlMap.SETTING));
     }
 
-    internal static bool Key(SDLBool* keys, int count, ControlId id)
+    internal static bool Key(SDLBool* keys, int count, ControlId id, ControlMap? map = null)
     {
-        var code = _controls.Key(id);
+        var code = (map ?? _controls).Key(id);
         return code != SDL_SCANCODE_UNKNOWN && (int)code < count && keys[(int)code];
     }
 
-    internal static bool Button(SDL_Gamepad* pad, ControlId id) => _controls.Pad(id) switch
+    internal static bool Button(SDL_Gamepad* pad, ControlId id, ControlMap? map = null) => (map ?? _controls).Pad(id) switch
     {
         SDL_GAMEPAD_BUTTON_INVALID => false,
         SDL_GAMEPAD_BUTTON_LEFT_STICK => Stick(pad, true),
@@ -47,7 +51,7 @@ internal static unsafe class GameOverlay
         var button => SDL_GetGamepadButton(pad, button)
     };
 
-    internal static SDL_Scancode Shortcut(SDL_Event e, bool released)
+    internal static SDL_Scancode Shortcut(SDL_Event e, bool released, ControlMap? map = null)
     {
         var button = EVENTS.Press(e);
         if (Available && button is SDL_GAMEPAD_BUTTON_LEFT_STICK or SDL_GAMEPAD_BUTTON_RIGHT_STICK)
@@ -55,8 +59,9 @@ internal static unsafe class GameOverlay
 
         if (Available && released) button = (SDL_GamepadButton)e.gbutton.button;
 
+        map ??= _controls;
         var action = (SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat
-            ? _controls.Keyboard(e.key.scancode) : _controls.Controller(button);
+            ? map.Keyboard(e.key.scancode) : map.Controller(button);
         return action switch
         {
             ControlId.Expand => SDL_SCANCODE_F2,
@@ -92,7 +97,7 @@ internal static unsafe class GameOverlay
     }
 
     internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current,
-        Func<MenuPreview?> snapshot, Action<ScreenMode> apply)
+        Func<MenuPreview?> snapshot, Action<ScreenMode> apply, ControlMap[]? profiles = null)
     {
         if (_requested)
         {
@@ -116,7 +121,7 @@ internal static unsafe class GameOverlay
 
         if (!_draining) return false;
 
-        _draining = _Held(pads);
+        _draining = _Held(pads, profiles);
         if (!_draining) SHORTCUT.Reset();
         return true;
     }
@@ -132,12 +137,13 @@ internal static unsafe class GameOverlay
         MenuStartup.FitWindow();
     }
 
-    private static bool _Held(List<nint> pads)
+    private static bool _Held(List<nint> pads, ControlMap[]? profiles)
     {
         int count;
         var keys = SDL_GetKeyboardState(&count);
         var limit = count;
-        if (Array.Exists(_controls.Actions, id => Key(keys, limit, id))) return true;
+        bool Held(ControlMap map) => Array.Exists(map.Actions, id => Key(keys, limit, id, map));
+        if (profiles == null ? Held(_controls) : Array.Exists(profiles, Held)) return true;
 
         if (BitHelper.HasAny((uint)SDL_GetMouseState(null, null), SDL_BUTTON_LMASK)) return true;
 

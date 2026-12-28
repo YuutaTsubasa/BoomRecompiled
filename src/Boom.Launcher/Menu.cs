@@ -258,7 +258,7 @@ internal static unsafe partial class Program
             var type = (SDL_EventType)e.type;
             if (type is SDL_EventType.SDL_EVENT_DISPLAY_ADDED or SDL_EventType.SDL_EVENT_DISPLAY_REMOVED or
                 SDL_EventType.SDL_EVENT_DISPLAY_CURRENT_MODE_CHANGED) view.RefreshDisplays();
-            view.Prompts.ObserveDevice(e);
+            view.ObserveDevice(e);
             const SDL_Scancode none = SDL_Scancode.SDL_SCANCODE_UNKNOWN;
             var key = none;
             var button = _Press(e, released);

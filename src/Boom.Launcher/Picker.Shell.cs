@@ -242,9 +242,9 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        _Keycap(TOUCH_KEY, KEY_TOP, _GameShortcut(controller, ControlId.Expand));
+        _GameShortcut(TOUCH_KEY, controller, ControlId.Expand);
         _Text(TOUCH_X, LABEL_TOP, SMALL_SIZE, tv ? PAD_LABEL : TOUCH_LABEL);
-        _Keycap(CYCLE_KEY, KEY_TOP, _GameShortcut(controller, ControlId.Cycle));
+        _GameShortcut(CYCLE_KEY, controller, ControlId.Cycle);
         _Text(CYCLE_X, LABEL_TOP, SMALL_SIZE, CYCLE_LABEL);
     }
 

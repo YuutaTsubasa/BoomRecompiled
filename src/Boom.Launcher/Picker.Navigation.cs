@@ -55,7 +55,9 @@ internal sealed unsafe partial class Picker
     public void Open(Page page, int selected = LYRIC_INDEX)
     {
         Mods = null;
-        Editor = page == Page.Controls ? new ControlEditor(MenuControls, _profiles[selected], Game.All[selected]) : null;
+        var local = page == Page.Controls && selected == LYRIC_INDEX ? _local : null;
+        local?.Slots.Refresh();
+        Editor = page == Page.Controls ? new ControlEditor(MenuControls, _profiles[selected], Game.All[selected], local) : null;
         Page = page;
         _row = FIRST_ROW;
     }
