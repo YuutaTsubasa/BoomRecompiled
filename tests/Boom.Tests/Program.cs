@@ -132,6 +132,7 @@ Action[] tests =
     LinkExchangeTests.Pair,
     LinkExchangeTests.Stacked,
     BackgroundTests.ImprovementMenu,
+    SuitTests.Gameplay,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
     RomFsModTests.RomFsReplacements,
