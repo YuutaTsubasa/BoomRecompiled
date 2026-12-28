@@ -81,8 +81,6 @@ public static unsafe partial class Display
     private static void _ProcessWindow(ManualResetEventSlim exited, Thread main, SDL_Window* window, bool headless, bool waiting)
     {
         GameOverlay.Configure(tv: false);
-        var pads = new List<nint>();
-        var mouseDown = false;
         using var cancel = MenuStartup.OpenCancelEvent();
         using var connection = MenuStartup.Connection;
         try
@@ -92,7 +90,7 @@ public static unsafe partial class Display
             if ((waiting || Gpu.Vulkan.Requested) && Gpu.GpuThread.Failed) { Runtime.Exit(EXIT_GRAPHICS); return; }
 
             main.Start();
-            _ProcessEvents(exited, window, headless, waiting, pads, mouseDown, cancel);
+            _ProcessEvents(exited, window, headless, waiting, cancel);
         }
         finally
         {
@@ -122,8 +120,10 @@ public static unsafe partial class Display
     }
 
     private static void _ProcessEvents(ManualResetEventSlim exited, SDL_Window* window, bool headless, bool waiting,
-        List<nint> pads, bool mouseDown, EventWaitHandle? cancel)
+        EventWaitHandle? cancel)
     {
+        using var pads = new HandheldGamepads();
+        var mouseDown = false;
         var deadline = SDL_GetTicks() + TIMEOUT_MS;
         bool Drained() => _Poll(pads, waiting, ref mouseDown);
         Func<bool> drained = Drained;
@@ -139,15 +139,17 @@ public static unsafe partial class Display
                 waiting = false;
             }
 
+            var foreground = MenuStartup.LauncherForeground;
+            pads.Update(waiting, headless, foreground);
             EventPump.RunUntil(drained);
-            if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads, ref mouseDown);
+            if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads.Handles, foreground, ref mouseDown);
 
             Thread.Sleep(INPUT_DELAY_MS);
             return false;
         });
     }
 
-    private static void _PollInput(SDL_Window* window, List<nint> pads, ref bool mouseDown)
+    private static void _PollInput(SDL_Window* window, List<nint> pads, bool foreground, ref bool mouseDown)
     {
         MenuStartup.UpdateTitle(window);
         ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true,
@@ -163,6 +165,8 @@ public static unsafe partial class Display
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_SecondaryReady())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);
 
+        // SDL can retain the last stick value while unfocused. Keep the second window playable.
+        var inactive = MenuStartup.Embedded && !foreground && SDL_GetKeyboardFocus() == null;
         if (GameOverlay.Capture(window, pads, ScreenComposition.Mode, static () =>
         {
             lock (GATE) return Launcher.MenuPreview.Handheld(TOP, BOTTOM);
@@ -170,7 +174,7 @@ public static unsafe partial class Display
         {
             ScreenComposition.Mode = mode;
             ScreenComposition.Expand = false;
-        }))
+        }) || inactive)
         {
             mouseDown = false;
             Hid.Keys = NO_INPUT;
@@ -192,7 +196,7 @@ public static unsafe partial class Display
         exited.Wait();
     }
 
-    private static bool _Poll(List<nint> pads, bool waiting, ref bool mouseDown)
+    private static bool _Poll(HandheldGamepads pads, bool waiting, ref bool mouseDown)
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
@@ -221,7 +225,8 @@ public static unsafe partial class Display
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT: Runtime.Exit(EXIT_NORMAL); break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add((nint)SDL_OpenGamepad(e.gdevice.which)); break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add(e.gdevice.which); break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED: pads.Remove(e.gdevice.which); break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT:
                 if (TouchWindow.Owns(e.button.windowID))
                 {
