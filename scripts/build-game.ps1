@@ -138,7 +138,7 @@ if ($Game -eq 'rol') {
 $processors = $env:DOTNET_PROCESSOR_COUNT
 try {
     $env:DOTNET_PROCESSOR_COUNT = [Math]::Min([Environment]::ProcessorCount, 6)
-    Invoke-LocalDotnet build (Join-Path $gen 'Boom.Generated.csproj') -c Release '-m:1' '-p:UseSharedCompilation=false' '-p:RunAnalyzers=false'
+    Invoke-LocalDotnet build (Join-Path $gen 'Boom.Generated.csproj') -c Release '-m:1' '-p:UseSharedCompilation=false'
 } finally {
     $env:DOTNET_PROCESSOR_COUNT = $processors
 }

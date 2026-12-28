@@ -1,49 +1,37 @@
 param(
-    [string]$AnalyzerRoot = (Join-Path $PSScriptRoot '../../Codex/Analyzers'),
     [string]$Project = 'Boom.*',
     [switch]$Summary
 )
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$targets = Join-Path $PSScriptRoot 'Yts.targets'
-$check = [guid]::NewGuid().ToString('N')
-$own = @{}
-$projects = @(Get-ChildItem -Path "$root/src/$Project/*.csproj","$root/tests/$Project/*.csproj" -File)
-if (!$projects.Count) { throw "No matching projects for $Project" }
-
-dotnet build "$AnalyzerRoot/src/Yts.Analyzers.csproj" -c Release -m:1 -v:q
-if ($LASTEXITCODE) { throw 'Unable to build Yts.Analyzers.' }
-$dll = (Resolve-Path "$AnalyzerRoot/src/bin/Release/net11.0/Yts.Analyzers.dll").Path
-dotnet build "$root/BoomRecompiled.slnx" --no-restore -m:1 -c Release -v:q
-if ($LASTEXITCODE) { throw 'The solution must build before analysis.' }
-
-foreach ($item in $projects) {
-    $options = @(
-        '--no-dependencies', '--no-restore', '-m:1', '-v:q', '-clp:NoSummary',
-        '-p:GenerateFullPaths=true', '-p:RunAnalyzers=true', '-p:RunAnalyzersDuringBuild=true',
-        "-p:CustomAfterMicrosoftCommonTargets=$targets", "-p:YtsAnalyzerPath=$dll", "-p:YtsCheckId=$check"
-    )
-    $lines = dotnet build $item.FullName -c Release @options
-    $exit = $LASTEXITCODE
-    $found = 0
-    $before = $own.Count
-    foreach ($line in $lines) {
-        if ($line -match '^\s*\d+ (Warning|Error)\(s\)\s*$') { continue }
-        if ($line -notmatch '^(.+\.cs)\((\d+,\d+)\): error (YTS\d+):') {
-            if ($line -match '\b(error|AD0001|CS8032|CS8034|CS9057)\b') { throw $line }
-            if ($line -match '\bwarning\b') { Write-Warning $line }
-            continue
-        }
-        $found++
-        $path = [IO.Path]::GetFullPath($Matches[1])
-        $key = "$path($($Matches[2])) $($Matches[3])"
-        if (!$Summary -and !$own.ContainsKey($key)) { Write-Host $line }
-        $own[$key] = $Matches[3]
-    }
-    if ($exit -and !$found) { throw "No analyzer results for $item" }
-    Write-Host "$($item.BaseName)  $($own.Count - $before) unique local diagnostics"
+$targets = @("$root/BoomRecompiled.slnx")
+if ($Project -ne 'Boom.*') {
+    $targets = @(Get-ChildItem -Path "$root/src","$root/tests" -Directory |
+        Where-Object Name -like $Project |
+        ForEach-Object { Get-ChildItem -LiteralPath $_.FullName -Filter '*.csproj' -File } |
+        Select-Object -ExpandProperty FullName)
+    if (!$targets.Count) { throw "No matching projects for $Project" }
 }
-$own.Values | Group-Object | Sort-Object Name | Format-Table Name, Count
-Write-Host "Unique diagnostics  $($own.Count) local"
-if ($own.Count) { exit 1 }
+
+$diagnostics = @{}
+$failed = $false
+foreach ($target in $targets) {
+    $lines = dotnet build $target -c Release --no-incremental -m:1 -v:q -clp:NoSummary -p:GenerateFullPaths=true
+    $code = $LASTEXITCODE
+    foreach ($line in $lines) {
+        if ($line -match '^(.+\.cs\(\d+,\d+\)): error (YTS\d+):') {
+            $key = "$($Matches[1]) $($Matches[2])"
+            if (!$Summary -and !$diagnostics.ContainsKey($key)) { Write-Host $line }
+            $diagnostics[$key] = $Matches[2]
+        } else {
+            Write-Host $line
+        }
+    }
+    if ($code) { $failed = $true }
+}
+$diagnostics.Values | Group-Object | Sort-Object Name | Format-Table Name, Count
+if ($failed -or $diagnostics.Count) {
+    throw "Build failed. Found $($diagnostics.Count) unique YTS diagnostics before the build stopped."
+}
+Write-Host 'Build passed. Unique YTS diagnostics  0'

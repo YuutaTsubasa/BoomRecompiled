@@ -15,6 +15,7 @@
     <!-- Local imports are managed assemblies unknown to the linker at build time. -->
     <TrimMode>copy</TrimMode>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <YtsBitHelperType>Boom.Launcher.BitHelper</YtsBitHelperType>
     <Launcher>../../src/Boom.Launcher</Launcher>
     <NativeDir>../../__work__/ios/$(AppleSdk)</NativeDir>
   </PropertyGroup>

@@ -5,5 +5,8 @@
     <Nullable>enable</Nullable>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <_BoomProjectPath>$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)'))</_BoomProjectPath>
   </PropertyGroup>
+  <Import Project="tools/Yts.targets"
+          Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_BoomProjectPath)', '^(src|tests|platforms)([\\/]|$)'))" />
 </Project>

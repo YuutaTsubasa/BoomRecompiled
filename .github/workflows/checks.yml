@@ -30,7 +30,9 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '11.0.x'
-      - name: Build launcher and development tools
+      - name: Verify YTS build enforcement
+        run: python tests/check-yts-build.py
+      - name: Build launcher and development tools with YTS
         run: dotnet build BoomRecompiled.slnx -c Release -m:1
       - name: Run synthetic tests
         run: dotnet run --project tests/Boom.Tests -c Release

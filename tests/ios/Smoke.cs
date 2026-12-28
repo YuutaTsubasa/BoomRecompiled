@@ -38,11 +38,13 @@ internal static partial class IosHost
 #if BOOM_IOS_PREVIEW
     private static void _CheckTrust(ProcessStartInfo info)
     {
-        const string missing = "FireAndIce.dll", key = "sc";
+        const string missing = "FireAndIce.dll", key = "sc", lyricKey = "rol", crystal = "ShatteredCrystal";
+        const string unknownEntry = "<key>x</key><string>ignored</string>";
+        const char digestDigit = 'A';
         const string prefix = "<plist version=\"1.0\"><dict>", suffix = "</dict></plist>";
         const string entry = "<key>sc</key><string>{0}</string>";
         const int digestLength = 64;
-        var hash = new string('A', digestLength);
+        var hash = new string(digestDigit, digestLength);
         var known = string.Format(entry, hash);
         string? Parse(string xml)
         {
@@ -52,7 +54,7 @@ internal static partial class IosHost
 
         if (Parse(prefix + known + suffix) != hash || Parse(prefix + known + known + suffix) != null ||
             Parse(prefix + known.ToLowerInvariant() + suffix) != null || Parse(prefix + known) != null ||
-            Parse(prefix + known + "<key>x</key><string>ignored</string>" + suffix) != null)
+            Parse(prefix + known + unknownEntry + suffix) != null)
             throw new InvalidOperationException("Invalid trust validation.");
 
         _Play(new ProcessStartInfo(missing));
@@ -60,7 +62,7 @@ internal static partial class IosHost
             throw new InvalidOperationException("Missing fingerprint accepted.");
 
         Program.SessionMessage = null;
-        var other = Path.GetFileNameWithoutExtension(info.FileName) == "ShatteredCrystal" ? "rol" : "sc";
+        var other = Path.GetFileNameWithoutExtension(info.FileName) == crystal ? lyricKey : key;
         var wrong = PreviewTrust.Digest(other) ?? throw new InvalidOperationException("Missing test digest.");
         if (_Invoke(info, wrong) || Program.GameUsed) throw new InvalidOperationException("Wrong digest accepted.");
 
