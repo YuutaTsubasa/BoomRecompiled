@@ -263,7 +263,7 @@ internal static partial class ScreenComposition
         }
 
         bool playing = _scene[0] == WIDE;
-        if (!playing && _TitleVisible(top, frame))
+        if (!playing && _TitleVisible(top, bottom, frame))
         {
             _scene = MENU;
             return;
@@ -297,13 +297,18 @@ internal static partial class ScreenComposition
         _scene = next;
     }
 
-    private static bool _TitleVisible(uint[] top, long frame)
+    private static bool _TitleVisible(uint[] top, uint[] bottom, long frame)
     {
         if (Count(top, TOP.W, TITLE_GOLD, _Gold) > TITLE_GOLD_PIXELS &&
             Count(top, TOP.W, TITLE_RED, static p =>
                 _Red(p) > TITLE_RED_MIN && _Green(p) < TITLE_GREEN_MAX && _BlueChannel(p) < TITLE_BLUE_MAX) > TITLE_RED_PIXELS)
             _lastMenu = frame;
-        return frame - _lastMenu <= MENU_LINGER;
+        if (frame - _lastMenu > MENU_LINGER) return false;
+
+        if (FireAndIce || !_ComicControls(bottom)) return true;
+
+        _lastMenu = NO_SCENE;
+        return false;
     }
 
     private static bool _StageVisible(uint[] top)
