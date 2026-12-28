@@ -237,6 +237,7 @@ internal static class PlatformTests
         }
 
         reopened.SaveRenderer(game, GameRenderer.Default);
+        SuitTests.LegacyPreference(root, library, game, files);
         Equal(Library.RequiresVulkan, Library.RequestsVulkan(library.Start(game, files)));
         if (!Library.RequiresVulkan) return;
 

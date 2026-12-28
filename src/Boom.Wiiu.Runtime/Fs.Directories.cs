@@ -1,7 +1,18 @@
+using Boom.Formats.Wiiu;
+
 namespace Boom.Wiiu;
 
 internal static partial class Fs
 {
+    private static FstFile _ResolveFile(FstFile file)
+    {
+        if (_content is not ModContent) return file;
+
+        CONTENT_LOCK.EnterReadLock();
+        try { return _content?.Resolve(file) ?? throw new GuestExitException(Threads.ExitCode); }
+        finally { CONTENT_LOCK.ExitReadLock(); }
+    }
+
     private static IEnumerable<(string Name, bool Directory, long Size)> _DiscEntries(string disc)
     {
         var prefix = disc + SEPARATOR;
@@ -10,7 +21,7 @@ internal static partial class Fs
             var rest = f.Path[prefix.Length..];
             var slash = rest.IndexOf(SLASH);
             var name = slash < 0 ? rest : rest[..slash];
-            return (name, slash >= 0, slash < 0 ? f.Size : DIRECTORY_SIZE);
+            return (name, slash >= 0, slash < 0 ? _ResolveFile(f).Size : DIRECTORY_SIZE);
         }).DistinctBy(entry => entry.name, StringComparer.OrdinalIgnoreCase);
     }
 

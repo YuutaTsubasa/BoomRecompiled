@@ -55,6 +55,20 @@ Put the following in `mod.json` and write `Hello from Sample!` in `greeting.txt`
 
 Only `game` and `name` are required. Zip the folder or its contents. Make a second copy with a different name in its manifest, install both and enable them. Both entries should show one conflict. The fictional path leaves gameplay unchanged.
 
-For an actual mod, mirror the target path under the replacement root and supply a compatible file you have permission to use. On 3DS the target is a file in the game's RomFS. To change an item inside a packed archive, supply the entire replacement archive. The loader has no plug-in API, code patches, save overrides or automatic merging of settings inside files.
+For an actual mod, mirror the target path under the replacement root and supply a compatible file you have permission to use. On 3DS the target is a file in the game's RomFS. Except for the material overrides below, changing an item inside a packed archive requires a complete replacement archive. The loader has no plug-in API, code patches, save overrides or automatic merging of settings inside files.
 
 Keep ZIPs to the manifest and matching replacement tree. Use ordinary relative paths with no links or duplicate names, including case-only duplicates. ZIPs are limited to 4 GiB expanded and 16,385 entries including the manifest and directory entries. A mod can have up to 16,384 files and 32 directory levels including the replacement root. Keep game data, keys and installed mods out of source control.
+
+## Rise of Lyric materials
+
+To edit a single material, add a UTF-8 XML file under `content/MaterialOverrides/` in a normal `rol` mod. Use the material's internal path, for example `content/MaterialOverrides/objects/sample/suit.mtl`. The loader searches matching paths in base content `.wiiu.stream` files when the game accesses them. You can leave the rest of the archive alone.
+
+To change only the parts named `Cloth`, use this example as the entire file.
+
+```xml
+<MaterialPatch Name="Cloth" Emissive="0.1,0.4,0.8" GlowAmount="1.5" />
+```
+
+Paths ignore case. The `Name` value is case-sensitive and selects all matching `Material` nodes within the targeted entry. Missing names leave that entry unchanged. The patch accepts RGB triples for `Diffuse`, `Emissive` and `Specular`, and individual numbers for `Opacity`, `Shininess` and `GlowAmount`. The shader determines which parameters are visible. To replace the full definition, supply a complete XML document rooted at `<Material>` instead. Use plain XML without namespaces or DTDs. Each file and encoded result is limited to 1 MiB, with 16 MiB of material definitions per pack and across active winners.
+
+Only standard entries (variant zero or negative) are eligible. Positive variants and add-on volumes stay untouched. If another mod supplies the entire stream, the loader applies material changes to that version. Only one mod wins for each internal path, even if two patches select different names. If a stream cannot be parsed or its replacements exceed 32 MiB, it loads unchanged. Disable the mod and restart the game to revert the appearance.

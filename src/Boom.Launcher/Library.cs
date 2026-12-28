@@ -380,7 +380,6 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (game.WiiU)
         {
             Wiiu.CrystalLink.Append(info.ArgumentList, CrystalTier());
-            if (!MobileHost.Active && SuitsEnabled) info.ArgumentList.Add(LyricAddOn.OPTION);
         }
         else
         {

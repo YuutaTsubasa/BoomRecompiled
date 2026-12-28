@@ -1,3 +1,4 @@
+using Boom.Formats.Wiiu;
 using System.Buffers.Binary;
 
 namespace Boom.Titles.Assets;

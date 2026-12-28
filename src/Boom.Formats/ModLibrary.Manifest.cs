@@ -68,6 +68,8 @@ public sealed partial class ModLibrary
         _Collect(volume, Volume, files, MAX_DEPTH);
         if (files.Count == NONE) throw new InvalidDataException(EMPTY);
 
+        if (gameId == LYRIC) Wiiu.MaterialOverride.Collect(files);
+
         return new Pack(entry with { FileCount = files.Count }, files);
     }
 

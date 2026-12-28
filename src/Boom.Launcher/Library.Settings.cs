@@ -20,10 +20,6 @@ internal sealed partial class Library
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
     internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
 
-    private const string SUITS_SETTING = "rol.luminous-suits";
-    internal bool SuitsEnabled => bool.TryParse(_ReadSetting(SUITS_SETTING), out var enabled) && enabled;
-    internal void SaveSuits(bool value) => _SaveSetting(SUITS_SETTING, value.ToString());
-
     private const string QUICK_LINK = "quick-link";
     internal bool QuickLink => bool.TryParse(_ReadSetting(QUICK_LINK), out var quick) && quick;
     internal void SaveQuickLink(bool value) => _SaveSetting(QUICK_LINK, value.ToString());
