@@ -1,12 +1,14 @@
 namespace Boom.Launcher;
 
-internal enum ExtraSection { Progress, Guide, Backups, Options, Achievements }
+internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
+
+internal enum Improvement { Mute, Pause, Aspect, Interpolation, TvScale, ShadowScale, Scale, NoFixes }
 
 internal sealed class ExtraPages
 {
-    private const int FIRST = 0, FIRST_SLOT = 1;
+    private const int FIRST = 0, FIRST_SLOT = 1, STEP = 1;
     private const string RESTORED = "Save data restored.";
-    private const int OPTIONS = 2;
+    internal const int VISIBLE_ROWS = 5;
     private const string WRITE_ERROR = "Could not save this preference. Check file permissions.";
     private readonly Library _library;
     private readonly string? _folder;
@@ -23,8 +25,12 @@ internal sealed class ExtraPages
     internal string? Message { get; private set; }
     internal ExtraSection Current => Sections[Section];
     internal LyricProgress? File => Progress[Row];
-    internal bool[] Options { get; private set; } = [];
-    internal bool Actionable => CanRestore || Current == ExtraSection.Options;
+    internal readonly Improvement[] Items;
+    internal int ScrollTop { get; private set; }
+    internal Improvement Item => Items[Row];
+    internal bool Muted { get; private set; }
+    internal bool Paused { get; private set; }
+    internal bool Actionable => CanRestore || Current == ExtraSection.Improvement && Item != Improvement.NoFixes;
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
@@ -35,9 +41,14 @@ internal sealed class ExtraPages
         _folder = folder;
         _store = store;
         _reset = reset;
+        Items = Game.All[gameIndex].WiiU
+            ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
+                Improvement.TvScale, Improvement.ShadowScale, Improvement.NoFixes]
+            : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
+                Improvement.Scale, Improvement.NoFixes];
         Sections = Game.All[gameIndex].WiiU
-            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Options, ExtraSection.Guide, ExtraSection.Achievements]
-            : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Options, ExtraSection.Achievements];
+            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
+            : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
         _Read();
         _Reset();
     }
@@ -55,7 +66,13 @@ internal sealed class ExtraPages
         Row = FIRST;
         if (Current == ExtraSection.Progress) Row = Math.Max(FIRST, Array.FindIndex(Progress, value => value != null));
         Message = null;
-        if (Current == ExtraSection.Options) Options = [_library.MuteInBackground, _library.PauseInBackground];
+        ScrollTop = FIRST;
+        if (Current == ExtraSection.Improvement)
+        {
+            Muted = _library.MuteInBackground;
+            Paused = _library.PauseInBackground;
+        }
+
         if (Current != ExtraSection.Backups) return;
 
         Backups = _store?.List() ?? [];
@@ -66,9 +83,17 @@ internal sealed class ExtraPages
     {
         try
         {
-            if (Row == FIRST) _library.SaveMuteInBackground(!Options[Row]);
-            else _library.SavePauseInBackground(!Options[Row]);
-            Options[Row] = !Options[Row];
+            if (Item == Improvement.Mute)
+            {
+                _library.SaveMuteInBackground(!Muted);
+                Muted = !Muted;
+            }
+            else if (Item == Improvement.Pause)
+            {
+                _library.SavePauseInBackground(!Paused);
+                Paused = !Paused;
+            }
+
             Message = null;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
@@ -80,7 +105,23 @@ internal sealed class ExtraPages
         _Reset();
     }
 
-    internal void SelectRow(int row) => Row = row;
+    internal void SelectRow(int row)
+    {
+        Row = row;
+        if (Current != ExtraSection.Improvement) return;
+
+        Message = null;
+        ScrollTop = Math.Clamp(ScrollTop, Row - VISIBLE_ROWS + STEP, Row);
+    }
+
+    internal void Scroll(int lines)
+    {
+        if (Current != ExtraSection.Improvement) return;
+
+        ScrollTop += Math.Clamp(lines, -ScrollTop, Items.Length - VISIBLE_ROWS - ScrollTop);
+        Row = Math.Clamp(Row, ScrollTop, ScrollTop + VISIBLE_ROWS - STEP);
+        Message = null;
+    }
 
     internal void Resolve(bool confirm)
     {
@@ -100,12 +141,12 @@ internal sealed class ExtraPages
         {
             ExtraSection.Progress => Progress.Length,
             ExtraSection.Backups => Backups.Length,
-            ExtraSection.Options => OPTIONS,
+            ExtraSection.Improvement => Items.Length,
             _ => FIRST
         };
         if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
-        else if (vertical && length > FIRST) Row = (Row + delta + length) % length;
-        else if (confirm && Current == ExtraSection.Options) _Toggle();
+        else if (vertical && length > FIRST) SelectRow((Row + delta + length) % length);
+        else if (confirm && Current == ExtraSection.Improvement) _Toggle();
         else if (confirm && CanRestore)
         {
             Accept = false;

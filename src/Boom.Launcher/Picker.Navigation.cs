@@ -147,6 +147,12 @@ internal sealed unsafe partial class Picker
         bool vertical = _Vertical(key), horizontal = _Horizontal(key);
         if (Extras is { } extra && (vertical || horizontal || confirm))
         {
+            if (confirm && extra.Current == ExtraSection.Improvement)
+            {
+                var action = _GraphicsAction(extra.Item);
+                if (action != MenuAction.None) return action;
+            }
+
             extra.Move(delta, vertical, horizontal, confirm);
             return MenuAction.None;
         }

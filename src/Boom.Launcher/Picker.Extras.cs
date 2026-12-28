@@ -27,11 +27,11 @@ internal sealed unsafe partial class Picker
         ExtraSection.Progress => TRACKER,
         ExtraSection.Achievements => ACHIEVEMENTS_LABEL,
         ExtraSection.Backups => BACKUPS_LABEL,
-        ExtraSection.Options => BACKGROUND_LABEL,
+        ExtraSection.Improvement => IMPROVEMENT_LABEL,
         _ => GUIDE
     };
 
-    private void _DrawExtras(ExtraPages extra, int selected, bool controller)
+    private void _DrawExtras(ExtraPages extra, int selected, bool controller, int scale)
     {
         var accent = _Accent(selected);
         int cell = GUIDE_WIDTH / extra.Sections.Length;
@@ -48,7 +48,7 @@ internal sealed unsafe partial class Picker
         if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
         else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
-        else if (extra.Current == ExtraSection.Options) _DrawBackgroundOptions(extra, accent);
+        else if (extra.Current == ExtraSection.Improvement) _DrawImprovements(extra, accent, scale);
         else _Controls(selected, controller);
     }
 
@@ -99,7 +99,8 @@ internal sealed unsafe partial class Picker
         int cell = GUIDE_WIDTH / extra.Sections.Length;
         if (y >= SECTION_Y && y < SECTION_Y + SECTION_H && x < GUIDE_X + cell * extra.Sections.Length)
             extra.Select((int)(x - GUIDE_X) / cell);
-        else if (extra.Current is ExtraSection.Backups or ExtraSection.Options && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
+        else if (extra.Current == ExtraSection.Improvement) return _ClickImprovement(extra, x, y);
+        else if (extra.Current == ExtraSection.Backups && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
             return _ClickHistory(extra, x, y);
 
         if (extra.Current == ExtraSection.Progress && x >= FILE_X && x < FILE_X + FILE_W && y >= FILE_TOP)

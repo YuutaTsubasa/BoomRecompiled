@@ -46,6 +46,52 @@ internal static class BackgroundTests
         Equal(true, pauses.SequenceEqual([true, false]));
     }
 
+    internal static void ImprovementMenu()
+    {
+        const int first = 0, step = 1;
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new Library(temp.FullName);
+            ExtraPages Open(int index)
+            {
+                var page = new ExtraPages(index, null, null, null, library);
+                page.Select(Array.IndexOf(page.Sections, ExtraSection.Improvement));
+                return page;
+            }
+
+            var start = Open(first);
+            Equal(false, start.Muted);
+            Equal(false, start.Paused);
+            start.Move(step, false, false, true);
+            Array.ForEach(Game.Indices, index =>
+            {
+                var page = Open(index);
+                Equal(true, page.Muted);
+                Equal(false, page.Paused);
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.ShadowScale));
+                Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
+                page.Scroll(int.MaxValue);
+                Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
+                Equal(page.ScrollTop, page.Row);
+                page.Scroll(int.MinValue);
+                Equal(first, page.ScrollTop);
+                page.SelectRow(first);
+                page.Move(-step, true, false, false);
+                Equal(Improvement.NoFixes, page.Item);
+                Equal(false, page.Actionable);
+                Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
+                page.Move(step, false, false, true);
+                Equal(true, library.MuteInBackground);
+                Equal(false, library.PauseInBackground);
+                page.Move(step, true, false, false);
+                Equal(Improvement.Mute, page.Item);
+                Equal(first, page.ScrollTop);
+            });
+        }
+        finally { temp.Delete(true); }
+    }
+
     internal static void OptionsRoundTrip()
     {
         const string controls = "test.controls", invalid = "invalid";

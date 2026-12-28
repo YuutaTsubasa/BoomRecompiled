@@ -20,11 +20,9 @@ internal sealed unsafe partial class Picker
     private static SDL_Scancode _ClickHistory(ExtraPages extra, float x, float y)
     {
         int row = (int)(y - HISTORY_Y) / HISTORY_STEP;
-        int count = extra.Current == ExtraSection.Backups ? extra.Backups.Length : extra.Options.Length;
-        if (row >= count || (y - HISTORY_Y) % HISTORY_STEP >= HISTORY_H) return SDL_SCANCODE_UNKNOWN;
+        if (row >= extra.Backups.Length || (y - HISTORY_Y) % HISTORY_STEP >= HISTORY_H) return SDL_SCANCODE_UNKNOWN;
 
         extra.SelectRow(row);
-        if (extra.Current == ExtraSection.Options) return SDL_SCANCODE_RETURN;
 
         return extra.CanRestore && Math.Abs(x - HISTORY_STATUS) <= RESTORE_HIT_WIDTH ? SDL_SCANCODE_RETURN : SDL_SCANCODE_UNKNOWN;
     }

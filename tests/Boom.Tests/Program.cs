@@ -124,6 +124,7 @@ Action[] tests =
     PlatformTests.EmbeddedPerformanceFocus,
     BackgroundTests.FocusChanges,
     BackgroundTests.OptionsRoundTrip,
+    BackgroundTests.ImprovementMenu,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
     RomFsModTests.RomFsReplacements,

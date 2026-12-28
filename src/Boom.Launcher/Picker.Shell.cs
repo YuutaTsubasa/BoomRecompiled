@@ -20,7 +20,7 @@ internal sealed unsafe partial class Picker
                 _Preview(selected, mode, files[selected] != null, controller);
             }
             else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
-            else if (Extras is { } extra) _DrawExtras(extra, selected, controller);
+            else if (Extras is { } extra) _DrawExtras(extra, selected, controller, scale);
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }
@@ -134,16 +134,13 @@ internal sealed unsafe partial class Picker
         {
             var (label, value) = action switch
             {
-                MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
-                MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
+                MenuAction.Aspect or MenuAction.Interpolation or MenuAction.Scale or MenuAction.TvScale or MenuAction.ShadowScale
+                    => _GraphicsValue(action, scale),
                 MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
                 MenuAction.Layout => (_LayoutLabel(selected), mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
                 MenuAction.Swap => (SWAP_LABEL, KeyName(MenuControls.Key(ControlId.Swap))),
-                MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
-                MenuAction.TvScale => (TV_SCALE, _ScaleLabel(Video.DoubleTv)),
-                MenuAction.ShadowScale => (SHADOW_SCALE, _ScaleLabel(Video.DoubleShadows)),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 MenuAction.Export => (MOBILE_EXPORT, TARGETS[ExportTarget]),
                 _ => (_ImportLabel(bound), string.Empty)
@@ -153,6 +150,16 @@ internal sealed unsafe partial class Picker
         var note = _SettingNote(selected, rows[_row], mode, renderer);
         _Text(NOTE_X, ROW_TOP+_RowStep*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
     }
+
+    private (string Label, string Value) _GraphicsValue(MenuAction action, int scale) => action switch
+    {
+        MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
+        MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
+        MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
+        MenuAction.TvScale => (TV_SCALE, _ScaleLabel(Video.DoubleTv)),
+        MenuAction.ShadowScale => (SHADOW_SCALE, _ScaleLabel(Video.DoubleShadows)),
+        _ => throw new ArgumentOutOfRangeException(nameof(action))
+    };
 
     private static string _RendererLabel(GameRenderer renderer) => renderer switch
     {
@@ -179,18 +186,22 @@ internal sealed unsafe partial class Picker
 
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
-        if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation
-            or MenuAction.TvScale or MenuAction.ShadowScale) return NEXT_START;
+        if (InGame && action == MenuAction.Renderer) return NEXT_START;
 
-        return action switch
-        {
-            MenuAction.TvScale => TV_NOTE,
-            MenuAction.ShadowScale => SHADOW_NOTE,
-            MenuAction.Aspect => WIDE_NOTE,
-            MenuAction.Interpolation => RATE_NOTE,
-            _ => MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer)
-        };
+        if (action is MenuAction.Scale or MenuAction.Aspect or MenuAction.Interpolation or MenuAction.TvScale or MenuAction.ShadowScale)
+            return _GraphicsNote(action);
+
+        return MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer);
     }
+
+    private string _GraphicsNote(MenuAction action) => InGame ? NEXT_START : action switch
+    {
+        MenuAction.TvScale => TV_NOTE,
+        MenuAction.ShadowScale => SHADOW_NOTE,
+        MenuAction.Aspect => WIDE_NOTE,
+        MenuAction.Interpolation => RATE_NOTE,
+        _ => RENDER_NOTE
+    };
 
     private static string _MobileSettingNote(int selected, MenuAction action) => action switch
         {

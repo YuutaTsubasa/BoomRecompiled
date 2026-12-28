@@ -43,6 +43,16 @@ internal static unsafe partial class Program
 
         private SDL_Scancode _Pointer(SDL_Event e, SDL_EventType type)
         {
+            if (type == SDL_EventType.SDL_EVENT_MOUSE_WHEEL && view.Extras is { Current: ExtraSection.Improvement })
+            {
+                int lines = e.wheel.integer_y;
+                if (e.wheel.direction == SDL_MouseWheelDirection.SDL_MOUSEWHEEL_FLIPPED) lines = -lines;
+                SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                var point = view.Pointer(e.wheel.mouse_x, e.wheel.mouse_y);
+                if (view.ScrollImprovements(point.X, point.Y, -lines)) _controller = false;
+                return SDL_Scancode.SDL_SCANCODE_UNKNOWN;
+            }
+
             if (type == SDL_EventType.SDL_EVENT_MOUSE_MOTION)
             {
                 SDL_ConvertEventToRenderCoordinates(renderer, &e);

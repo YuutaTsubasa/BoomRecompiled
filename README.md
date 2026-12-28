@@ -235,7 +235,10 @@ Open **Extras** from the launcher or its in-game settings. Use Left and Right to
 - **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
 - **Achievements** is under construction. The launcher does not track or unlock achievements yet.
 - **Save Backups** keeps up to five distinct snapshots per game and save location, taken before and after play. Return to Games to restore one. The confirmation defaults to Cancel. Restoring replaces **all slots** in that save location and backs up current saves first. US and European 3DS saves have separate histories.
-- **Background** lets you mute or pause gameplay when neither game window has focus. Both options are off by default and apply to all three desktop games.
+- **Improvement** groups options in a scrolling list. Use Up and Down, the mouse wheel, or the scroll bar. Press Confirm or click a row to change its value.
+  - **Background** can mute or pause gameplay when neither game window has focus. Both options are off by default and apply to all three games.
+  - **Graphics** shares the current game's aspect ratio, interpolation and resolution options with **Settings**, including shadow resolution for *Rise of Lyric*.
+  - **Bug Fixes** is reserved for optional fixes. No fixes are selectable yet.
 
 ## Controls
 
@@ -244,7 +247,7 @@ press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
 PlayStation. Auto follows the last controller used. Unknown models use
 Nintendo labels. Keyboard input restores keyboard hints.
 
-Open **Extras** with a controller, including from the in-game pause menu,
+Open **Extras → Control Guide** with a controller, including from the in-game pause menu,
 to see which physical buttons match the game’s original controls. The guide
 uses your current bindings. Original prompts baked into game artwork stay
 unchanged.
