@@ -23,7 +23,6 @@ public static unsafe class Runtime
     private const string BOOT_TRACE = "[boot] code 0x{0:X8}-0x{1:X8} (bss 0x{2:X}), stack 0x{3:X}";
     private const int PROGRAM_ID_OFFSET = 0x208;
     private const int EXHEADER_OFFSET = 0x200;
-    private const long FIRE_ID = 0x0004000000161300;
     public const uint CODE_BASE = 0x00100000;
     public const uint STACK_TOP = 0x10000000;
     public const uint HEAP_BASE = 0x08000000;
@@ -89,7 +88,7 @@ public static unsafe class Runtime
         if (ex.Length >= PROGRAM_ID_OFFSET)
         {
             var id = BinaryPrimitives.ReadUInt64LittleEndian(ex[EXHEADER_OFFSET..]);
-            ScreenComposition.FireAndIce = id == FIRE_ID;
+            ScreenComposition.FireAndIce = id is Guest.FIRE_ID or Guest.FIRE_EU_ID;
             if (MenuStartup.Waiting) Guest.ConfigureIntro(id);
         }
 

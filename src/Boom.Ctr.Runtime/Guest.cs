@@ -7,9 +7,11 @@ public static unsafe class Guest
 {
     private sealed class Ring { public readonly (uint F, uint R0, uint R1, uint Sp, uint Lr)[] E = new (uint, uint, uint, uint, uint)[TRACE_SIZE]; public int At; }
     internal const ulong CRYSTAL_ID = 0x0004000000127500;
+    internal const ulong CRYSTAL_EU_ID = 0x000400000012C200;
     private const uint CRYSTAL_INTRO = 0x2F71B4u;
     private const uint CRYSTAL_CALLER = 0x2F7174u;
     internal const ulong FIRE_ID = 0x0004000000161300;
+    internal const ulong FIRE_EU_ID = 0x0004000000164700;
     private const uint FIRE_INTRO = 0x3472CCu;
     private const uint FIRE_CALLER = 0x347294u;
     private const uint NO_TARGET = 0u;
@@ -52,8 +54,8 @@ public static unsafe class Guest
     {
         (_introCase, _introCaller) = programId switch
         {
-            CRYSTAL_ID => (CRYSTAL_INTRO, CRYSTAL_CALLER),
-            FIRE_ID => (FIRE_INTRO, FIRE_CALLER),
+            CRYSTAL_ID or CRYSTAL_EU_ID => (CRYSTAL_INTRO, CRYSTAL_CALLER),
+            FIRE_ID or FIRE_EU_ID => (FIRE_INTRO, FIRE_CALLER),
             _ => (NO_TARGET, NO_TARGET)
         };
     }

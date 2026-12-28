@@ -64,13 +64,19 @@ LIMIT = 512 * 1024
 def check_profiles(source):
     profiles = json.loads(source)
     shared = {"region", "assembly", "imageSize", "imageSha256", "executableSha256"}
-    if not isinstance(profiles, dict) or set(profiles) != {"sc", "fi", "rol"}:
+    cards = {"sc-us": 1, "sc-eu": 2, "fi-us": 1, "fi-eu": 2}
+    if not isinstance(profiles, dict) or set(profiles) != {"sc", "fi", "rol", *cards}:
         raise ValueError("unexpected game profile")
     for game, profile in profiles.items():
         extra = {"productCode", "v16ExecutableSha256"} if game == "rol" else {"programId", "entryPoints", "headerSha256"}
+        if game in cards:
+            extra.add("buildVersion")
+            if not isinstance(profile, dict) or type(profile.get("buildVersion")) is not int or profile["buildVersion"] != cards[game]:
+                raise ValueError("invalid build version")
         if not isinstance(profile, dict) or set(profile) != shared | extra:
             raise ValueError("unexpected metadata fields")
-        if profile["region"] != "US" or type(profile["imageSize"]) is not int or not 0 < profile["imageSize"] < 2**36:
+        region = "EU" if game.endswith("-eu") else "US"
+        if profile["region"] != region or type(profile["imageSize"]) is not int or not 0 < profile["imageSize"] < 2**36:
             raise ValueError("invalid image metadata")
         if profile["assembly"] not in ("ShatteredCrystal", "FireAndIce", "RiseOfLyric"):
             raise ValueError("unexpected output name")

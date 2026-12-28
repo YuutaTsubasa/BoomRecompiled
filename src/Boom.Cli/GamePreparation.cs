@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Boom.Formats.Ctr;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Cli;
@@ -11,7 +12,7 @@ public static class GamePreparation
     private const string IMAGE_SIZE = "imageSize", IMAGE_HASH = "imageSha256", GENERATED = "gen";
     private const string LOCAL_ONLY = "Game preparation is local only. Never send an image or keys to CI.";
     private const string EMPTY_REQUIRED = "Game preparation requires an empty directory.";
-    private const string UNSUPPORTED = "Choose a supported US game.";
+    private const string UNSUPPORTED = "Choose a supported game.";
 
     private const string PROGRAM = "code/WiiULauncher.rpx";
     private const string MOBILE_DISC = "Mobile export requires the WUX and both Wii U keys.";
@@ -27,6 +28,9 @@ public static class GamePreparation
         using var profiles = GameProfiles.Load();
         if (!profiles.RootElement.TryGetProperty(id, out var profile) || profile.GetProperty(REGION).GetString() != US)
             throw new ArgumentException(UNSUPPORTED, nameof(id));
+
+        if (id != WII_U && version.HasValue)
+            profile = profiles.RootElement.GetProperty(CardProfile.Get(id, version.Value).Name);
 
         if (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())
             throw new IOException(EMPTY_REQUIRED);
@@ -44,10 +48,10 @@ public static class GamePreparation
 
         using var source = File.OpenRead(image);
         if (source.Length != profile.GetProperty(IMAGE_SIZE).GetInt64())
-            throw new InvalidDataException($"Unexpected image size for {id}. Check the US version and image format.");
+            throw new InvalidDataException($"Unexpected image size for {id}. Check the version and image format.");
 
         _Verify(source, profile, IMAGE_HASH, id);
-        Console.WriteLine($"Verified {assembly} ({US}) image.");
+        Console.WriteLine($"Verified {assembly} ({profile.GetProperty(REGION).GetString()}) image.");
         if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile, mobile);
         else _EmitCard(source.Name, destination, gen, profile, assembly);
         return assembly;
@@ -85,7 +89,7 @@ public static class GamePreparation
     private static void _Verify(Stream file, JsonElement profile, string field, string label)
     {
         if (Convert.ToHexStringLower(SHA256.HashData(file)) != profile.GetProperty(field).GetString())
-            throw new InvalidDataException($"{label} SHA-256 mismatch. Check your US image and game selection.");
+            throw new InvalidDataException($"{label} SHA-256 mismatch. Check your image and game selection.");
     }
 
     private static void _EmitCard(string path, string dir, string gen, JsonElement profile, string assembly)

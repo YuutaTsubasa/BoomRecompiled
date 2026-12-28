@@ -70,8 +70,19 @@ $profile = $games.$Game
 $source = Get-Item -LiteralPath $Image
 $volume = $Game -eq 'rol' -and ($source.PSIsContainer -or $source.Extension -eq '.wua')
 if (!$volume) {
+    if ($Game -ne 'rol' -and $source.Length -ne $profile.imageSize) {
+        $candidates = @($games.PSObject.Properties | Where-Object {
+            $_.Name.StartsWith("$Game-") -and $_.Value.imageSize -eq $source.Length
+        })
+        if ($candidates.Count) {
+            $digest = (Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash
+            $matchesByHash = @($candidates | Where-Object { $_.Value.imageSha256 -eq $digest })
+            if ($matchesByHash.Count -ne 1) { throw 'Unsupported 3DS image. Select a verified decrypted copy.' }
+            $profile = $matchesByHash[0].Value
+        }
+    }
     if ($source -isnot [System.IO.FileInfo] -or $source.Length -ne $profile.imageSize) {
-        throw "Unexpected image size for $Game. Check the US version and image format."
+        throw "Unexpected image size for $Game. Check the version and image format."
     }
     Assert-FileDigest $source.FullName $profile.imageSha256 $Game
     Write-Host "Verified $($profile.assembly) ($($profile.region)) image."
@@ -86,6 +97,7 @@ if ($Game -eq 'rol' -and !$volume) {
 }
 
 $dir = Join-Path $root "__work__/$Game"
+if ($profile.PSObject.Properties['buildVersion']) { $dir += "-v$($profile.buildVersion)" }
 $build = Get-BuildSource
 $cli = Join-Path $build 'src/Boom.Cli/bin/Release/net11.0/Boom.Cli.dll'
 Invoke-LocalDotnet build (Join-Path $build 'src/Boom.Cli/Boom.Cli.csproj') -c Release '-m:1'

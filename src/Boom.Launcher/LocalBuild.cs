@@ -10,7 +10,7 @@ internal sealed class LocalBuild : IDisposable
     internal const string CACHE = "portable-v1", PPC_CACHE = "portable-v2";
     private const string START_FAILED = "Could not start game preparation. Extract the full ZIP to a writable folder.";
     private const string FAILED = "Preparation failed. Check free space and memory, then select Prepare.";
-    private const string IMAGE = "Check the US image format and version, then choose the file again.";
+    private const string IMAGE = "Image verification failed. Select Change ROM and try a supported copy.";
     private const string MANUAL = "Build this game first with scripts/build-game.ps1, then select it again.";
     private const string VERIFIED = "Verified ", MISMATCH = "SHA-256 mismatch", SIZE = "Unexpected image size";
     private const string VERIFYING = "Verifying", BUILDING = "Building";

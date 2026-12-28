@@ -70,8 +70,8 @@ public sealed class Fs() : Service(PORT)
         const string crystal = "sc", fire = "fi";
         var replacements = partition.ProgramId switch
         {
-            Guest.CRYSTAL_ID => ModLibrary.Active(crystal),
-            Guest.FIRE_ID => ModLibrary.Active(fire),
+            Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID => ModLibrary.Active(crystal),
+            Guest.FIRE_ID or Guest.FIRE_EU_ID => ModLibrary.Active(fire),
             _ => null
         };
         _romfs = partition.OpenRomFs(replacements).Level3;
