@@ -2,7 +2,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Aspect, Interpolation, TvScale, ShadowScale, Scale, NoFixes }
+internal enum Improvement { Mute, Pause, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -26,11 +26,13 @@ internal sealed class ExtraPages
     internal ExtraSection Current => Sections[Section];
     internal LyricProgress? File => Progress[Row];
     internal readonly Improvement[] Items;
+    internal readonly int[] VisibleOffsets;
+    internal bool CanScroll => Items.Length > VISIBLE_ROWS;
     internal int ScrollTop { get; private set; }
     internal Improvement Item => Items[Row];
     internal bool Muted { get; private set; }
     internal bool Paused { get; private set; }
-    internal bool Actionable => CanRestore || Current == ExtraSection.Improvement && Item != Improvement.NoFixes;
+    internal bool Actionable => CanRestore || Current == ExtraSection.Improvement;
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
@@ -43,9 +45,10 @@ internal sealed class ExtraPages
         _reset = reset;
         Items = Game.All[gameIndex].WiiU
             ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
-                Improvement.TvScale, Improvement.ShadowScale, Improvement.NoFixes]
+                Improvement.TvScale, Improvement.ShadowScale]
             : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
-                Improvement.Scale, Improvement.NoFixes];
+                Improvement.Scale];
+        VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
         Sections = Game.All[gameIndex].WiiU
             ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
             : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
@@ -116,7 +119,7 @@ internal sealed class ExtraPages
 
     internal void Scroll(int lines)
     {
-        if (Current != ExtraSection.Improvement) return;
+        if (Current != ExtraSection.Improvement || !CanScroll) return;
 
         ScrollTop += Math.Clamp(lines, -ScrollTop, Items.Length - VISIBLE_ROWS - ScrollTop);
         Row = Math.Clamp(Row, ScrollTop, ScrollTop + VISIBLE_ROWS - STEP);

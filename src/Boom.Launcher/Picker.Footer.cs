@@ -77,7 +77,7 @@ internal sealed unsafe partial class Picker
         Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page is Page.Settings or Page.Mods ? NAVIGATE_LABEL : CHOOSE_LABEL);
         if (Mods is { Current: not null } mods) Prompt(CHANGE_KEY, ADJUST_KEYS, mods.Actions ? MOD_LIST : MOD_ACTIONS);
         if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), SETTINGS_LABEL);
-        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
+        if (Page == Page.Settings && _Adjustable(selected)) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
         if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
         if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
@@ -96,7 +96,7 @@ internal sealed unsafe partial class Picker
     {
         if (Page == Page.Games) return QUIT_LABEL;
 
-        return InGame ? RESUME_LABEL : BACK_LABEL;
+        return InGame && !FromSettings ? RESUME_LABEL : BACK_LABEL;
     }
 
     private void _Hint(int x, string key, string caption, uint fill = WHITE)

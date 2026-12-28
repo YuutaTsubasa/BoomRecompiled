@@ -109,6 +109,7 @@ internal sealed unsafe partial class Picker
     private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
     private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
     private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
+    private const string ADVANCED_LABEL = "Advanced Options", ADVANCED_HINT = "Open Improvement in Extras for background and graphics options.";
     private const string TV_SCALE = "TV Resolution", SHADOW_SCALE = "Shadow Maps";
     private const string ORIGINAL_SCALE = "1× Native", HIGH_SCALE = "2× Native";
     private const string TV_NOTE = "Higher TV resolution uses more GPU memory.";
@@ -136,6 +137,7 @@ internal sealed unsafe partial class Picker
             {
                 MenuAction.Aspect or MenuAction.Interpolation or MenuAction.Scale or MenuAction.TvScale or MenuAction.ShadowScale
                     => _GraphicsValue(action, scale),
+                MenuAction.Advanced => (ADVANCED_LABEL, string.Empty),
                 MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
                 MenuAction.Layout => (_LayoutLabel(selected), mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
@@ -181,6 +183,8 @@ internal sealed unsafe partial class Picker
     private const string WIDE_NOTE = "Expand the 3D view on supported stages.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (action == MenuAction.Advanced) return ADVANCED_HINT;
+
         if (action == MenuAction.Export)
             return Game.All[selected].WiiU && ExportTarget != TARGETS.Length - STEP ? DISC_EXPORT_NOTE : EXPORT_NOTE;
 
@@ -243,14 +247,19 @@ internal sealed unsafe partial class Picker
         }
         else _Plate(x, y, ROW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
         if (action == MenuAction.Swap) _Keycap(x+VALUE_X, content+ARROW_MID, value, _Accent(selected));
-        else if (action != MenuAction.Bind)
+        else if (action is not (MenuAction.Bind or MenuAction.Advanced))
         {
             _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
             _Text(x+VALUE_X, content+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
         }
 
         _RowIcon(action, x+ICON_X, content+ICON_Y, on ? INK : QUIET);
-        var limit = action == MenuAction.Layout ? PREV_ARROW_X - LABEL_X - PADDING : LABEL_LIMIT;
+        var limit = action switch
+        {
+            MenuAction.Advanced => NEXT_ARROW_X - LABEL_X - PADDING,
+            MenuAction.Layout => PREV_ARROW_X - LABEL_X - PADDING,
+            _ => LABEL_LIMIT
+        };
         _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, limit, Face.ExtraBold, true);
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }

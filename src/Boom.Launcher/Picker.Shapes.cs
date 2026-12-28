@@ -110,6 +110,16 @@ internal sealed unsafe partial class Picker
     private void _RowIcon(MenuAction kind, float x, float y, uint color)
     {
         if (kind is MenuAction.Layout or MenuAction.MainDisplay or MenuAction.TouchDisplay) _Monitor(x, y, color, MONITOR_SCALE);
+        else if (kind == MenuAction.Advanced)
+        {
+            const int half = 13, inset = 5, rise = 6, size = 7, weight = 2;
+            Array.ForEach(CORNERS, side =>
+            {
+                float line = y + side * rise;
+                _Stroke(x - half, line, x + half, line, weight, color);
+                _Box(x - side * inset - size / HALVES, line - size / HALVES, size, size, color);
+            });
+        }
         else if (kind == MenuAction.Swap)
         {
             const int offset = 6, half = 11, weight = 3;

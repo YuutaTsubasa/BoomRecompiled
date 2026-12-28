@@ -13,7 +13,7 @@ internal static unsafe partial class Program
             var files = _files[index];
             var folder = files == null ? null : library.SaveFolder(game, files.Version);
             var backups = view.InGame || files == null ? null : library.Backups(game, files.Version);
-            var section = view.Extras?.Current;
+            var section = view.Extras?.Current ?? (view.FromSettings ? ExtraSection.Improvement : (ExtraSection?)null);
             view.Extras = new ExtraPages(index, folder, backups, () => preloads.Reset(index), library);
             if (section == null) return;
 

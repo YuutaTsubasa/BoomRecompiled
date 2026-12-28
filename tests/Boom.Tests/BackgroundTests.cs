@@ -78,8 +78,9 @@ internal static class BackgroundTests
                 Equal(first, page.ScrollTop);
                 page.SelectRow(first);
                 page.Move(-step, true, false, false);
-                Equal(Improvement.NoFixes, page.Item);
-                Equal(false, page.Actionable);
+                Equal(Game.All[index].WiiU ? Improvement.ShadowScale : Improvement.Scale, page.Item);
+                Equal(Game.All[index].WiiU, page.CanScroll);
+                Equal(true, page.Actionable);
                 Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
                 page.Move(step, false, false, true);
                 Equal(true, library.MuteInBackground);

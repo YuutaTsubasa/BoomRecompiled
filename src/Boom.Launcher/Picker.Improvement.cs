@@ -10,16 +10,13 @@ internal sealed unsafe partial class Picker
     private const string MUTE_HINT = "Mute game audio when neither game window has focus.";
     private const string PAUSE_HINT = "Pause gameplay when neither game window has focus.";
     private const string IMPROVEMENT_RANGE = "{0} - {1}  /  {2}";
-    private const string NO_FIXES = "No optional fixes available yet.";
-    private const string BACKGROUND_GROUP = "BACKGROUND", GRAPHICS_GROUP = "GRAPHICS", FIX_GROUP = "BUG FIXES";
+    private const string BACKGROUND_GROUP = "BACKGROUND", GRAPHICS_GROUP = "GRAPHICS";
     private const string GLOBAL_SCOPE = "ALL GAMES", TITLE_SCOPE = "THIS GAME";
     private const int LIST_TOP = 218, LIST_BOTTOM = 575, GROUP_STEP = 34, OPTION_STEP = 50, OPTION_H = 44;
     private const int LIST_WIDTH = 915, LIST_INSET = 21, LIST_LABEL_W = 590, LIST_VALUE_W = 240;
     private const int LIST_VALUE_X = 1076, SCOPE_X = 1132, RANGE_X = 1150, RANGE_Y = 181, RANGE_W = 164;
     private const int ITEM_PAD = 9, GROUP_PAD = 6, GROUP_SIZE = 16, GROUP_W = 260;
     private const int TRACK_W = 7, TRACK_X = GUIDE_X + GUIDE_WIDTH - TRACK_W, TRACK_H = LIST_BOTTOM - LIST_TOP;
-
-    private static readonly int[] VISIBLE_OFFSETS = Enumerable.Range(ORIGIN, ExtraPages.VISIBLE_ROWS).ToArray();
 
     private static string _ExtraAction(ExtraPages extra)
     {
@@ -41,7 +38,6 @@ internal sealed unsafe partial class Picker
     private static string _Group(Improvement item) => item switch
     {
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
-        Improvement.NoFixes => FIX_GROUP,
         _ => GRAPHICS_GROUP
     };
 
@@ -49,7 +45,6 @@ internal sealed unsafe partial class Picker
     {
         Improvement.Mute => MUTE_HINT,
         Improvement.Pause => PAUSE_HINT,
-        Improvement.NoFixes => string.Empty,
         _ => _GraphicsNote(_GraphicsAction(item))
     };
 
@@ -67,7 +62,7 @@ internal sealed unsafe partial class Picker
 
     internal bool ScrollImprovements(float x, float y, int lines)
     {
-        if (Extras is not { Current: ExtraSection.Improvement } page || !_InList(x, y) || lines == ORIGIN) return false;
+        if (Extras is not { Current: ExtraSection.Improvement, CanScroll: true } page || !_InList(x, y) || lines == ORIGIN) return false;
 
         page.Scroll(lines);
         return true;
@@ -79,44 +74,44 @@ internal sealed unsafe partial class Picker
 
         if (x >= GUIDE_X + LIST_WIDTH)
         {
+            if (!page.CanScroll) return SDL_SCANCODE_UNKNOWN;
+
             int target = (int)Math.Round((y - LIST_TOP) / TRACK_H * page.Items.Length - ExtraPages.VISIBLE_ROWS / (float)HALVES);
             page.Scroll(target - page.ScrollTop);
             return SDL_SCANCODE_UNKNOWN;
         }
 
-        int row = Enumerable.Range(page.ScrollTop, ExtraPages.VISIBLE_ROWS)
+        int row = Enumerable.Range(page.ScrollTop, page.VisibleOffsets.Length)
             .FirstOrDefault(i => y - _OptionTop(page, i) is >= ORIGIN and < OPTION_H, -STEP);
         if (row < ORIGIN) return SDL_SCANCODE_UNKNOWN;
 
         page.SelectRow(row);
-        return page.Actionable ? SDL_SCANCODE_RETURN : SDL_SCANCODE_UNKNOWN;
+        return SDL_SCANCODE_RETURN;
     }
 
-    private void _DrawImprovements(ExtraPages page, uint accent, int scale)
+    private void _DrawScrollBar(ExtraPages page, uint accent)
     {
         string range = string.Format(IMPROVEMENT_RANGE, page.ScrollTop + STEP, page.ScrollTop + ExtraPages.VISIBLE_ROWS, page.Items.Length);
         _Text(RANGE_X, RANGE_Y, SECTION_SIZE, range, QUIET, RANGE_W, Face.ExtraBold);
         _Box(TRACK_X, LIST_TOP, TRACK_W, TRACK_H, QUIET, MUTED_ALPHA);
         float unit = TRACK_H / (float)page.Items.Length;
         _Box(TRACK_X, LIST_TOP + unit * page.ScrollTop, TRACK_W, unit * ExtraPages.VISIBLE_ROWS, accent);
-        Array.ForEach(VISIBLE_OFFSETS, offset =>
+    }
+
+    private void _DrawImprovements(ExtraPages page, uint accent, int scale)
+    {
+        if (page.CanScroll) _DrawScrollBar(page, accent);
+        Array.ForEach(page.VisibleOffsets, offset =>
         {
             int index = page.ScrollTop + offset;
             int y = _OptionTop(page, index);
             var item = page.Items[index];
-            var group = _Group(item);
-            if (index == page.ScrollTop || _Group(page.Items[index - STEP]) != group)
-            {
-                int header = y - GROUP_STEP + GROUP_PAD;
-                _Text(GUIDE_X, header, GROUP_SIZE, group, accent, GROUP_W, Face.ExtraBold, true);
-                _Text(SCOPE_X, header, HEAD_SIZE, group == BACKGROUND_GROUP ? GLOBAL_SCOPE : TITLE_SCOPE, QUIET, RANGE_W, Face.ExtraBold);
-            }
+            _ImprovementHeader(page, index, y, accent);
 
             var (label, value) = item switch
             {
                 Improvement.Mute => (MUTE_BACKGROUND, page.Muted ? MOD_ON : MOD_OFF),
                 Improvement.Pause => (PAUSE_BACKGROUND, page.Paused ? MOD_ON : MOD_OFF),
-                Improvement.NoFixes => (NO_FIXES, string.Empty),
                 _ => _GraphicsValue(_GraphicsAction(item), scale)
             };
             _ImprovementRow(y, label, value, accent, page.Row == index);
@@ -125,16 +120,23 @@ internal sealed unsafe partial class Picker
             page.Message == null ? QUIET : accent, GUIDE_WIDTH, alignLeft: true);
     }
 
+    private void _ImprovementHeader(ExtraPages page, int index, int y, uint accent)
+    {
+        string group = _Group(page.Items[index]);
+        if (index != page.ScrollTop && _Group(page.Items[index - STEP]) == group) return;
+
+        int header = y - GROUP_STEP + GROUP_PAD;
+        _Text(GUIDE_X, header, GROUP_SIZE, group, accent, GROUP_W, Face.ExtraBold, true);
+        _Text(SCOPE_X, header, HEAD_SIZE, group == BACKGROUND_GROUP ? GLOBAL_SCOPE : TITLE_SCOPE, QUIET, RANGE_W, Face.ExtraBold);
+    }
+
     private void _ImprovementRow(int y, string label, string value, uint accent, bool active)
     {
-        bool selected = active && value.Length != ORIGIN;
-        uint ink = selected ? INK : WHITE;
-        _Box(GUIDE_X, y, LIST_WIDTH, OPTION_H, selected ? PAPER : INK, PANEL_ALPHA);
+        uint ink = active ? INK : WHITE;
+        _Box(GUIDE_X, y, LIST_WIDTH, OPTION_H, active ? PAPER : INK, PANEL_ALPHA);
         if (active) _Box(GUIDE_X, y, SECTION_GAP, OPTION_H, accent);
-        _Text(GUIDE_X + LIST_INSET, y + ITEM_PAD, HISTORY_SIZE, label, value.Length == ORIGIN ? QUIET : ink,
+        _Text(GUIDE_X + LIST_INSET, y + ITEM_PAD, HISTORY_SIZE, label, ink,
             LIST_LABEL_W, Face.ExtraBold, true);
-        if (value.Length == ORIGIN) return;
-
         _Text(LIST_VALUE_X, y + ITEM_PAD, HISTORY_SIZE, value, ink, LIST_VALUE_W, Face.ExtraBold);
     }
 }
