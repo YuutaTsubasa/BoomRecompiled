@@ -36,9 +36,11 @@ internal static unsafe class HandheldGamepadTests
 
     private static void _Reconnect(HandheldGamepads pads)
     {
+        const int connected = 1, disconnected = 0;
+        const short center = 0;
         var description = new SDL_VirtualJoystickDesc
         {
-            version = (uint)sizeof(SDL_VirtualJoystickDesc),
+            version = (uint)System.Runtime.CompilerServices.Unsafe.SizeOf<SDL_VirtualJoystickDesc>(),
             type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD,
             naxes = (ushort)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_COUNT,
             nbuttons = (ushort)SDL_GamepadButton.SDL_GAMEPAD_BUTTON_COUNT
@@ -48,7 +50,7 @@ internal static unsafe class HandheldGamepadTests
         {
             pads.Add(id);
             pads.Add(id);
-            Equal(1, pads.Handles.Count);
+            Equal(connected, pads.Handles.Count);
             var pad = (SDL_Gamepad*)pads.Handles.Single();
             var joystick = SDL_GetGamepadJoystick(pad);
             const SDL_GamepadButton button = SDL_GamepadButton.SDL_GAMEPAD_BUTTON_SOUTH;
@@ -60,16 +62,16 @@ internal static unsafe class HandheldGamepadTests
             Equal(true, (bool)SDL_GetGamepadButton(pad, button));
             Equal(right, SDL_GetGamepadAxis(pad, axis));
             Equal(true, (bool)SDL_SetJoystickVirtualButton(joystick, (int)button, false));
-            Equal(true, (bool)SDL_SetJoystickVirtualAxis(joystick, (int)axis, 0));
+            Equal(true, (bool)SDL_SetJoystickVirtualAxis(joystick, (int)axis, center));
             SDL_UpdateJoysticks();
             Equal(false, (bool)SDL_GetGamepadButton(pad, button));
-            Equal((short)0, SDL_GetGamepadAxis(pad, axis));
+            Equal(center, SDL_GetGamepadAxis(pad, axis));
         }
         finally { SDL_DetachVirtualJoystick(id); }
 
         pads.Remove(id);
         pads.Remove(id);
         pads.Add(id);
-        Equal(0, pads.Handles.Count);
+        Equal(disconnected, pads.Handles.Count);
     }
 }

@@ -34,7 +34,7 @@ internal sealed unsafe class HandheldGamepads : IDisposable
     public void Dispose()
     {
         _input.Dispose();
-        foreach (var pad in Handles) SDL_CloseGamepad((SDL_Gamepad*)pad);
+        Handles.ForEach(static pad => SDL_CloseGamepad((SDL_Gamepad*)pad));
         Handles.Clear();
         _opened.Clear();
     }
