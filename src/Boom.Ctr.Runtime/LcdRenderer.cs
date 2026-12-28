@@ -133,7 +133,7 @@ internal static unsafe partial class LcdRenderer
         var data = new uint[w * h];
         fixed (uint* p = data) Gl.GetTextureImage(_capture, BASE_LEVEL, Gl.BGRA, Gl.UNSIGNED_BYTE, data.Length * BYTES_PER_PIXEL, p);
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, DEFAULT_FBO);
-        Display.WriteBmp(path, data, w, h, false);
+        GameScreenshot.WriteBmp(path, data, w, h, false);
         _CaptureLcd(path, layers);
     }
 

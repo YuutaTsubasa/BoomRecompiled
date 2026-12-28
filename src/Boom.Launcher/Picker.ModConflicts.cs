@@ -18,18 +18,26 @@ internal sealed unsafe partial class Picker
         return MenuAction.None;
     }
 
+    private static SDL_Scancode _ConflictFooter(float x)
+    {
+        if (x >= BACK_LEFT) return SDL_SCANCODE_ESCAPE;
+
+        if (x is >= NAV_LEFT and < NAV_RIGHT) return SDL_SCANCODE_DOWN;
+
+        if (x is >= SETTING_LEFT and < SETTING_RIGHT) return x < SETTING_SPLIT ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
+
+        return SDL_SCANCODE_UNKNOWN;
+    }
+
     private static SDL_Scancode _ClickConflicts(float x, float y)
     {
         const int hit = 20;
-        if (y >= FOOTER)
-        {
-            if (x >= BACK_LEFT) return SDL_SCANCODE_ESCAPE;
-            if (x is >= NAV_LEFT and < NAV_RIGHT) return SDL_SCANCODE_DOWN;
-            if (x is >= SETTING_LEFT and < SETTING_RIGHT) return x < SETTING_SPLIT ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
-        }
+        if (y >= FOOTER) return _ConflictFooter(x);
 
         if (Math.Abs(Math.Abs(x - CONFLICT_MID) - CONFLICT_OFFSET) > hit) return SDL_SCANCODE_UNKNOWN;
+
         if (Math.Abs(y - SHARED_FILE_TOP - CONFLICT_INSET) <= hit) return x < CONFLICT_MID ? SDL_SCANCODE_UP : SDL_SCANCODE_DOWN;
+
         if (Math.Abs(y - PROVIDERS_TOP - CONFLICT_INSET) <= hit) return x < CONFLICT_MID ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
 
         return SDL_SCANCODE_UNKNOWN;
@@ -78,8 +86,10 @@ internal sealed unsafe partial class Picker
         const byte idle = 24;
         const string winner = "WINNER", overridden = "OVERRIDDEN";
         var wins = provider == active;
-        var color = wins ? INK : provider.Enabled ? WHITE : QUIET;
-        var status = wins ? winner : provider.Enabled ? overridden : MOD_OFF;
+        var idleColor = provider.Enabled ? WHITE : QUIET;
+        var color = wins ? INK : idleColor;
+        var inactive = provider.Enabled ? overridden : MOD_OFF;
+        var status = wins ? winner : inactive;
         if (wins) _Brush(CONFLICT_X, y, CONFLICT_WIDTH, MOD_HEIGHT, accent);
         else _Box(CONFLICT_X, y, CONFLICT_WIDTH, MOD_HEIGHT, WHITE, idle);
         _Text(CONFLICT_X + CONFLICT_INSET, y + CONFLICT_INSET, NOTE_SIZE, provider.Name, color,

@@ -94,6 +94,7 @@ public static unsafe partial class Display
         }
         finally
         {
+            GameOverlay.Stop();
             if (OperatingSystem.IsIOS() && !exited.IsSet) Runtime.Exit(EXIT_GRAPHICS);
             DspMixer.Stop();
             DspMixer.CloseOutput();

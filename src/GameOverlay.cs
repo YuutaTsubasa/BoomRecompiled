@@ -10,6 +10,9 @@ namespace Boom;
 internal static unsafe class GameOverlay
 {
     private static readonly SettingsShortcut SHORTCUT = new();
+    private const ulong NO_TIMESTAMP = 0;
+    private static readonly BackgroundPlayback PLAYBACK = new(MenuStartup.PauseGame);
+    internal static bool Muted => PLAYBACK.Muted;
     private static bool _draining, _requested;
     private static bool Available => MenuStartup.Settings != null;
     private static bool _open, _confirmSingle;
@@ -39,7 +42,9 @@ internal static unsafe class GameOverlay
     {
         Revision++;
         EVENTS.Reset();
-        _controls.Load(Environment.GetEnvironmentVariable(ControlMap.SETTING));
+        var path = Environment.GetEnvironmentVariable(ControlMap.SETTING);
+        _controls.Load(path);
+        PLAYBACK.Options = OperatingSystem.IsAndroid() || OperatingSystem.IsIOS() ? default : BackgroundOptions.Load(path);
     }
 
     internal static bool Key(SDLBool* keys, int count, ControlId id, ControlMap? map = null)
@@ -72,6 +77,7 @@ internal static unsafe class GameOverlay
         map ??= _controls;
         var action = (SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat
             ? map.Keyboard(e.key.scancode) : map.Controller(button);
+        if ((SDL_EventType)e.type == SDL_EVENT_KEY_DOWN) GameScreenshot.Request(e.key, action);
         return action switch
         {
             ControlId.Expand => SDL_SCANCODE_F2,
@@ -114,7 +120,7 @@ internal static unsafe class GameOverlay
             _requested = false;
             SHORTCUT.Reset();
             var preview = Environment.GetEnvironmentVariable(MenuPreview.SETTING) == MenuPreview.VERSION ? snapshot() : null;
-            MenuStartup.PauseGame(true);
+            PLAYBACK.Update(primary: false, secondary: false, overlay: true, now: NO_TIMESTAMP);
             var request = new MenuPipe.Request(current, coop, coop && _confirmSingle);
             _confirmSingle = false;
             _open = SDL_HideWindow(window) && MenuStartup.Request(request, preview);
@@ -131,12 +137,31 @@ internal static unsafe class GameOverlay
             _Restore(window);
         }
 
+        if (_Background(window))
+        {
+            _draining = true;
+            return true;
+        }
+
         if (!_draining) return false;
 
         _draining = _Held(pads, profiles);
         if (!_draining) SHORTCUT.Reset();
         return true;
     }
+
+    private static bool _Background(SDL_Window* window)
+    {
+        if (PLAYBACK.Options == default)
+            return PLAYBACK.Update(primary: true, secondary: false, overlay: false, now: NO_TIMESTAMP);
+
+        var focus = SDL_GetKeyboardFocus();
+        var primary = MenuStartup.Embedded ? MenuStartup.ParentForeground : focus == window;
+        var secondary = TouchWindow.Visible && focus != null && focus == TouchWindow.Window;
+        return PLAYBACK.Update(primary, secondary, overlay: false, SDL_GetTicks());
+    }
+
+    internal static void Stop() => PLAYBACK.Update(primary: true, secondary: false, overlay: false, now: NO_TIMESTAMP);
 
     private static void _Restore(SDL_Window* window)
     {
@@ -145,7 +170,6 @@ internal static unsafe class GameOverlay
         SHORTCUT.Reset();
         SDL_ShowWindow(window);
         SDL_RaiseWindow(window);
-        MenuStartup.PauseGame(false);
         MenuStartup.FitWindow();
     }
 

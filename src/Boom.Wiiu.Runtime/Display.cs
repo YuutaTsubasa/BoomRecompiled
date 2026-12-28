@@ -15,6 +15,7 @@ internal static unsafe partial class Display
     private const string DISPATCH_ENTRY = "{0:X8} {1}";
     private const string DISPATCH_LOG = "[display] wrote dispatch_{0}-{1}.txt ({2} targets)";
     private const string SCREENSHOT_NAME = "{0}_{1:D5}";
+    private const string STORY_TV = "story-{0:D7}.bmp", STORY_PAD = "pad-{0:D7}.bmp";
     private const string SAVED_LOG = "[display] saved frame {0} to {1}";
     private const string INIT_ERROR = "[display] SDL_Init failed: {0}; running without a window";
     private const string CONTEXT_ERROR = "[display] no OpenGL 4.5 context: {0}";
@@ -28,9 +29,7 @@ internal static unsafe partial class Display
     private const int PIXEL_STRIDE = 4, CHANNEL_MASK = 0xFF, RED_SHIFT = 16, GREEN_SHIFT = 8;
     private const int DELTA_MAX = 45, DELTA_MIN = 15, BLUE_MAX = 180, BLUE_MIN = 115, GREEN_MAX = 205;
     private const int GREEN_MIN = 140, RED_MAX = 30, FAST_PREVIEW = 11, BUTTON_MASK = 0x00FFFFFF;
-    private const int STICK_MASK = 0x0F000000, FULL_AXIS = 1, PIXEL_BYTES = 4, HEADER_BYTES = 54;
-    private const int RESERVED = 0, BMP_MAGIC = 0x4D42, BITS_PER_PIXEL = 32, PLANES = 1, DIB_BYTES = 40;
-    private const int NO_PALETTE = 0, PIXELS_PER_METER = 2835, UNCOMPRESSED = 0;
+    private const int STICK_MASK = 0x0F000000, FULL_AXIS = 1;
     internal const int DISPLAY_ERROR = 4;
     private const int GL_MAJOR = 4, GL_MINOR = 5, DOUBLE_BUFFER = 1, WINDOW_TIMEOUT = 40000, EXIT_OK = 0;
     private const int POLL = 0, LEFT_MOUSE = 1, POLL_INTERVAL = 4;
@@ -202,10 +201,11 @@ internal static unsafe partial class Display
             STORY.Advance(n, capturePad =>
             {
                 var tv = read(false) ?? throw new InvalidOperationException("TV frame unavailable.");
-                _SaveBmp($"story-{n:D7}.bmp", tv.Pixels, tv.W, tv.H, n);
+                _SaveBmp(string.Format(STORY_TV, n), tv.Pixels, tv.W, tv.H, n);
                 if (!capturePad) return;
+
                 var pad = read(true) ?? throw new InvalidOperationException("GamePad frame unavailable.");
-                _SaveBmp($"pad-{n:D7}.bmp", pad.Pixels, pad.W, pad.H, n);
+                _SaveBmp(string.Format(STORY_PAD, n), pad.Pixels, pad.W, pad.H, n);
             });
         }
     }
@@ -244,6 +244,7 @@ internal static unsafe partial class Display
 
     private static void _Capture(Func<bool, (uint[] Pixels, int W, int H)?> read, int n)
     {
+        if (GameScreenshot.Take()) _ = GameScreenshot.Save(true, read(false), read(true), Log.Write);
         if (ScreenshotPath is not null && SCREENSHOT_FRAMES.Contains(n))
         {
             var name = Path.Combine(Path.GetDirectoryName(ScreenshotPath)!, string.Format(SCREENSHOT_NAME, Path.GetFileNameWithoutExtension(ScreenshotPath), n));
@@ -285,13 +286,7 @@ internal static unsafe partial class Display
 
     private static void _SaveBmp(string path, uint[] pixels, int width, int height, int frame)
     {
-        using var f = File.Create(path);
-        using var w = new BinaryWriter(f);
-        var size = HEADER_BYTES + pixels.Length * PIXEL_BYTES;
-        w.Write((ushort)BMP_MAGIC); w.Write(size); w.Write(RESERVED); w.Write(HEADER_BYTES);
-        w.Write(DIB_BYTES); w.Write(width); w.Write(-height); w.Write((ushort)PLANES); w.Write((ushort)BITS_PER_PIXEL);
-        w.Write(UNCOMPRESSED); w.Write(pixels.Length * PIXEL_BYTES); w.Write(PIXELS_PER_METER); w.Write(PIXELS_PER_METER); w.Write(NO_PALETTE); w.Write(NO_PALETTE);
-        Array.ForEach(pixels, w.Write);
+        GameScreenshot.WriteBmp(path, pixels, width, height, true);
         Log.Write(string.Format(SAVED_LOG, frame, path));
     }
 }

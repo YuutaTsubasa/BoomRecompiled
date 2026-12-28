@@ -189,6 +189,13 @@ between Windowed and Fullscreen. The launcher remembers this choice across
 games and restarts. Single Screen, Picture in Picture and Side by Side keep
 their layout. Two Windows and Dual Fullscreen manage their own windows.
 
+Press **F12** during desktop gameplay to save a BMP screenshot. A custom
+binding for F12 takes priority. The 3DS games save both screens in one image.
+*Rise of Lyric* saves the TV and, when available, the GamePad separately.
+Look under `BoomRecompiled/Screenshots` in your local app data folder
+(`%LOCALAPPDATA%` on Windows, typically `~/.local/share` on Linux or
+`~/Library/Application Support` on macOS).
+
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or
 **Side by Side** for each game. In Single Screen mode, *Rise of Lyric* shows
 the TV view. The 3DS games move touch buttons, maps and hints into the main

@@ -7,11 +7,13 @@
   <ItemGroup>
     <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
+    <Compile Include="..\BackgroundPlayback.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
     <Compile Include="..\MouseProfile.cs" />
     <Compile Include="..\PlayerSlots.cs" />
     <Compile Include="..\GameOverlay.cs" />
+    <Compile Include="..\GameScreenshot.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GuestMemory.cs" />

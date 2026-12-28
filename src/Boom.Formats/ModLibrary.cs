@@ -1,8 +1,16 @@
 namespace Boom.Formats;
 
-public sealed record ModProvider(string Id, string Name, bool Enabled);
-public sealed record ModConflict(string Path, IReadOnlyList<ModProvider> Providers)
+public sealed class ModProvider(string id, string name, bool enabled)
 {
+    public string Id => id;
+    public string Name => name;
+    public bool Enabled => enabled;
+}
+
+public sealed class ModConflict(string path, IReadOnlyList<ModProvider> providers)
+{
+    public string Path => path;
+    public IReadOnlyList<ModProvider> Providers => providers;
     public ModProvider? Winner => Providers.FirstOrDefault(provider => provider.Enabled);
 }
 

@@ -26,6 +26,7 @@ internal sealed unsafe partial class Picker
     {
         ExtraSection.Progress => TRACKER,
         ExtraSection.Backups => BACKUPS_LABEL,
+        ExtraSection.Options => BACKGROUND_LABEL,
         _ => GUIDE
     };
 
@@ -45,6 +46,7 @@ internal sealed unsafe partial class Picker
         _Text(GUIDE_X, SUBTITLE_Y, SUBTITLE_SIZE, Game.All[selected].Name, WHITE, GUIDE_WIDTH, Face.BlackItalic, true);
         if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
+        else if (extra.Current == ExtraSection.Options) _DrawBackgroundOptions(extra, accent);
         else _Controls(selected, controller);
     }
 
@@ -95,10 +97,11 @@ internal sealed unsafe partial class Picker
         int cell = GUIDE_WIDTH / extra.Sections.Length;
         if (y >= SECTION_Y && y < SECTION_Y + SECTION_H && x < GUIDE_X + cell * extra.Sections.Length)
             extra.Select((int)(x - GUIDE_X) / cell);
-        else if (extra.Current == ExtraSection.Backups && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
+        else if (extra.Current is ExtraSection.Backups or ExtraSection.Options && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
         {
             int row = (int)(y - HISTORY_Y) / HISTORY_STEP;
-            if (row < extra.Backups.Length && (y - HISTORY_Y) % HISTORY_STEP < HISTORY_H)
+            int count = extra.Current == ExtraSection.Backups ? extra.Backups.Length : extra.Options.Length;
+            if (row < count && (y - HISTORY_Y) % HISTORY_STEP < HISTORY_H)
             {
                 extra.SelectRow(row);
                 return SDL_SCANCODE_RETURN;

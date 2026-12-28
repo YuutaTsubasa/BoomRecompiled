@@ -23,10 +23,10 @@ internal static class SaveTests
         finally { root.Delete(true); }
     }
 
-    private static void _ConfirmDialog(Game game, SaveBackups saves, string folder, string first)
+    private static void _ConfirmDialog(Library library, Game game, SaveBackups saves, string folder, string first)
     {
         bool reset = false;
-        var page = new ExtraPages(Array.IndexOf(Game.All, game), folder, saves, () => reset = true);
+        var page = new ExtraPages(Array.IndexOf(Game.All, game), folder, saves, () => reset = true, library);
         page.Select(Array.IndexOf(page.Sections, ExtraSection.Backups));
         Equal(false, page.CanRestore);
         page.SelectRow(page.Backups.Length - US);
@@ -80,7 +80,7 @@ internal static class SaveTests
             return string.Empty;
         }));
         Equal(BOTH, saves.List().Length);
-        _ConfirmDialog(game, saves, folder, first);
+        _ConfirmDialog(library, game, saves, folder, first);
         File.WriteAllText(first, OTHER);
         if (OperatingSystem.IsWindows())
         {

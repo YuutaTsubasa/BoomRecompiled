@@ -47,6 +47,8 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/VpadTouch.cs" Link="VpadTouch.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPerformance.cs" Link="EmbeddedPerformance.cs" />
     <Compile Include="../../src/ControlMap.cs" Link="ControlMap.cs" />
+    <Compile Include="../../src/BackgroundPlayback.cs" Link="BackgroundPlayback.cs" />
+    <Compile Include="../../src/GameScreenshot.cs" Link="GameScreenshot.cs" />
     <Compile Include="../../src/MouseProfile.cs" Link="MouseProfile.cs" />
     <Compile Include="../../src/PlayerSlots.cs" Link="PlayerSlots.cs" />
     <Compile Include="../../src/ScreenLayout.cs" Link="ScreenLayout.cs" />

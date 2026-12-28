@@ -119,6 +119,11 @@ internal sealed unsafe partial class Picker
 
         if (Mods is { Conflict: not null } details) return _NavigateConflicts(details, key, delta, confirm);
 
+        return _PageKey(key, ref selected, delta, confirm);
+    }
+
+    private MenuAction _PageKey(SDL_Scancode key, ref int selected, int delta, bool confirm)
+    {
         if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
 
         if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
@@ -331,7 +336,7 @@ internal sealed unsafe partial class Picker
 
         if (Page != Page.Games && x is >= GAME_MIN and < GAME_MAX) return SDL_SCANCODE_C;
 
-        if ((Page != Page.Extras || Extras?.CanRestore == true) && x is >= CONFIRM_LEFT and < CONFIRM_RIGHT) return SDL_SCANCODE_RETURN;
+        if ((Page != Page.Extras || Extras?.Actionable == true) && x is >= CONFIRM_LEFT and < CONFIRM_RIGHT) return SDL_SCANCODE_RETURN;
 
         return SDL_SCANCODE_UNKNOWN;
     }

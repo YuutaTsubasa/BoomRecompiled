@@ -93,6 +93,11 @@ v0.1.0 下載包只支援 Windows。
 三款遊戲共用這項設定，重新啟動後仍會保留。單畫面、子母畫面和左右並排
 會維持原本的配置。雙視窗和雙螢幕全螢幕各自管理顯示方式。
 
+桌面版遊玩時按 **F12** 可儲存 BMP 截圖。若已將 F12 指派給其他操作，會優先使用自訂按鍵。
+3DS 會將上下螢幕合成一張圖，《Rise of Lyric》會分別儲存電視和 GamePad 畫面（若有）。
+截圖存放在本機應用程式資料夾下的 `BoomRecompiled/Screenshots`。Windows 在
+`%LOCALAPPDATA%`，Linux 通常在 `~/.local/share`，macOS 通常在 `~/Library/Application Support`。
+
 在 **Settings** 可分別為三款遊戲選擇單螢幕（Single Screen）、子母畫面（Picture in Picture）或左右並排（Side by Side）。
 
 單螢幕模式下，Rise of Lyric 預設顯示電視畫面。兩款 3DS 遊戲會依場景整合觸控按鈕、地圖與提示，渲染倍率可選 1～4 倍，預設 3 倍。

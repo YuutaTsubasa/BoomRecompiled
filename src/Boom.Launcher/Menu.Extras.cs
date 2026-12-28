@@ -14,7 +14,7 @@ internal static unsafe partial class Program
             var folder = files == null ? null : library.SaveFolder(game, files.Version);
             var backups = view.InGame || files == null ? null : library.Backups(game, files.Version);
             var section = view.Extras?.Current;
-            view.Extras = new ExtraPages(index, folder, backups, () => preloads.Reset(index));
+            view.Extras = new ExtraPages(index, folder, backups, () => preloads.Reset(index), library);
             if (section == null) return;
 
             int tab = Array.IndexOf(view.Extras.Sections, section.Value);

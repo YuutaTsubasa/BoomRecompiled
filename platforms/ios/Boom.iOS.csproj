@@ -40,6 +40,7 @@
     <Compile Include="../../src/CoopLayout.cs" />
     <Compile Include="../../src/ScreenLayout.cs;../../src/VideoOptions.cs;../../src/DisplayPair.cs;../../src/DisplayList.cs;../../src/EventPump.cs;../../src/MenuPipe.cs;../../src/MenuPreview.cs;../../src/GameMenu.cs" />
     <Compile Include="../../src/ControlMap.cs" />
+    <Compile Include="../../src/BackgroundPlayback.cs" />
     <Compile Include="../../src/MouseProfile.cs" />
     <Compile Include="../../src/PlayerSlots.cs" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />

@@ -47,7 +47,9 @@ internal sealed class ModBrowser(int game)
 
     internal void CycleProviders(int delta)
     {
-        if (ProviderPages > STEP) ProviderPage = (ProviderPage + delta + ProviderPages) % ProviderPages;
+        if (ProviderPages <= STEP) return;
+
+        ProviderPage = (ProviderPage + delta + ProviderPages) % ProviderPages;
     }
 
     internal void CloseConflicts() => FileIndex = -STEP;
