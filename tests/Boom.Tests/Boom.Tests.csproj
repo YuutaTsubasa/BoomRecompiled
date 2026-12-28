@@ -38,6 +38,7 @@
     <Compile Include="../../src/GameMenu.cs" Link="GameMenu.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StepFile.cs" Link="StepFile.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelOcclusion.cs" Link="LevelOcclusion.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LairVisibility.cs" Link="LairVisibility.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StoryCoop.cs" Link="StoryCoop.cs" />

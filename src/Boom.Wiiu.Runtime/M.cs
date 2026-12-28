@@ -42,7 +42,7 @@ public static unsafe class M
         MAPPED.AsSpan(first, last - first + 1).Fill(true);
     }
 
-    internal static bool IsMapped(uint address, uint size)
+    public static bool IsMapped(uint address, uint size)
     {
         if (size == 0 || size - 1 > uint.MaxValue - address) return false;
 

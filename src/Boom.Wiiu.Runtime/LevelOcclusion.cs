@@ -14,6 +14,7 @@ internal sealed class LevelOcclusion
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string CRATER = LEVELS + "hub02b_craterlake" + STREAM;
     private const string SLOWPOKE = LEVELS + "level05_sunkenruins" + STREAM;
+    private const string LAIR = LEVELS + "level10_lyricslair" + STREAM;
     private const string GET_MANAGER = "GetIVisAreaManager__9C3DEngineFv";
     private const string DRAW = "DrawOcclusionAreasIntoCBuffer__15CVisAreaManagerFP11CCullBuffer";
     private const string LAUNCH = "MainMenu_LevelLaunch__19BRB_MainMenuManagerFUiT1b";
@@ -28,10 +29,12 @@ internal sealed class LevelOcclusion
     private const uint NOT_FOUND = 0;
     private const float DISABLED = 0;
     private readonly uint _getter;
+    private readonly LairVisibility _lair;
     private Pending? _pending;
 
     internal LevelOcclusion(IReadOnlyList<RplSymbol> symbols)
     {
+        _lair = new(symbols);
         if (symbols.Any(s => s.Name == LAUNCH && s.Size == LAUNCH_SIZE) &&
             symbols.Any(s => s.Name == DRAW && s.Size == DRAW_SIZE))
             _getter = symbols.FirstOrDefault(s => s.Name == GET_MANAGER && s.Size == GETTER_SIZE).Value;
@@ -42,6 +45,7 @@ internal sealed class LevelOcclusion
         if (_getter == NOT_FOUND || !path.StartsWith(LEVELS, StringComparison.OrdinalIgnoreCase) ||
             !path.EndsWith(STREAM, StringComparison.OrdinalIgnoreCase)) return;
 
+        _lair.SetLevel(path.Equals(LAIR, StringComparison.OrdinalIgnoreCase));
         Pending? next = null;
         if (path.Equals(CRATER, StringComparison.OrdinalIgnoreCase))
             next = new(LEDGE, LEDGE_WIDTH, LEDGE_DEPTH, LEDGE_HEIGHT);
@@ -52,6 +56,7 @@ internal sealed class LevelOcclusion
 
     internal void OnInput()
     {
+        _lair.OnInput();
         if (Volatile.Read(ref _pending) is null) return;
 
         Apply(Guest.HasFunction(_getter) ? Guest.Call(new Cpu(), _getter) : NOT_FOUND);

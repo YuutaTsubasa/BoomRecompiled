@@ -86,6 +86,73 @@ internal static class LevelOcclusionTests
         Equal((double)ORIGINAL, M.RF32(TARGET + VIEW_DISTANCE));
     }
 
+    private static readonly RplSymbol[] LAIR_SYMBOLS =
+    [
+        .. SYMBOLS,
+        new("GetCurrentCamera__9C3DEngineFv", 0x024B9B80, 12, 0, 0),
+        new("GetCVars__9C3DEngineSFv", 0x024B9FD0, 12, 0, 0)
+    ];
+    private const string LAIR = "/content/sonic_crytek/levels/level10_lyricslair.wiiu.stream";
+    private const uint CAMERA_PAGE = 0x10BF0000, VARIABLES_PAGE = 0x10650000;
+    private const uint CAMERA = CAMERA_PAGE + 0x48EC, VARIABLES = VARIABLES_PAGE + 0x3764;
+    private const uint PORTALS = MANAGER + 328, X = 12, Y = 28, Z = 44, FORWARD_Z = 36;
+    private const uint NORMAL = 1, DEBUG = 2;
+    private const float BOARD_TILT = -0.63f, WALK_TILT = -0.34f, JUMP_Z = 102.4f;
+    private const float BOARD_X = 1040.53f, BOARD_Y = 918.93f, BOARD_Z = 100.81f, CONSOLE_Z = 98.33f;
+
+    internal static void SimonBoard()
+    {
+        _Setup();
+        M.Map(CAMERA_PAGE, PAGE_SIZE);
+        M.Map(VARIABLES_PAGE, PAGE_SIZE);
+        M.W32(VARIABLES, MANAGER);
+        M.W32(PORTALS, NORMAL);
+        M.WF32(CAMERA + FORWARD_Z, BOARD_TILT);
+        M.WF32(CAMERA + X, BOARD_X);
+        M.WF32(CAMERA + Y, BOARD_Y);
+        M.WF32(CAMERA + Z, BOARD_Z);
+        var unknown = new LevelOcclusion(SYMBOLS);
+        unknown.Opened(LAIR);
+        unknown.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+
+        var fix = new LevelOcclusion(LAIR_SYMBOLS);
+        fix.Opened(NEXT);
+        fix.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+        M.WF32(CAMERA + Z, CONSOLE_Z);
+        fix.Opened(LAIR.ToUpperInvariant());
+        fix.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+        M.WF32(CAMERA + Z, BOARD_Z);
+        M.WF32(CAMERA + FORWARD_Z, WALK_TILT);
+        fix.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+        M.WF32(CAMERA + FORWARD_Z, BOARD_TILT);
+        fix.OnInput();
+        Equal(DISABLED, M.R32(PORTALS));
+        fix.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+        M.WF32(CAMERA + Z, JUMP_Z);
+        fix.OnInput();
+        M.WF32(CAMERA + Z, BOARD_Z);
+        fix.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+
+        M.WF32(CAMERA + Z, CONSOLE_Z);
+        fix.OnInput();
+        M.WF32(CAMERA + Z, BOARD_Z);
+        fix.OnInput();
+        Equal(DISABLED, M.R32(PORTALS));
+        fix.Opened(NEXT);
+        fix.OnInput();
+        Equal((double)NORMAL, M.R32(PORTALS));
+        fix.Opened(LAIR);
+        M.W32(PORTALS, DEBUG);
+        fix.OnInput();
+        Equal((double)DEBUG, M.R32(PORTALS));
+    }
+
     internal static void SlowpokeGate()
     {
         _Setup();
