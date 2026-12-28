@@ -13,13 +13,14 @@ internal sealed unsafe partial class Picker
             _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
             _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected, files);
-            _Heading(selected, files[selected]);
+            if (Extras == null && Mods?.Conflict == null) _Heading(selected, files[selected]);
             if (Page == Page.Settings)
             {
                 _Options(selected, mode, scale, files[selected] != null, renderer);
                 _Preview(selected, mode, files[selected] != null, controller);
             }
             else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
+            else if (Extras is { } extra) _DrawExtras(extra, selected, controller, scale);
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }
@@ -108,6 +109,7 @@ internal sealed unsafe partial class Picker
     private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
     private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
     private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
+    private const string ADVANCED_LABEL = "Advanced Options", ADVANCED_HINT = "Open Improvement in Extras for background and graphics options.";
     private const string TV_SCALE = "TV Resolution", SHADOW_SCALE = "Shadow Maps";
     private const string ORIGINAL_SCALE = "1× Native", HIGH_SCALE = "2× Native";
     private const string TV_NOTE = "Higher TV resolution uses more GPU memory.";
@@ -133,16 +135,14 @@ internal sealed unsafe partial class Picker
         {
             var (label, value) = action switch
             {
-                MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
-                MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
+                MenuAction.Aspect or MenuAction.Interpolation or MenuAction.Scale or MenuAction.TvScale or MenuAction.ShadowScale
+                    => _GraphicsValue(action, scale),
+                MenuAction.Advanced => (ADVANCED_LABEL, string.Empty),
                 MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
                 MenuAction.Layout => (_LayoutLabel(selected), mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
                 MenuAction.Swap => (SWAP_LABEL, KeyName(MenuControls.Key(ControlId.Swap))),
-                MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
-                MenuAction.TvScale => (TV_SCALE, _ScaleLabel(Video.DoubleTv)),
-                MenuAction.ShadowScale => (SHADOW_SCALE, _ScaleLabel(Video.DoubleShadows)),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 MenuAction.Export => (MOBILE_EXPORT, TARGETS[ExportTarget]),
                 _ => (_ImportLabel(bound), string.Empty)
@@ -152,6 +152,16 @@ internal sealed unsafe partial class Picker
         var note = _SettingNote(selected, rows[_row], mode, renderer);
         _Text(NOTE_X, ROW_TOP+_RowStep*rows.Length+NOTE_GAP, NOTE_SIZE, note, QUIET, NOTE_LIMIT, alignLeft: true);
     }
+
+    private (string Label, string Value) _GraphicsValue(MenuAction action, int scale) => action switch
+    {
+        MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
+        MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
+        MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
+        MenuAction.TvScale => (TV_SCALE, _ScaleLabel(Video.DoubleTv)),
+        MenuAction.ShadowScale => (SHADOW_SCALE, _ScaleLabel(Video.DoubleShadows)),
+        _ => throw new ArgumentOutOfRangeException(nameof(action))
+    };
 
     private static string _RendererLabel(GameRenderer renderer) => renderer switch
     {
@@ -173,23 +183,29 @@ internal sealed unsafe partial class Picker
     private const string WIDE_NOTE = "Expand the 3D view on supported stages.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (action == MenuAction.Advanced) return ADVANCED_HINT;
+
         if (action == MenuAction.Export)
             return Game.All[selected].WiiU && ExportTarget != TARGETS.Length - STEP ? DISC_EXPORT_NOTE : EXPORT_NOTE;
 
         if (InGame && action == MenuAction.Bind) return ConfirmLeave ? EXIT_NOTE : RETURN_NOTE;
 
-        if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation
-            or MenuAction.TvScale or MenuAction.ShadowScale) return NEXT_START;
+        if (InGame && action == MenuAction.Renderer) return NEXT_START;
 
-        return action switch
-        {
-            MenuAction.TvScale => TV_NOTE,
-            MenuAction.ShadowScale => SHADOW_NOTE,
-            MenuAction.Aspect => WIDE_NOTE,
-            MenuAction.Interpolation => RATE_NOTE,
-            _ => MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer)
-        };
+        if (action is MenuAction.Scale or MenuAction.Aspect or MenuAction.Interpolation or MenuAction.TvScale or MenuAction.ShadowScale)
+            return _GraphicsNote(action);
+
+        return MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer);
     }
+
+    private string _GraphicsNote(MenuAction action) => InGame ? NEXT_START : action switch
+    {
+        MenuAction.TvScale => TV_NOTE,
+        MenuAction.ShadowScale => SHADOW_NOTE,
+        MenuAction.Aspect => WIDE_NOTE,
+        MenuAction.Interpolation => RATE_NOTE,
+        _ => RENDER_NOTE
+    };
 
     private static string _MobileSettingNote(int selected, MenuAction action) => action switch
         {
@@ -231,14 +247,19 @@ internal sealed unsafe partial class Picker
         }
         else _Plate(x, y, ROW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
         if (action == MenuAction.Swap) _Keycap(x+VALUE_X, content+ARROW_MID, value, _Accent(selected));
-        else if (action != MenuAction.Bind)
+        else if (action is not (MenuAction.Bind or MenuAction.Advanced))
         {
             _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
             _Text(x+VALUE_X, content+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
         }
 
         _RowIcon(action, x+ICON_X, content+ICON_Y, on ? INK : QUIET);
-        var limit = action == MenuAction.Layout ? PREV_ARROW_X - LABEL_X - PADDING : LABEL_LIMIT;
+        var limit = action switch
+        {
+            MenuAction.Advanced => NEXT_ARROW_X - LABEL_X - PADDING,
+            MenuAction.Layout => PREV_ARROW_X - LABEL_X - PADDING,
+            _ => LABEL_LIMIT
+        };
         _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, limit, Face.ExtraBold, true);
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }

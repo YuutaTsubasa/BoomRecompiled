@@ -48,17 +48,28 @@ internal static unsafe class MenuStartup
 
     internal static bool Resumed(out ScreenMode mode) => MenuPipe.TryLayout(_reply, out mode);
     private static readonly ManualResetEventSlim PLAYING = new(true);
+    private static readonly Lock PAUSE_GATE = new();
+    private static int _pauseDepth;
     private static long _pauseOffset;
 
     internal static void PauseGame(bool pause)
     {
-        if (pause) PLAYING.Reset();
-        var now = System.Diagnostics.Stopwatch.GetTimestamp();
-        var offset = Volatile.Read(ref _pauseOffset);
-        Volatile.Write(ref _pauseOffset, pause ? offset - now : offset + now);
-        if (pause) return;
+        const int idle = 0, first = 1;
+        lock (PAUSE_GATE)
+        {
+            if (pause)
+            {
+                if (++_pauseDepth != first) return;
 
-        PLAYING.Set();
+                PLAYING.Reset();
+            }
+            else if (_pauseDepth == idle || --_pauseDepth != idle) return;
+
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            var offset = Volatile.Read(ref _pauseOffset);
+            Volatile.Write(ref _pauseOffset, pause ? offset - now : offset + now);
+            if (!pause) PLAYING.Set();
+        }
     }
 
     public static long PausedTicks
@@ -241,7 +252,8 @@ internal static unsafe class MenuStartup
         _baseTitle ??= SDL_GetWindowTitle(window) ?? string.Empty;
         SDL_SetWindowTitle(window, MenuPipe.WithRate(_baseTitle, rate));
     }
-    internal static bool LauncherForeground => Embedded && PLAYING.IsSet && _GetForegroundWindow() == PARENT;
+    internal static bool ParentForeground => Embedded && _GetForegroundWindow() == PARENT;
+    internal static bool LauncherForeground => PLAYING.IsSet && ParentForeground;
 
     internal static SDL_DisplayID MainDisplay(SDL_Window* window)
     {

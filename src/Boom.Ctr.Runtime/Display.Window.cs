@@ -94,6 +94,7 @@ public static unsafe partial class Display
         }
         finally
         {
+            GameOverlay.Stop();
             if (OperatingSystem.IsIOS() && !exited.IsSet) Runtime.Exit(EXIT_GRAPHICS);
             DspMixer.Stop();
             DspMixer.CloseOutput();
@@ -179,9 +180,10 @@ public static unsafe partial class Display
             Hid.Keys = NO_INPUT;
             Hid.SetCircle(IDLE, IDLE);
             Hid.Touching = false;
+            Hid.SlingAxis = SlingshotDrag.DISABLED;
             LcdRenderer.Pointer = POINTER_OFF;
         }
-        else _ReadInput(pads, mouseDown);
+        else _ReadInput(pads, mouseDown, foreground);
     }
 
     private static bool _SecondaryReady() => Gpu.Vulkan.DualOutput

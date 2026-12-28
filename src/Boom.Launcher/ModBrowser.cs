@@ -2,7 +2,7 @@ using Boom.Formats;
 
 namespace Boom.Launcher;
 
-internal enum ModCommand { Toggle, Raise, Lower, Remove, Install, Folder, Refresh }
+internal enum ModCommand { Toggle, Raise, Lower, Conflicts, Remove, Install, Folder, Refresh }
 
 internal sealed class ModBrowser(int game)
 {
@@ -20,9 +20,14 @@ internal sealed class ModBrowser(int game)
     internal bool Confirming { get; private set; }
     internal bool Accept { get; set; }
     internal ModCommand Command { get; private set; } = ModCommand.Install;
+    internal int FileIndex { get; private set; } = -STEP;
+    internal int ProviderPage { get; private set; }
+    internal ModConflict? Conflict => FileIndex < FIRST ? null : Current?.SharedFiles[FileIndex];
+    internal int ProviderPages => ((Conflict?.Providers.Count ?? FIRST) + PAGE_SIZE - STEP) / PAGE_SIZE;
 
     internal void Reload(IReadOnlyList<ModEntry> items, string? id = null)
     {
+        CloseConflicts();
         id ??= Current?.Id;
         Items = items;
         var fallback = Math.Clamp(Index, FIRST, Math.Max(FIRST, items.Count - STEP));
@@ -31,6 +36,23 @@ internal sealed class ModBrowser(int game)
         else if (Command is not (ModCommand.Raise or ModCommand.Lower)) FocusActions(false);
         Confirming = false;
     }
+
+    internal void CycleFile(int delta)
+    {
+        if (Current is not { Conflicts: > FIRST } entry) return;
+
+        FileIndex = (FileIndex + delta + entry.Conflicts) % entry.Conflicts;
+        ProviderPage = FIRST;
+    }
+
+    internal void CycleProviders(int delta)
+    {
+        if (ProviderPages <= STEP) return;
+
+        ProviderPage = (ProviderPage + delta + ProviderPages) % ProviderPages;
+    }
+
+    internal void CloseConflicts() => FileIndex = -STEP;
 
     internal void FocusActions(bool active)
     {
@@ -75,6 +97,7 @@ internal sealed class ModBrowser(int game)
         ModCommand.Toggle => Current is { Error: null },
         ModCommand.Raise => Index > FIRST,
         ModCommand.Lower => Index + STEP < Items.Count,
+        ModCommand.Conflicts => Current is { Conflicts: > FIRST },
         ModCommand.Remove => Current != null,
         _ => true
     };
@@ -82,6 +105,12 @@ internal sealed class ModBrowser(int game)
     internal bool Confirm()
     {
         if (!Available(Command)) return false;
+
+        if (Command == ModCommand.Conflicts)
+        {
+            CycleFile(STEP);
+            return false;
+        }
 
         if (Command != ModCommand.Remove) return true;
 

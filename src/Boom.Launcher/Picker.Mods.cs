@@ -13,10 +13,11 @@ internal sealed unsafe partial class Picker
     private const string ENABLE_MOD = "Enable", DISABLE_MOD = "Disable";
     private const string UP_MOD = "Move up", DOWN_MOD = "Move down", INSTALL_MOD = "Install mod";
     private const string MOD_FOLDER = "Open mods folder", MOD_REFRESH = "Refresh list";
+    private const string VIEW_CONFLICTS = "View conflicts";
     private const string MOD_PRIORITY = "If files conflict, the highest enabled mod wins.";
     private const string MOD_ON = "ON", MOD_OFF = "OFF", MOD_ERROR = "ERROR";
     private const int MOD_X = 291, MOD_Y = 308, MOD_STEP = 49, MOD_HEIGHT = 43;
-    private const int COMMAND_LEFT = 835, COMMAND_STEP = 40, COMMAND_HEIGHT = 35, COMMAND_TOP = 289;
+    private const int COMMAND_LEFT = 835, COMMAND_STEP = 35, COMMAND_HEIGHT = 31, COMMAND_TOP = 285;
     private const int MOD_SUMMARY = 274, PAGE_MID = 710, PAGE_OFFSET = 64;
 
     private static MenuAction _ConfirmRemoval(ModBrowser dialog, SDL_Scancode key, int delta, bool confirm)
@@ -72,6 +73,12 @@ internal sealed unsafe partial class Picker
 
     private void _DrawMods(ModBrowser mods, uint accent)
     {
+        if (mods.Conflict is { } conflict)
+        {
+            _DrawConflicts(mods, conflict, accent);
+            return;
+        }
+
         const int noteTop = 564, pageWidth = 95, arrowY = MOD_SUMMARY + 10;
         const string count = "{0} ENABLED   /   {1} INSTALLED", position = "{0} - {1}  /  {2}";
         _Plate(PREVIEW_X, PREVIEW_Y - PREVIEW_RISE, PREVIEW_WIDTH, PREVIEW_HEIGHT, INK, INK, opacity: PREVIEW_ALPHA);
@@ -151,13 +158,14 @@ internal sealed unsafe partial class Picker
 
     private void _ModButton(ModBrowser mods, ModCommand command, uint accent)
     {
-        const int size = 18, top = 6, inset = 17, arrow = 355;
+        const int size = 18, top = 4, inset = 17, arrow = 355;
         const byte idle = 24;
         var label = command switch
         {
             ModCommand.Toggle => mods.Current is { Enabled: true } ? DISABLE_MOD : ENABLE_MOD,
             ModCommand.Raise => UP_MOD,
             ModCommand.Lower => DOWN_MOD,
+            ModCommand.Conflicts => VIEW_CONFLICTS,
             ModCommand.Remove => REMOVE_MOD,
             ModCommand.Install => INSTALL_MOD,
             ModCommand.Folder => MOD_FOLDER,

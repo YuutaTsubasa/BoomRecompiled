@@ -45,17 +45,39 @@ internal sealed unsafe partial class Picker
     private void _FooterBar(int selected, bool controller, bool ready)
     {
         _FooterViewport(FOOTER_FADE, FOOTER_OPACITY);
-        void Prompt(int x, string key, string label, bool primary = false)
+        void Prompt(int x, string key, string label, bool primary = false) =>
+            _FooterPrompt(x, key, label, primary ? _Accent(selected) : WHITE);
+
+        if (Mods is { Conflict: not null } details)
         {
-            float left = _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE) + HINT_GAP;
-            _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
-                Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
+            Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), SHARED_FILES);
+            if (details.ProviderPages > STEP) Prompt(CHANGE_KEY, ADJUST_KEYS, MOD_PROVIDERS);
+            Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), BACK_LABEL);
+            return;
         }
+
+        if (Extras is { } extra)
+        {
+            Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAVIGATE_LABEL);
+            Prompt(CHANGE_KEY, ADJUST_KEYS, SECTION_LABEL);
+            if (!InGame) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
+            if (extra.Actionable) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ExtraAction(extra), true);
+            Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());
+            return;
+        }
+
+        _MainPrompts(selected, controller, ready);
+    }
+
+    private void _MainPrompts(int selected, bool controller, bool ready)
+    {
+        void Prompt(int x, string key, string label, bool primary = false) =>
+            _FooterPrompt(x, key, label, primary ? _Accent(selected) : WHITE);
 
         Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page is Page.Settings or Page.Mods ? NAVIGATE_LABEL : CHOOSE_LABEL);
         if (Mods is { Current: not null } mods) Prompt(CHANGE_KEY, ADJUST_KEYS, mods.Actions ? MOD_LIST : MOD_ACTIONS);
         if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), SETTINGS_LABEL);
-        if (Page == Page.Settings && _row != _RowCount(selected) - 1) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
+        if (Page == Page.Settings && _Adjustable(selected)) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
         if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
         if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
@@ -63,11 +85,18 @@ internal sealed unsafe partial class Picker
         Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());
     }
 
+    private void _FooterPrompt(int x, string key, string label, uint fill)
+    {
+        float left = _Keycap(x, KEY_MID, key, fill) + HINT_GAP;
+        _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
+            Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
+    }
+
     private string _BackCaption()
     {
         if (Page == Page.Games) return QUIT_LABEL;
 
-        return InGame ? RESUME_LABEL : BACK_LABEL;
+        return InGame && !FromSettings ? RESUME_LABEL : BACK_LABEL;
     }
 
     private void _Hint(int x, string key, string caption, uint fill = WHITE)

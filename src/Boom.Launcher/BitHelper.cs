@@ -5,6 +5,7 @@ namespace Boom.Launcher;
 
 internal static class BitHelper
 {
+    internal static uint Mask(uint value, uint mask) => value & mask;
     internal static PipeOptions Combine(PipeOptions left, PipeOptions right) => left | right;
 
     private const int RED_SHIFT = 16, GREEN_SHIFT = 8;

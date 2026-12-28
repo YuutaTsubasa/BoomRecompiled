@@ -33,6 +33,9 @@ internal sealed unsafe partial class Picker
         if (ConfirmSingle) _DrawSingle();
         else if (Prompt is { } prompt) _DrawImport(prompt);
         else if (UpdateVersion is { } version) _DrawUpdate(version);
+        else if (Extras is { Confirming: true } extra)
+            _Dialog(RESTORE_TITLE, _Date(extra.Backups[extra.Row]), Game.All[extra.GameIndex].WiiU ? RESTORE_ALL : RESTORE_ONE,
+                RESTORE_LABEL, CANCEL_LABEL, extra.Accept);
         else if (Mods is { Confirming: true, Current: { } entry } mods)
             _Dialog(REMOVE_TITLE, entry.Name, REMOVE_NOTE, REMOVE_MOD, CANCEL_LABEL, mods.Accept);
         else if (Editor == null && message.Length > 0)

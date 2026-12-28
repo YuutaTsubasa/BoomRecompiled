@@ -35,7 +35,7 @@ Starting with v0.1.4, the launcher checks GitHub for new releases, including pre
 
 See the [desktop launcher guide with screenshots](docs/launcher.md) for display settings, controls and update notifications.
 
-Desktop builds from this branch also have a **Mods** tab. See [Installing and making file replacement mods](docs/mods.md) for ZIP support, load order and a sample package.
+On desktop, use **Mods → View conflicts** to see which mods replace the same file and which one wins. Different packages with the same name can be installed side by side. See [Installing and making file replacement mods](docs/mods.md) for ZIP support, load order and a sample package.
 
 All three games reach their menus on Windows x64. You can resize the game
 window and return to the launcher. Full playthroughs have not been verified.
@@ -189,6 +189,13 @@ between Windowed and Fullscreen. The launcher remembers this choice across
 games and restarts. Single Screen, Picture in Picture and Side by Side keep
 their layout. Two Windows and Dual Fullscreen manage their own windows.
 
+Press **F12** during desktop gameplay to save a BMP screenshot. A custom
+binding for F12 takes priority. The 3DS games save both screens in one image.
+*Rise of Lyric* saves the TV and, when available, the GamePad separately.
+Look under `BoomRecompiled/Screenshots` in your local app data folder
+(`%LOCALAPPDATA%` on Windows, typically `~/.local/share` on Linux or
+`~/Library/Application Support` on macOS).
+
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or
 **Side by Side** for each game. In Single Screen mode, *Rise of Lyric* shows
 the TV view. The 3DS games move touch buttons, maps and hints into the main
@@ -203,7 +210,10 @@ Some menus still show both screens, and transitions can switch layouts briefly.
 
 At an Enerbeam slingshot in *Shattered Crystal*, Single Screen shows a
 touch panel in the lower right. Drag the purple ring down and release it
-to launch. The panel disappears as you take off.
+to launch. With a controller, pull the right stick down and let it
+spring back to center. This works automatically at the slingshot.
+The panel disappears as you take off. In the enlarged touch view
+(**F2** or **R3**), the right stick still moves the pointer.
 
 ## Recompiled Settings
 
@@ -218,6 +228,17 @@ your choices per game. Render scale and renderer changes apply on the next
 launch. **Return to Games** asks for confirmation before closing the game.
 Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
+## Desktop Extras
+
+Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act. The **Control Guide** still lists your bindings.
+
+- **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
+- **Achievements** is under construction. The launcher does not track or unlock achievements yet.
+- **Save Backups** keeps up to five distinct snapshots per game and save location, taken before and after play. Return to Games to restore one. The confirmation defaults to Cancel. Restoring replaces **all slots** in that save location and backs up current saves first. US and European 3DS saves have separate histories.
+- **Improvement** groups options in a scrolling list. Open it directly with **Settings → Advanced Options**. Back returns to that row when you use this shortcut. Use Up and Down, the mouse wheel, or the scroll bar. Press Confirm or click a row to change its value.
+  - **Background** can mute or pause gameplay when neither game window has focus. Both options are off by default and apply to all three games.
+  - **Graphics** shares the current game's aspect ratio, interpolation and resolution options with **Settings**, including shadow resolution for *Rise of Lyric*.
+
 ## Controls
 
 In desktop **Controls** (F6), select **Prompts** with the mouse,
@@ -225,7 +246,7 @@ press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
 PlayStation. Auto follows the last controller used. Unknown models use
 Nintendo labels. Keyboard input restores keyboard hints.
 
-Open **Extras** with a controller, including from the in-game pause menu,
+Open **Extras → Control Guide** with a controller, including from the in-game pause menu,
 to see which physical buttons match the game’s original controls. The guide
 uses your current bindings. Original prompts baked into game artwork stay
 unchanged.

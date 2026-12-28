@@ -13,7 +13,11 @@ For *Rise of Lyric*, the [Better Drawing Configuration](https://gamebanana.com/m
 
 ## Priority and removal
 
-When two enabled mods replace the same path, **the highest enabled entry wins for that file**. Use **Move up** and **Move down** to change priority. Other files still load from both mods. An exclamation mark indicates overlapping paths. A disabled entry can show which files would conflict if enabled. Counts refer to paths declared by packages. A path missing from the game has no effect.
+Two mods with the same name can coexist if their replacement files differ. For example, installing two different copies of `first_load.wiiu.stream` creates **First Load** and **First Load (2)**. Each starts disabled. Importing the same name with identical replacements again is rejected.
+
+Select a mod marked **!** and choose **View conflicts**. Use up/down to browse shared paths and left/right to page through providers, or click the arrows. Press Back to return. The list includes disabled mods so you can check for overlaps before enabling anything.
+
+For each path, **the highest enabled entry wins**. Use **Move up** and **Move down** to change priority. Other files still load from both mods. Two replacements for the same file are never merged. If no provider is enabled, the game keeps its original file. Counts refer to paths declared by packages. A path missing from the game has no effect.
 
 **Remove** asks for confirmation and moves the package into the game's `.removed` folder. To recover it, move it back out under an unused name and refresh. Each game has its own order and enabled list. Keep the original ZIP if you want to reinstall later.
 

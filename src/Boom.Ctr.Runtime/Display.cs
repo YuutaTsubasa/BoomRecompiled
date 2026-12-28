@@ -76,9 +76,7 @@ public static unsafe partial class Display
     private const uint OPAQUE = 0xFF000000;
     private const int RED_NIBBLE = 12, RED_SHIFT = 16, GREEN_NIBBLE = 8, GREEN_SHIFT = 8, BLUE_NIBBLE = 4;
     private const int NIBBLE_MASK = 15, REPLICATE_NIBBLE = 17, LCD_HEIGHT = 240, TOUCH_INSET = 40;
-    private const int BOTTOM_WIDTH = 320, TOP_WIDTH = 400, CANVAS_HEIGHT = 480, BMP_MARKER = 0x4D42;
-    private const int RESERVED = 0, HEADER_BYTES = 54, INFO_BYTES = 40, PLANE_COUNT = 1, PIXEL_BITS = 32;
-    private const int UNCOMPRESSED = 0, PIXEL_BYTES = 4, PPM = 2835, PALETTE_SIZE = 0, IMPORTANT_COLORS = 0;
+    private const int BOTTOM_WIDTH = 320, TOP_WIDTH = 400, CANVAS_HEIGHT = 480;
 
     private const string CIRCLE_UP_NAME = "CUP", CIRCLE_DOWN_NAME = "CDOWN", CIRCLE_LEFT_NAME = "CLEFT", CIRCLE_RIGHT_NAME = "CRIGHT";
     private const int FIRST_ITEM = 0, CRYSTAL_QUESTION = 22, ICE_QUESTION = 45;
@@ -204,13 +202,14 @@ public static unsafe partial class Display
             _Latch(gsp, BOTTOM_SCREEN, BOTTOM, BOTTOM_WIDTH);
             if (MenuStartup.Waiting) scripted = Combine(scripted, _AdvanceTitle(frame));
             if (!MenuStartup.Waiting) ScreenComposition.Observe(TOP, BOTTOM, frame);
+            if (GameScreenshot.Take()) _ = GameScreenshot.Save(false, (_Canvas(), TOP_WIDTH, CANVAS_HEIGHT), null, Runtime.Log);
         }
 
         Hid.Scripted = Without(scripted, CIRCLE);
         if (SCREENSHOT_FRAMES.Contains(frame))
         {
             var shot = string.Format(SHOT_NAME, frame);
-            lock (GATE) _SaveBmp(shot);
+            lock (GATE) GameScreenshot.WriteBmp(shot, _Canvas(), TOP_WIDTH, CANVAS_HEIGHT, true);
             if (CAPTURE_LAYOUT)
                 Gpu.GpuThread.Invoke(() => LcdRenderer.Capture(string.Format(LAYOUT_NAME, frame), _Upload()));
             Runtime.Log(SHOT_LOG + shot);
@@ -281,24 +280,14 @@ public static unsafe partial class Display
     private static uint _Rgb5A1(uint p) => Combine(Combine(Combine(OPAQUE, ShiftLeft(_Expand5(ShiftRight(p, RED_FIVE_SHIFT)), RED_SHIFT)), ShiftLeft(_Expand5(Extract(p, GREEN_FIVE_SHIFT, FIVE_MASK)), GREEN_SHIFT)), _Expand5(Extract(p, BLUE_FIVE_SHIFT, FIVE_MASK)));
     private static uint _Rgba4(uint p) => Combine(Combine(Combine(OPAQUE, ShiftLeft(ShiftRight(p, RED_NIBBLE) * REPLICATE_NIBBLE, RED_SHIFT)), ShiftLeft(Extract(p, GREEN_NIBBLE, NIBBLE_MASK) * REPLICATE_NIBBLE, GREEN_SHIFT)), Extract(p, BLUE_NIBBLE, NIBBLE_MASK) * REPLICATE_NIBBLE);
 
-    private static void _SaveBmp(string path)
+    private static uint[] _Canvas()
     {
         var canvas = new uint[TOP_WIDTH * CANVAS_HEIGHT];
         TOP.CopyTo(canvas, FIRST_ITEM);
         Array.ForEach(Enumerable.Range(0, LCD_HEIGHT).ToArray(), y =>
             Array.Copy(BOTTOM, y * BOTTOM_WIDTH, canvas, (LCD_HEIGHT + y) * TOP_WIDTH + TOUCH_INSET, BOTTOM_WIDTH));
 
-        WriteBmp(path, canvas, TOP_WIDTH, CANVAS_HEIGHT, true);
-    }
-
-    internal static void WriteBmp(string path, uint[] canvas, int W, int H, bool topDown)
-    {
-        using var f = File.Create(path);
-        using var w = new BinaryWriter(f);
-        w.Write((ushort)BMP_MARKER); w.Write(HEADER_BYTES + W * H * PIXEL_BYTES); w.Write(RESERVED); w.Write(HEADER_BYTES);
-        w.Write(INFO_BYTES); w.Write(W); w.Write(topDown ? -H : H); w.Write((ushort)PLANE_COUNT); w.Write((ushort)PIXEL_BITS); w.Write(UNCOMPRESSED); w.Write(W * H * PIXEL_BYTES);
-        w.Write(PPM); w.Write(PPM); w.Write(PALETTE_SIZE); w.Write(IMPORTANT_COLORS);
-        Array.ForEach(canvas, w.Write);
+        return canvas;
     }
 
 }

@@ -220,6 +220,7 @@ internal static unsafe partial class Ax
 
         frames++;
         _MixFrame(c, mix, ref callbackTicks);
+        if (GameOverlay.Muted) Array.Clear(mix);
         lock (OUTPUT_GATE)
         {
             if (_stream != null)

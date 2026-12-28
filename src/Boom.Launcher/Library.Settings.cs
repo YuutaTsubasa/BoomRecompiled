@@ -24,6 +24,11 @@ internal sealed partial class Library
     internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
     internal void SaveFullscreen(bool enabled) => _SaveSetting(WINDOW_SETTING, enabled.ToString());
 
+    internal bool MuteInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.MUTE), out var mute) && mute;
+    internal bool PauseInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.PAUSE), out var pause) && pause;
+    internal void SaveMuteInBackground(bool value) => _SaveSetting(BackgroundOptions.MUTE, value.ToString());
+    internal void SavePauseInBackground(bool value) => _SaveSetting(BackgroundOptions.PAUSE, value.ToString());
+
     private string? _ReadSetting(Game game, string extension) => _ReadSetting(game.Id + extension);
     private string? _ReadSetting(string name)
     {

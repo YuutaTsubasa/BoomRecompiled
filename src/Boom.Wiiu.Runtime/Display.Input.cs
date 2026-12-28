@@ -12,6 +12,7 @@ internal static unsafe partial class Display
         try { _Run(exited, headless); }
         finally
         {
+            GameOverlay.Stop();
             if (OperatingSystem.IsIOS())
             {
                 if (!exited.IsSet) Threads.Exit(DISPLAY_ERROR);

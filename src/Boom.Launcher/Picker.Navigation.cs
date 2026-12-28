@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced }
 
 internal sealed unsafe partial class Picker
 {
@@ -15,6 +15,7 @@ internal sealed unsafe partial class Picker
     internal bool InGame { get; set; }
     internal bool ConfirmLeave { get; set; }
     private int _row;
+    internal bool FromSettings { get; private set; }
     private bool _TitleReady(int selected) => _widths[selected] >= WIDTH - TITLE_TOLERANCE;
     private const int ROW_TOP = 294, ROW_STEP = 67, ROW_HEIGHT = 63;
     private const int SIDE_TOP = 212, SIDE_STEP = 88;
@@ -55,6 +56,8 @@ internal sealed unsafe partial class Picker
     public void Open(Page page, int selected = LYRIC_INDEX)
     {
         Mods = null;
+        Extras = null;
+        FromSettings = false;
         var local = page == Page.Controls && selected == LYRIC_INDEX ? _local : null;
         local?.Slots.Refresh();
         Editor = page == Page.Controls ? new ControlEditor(MenuControls, _profiles[selected], Game.All[selected], local) : null;
@@ -62,7 +65,11 @@ internal sealed unsafe partial class Picker
         _row = FIRST_ROW;
     }
 
-    private static readonly MenuAction[] TV_OPTIONS = _TvOptions();
+    private static MenuAction[] _WithAdvanced(MenuAction[] rows) => MobileHost.Active
+        ? rows
+        : [.. rows[..^STEP], MenuAction.Advanced, MenuAction.Bind];
+
+    private static readonly MenuAction[] TV_OPTIONS = _WithAdvanced(_TvOptions());
     private static MenuAction[] _TvOptions()
     {
         List<MenuAction> rows = [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation];
@@ -72,9 +79,9 @@ internal sealed unsafe partial class Picker
         return rows.ToArray();
     }
 
-    private static readonly MenuAction[] HANDHELD_OPTIONS = Library.RendererSetting
+    private static readonly MenuAction[] HANDHELD_OPTIONS = _WithAdvanced(Library.RendererSetting
         ? [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
-        : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Bind];
+        : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Bind]);
 
     private static MenuAction[] _DualRows(MenuAction[] rows) =>
         [MenuAction.Layout, MenuAction.MainDisplay, MenuAction.TouchDisplay, MenuAction.Swap, .. rows[STEP..]];
@@ -85,7 +92,6 @@ internal sealed unsafe partial class Picker
     private static readonly MenuAction[] TV_WINDOW = _WindowRows(TV_OPTIONS), HANDHELD_WINDOW = _WindowRows(HANDHELD_OPTIONS);
 
     private bool _CanExport => LocalBuild.Available && !InGame;
-    private const int EXPORT_STEP = 40, EXPORT_HEIGHT = 34, COMPACT_STEP = 32, COMPACT_HEIGHT = 28;
     private const int EXPORT_EDGE = 440;
     private static readonly string[] TARGETS = ["Android", "iOS", "Make IPA"];
     public int ExportTarget { get; private set; }
@@ -103,7 +109,7 @@ internal sealed unsafe partial class Picker
         return Dual ? HANDHELD_DUAL : HANDHELD_WINDOW;
     }
 
-    private int _RowCount(int selected) => _Rows(selected).Length;
+    private int _RowCount(int selected) => _GameRows(selected).Length + (_CanExport ? STEP : ORIGIN);
     private static int _Wrap(int value, int delta, int count) => (value + delta + count) % count;
 
     public MenuAction Navigate(SDL_Scancode key, ref int selected, out int delta)
@@ -112,14 +118,23 @@ internal sealed unsafe partial class Picker
         var confirm = key is SDL_SCANCODE_SPACE or SDL_SCANCODE_RETURN or SDL_SCANCODE_Z;
         if (ConfirmLeave) return confirm ? MenuAction.Bind : MenuAction.None;
 
+        if (Extras is { Confirming: true } restore) return _ConfirmBackup(restore, key, delta, confirm);
+
         if (Mods is { Confirming: true } dialog) return _ConfirmRemoval(dialog, key, delta, confirm);
 
+        if (Mods is { Conflict: not null } details) return _NavigateConflicts(details, key, delta, confirm);
+
+        return _PageKey(key, ref selected, delta, confirm);
+    }
+
+    private MenuAction _PageKey(SDL_Scancode key, ref int selected, int delta, bool confirm)
+    {
         if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
 
         if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
 
         if (key is SDL_SCANCODE_ESCAPE or SDL_SCANCODE_AC_BACK)
-            return _Back();
+            return _Back(selected);
 
         if (Page == Page.Title) return _TitleAction(confirm, selected);
 
@@ -135,6 +150,23 @@ internal sealed unsafe partial class Picker
     private MenuAction _NavigateMenu(SDL_Scancode key, ref int selected, int delta, bool confirm)
     {
         bool vertical = _Vertical(key), horizontal = _Horizontal(key);
+        if (Extras is { } extra && (vertical || horizontal || confirm))
+        {
+            if (confirm && extra.Current == ExtraSection.Improvement)
+            {
+                var action = _GraphicsAction(extra.Item);
+                if (action != MenuAction.None) return action;
+            }
+
+            extra.Move(delta, vertical, horizontal, confirm);
+            return MenuAction.None;
+        }
+
+        return _NavigateTab(key, ref selected, delta, confirm, vertical, horizontal);
+    }
+
+    private MenuAction _NavigateTab(SDL_Scancode key, ref int selected, int delta, bool confirm, bool vertical, bool horizontal)
+    {
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
         else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E)
         {
@@ -153,8 +185,15 @@ internal sealed unsafe partial class Picker
         return MenuAction.None;
     }
 
-    private MenuAction _Back()
+    private MenuAction _Back(int selected)
     {
+        if (FromSettings)
+        {
+            Open(Page.Settings, selected);
+            _row = Array.IndexOf(_Rows(selected), MenuAction.Advanced);
+            return MenuAction.None;
+        }
+
         if (Page == Page.Games) return MobileHost.Ios ? MenuAction.None : MenuAction.Quit;
 
         Open(Page.Games);
@@ -167,6 +206,15 @@ internal sealed unsafe partial class Picker
         if (!confirm && !horizontal) return MenuAction.None;
 
         var action = _Rows(selected)[_row];
+        if (action == MenuAction.Advanced)
+        {
+            if (!confirm) return MenuAction.None;
+
+            Open(Page.Extras, selected);
+            FromSettings = true;
+            return MenuAction.None;
+        }
+
         if (action == MenuAction.Export && horizontal)
         {
             ExportTarget = _Wrap(ExportTarget, delta, TARGETS.Length);
@@ -176,37 +224,12 @@ internal sealed unsafe partial class Picker
         return action == MenuAction.Bind && !confirm ? MenuAction.None : action;
     }
 
-    private const int DESKTOP_STEP = 46, DESKTOP_HEIGHT = 39;
-    private const int DUAL_STEP = 36, DUAL_HEIGHT = 31;
-    private const int TV_DUAL_STEP = 30, TV_DUAL_HEIGHT = 27, TV_EXPORT_STEP = 28, TV_EXPORT_HEIGHT = 25;
-    private bool _tvDesktop => _activeGame == LYRIC_INDEX && !MobileHost.Active;
-    private int _RowStep => _tvDesktop ? _TvSpacing.Step : _StandardStep;
-    private int _RowHeight => _tvDesktop ? _TvSpacing.Height : _StandardHeight;
-    private (int Step, int Height) _TvSpacing => (Dual, _CanExport) switch
-    {
-        (true, true) => (TV_EXPORT_STEP, TV_EXPORT_HEIGHT),
-        (true, false) => (TV_DUAL_STEP, TV_DUAL_HEIGHT),
-        (false, true) => (COMPACT_STEP, COMPACT_HEIGHT),
-        _ => (DUAL_STEP, DUAL_HEIGHT)
-    };
-    private int _StandardStep => _CanExport
-        ? Dual
-            ? COMPACT_STEP
-            : EXPORT_STEP
-        : Dual
-            ? DUAL_STEP
-            : MobileHost.Active
-                ? ROW_STEP
-                : DESKTOP_STEP;
-    private int _StandardHeight => _CanExport
-        ? Dual
-            ? COMPACT_HEIGHT
-            : EXPORT_HEIGHT
-        : Dual
-            ? DUAL_HEIGHT
-            : MobileHost.Active
-                ? ROW_HEIGHT
-                : DESKTOP_HEIGHT;
+    private const int DESKTOP_STEP = 46, NOTE_RESERVE = 32, SPACING_DIVISOR = 8;
+    private int _RowStep => MobileHost.Active
+        ? ROW_STEP
+        : Math.Min(DESKTOP_STEP, (FOOTER - ROW_TOP - NOTE_RESERVE) / _RowCount(_activeGame));
+    private int _RowHeight => MobileHost.Active ? ROW_HEIGHT : _RowStep - _RowStep / SPACING_DIVISOR;
+
     private int _RowAt(float x, float y, int selected)
     {
         var row = (int)((y - ROW_TOP) / _RowStep);
@@ -249,12 +272,23 @@ internal sealed unsafe partial class Picker
 
         if (Mods is { Confirming: true } dialog) return _ClickRemoval(dialog, x, y);
 
+        if (Mods?.Conflict != null) return _ClickConflicts(x, y);
+
+        if (Extras is { Confirming: true } restore) return _ClickBackup(restore, x, y);
+
+        return _ClickPage(x, y, ref selected);
+    }
+
+    private SDL_Scancode _ClickPage(float x, float y, ref int selected)
+    {
         if (Page == Page.Title)
             return y >= FOOTER && x < BACK_EDGE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_RETURN;
 
         if (Page != Page.Games && y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y, selected);
 
         if (y >= FOOTER) return _ClickFooter(x, selected);
+
+        if (Extras is { } extra && x >= GUIDE_X) return _ClickExtra(extra, x, y);
 
         if (Page != Page.Games) return _ClickSidebar(x, y, ref selected);
 
@@ -290,11 +324,13 @@ internal sealed unsafe partial class Picker
         if (Mods != null && x is >= SETTING_LEFT and < SETTING_RIGHT)
             return Mods.Actions ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
 
-        if (Page == Page.Settings && x is >= SETTING_LEFT and < SETTING_RIGHT && _row != _RowCount(selected) - 1)
+        if (x is >= SETTING_LEFT and < SETTING_RIGHT && _Adjustable(selected))
             return x < SETTING_SPLIT ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
 
         return _ClickAction(x);
     }
+
+    private bool _Adjustable(int selected) => Extras != null || Page == Page.Settings && _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind);
 
     private SDL_Scancode _ClickAction(float x)
     {
@@ -302,7 +338,7 @@ internal sealed unsafe partial class Picker
 
         if (Page != Page.Games && x is >= GAME_MIN and < GAME_MAX) return SDL_SCANCODE_C;
 
-        if (Page != Page.Extras && x is >= CONFIRM_LEFT and < CONFIRM_RIGHT) return SDL_SCANCODE_RETURN;
+        if ((Page != Page.Extras || Extras?.Actionable == true) && x is >= CONFIRM_LEFT and < CONFIRM_RIGHT) return SDL_SCANCODE_RETURN;
 
         return SDL_SCANCODE_UNKNOWN;
     }
@@ -333,7 +369,7 @@ internal sealed unsafe partial class Picker
         {
             _row = row;
             var action = _Rows(selected)[row];
-            if (action == MenuAction.Bind) return SDL_SCANCODE_RETURN;
+            if (action is MenuAction.Bind or MenuAction.Advanced) return SDL_SCANCODE_RETURN;
 
             if (action == MenuAction.Export && x - _RowLeft(row, y) is < PREVIOUS_LEFT or >= PREVIOUS_RIGHT and < EXPORT_EDGE)
                 return SDL_SCANCODE_RETURN;

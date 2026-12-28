@@ -20,6 +20,7 @@ internal static class ModTests
         var temp = Directory.CreateTempSubdirectory();
         try
         {
+            _MatchingNames(temp.FullName);
             var root = Path.Combine(temp.FullName, LYRIC);
             var zip = Path.Combine(temp.FullName, ZIP);
             var mods = new ModLibrary(root, LYRIC);
@@ -50,6 +51,52 @@ internal static class ModTests
             Equal(NONE, mods.Resolve().Count);
         }
         finally { temp.Delete(true); }
+    }
+
+    private static void _MatchingNames(string directory)
+    {
+        const string folder = "variants", numbered = "First Load (2)";
+        const string additional = "content/extra", upper = "OTHER";
+        var stream = Path.Combine(directory, STREAM);
+        var root = Path.Combine(directory, folder);
+        var mods = new ModLibrary(root, LYRIC);
+        File.WriteAllText(stream, DATA);
+        var first = mods.Install(stream);
+        File.WriteAllText(stream, OTHER);
+        var second = mods.Install(stream);
+        Equal(numbered, second);
+        _Reject(mods, stream);
+        var items = mods.List();
+        Equal(numbered, items.Last().Name);
+        Equal(true, items.All(entry => !entry.Enabled && entry.SharedFiles.Single().Winner == null));
+        mods.Toggle(first);
+        mods.Toggle(second);
+        Equal(DATA, File.ReadAllText(mods.Resolve()[TARGET]));
+        Equal(first, mods.List().Last().SharedFiles.Single().Winner!.Id);
+        mods.Move(second, UP);
+        mods = new ModLibrary(root, LYRIC);
+        Equal(OTHER, File.ReadAllText(mods.Resolve()[TARGET]));
+        var shared = mods.List().First().SharedFiles.Single();
+        Equal(TARGET, shared.Path);
+        Equal(second, shared.Winner!.Id);
+        Equal(first, shared.Providers.Last().Id);
+        mods.Toggle(second);
+        Equal(first, mods.List().First().SharedFiles.Single().Winner!.Id);
+
+        var zip = Path.Combine(directory, ZIP);
+        _Zip(zip, (MANIFEST, INFO), (DUPLICATE, upper), (additional, OTHER));
+        var third = mods.Install(zip);
+        _Zip(zip, (MANIFEST, INFO), (DUPLICATE, OTHER), (additional, DATA));
+        var fourth = mods.Install(zip);
+        _Reject(mods, zip);
+        mods.Toggle(third);
+        mods.Toggle(fourth);
+        var files = mods.List().Last().SharedFiles;
+        Equal(additional, files.First().Path);
+        Equal(third, files.First().Winner!.Id);
+        Equal(first, files.Last().Winner!.Id);
+        Equal(OTHER, File.ReadAllText(mods.Resolve()[additional]));
+        Equal(DATA, File.ReadAllText(mods.Resolve()[DUPLICATE]));
     }
 
     private static void _Invalid(ModLibrary mods, string zip)
