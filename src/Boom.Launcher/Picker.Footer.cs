@@ -45,12 +45,26 @@ internal sealed unsafe partial class Picker
     private void _FooterBar(int selected, bool controller, bool ready)
     {
         _FooterViewport(FOOTER_FADE, FOOTER_OPACITY);
-        void Prompt(int x, string key, string label, bool primary = false)
+        void Prompt(int x, string key, string label, bool primary = false) =>
+            _FooterPrompt(x, key, label, primary ? _Accent(selected) : WHITE);
+
+        if (Extras is { } extra)
         {
-            float left = _Keycap(x, KEY_MID, key, primary ? _Accent(selected) : WHITE) + HINT_GAP;
-            _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
-                Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
+            Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAVIGATE_LABEL);
+            Prompt(CHANGE_KEY, ADJUST_KEYS, SECTION_LABEL);
+            if (!InGame) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
+            if (extra.CanRestore) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), RESTORE_LABEL, true);
+            Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());
+            return;
         }
+
+        _MainPrompts(selected, controller, ready);
+    }
+
+    private void _MainPrompts(int selected, bool controller, bool ready)
+    {
+        void Prompt(int x, string key, string label, bool primary = false) =>
+            _FooterPrompt(x, key, label, primary ? _Accent(selected) : WHITE);
 
         Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), Page is Page.Settings or Page.Mods ? NAVIGATE_LABEL : CHOOSE_LABEL);
         if (Mods is { Current: not null } mods) Prompt(CHANGE_KEY, ADJUST_KEYS, mods.Actions ? MOD_LIST : MOD_ACTIONS);
@@ -61,6 +75,13 @@ internal sealed unsafe partial class Picker
         if (Page == Page.Games && MobileHost.Ios) return;
 
         Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());
+    }
+
+    private void _FooterPrompt(int x, string key, string label, uint fill)
+    {
+        float left = _Keycap(x, KEY_MID, key, fill) + HINT_GAP;
+        _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
+            Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
     }
 
     private string _BackCaption()

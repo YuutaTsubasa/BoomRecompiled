@@ -1,0 +1,93 @@
+namespace Boom.Launcher;
+
+internal enum ExtraSection { Progress, Guide, Backups, Options, Achievements }
+
+internal sealed class ExtraPages
+{
+    private const int FIRST = 0, FIRST_SLOT = 1;
+    private const string RESTORED = "Save data restored.";
+    private readonly string? _folder;
+    private readonly SaveBackups? _store;
+    private readonly Action? _reset;
+    internal readonly int GameIndex;
+    internal readonly ExtraSection[] Sections;
+    internal LyricProgress?[] Progress { get; private set; } = [];
+    internal SaveBackup[] Backups { get; private set; } = [];
+    internal bool Confirming { get; private set; }
+    internal bool Accept { get; set; }
+    internal int Section { get; private set; }
+    internal int Row { get; private set; }
+    internal string? Message { get; private set; }
+    internal ExtraSection Current => Sections[Section];
+    internal LyricProgress? File => Progress[Row];
+    internal bool Bound => _folder != null;
+    internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
+
+    internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset)
+    {
+        GameIndex = gameIndex;
+        _folder = folder;
+        _store = store;
+        _reset = reset;
+        Sections = Game.All[gameIndex].WiiU
+            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Guide]
+            : [ExtraSection.Backups, ExtraSection.Guide];
+        _Read();
+        _Reset();
+    }
+
+    private void _Read()
+    {
+        if (!Game.All[GameIndex].WiiU) return;
+
+        Progress = Enumerable.Range(FIRST_SLOT, LyricProgress.FILE_COUNT)
+            .Select(slot => _folder == null ? null : LyricProgress.Read(_folder, slot)).ToArray();
+    }
+
+    private void _Reset()
+    {
+        Row = FIRST;
+        if (Current == ExtraSection.Progress) Row = Math.Max(FIRST, Array.FindIndex(Progress, value => value != null));
+        if (Current != ExtraSection.Backups) return;
+
+        Backups = _store?.List() ?? [];
+        Message = _store?.Error;
+    }
+
+    internal void Select(int index)
+    {
+        Section = index;
+        _Reset();
+    }
+
+    internal void SelectRow(int row) => Row = row;
+
+    internal void Resolve(bool confirm)
+    {
+        Confirming = false;
+        if (!confirm || !Accept || !CanRestore || _store == null) return;
+
+        _reset?.Invoke();
+        var error = _store.Restore(Backups[Row]);
+        _Read();
+        _Reset();
+        Message = error ?? RESTORED;
+    }
+
+    internal void Move(int delta, bool vertical, bool horizontal, bool confirm)
+    {
+        int length = Current switch
+        {
+            ExtraSection.Progress => Progress.Length,
+            ExtraSection.Backups => Backups.Length,
+            _ => FIRST
+        };
+        if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
+        else if (vertical && length > FIRST) Row = (Row + delta + length) % length;
+        else if (confirm && CanRestore)
+        {
+            Accept = false;
+            Confirming = true;
+        }
+    }
+}

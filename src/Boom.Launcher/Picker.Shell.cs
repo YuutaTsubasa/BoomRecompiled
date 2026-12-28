@@ -13,13 +13,14 @@ internal sealed unsafe partial class Picker
             _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
             _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected, files);
-            _Heading(selected, files[selected]);
+            if (Extras == null) _Heading(selected, files[selected]);
             if (Page == Page.Settings)
             {
                 _Options(selected, mode, scale, files[selected] != null, renderer);
                 _Preview(selected, mode, files[selected] != null, controller);
             }
             else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
+            else if (Extras is { } extra) _DrawExtras(extra, selected, controller);
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }

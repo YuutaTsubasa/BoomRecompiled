@@ -64,6 +64,8 @@ Action[] tests =
     VideoTests.Preferences,
     VideoTests.QualityPreferences,
     CardTests.RegionalCards,
+    ProgressTests.Goals,
+    SaveTests.Backups,
     QualityTests.RenderTargets,
     CoopLayoutTests.Preferences,
     CoopLayoutTests.Requests,

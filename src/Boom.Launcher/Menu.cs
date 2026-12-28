@@ -138,6 +138,7 @@ internal static unsafe partial class Program
 
         private void _Draw()
         {
+            _SyncExtras();
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             view.Video = _video[_selected];
             view.Displays = _displays[_selected];
@@ -213,6 +214,7 @@ internal static unsafe partial class Program
 
             _message = EMPTY_MESSAGE;
             _action = view.Navigate(key, ref _selected, out int delta);
+            _SyncExtras();
             _SyncMods();
             if (_action == MenuAction.Mod && view.Mods is { } mods) _ManageMod(mods);
             if (_action == MenuAction.WindowMode)
@@ -382,7 +384,8 @@ internal static unsafe partial class Program
                 return;
             }
 
-            _message = _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected));
+            var backups = library.Backups(game, current.Version);
+            _message = backups.Play(() => _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected)));
             _controls.Reset();
             _displays[_selected] = library.Displays(game);
             view.RefreshDisplays();
