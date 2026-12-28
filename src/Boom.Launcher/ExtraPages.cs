@@ -2,7 +2,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Aspect, Interpolation, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -30,6 +30,7 @@ internal sealed class ExtraPages
     internal bool CanScroll => Items.Length > VISIBLE_ROWS;
     internal int ScrollTop { get; private set; }
     internal Improvement Item => Items[Row];
+    internal bool Quick { get; private set; }
     internal bool Muted { get; private set; }
     internal bool Paused { get; private set; }
     internal bool Actionable => CanRestore || Current == ExtraSection.Improvement;
@@ -48,6 +49,8 @@ internal sealed class ExtraPages
                 Improvement.TvScale, Improvement.ShadowScale]
             : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.Scale];
+        if (OperatingSystem.IsWindows() && Game.All[gameIndex].Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL)
+            Items = [.. Items, Improvement.Link];
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
         Sections = Game.All[gameIndex].WiiU
             ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
@@ -72,6 +75,7 @@ internal sealed class ExtraPages
         ScrollTop = FIRST;
         if (Current == ExtraSection.Improvement)
         {
+            Quick = _library.QuickLink;
             Muted = _library.MuteInBackground;
             Paused = _library.PauseInBackground;
         }
@@ -86,7 +90,12 @@ internal sealed class ExtraPages
     {
         try
         {
-            if (Item == Improvement.Mute)
+            if (Item == Improvement.Link)
+            {
+                _library.SaveQuickLink(!Quick);
+                Quick = !Quick;
+            }
+            else if (Item == Improvement.Mute)
             {
                 _library.SaveMuteInBackground(!Muted);
                 Muted = !Muted;

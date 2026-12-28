@@ -2,9 +2,20 @@ namespace Boom.Ctr;
 
 internal static partial class ScreenComposition
 {
+    internal static (float X, float Y, float Scale) Fit(int width, int height, Layer[] layers)
+    {
+        if (layers == LINK) return ScreenLayout.Fit(width, height, TOP.W, TOP.H + BOTTOM.H);
+
+        if (_Fill(layers)) return ScreenLayout.Fit(width, height, ViewWidth, ScreenLayout.CANVAS_HEIGHT);
+
+        if (layers == UPPER) return ScreenLayout.Fit(width, height, TOP.W, TOP.H);
+
+        return layers == LOWER ? ScreenLayout.Fit(width, height, BOTTOM.W, BOTTOM.H) : ScreenLayout.Fit(width, height);
+    }
+
     internal static volatile int ViewWidth;
-    internal static bool FillStage => ViewWidth >= BOTTOM.W + TOP.W && _scene[0] == WIDE;
-    private static bool _Fill(Layer[] layers) => FillStage && layers != LOWER && layers != EXPANDED;
+    internal static bool FillStage => !Linked && ViewWidth >= BOTTOM.W + TOP.W && _scene[0] == WIDE;
+    private static bool _Fill(Layer[] layers) => FillStage && layers != LINK && layers != LOWER && layers != EXPANDED;
 
     internal static int StageWidth(int width, ScreenMode mode) => mode == ScreenMode.SideBySide ? width - BOTTOM.W : width;
     internal static float HudOffset => UNIT - (float)ScreenLayout.CANVAS_WIDTH / StageWidth(ViewWidth, Mode);

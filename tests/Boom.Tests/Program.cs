@@ -126,6 +126,8 @@ Action[] tests =
     BackgroundTests.OptionsRoundTrip,
     CrystalProgressTests.ReadProgress,
     CrystalLinkTests.Connection,
+    LinkExchangeTests.Pair,
+    LinkExchangeTests.Stacked,
     BackgroundTests.ImprovementMenu,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,

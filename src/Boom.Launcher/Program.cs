@@ -193,7 +193,11 @@ internal static unsafe partial class Program
         if (preload != null)
         {
             using (preload)
-                if (_Run(menu, window, preload, view, selected) is { } result) return result;
+            {
+                var cached = Wiiu.CrystalLink.Parse(preload.Process.StartInfo.ArgumentList.ToArray());
+                var current = Wiiu.CrystalLink.Parse(info.ArgumentList.ToArray());
+                if (cached == current && _Run(menu, window, preload, view, selected) is { } result) return result;
+            }
         }
 
         view.Loading(selected, false);

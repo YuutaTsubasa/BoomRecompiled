@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
+    <Compile Include="..\LiveLink.cs" />
     <Compile Include="..\BackgroundPlayback.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />

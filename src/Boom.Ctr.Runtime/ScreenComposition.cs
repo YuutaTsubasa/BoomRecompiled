@@ -118,6 +118,10 @@ internal static partial class ScreenComposition
     private static readonly Layer WIDE = new(false, TOP, new(0, 0, 1280, 720));
     internal static readonly Layer[] UPPER = [new(false, TOP, TOP)];
     internal static readonly Layer[] LOWER = [new(true, BOTTOM, BOTTOM)];
+    internal static volatile bool Linked;
+    private const int CENTER_DIVISOR = 2;
+    private static readonly Layer[] LINK = [new(false, TOP, TOP),
+        new(true, BOTTOM, new((TOP.W - BOTTOM.W) / CENTER_DIVISOR, TOP.H, BOTTOM.W, BOTTOM.H))];
     private static readonly Layer[] SIDE = [
         new(false, TOP, new(0, 72, 960, 576)), new(true, BOTTOM, new(960, 240, 320, 240))];
     private static readonly Layer[] INSET = [
@@ -180,10 +184,11 @@ internal static partial class ScreenComposition
     private static volatile Layer[] _scene = ADVENTURE;
     private static long _lastMovie = NO_SCENE, _lastLevel = NO_SCENE, _lastMenu = NO_SCENE, _lastMap = NO_SCENE;
     internal static void MovieFrame(long frame) => Interlocked.Exchange(ref _lastMovie, frame);
-    internal static bool Widen => (Mode == ScreenMode.Single || FillStage) && _scene[0] == WIDE;
+    internal static bool Widen => !Linked && (Mode == ScreenMode.Single || FillStage) && _scene[0] == WIDE;
     private static int _visible = NO_MASK;
     private static Layer[] _hud = [];
-    internal static Layer[] Current => Expand ? EXPANDED : Mode switch
+    internal static Layer[] Current => Linked ? LINK : _Current;
+    private static Layer[] _Current => Expand ? EXPANDED : Mode switch
     {
         ScreenMode.Inset => INSET,
         ScreenMode.SideBySide => SIDE,
@@ -377,15 +382,6 @@ internal static partial class ScreenComposition
 
         return ADVENTURE;
     }
-
-    internal static (float X, float Y, float Scale) Fit(int width, int height, Layer[] layers) =>
-        _Fill(layers)
-            ? ScreenLayout.Fit(width, height, ViewWidth, ScreenLayout.CANVAS_HEIGHT)
-            : layers == UPPER
-                ? ScreenLayout.Fit(width, height, TOP.W, TOP.H)
-                : layers == LOWER
-                    ? ScreenLayout.Fit(width, height, BOTTOM.W, BOTTOM.H)
-                    : ScreenLayout.Fit(width, height);
 
     internal static bool Map(float x, float y, out ushort tx, out ushort ty, bool lower = false)
     {
