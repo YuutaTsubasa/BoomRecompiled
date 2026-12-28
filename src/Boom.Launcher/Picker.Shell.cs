@@ -112,6 +112,19 @@ internal sealed unsafe partial class Picker
     private const string ORIGINAL_SCALE = "1× Native", HIGH_SCALE = "2× Native";
     private const string TV_NOTE = "Higher TV resolution uses more GPU memory.";
     private const string SHADOW_NOTE = "Increase shadow detail at a higher GPU cost.";
+    private static string _ScaleLabel(bool doubled) => doubled ? HIGH_SCALE : ORIGINAL_SCALE;
+    private string _ImportLabel(bool bound)
+    {
+        if (InGame) return ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME;
+
+        if (MobileHost.Active) return bound ? REFRESH_LABEL : IMPORT_LABEL;
+
+        return bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL;
+    }
+
+    private string _LayoutLabel(int selected) =>
+        Coop && InGame && selected == LYRIC_INDEX ? COOP_LAYOUT : LAYOUT_LABEL;
+
     private void _Options(int selected, ScreenMode mode, int scale, bool bound, GameRenderer renderer)
     {
         var rows = _Rows(selected);
@@ -123,18 +136,16 @@ internal sealed unsafe partial class Picker
                 MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
                 MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
                 MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
-                MenuAction.Layout => (Coop && InGame && selected == LYRIC_INDEX ? COOP_LAYOUT : LAYOUT_LABEL, mode.Label()),
+                MenuAction.Layout => (_LayoutLabel(selected), mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
                 MenuAction.Swap => (SWAP_LABEL, KeyName(MenuControls.Key(ControlId.Swap))),
                 MenuAction.Scale => (SCALE_LABEL, scale + NATIVE_LABEL),
-                MenuAction.TvScale => (TV_SCALE, Video.DoubleTv ? HIGH_SCALE : ORIGINAL_SCALE),
-                MenuAction.ShadowScale => (SHADOW_SCALE, Video.DoubleShadows ? HIGH_SCALE : ORIGINAL_SCALE),
+                MenuAction.TvScale => (TV_SCALE, _ScaleLabel(Video.DoubleTv)),
+                MenuAction.ShadowScale => (SHADOW_SCALE, _ScaleLabel(Video.DoubleShadows)),
                 MenuAction.Renderer => (RENDERER_LABEL, _RendererLabel(renderer)),
                 MenuAction.Export => (MOBILE_EXPORT, TARGETS[ExportTarget]),
-                MenuAction.Bind when InGame => (ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME, string.Empty),
-                _ when MobileHost.Active => (bound ? REFRESH_LABEL : IMPORT_LABEL, string.Empty),
-                _ => (bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL, string.Empty)
+                _ => (_ImportLabel(bound), string.Empty)
             };
             _Option(selected, row++, action, label, value);
         });
@@ -170,15 +181,14 @@ internal sealed unsafe partial class Picker
         if (InGame && action is MenuAction.Scale or MenuAction.Renderer or MenuAction.Aspect or MenuAction.Interpolation
             or MenuAction.TvScale or MenuAction.ShadowScale) return NEXT_START;
 
-        if (action == MenuAction.TvScale) return TV_NOTE;
-
-        if (action == MenuAction.ShadowScale) return SHADOW_NOTE;
-
-        if (action == MenuAction.Aspect) return WIDE_NOTE;
-
-        if (action == MenuAction.Interpolation) return RATE_NOTE;
-
-        return MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer);
+        return action switch
+        {
+            MenuAction.TvScale => TV_NOTE,
+            MenuAction.ShadowScale => SHADOW_NOTE,
+            MenuAction.Aspect => WIDE_NOTE,
+            MenuAction.Interpolation => RATE_NOTE,
+            _ => MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer)
+        };
     }
 
     private static string _MobileSettingNote(int selected, MenuAction action) => action switch
