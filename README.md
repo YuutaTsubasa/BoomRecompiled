@@ -231,6 +231,15 @@ or device path, check their order after restarting the game.
 
 - **Story Mode** supports two players. Press **Plus** on P2's device during
   gameplay to join. Use **Player 2 Dropout** in the game's pause menu to leave.
+  On desktop, joining switches **Single Screen** to **Side by Side** and keeps
+  other layouts unless you saved a separate 2P preference. Dropping out
+  restores the exact view you had before P2 joined.
+  **F3** and **Screen Layout (2P)** save your co-op layout separately.
+  If you select **Single Screen**, P2 may lose sight of their view. Choose
+  **Yes** for this session, **No** to keep the current view, or
+  **Yes, Remember My Choice** to use Single Screen on future joins.
+  Automatic switching has been verified with the US base game (v0).
+  Unrecognized game builds keep manual layout controls.
 - **Team Challenges** supports up to four players. At **Select Hero**, press
   the mapped **A** button on each extra device to join, then choose a hero.
 

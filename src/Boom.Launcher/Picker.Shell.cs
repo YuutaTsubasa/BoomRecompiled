@@ -119,7 +119,7 @@ internal sealed unsafe partial class Picker
                 MenuAction.Aspect => (ASPECT_LABEL, _Aspect),
                 MenuAction.Interpolation => (INTERPOLATION_LABEL, _Rate),
                 MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
-                MenuAction.Layout => (LAYOUT_LABEL, mode.Label()),
+                MenuAction.Layout => (Coop && InGame && selected == LYRIC_INDEX ? COOP_LAYOUT : LAYOUT_LABEL, mode.Label()),
                 MenuAction.MainDisplay => (MAIN_DISPLAY, _DisplayLabel(Displays.Main)),
                 MenuAction.TouchDisplay => (TOUCH_DISPLAY, _DisplayLabel(Displays.Touch)),
                 MenuAction.Swap => (SWAP_LABEL, KeyName(MenuControls.Key(ControlId.Swap))),
@@ -217,7 +217,8 @@ internal sealed unsafe partial class Picker
         }
 
         _RowIcon(action, x+ICON_X, content+ICON_Y, on ? INK : QUIET);
-        _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, LABEL_LIMIT, Face.ExtraBold, true);
+        var limit = action == MenuAction.Layout ? PREV_ARROW_X - LABEL_X - PADDING : LABEL_LIMIT;
+        _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, limit, Face.ExtraBold, true);
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 

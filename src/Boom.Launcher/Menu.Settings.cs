@@ -1,3 +1,4 @@
+using SDL;
 using static SDL.SDL3;
 
 namespace Boom.Launcher;
@@ -8,15 +9,22 @@ internal static unsafe partial class Program
     {
         private readonly SettingsShortcut _shortcut = new();
 
-        public void BeginSettings(ScreenMode current)
+        private bool _resumeAfterChoice;
+
+        public void BeginSettings(MenuPipe.Request request)
         {
             _controls.Reset();
-            _layouts[_selected] = current;
+            _layouts[_selected] = request.Mode;
             _displays[_selected] = library.Displays(Game.All[_selected]);
             _message = EMPTY_MESSAGE;
             view.InGame = true;
+            view.Coop = request.Coop;
             view.RefreshDisplays();
             view.Open(Page.Settings);
+            _resumeAfterChoice = request.Confirm;
+            if (!request.Confirm) return;
+
+            view.AskSingle();
         }
 
         public MenuAction SettingsFrame()
@@ -39,9 +47,44 @@ internal static unsafe partial class Program
             _shortcut.Reset();
             _layouts[_selected] = library.Layout(Game.All[_selected]);
             view.InGame = view.ConfirmLeave = false;
+            view.Coop = view.ConfirmSingle = false;
             view.Pause(release: true);
             view.Open(Page.Title);
             return mode;
+        }
+
+        private void _ChooseSingle(SDL_Event e, SDL_Scancode key, SDL_GamepadButton button)
+        {
+            const float outside = -1;
+            float x = outside, y = outside;
+            if ((SDL_EventType)e.type == SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.button == SDL_BUTTON_LEFT)
+            {
+                _controller = false;
+                SDL_ConvertEventToRenderCoordinates(renderer, &e);
+                (x, y) = view.Pointer(e.button.x, e.button.y);
+            }
+
+            var choice = view.ConfirmInput(key, button, x, y);
+            if (choice == SingleChoice.Pending) return;
+
+            if (choice is SingleChoice.Yes or SingleChoice.Remember)
+            {
+                if (choice == SingleChoice.Remember && !_SaveCoop(ScreenMode.Single)) return;
+
+                _layouts[_selected] = ScreenMode.Single;
+            }
+
+            if (!_resumeAfterChoice) return;
+
+            _action = MenuAction.Resume;
+        }
+
+        private bool _SaveCoop(ScreenMode mode)
+        {
+            if (new CoopLayout(library.ControlPath(Game.All[_selected])).Save(mode)) return true;
+
+            _message = SETTINGS_ERROR;
+            return false;
         }
 
         private bool _LeaveGame()
@@ -105,6 +148,22 @@ internal static unsafe partial class Program
             _displays[_selected] = next;
         }
 
+        private bool _ChangeLayout(Game game, int delta)
+        {
+            var mode = Library.NextLayout(_layouts[_selected], delta);
+            if (view.Coop && mode == ScreenMode.Single)
+            {
+                view.AskSingle();
+                return false;
+            }
+
+            if (!view.Coop) library.SaveLayout(game, mode);
+            else if (!_SaveCoop(mode)) return false;
+
+            _layouts[_selected] = mode;
+            return true;
+        }
+
         private void _ApplySetting(MenuAction action, int delta)
         {
             var game = Game.All[_selected];
@@ -131,13 +190,7 @@ internal static unsafe partial class Program
                     library.SaveResolution(game, scale);
                     _scales[_selected] = scale;
                 }
-                else
-                {
-                    var mode = Library.NextLayout(_layouts[_selected], delta);
-
-                    library.SaveLayout(game, mode);
-                    _layouts[_selected] = mode;
-                }
+                else if (!_ChangeLayout(game, delta)) return;
 
                 preloads.Reset(_selected);
             }

@@ -5,14 +5,26 @@ namespace Boom.Launcher;
 
 internal sealed class MenuPipe : IDisposable
 {
-    internal enum Notice : byte { Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen, ToggleWindow, Windowed, Fullscreen, Joined, Separate }
+    internal enum Notice : byte
+    {
+        Cancel, Title, Parked, Activate, Ready, Single, Inset, SideBySide, Windows, DualFullscreen,
+        ToggleWindow, Windowed, Fullscreen, Joined, Separate,
+        CoopSingle = 246, CoopInset, CoopSideBySide, CoopWindows, CoopDual,
+        AskSingle, AskInset, AskSideBySide, AskWindows, AskDual
+    }
+
+    internal readonly record struct Request(ScreenMode Mode, bool Coop, bool Confirm)
+    {
+        internal Notice Signal => _First(Coop, Confirm) + (byte)Mode;
+    }
 
     internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
-    // Keep frame samples in the unused range of the one-byte protocol.
-    private const int RATE_BASE = (int)Notice.Separate + 1, MAX_RATE = byte.MaxValue - RATE_BASE;
-    internal static Notice Rate(int fps) => (Notice)(RATE_BASE + Math.Clamp(fps, 0, MAX_RATE));
-    internal static int? ReadRate(Notice notice) => (int)notice >= RATE_BASE ? (int)notice - RATE_BASE : null;
-    internal static string WithRate(string title, int fps) => $"{title} [{fps} FPS]";
+    private const int RATE_BASE = (int)Notice.Separate + 1, MIN_RATE = 0, MAX_RATE = (int)Notice.CoopSingle - RATE_BASE - 1;
+    private const string RATE_TITLE = "{0} [{1} FPS]";
+    internal static Notice Rate(int fps) => (Notice)(RATE_BASE + Math.Clamp(fps, MIN_RATE, MAX_RATE));
+    internal static int? ReadRate(Notice notice) =>
+        notice is > Notice.Separate and < Notice.CoopSingle ? (int)notice - RATE_BASE : null;
+    internal static string WithRate(string title, int fps) => string.Format(RATE_TITLE, title, fps);
 
     internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;
     internal static bool TryLayout(Notice notice, out ScreenMode mode)
@@ -20,6 +32,22 @@ internal sealed class MenuPipe : IDisposable
         mode = (ScreenMode)(notice - Notice.Single);
         return Enum.IsDefined(mode);
     }
+
+    private static Notice _First(bool coop, bool confirm)
+    {
+        if (confirm) return Notice.AskSingle;
+
+        return coop ? Notice.CoopSingle : Notice.Single;
+    }
+
+    internal static bool TryRequest(Notice notice, out Request request)
+    {
+        var confirm = notice >= Notice.AskSingle;
+        var coop = notice >= Notice.CoopSingle;
+        request = new((ScreenMode)(notice - _First(coop, confirm)), coop, confirm);
+        return Enum.IsDefined(request.Mode);
+    }
+
     private const int SINGLE_CLIENT = 1, NOTICE_BYTES = 1, SIGNAL_INDEX = 0, CONNECT_MS = 5000;
     private const string LOCAL = ".", MAC_SOCKET_PREFIX = "/tmp/CoreFxPipe_";
     internal static bool UseForLauncher => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();

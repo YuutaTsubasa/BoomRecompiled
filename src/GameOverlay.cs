@@ -12,7 +12,14 @@ internal static unsafe class GameOverlay
     private static readonly SettingsShortcut SHORTCUT = new();
     private static bool _draining, _requested;
     private static bool Available => MenuStartup.Settings != null;
-    private static bool _open;
+    private static bool _open, _confirmSingle;
+
+    internal static void AskSingle()
+    {
+        if (!Available || _open || _draining) return;
+
+        _requested = _confirmSingle = true;
+    }
 
     private static readonly ControlEvents EVENTS = new();
     private static readonly SDL_GamepadButton[] PHYSICAL = Enum.GetValues<SDL_GamepadButton>()
@@ -97,7 +104,7 @@ internal static unsafe class GameOverlay
     }
 
     internal static bool Capture(SDL_Window* window, List<nint> pads, ScreenMode current,
-        Func<MenuPreview?> snapshot, Action<ScreenMode> apply, ControlMap[]? profiles = null)
+        Func<MenuPreview?> snapshot, Action<ScreenMode> apply, ControlMap[]? profiles = null, bool coop = false)
     {
         if (_requested)
         {
@@ -105,7 +112,9 @@ internal static unsafe class GameOverlay
             SHORTCUT.Reset();
             var preview = Environment.GetEnvironmentVariable(MenuPreview.SETTING) == MenuPreview.VERSION ? snapshot() : null;
             MenuStartup.PauseGame(true);
-            _open = SDL_HideWindow(window) && MenuStartup.Request(current, preview);
+            var request = new MenuPipe.Request(current, coop, coop && _confirmSingle);
+            _confirmSingle = false;
+            _open = SDL_HideWindow(window) && MenuStartup.Request(request, preview);
             if (!_open) _Restore(window);
         }
 

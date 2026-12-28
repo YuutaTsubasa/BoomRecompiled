@@ -51,9 +51,9 @@ internal static unsafe partial class Program
 
             if (_playing && session.TakeToggle()) _ToggleWindow();
 
-            if (_playing && _cancelledAt < 0 && session.SettingsRequested(out var mode))
+            if (_playing && _cancelledAt < 0 && session.SettingsRequested(out var request))
             {
-                _Settings(mode);
+                _Settings(request);
                 return false;
             }
 
@@ -69,11 +69,11 @@ internal static unsafe partial class Program
             return _Startup();
         }
 
-        private void _Settings(ScreenMode mode)
+        private void _Settings(MenuPipe.Request request)
         {
             if (!view.InGame)
             {
-                menu.BeginSettings(mode);
+                menu.BeginSettings(request);
                 view.SetPreview(selected, session.TakePreview());
                 if (Hidden) SDL_ShowWindow(window);
                 SDL_RaiseWindow(window);

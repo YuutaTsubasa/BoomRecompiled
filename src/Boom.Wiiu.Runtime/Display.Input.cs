@@ -105,9 +105,22 @@ internal static unsafe partial class Display
         }
     }
 
+    private static CoopLayout _coopLayout = null!;
+
+    private static void _UpdateCoop(bool waiting, bool headless)
+    {
+        if (waiting || headless || MenuStartup.Settings == null) return;
+
+        bool joined = Runtime.Coop?.Active == true;
+        if (joined == _coopLayout.Active) return;
+
+        (_mode, _expand) = _coopLayout.Update(joined, _mode, _expand);
+    }
+
     private static void _PumpWindow(SDL_Window* window, ManualResetEventSlim exited, bool headless, bool waiting)
     {
         GameOverlay.Configure(tv: true);
+        _coopLayout = new(Environment.GetEnvironmentVariable(ControlMap.SETTING));
         using var players = new LocalPlayers();
         using var embeddedInput = new EmbeddedGamepadInput();
         using var performance = new EmbeddedPerformance();
@@ -143,6 +156,7 @@ internal static unsafe partial class Display
             var foreground = MenuStartup.LauncherForeground;
             embeddedInput.Update(foreground);
             performance.Update(foreground);
+            _UpdateCoop(waiting, headless);
             EventPump.RunUntil(Drained);
             if (!headless && !waiting && !exited.IsSet)
             {
@@ -217,8 +231,17 @@ internal static unsafe partial class Display
         if (code == SDL_Scancode.SDL_SCANCODE_F4 && TouchWindow.Swap(modifiers)) _expand = false;
         if (code != SDL_Scancode.SDL_SCANCODE_F3) return;
 
+        var next = _mode.Next();
+        if (_coopLayout.Active && next == ScreenMode.Single)
+        {
+            GameOverlay.AskSingle();
+            return;
+        }
+
+        const string saveError = "[display] Cannot save the co-op layout.";
+        if (_coopLayout.Active && !_coopLayout.Save(next)) Log.Write(saveError);
         _expand = false;
-        _mode = _mode.Next();
+        _mode = next;
     }
 
     private static void _PollInput(SDL_Window* window, LocalPlayers players)
@@ -227,7 +250,7 @@ internal static unsafe partial class Display
         {
             _mode = mode;
             _expand = false;
-        }, players.Profiles);
+        }, players.Profiles, _coopLayout.Active);
         players.PollExtras(captured);
         if (captured)
         {
@@ -237,7 +260,8 @@ internal static unsafe partial class Display
             return;
         }
 
-        uint buttonsDown = players.Read(0, out var lx, out var ly, out var rx, out var ry);
+        const int firstPlayer = 0;
+        uint buttonsDown = players.Read(firstPlayer, out var lx, out var ly, out var rx, out var ry);
         Misc.HostButtons = MenuStartup.FilterInitialButtons(buttonsDown, Combine(A, PLUS));
         Misc.SetSticks(lx, ly, rx, ry);
         float mx, my;
