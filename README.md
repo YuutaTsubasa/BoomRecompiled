@@ -243,6 +243,21 @@ or device path, check their order after restarting the game.
 - **Team Challenges** supports up to four players. At **Select Hero**, press
   the mapped **A** button on each extra device to join, then choose a hero.
 
+### Mouse camera and combat
+
+For **Rise of Lyric** on desktop, open **Controls**, select the player using
+the keyboard and click **Mouse** or press **M**. Turn on **Mouse controls**.
+During play, press **F7** in the main window to capture the mouse. Press it
+again to use the pointer on the GamePad. After leaving the window or opening
+the launcher overlay, press **F7** again when ready to resume mouse look.
+
+- Move the mouse to control the right stick. Adjust sensitivity and invert
+  vertical movement on the Mouse page.
+- Left click defaults to **Y** (attack). Use the arrows to assign any of
+  the five buttons or leave them unbound. Mouse settings are saved per player.
+- If F7 already has a keyboard binding, move it to another key first.
+  To reset only the mouse settings, press **R** twice on the Mouse page.
+
 ### Editing bindings
 
 PlayStation controllers default to **Cross (×)** to confirm and **Circle (○)**

@@ -25,6 +25,9 @@ internal sealed class ControlMap
     private readonly Binding[] _defaults;
     private readonly Dictionary<ControlId, Binding> _rows;
     internal ControlId[] Actions { get; }
+    internal MouseProfile Mouse { get; private set; } = new();
+    internal void ResetMouse() => Mouse = new();
+    private bool _tv => _rows.ContainsKey(RightStick);
     internal Binding this[ControlId id] => _rows[id];
     internal SDL_Scancode Key(ControlId id) => _rows[id].Key;
     private readonly Func<bool>? _playStation;
@@ -184,6 +187,7 @@ internal sealed class ControlMap
 
     internal void Reset()
     {
+        ResetMouse();
         _automatic = true;
         Array.ForEach(_defaults, row => _rows[row.Id] = row);
     }
@@ -192,7 +196,8 @@ internal sealed class ControlMap
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string Button(ControlId id) => _automatic && id is Confirm or Back ? AUTO : ((int)Pad(id)).ToString();
-        File.WriteAllLines(path + TEMP, Actions.Select(id => string.Join(SEPARATOR, id, (int)Key(id), Button(id))));
+        var lines = Actions.Select(id => string.Join(SEPARATOR, id, (int)Key(id), Button(id)));
+        File.WriteAllLines(path + TEMP, _tv ? lines.Append(Mouse.Serialize()) : lines);
         File.Move(path + TEMP, path, true);
     }
 
@@ -201,7 +206,17 @@ internal sealed class ControlMap
 
     private bool _Parse(string line)
     {
-        var parts = line.Split(SEPARATOR);
+        if (_tv && line.StartsWith(MouseProfile.PREFIX, StringComparison.Ordinal))
+        {
+            Mouse = MouseProfile.Parse(line);
+            return true;
+        }
+
+        return _ParseBinding(line.Split(SEPARATOR));
+    }
+
+    private bool _ParseBinding(string[] parts)
+    {
         if (parts.Length != FIELDS || !Enum.TryParse<ControlId>(parts[0], out var id) || !_rows.ContainsKey(id)
             || !int.TryParse(parts[KEY_FIELD], out var key)) return false;
 
@@ -234,7 +249,11 @@ internal sealed class ControlMap
         {
             if (File.ReadAllLines(path).All(_Parse) &&
                 Actions.All(id => Keyboard(Key(id)) is None || Keyboard(Key(id)) == id) &&
-                Actions.All(id => Controller(Pad(id)) is None || Controller(Pad(id)) == id)) return;
+                Actions.All(id => Controller(Pad(id)) is None || Controller(Pad(id)) == id))
+            {
+                if (Keyboard(SDL_SCANCODE_F7) != None) Mouse.Enabled = false;
+                return;
+            }
         }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }

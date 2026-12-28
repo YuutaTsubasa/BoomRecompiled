@@ -32,7 +32,7 @@ internal sealed class LocalControls
 
 internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game selected, LocalControls? local = null)
 {
-    internal static readonly ControlMap Navigation = ControlMap.Launcher();
+    internal static readonly ControlMap NAVIGATION = ControlMap.Launcher();
     private const int PAGE_SIZE = 12, PLAYER_PAGE_SIZE = 11;
     private const int STEP = 1, FIRST = 0;
     private const string LAUNCHER = "Launcher";
@@ -50,8 +50,16 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
     internal bool ShowPlayers => !Menu && local != null;
     internal string Device => local?.Slots.Label(Player) ?? string.Empty;
     internal int PageSize => ShowPlayers ? PLAYER_PAGE_SIZE : PAGE_SIZE;
-    internal int Page => Row / PageSize;
-    internal int PageCount => (Map.Actions.Length + PageSize - STEP) / PageSize;
+    private int _bindingPages => (Map.Actions.Length + PageSize - STEP) / PageSize;
+    internal int Page => MouseOpen ? _bindingPages : Row / PageSize;
+    internal int PageCount => _bindingPages + (ShowPlayers ? STEP : FIRST);
+    internal bool MouseOpen { get; private set; }
+    internal int MouseRow { get; private set; }
+    internal bool OwnsKeyboard => local?.Slots.KeyboardOwner == Player;
+    internal const int MOUSE_BUTTON_ROW = 3, MOUSE_ROWS = MOUSE_BUTTON_ROW + MouseProfile.BUTTONS;
+    private const int ENABLE_ROW = 0, SPEED_ROW = 1, INVERT_ROW = 2;
+    private const string MOUSE_RESET = "Press Reset again to restore mouse settings for this player.";
+    private const string F7_BUSY = "F7 is already assigned. Rebind it before enabling mouse controls.";
     internal ControlMap Map => Menu ? launcher : local?[Player] ?? game;
     internal string Title => Menu ? LAUNCHER : selected.Name;
     internal string Status { get; private set; } = string.Empty;
@@ -72,6 +80,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
                 library.SavePrompts(next);
                 prompts.Choice = next;
             }
+
             Status = string.Empty;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status = SAVE_ERROR; }
@@ -111,7 +120,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
 
         if (Pad ? button == SDL_GAMEPAD_BUTTON_INVALID : key == SDL_SCANCODE_UNKNOWN) return;
 
-        if (!Pad && !ControlMap.Allowed(key))
+        if (!Pad && (!ControlMap.Allowed(key) || Map.Mouse.Enabled && key == SDL_SCANCODE_F7))
         {
             Status = RESERVED;
             return;
@@ -144,11 +153,88 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
         {
             try { local!.Slots.Cycle(Player, key == SDL_SCANCODE_A ? -STEP : STEP); }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status = SAVE_ERROR; }
+
             return;
         }
 
         Player = key == SDL_SCANCODE_C ? (Player + STEP) % PlayerSlots.Count : (int)key - (int)SDL_SCANCODE_1;
         Row = FIRST;
+    }
+
+    private SDL_Scancode _PadKey(SDL_GamepadButton button) => button switch
+    {
+        _ when button == launcher.DefaultBack => SDL_SCANCODE_ESCAPE,
+        _ when button == launcher.DefaultConfirm => SDL_SCANCODE_RETURN,
+        ControlMap.LT => SDL_SCANCODE_PAGEUP,
+        ControlMap.RT => SDL_SCANCODE_PAGEDOWN,
+        SDL_GAMEPAD_BUTTON_NORTH => SDL_SCANCODE_TAB,
+        SDL_GAMEPAD_BUTTON_WEST => SDL_SCANCODE_R,
+        SDL_GAMEPAD_BUTTON_RIGHT_STICK when ShowPlayers => SDL_SCANCODE_C,
+        SDL_GAMEPAD_BUTTON_START when ShowPlayers => SDL_SCANCODE_D,
+        SDL_GAMEPAD_BUTTON_DPAD_LEFT => SDL_SCANCODE_LEFT,
+        SDL_GAMEPAD_BUTTON_DPAD_RIGHT => SDL_SCANCODE_RIGHT,
+        SDL_GAMEPAD_BUTTON_DPAD_UP => SDL_SCANCODE_UP,
+        SDL_GAMEPAD_BUTTON_DPAD_DOWN => SDL_SCANCODE_DOWN,
+        _ => SDL_SCANCODE_UNKNOWN
+    };
+
+    private void _Page(int page)
+    {
+        MouseOpen = ShowPlayers && page == _bindingPages;
+        MouseRow = FIRST;
+        if (!MouseOpen) Row = page * PageSize;
+        Status = string.Empty;
+    }
+
+    internal SDL_Scancode MouseClick(int row, bool previous)
+    {
+        if (row < FIRST || row >= MOUSE_ROWS) return SDL_SCANCODE_UNKNOWN;
+
+        MouseRow = row;
+        return previous ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT;
+    }
+
+    private void _MouseInput(SDL_Scancode key, Library library)
+    {
+        bool reset = Status == MOUSE_RESET;
+        Status = string.Empty;
+        switch (key)
+        {
+            case SDL_SCANCODE_UP:
+            case SDL_SCANCODE_DOWN:
+                MouseRow = (MouseRow + MOUSE_ROWS + (key == SDL_SCANCODE_UP ? -STEP : STEP)) % MOUSE_ROWS;
+                return;
+            case SDL_SCANCODE_R:
+                if (!reset) { Status = MOUSE_RESET; return; }
+
+                Map.ResetMouse();
+                break;
+            case SDL_SCANCODE_LEFT:
+            case SDL_SCANCODE_RIGHT:
+            case SDL_SCANCODE_RETURN:
+                _AdjustMouse(key == SDL_SCANCODE_LEFT ? -STEP : STEP);
+                if (Status.Length > FIRST) return;
+
+                break;
+            default: return;
+        }
+
+        _Save(library);
+    }
+
+    private void _AdjustMouse(int delta)
+    {
+        var mouse = Map.Mouse;
+        switch (MouseRow)
+        {
+            case ENABLE_ROW:
+                if (!mouse.Enabled && Map.Keyboard(SDL_SCANCODE_F7) != ControlId.None) Status = F7_BUSY;
+                else mouse.Enabled = !mouse.Enabled;
+                break;
+            case SPEED_ROW: mouse.Adjust(delta); break;
+            case INVERT_ROW: mouse.InvertY = !mouse.InvertY; break;
+            default: mouse.Cycle(MouseRow - MOUSE_BUTTON_ROW, delta); break;
+        }
     }
 
     internal bool Handle(SDL_Scancode key, SDL_GamepadButton button, Library library)
@@ -159,24 +245,15 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
             return false;
         }
 
-        if (button != SDL_GAMEPAD_BUTTON_INVALID) key = button switch
-        {
-            _ when button == launcher.DefaultBack => SDL_SCANCODE_ESCAPE,
-            _ when button == launcher.DefaultConfirm => SDL_SCANCODE_RETURN,
-            ControlMap.LT => SDL_SCANCODE_PAGEUP,
-            ControlMap.RT => SDL_SCANCODE_PAGEDOWN,
-            SDL_GAMEPAD_BUTTON_NORTH => SDL_SCANCODE_TAB,
-            SDL_GAMEPAD_BUTTON_WEST => SDL_SCANCODE_R,
-            SDL_GAMEPAD_BUTTON_RIGHT_STICK when ShowPlayers => SDL_SCANCODE_C,
-            SDL_GAMEPAD_BUTTON_START when ShowPlayers => SDL_SCANCODE_D,
-            SDL_GAMEPAD_BUTTON_DPAD_LEFT => SDL_SCANCODE_LEFT,
-            SDL_GAMEPAD_BUTTON_DPAD_RIGHT => SDL_SCANCODE_RIGHT,
-            SDL_GAMEPAD_BUTTON_DPAD_UP => SDL_SCANCODE_UP,
-            SDL_GAMEPAD_BUTTON_DPAD_DOWN => SDL_SCANCODE_DOWN,
-            _ => SDL_SCANCODE_UNKNOWN
-        };
+        if (button != SDL_GAMEPAD_BUTTON_INVALID) key = _PadKey(button);
 
         if (key == SDL_SCANCODE_UNKNOWN) return false;
+
+        if ((ShowPlayers && key == SDL_SCANCODE_M) || (MouseOpen && key == SDL_SCANCODE_ESCAPE))
+        {
+            _Page(MouseOpen ? Row / PageSize : _bindingPages);
+            return false;
+        }
 
         if (key is SDL_SCANCODE_ESCAPE or SDL_SCANCODE_F6) return true;
 
@@ -186,13 +263,25 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
             return false;
         }
 
+        _Navigate(key, library);
+        return false;
+    }
+
+    private void _Navigate(SDL_Scancode key, Library library)
+    {
+        if (MouseOpen && key is not (SDL_SCANCODE_TAB or SDL_SCANCODE_PAGEUP or SDL_SCANCODE_PAGEDOWN))
+        {
+            _MouseInput(key, library);
+            return;
+        }
+
         bool reset = Status == RESET;
         Status = string.Empty;
         switch (key)
         {
             case SDL_SCANCODE_TAB:
                 Menu = !Menu;
-                Row = FIRST;
+                _Page(FIRST);
                 break;
             case SDL_SCANCODE_LEFT:
             case SDL_SCANCODE_RIGHT:
@@ -205,7 +294,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
                 break;
             case SDL_SCANCODE_PAGEUP:
             case SDL_SCANCODE_PAGEDOWN:
-                Row = (Page + PageCount + (key == SDL_SCANCODE_PAGEUP ? -STEP : STEP)) % PageCount * PageSize;
+                _Page((Page + PageCount + (key == SDL_SCANCODE_PAGEUP ? -STEP : STEP)) % PageCount);
                 break;
             case SDL_SCANCODE_RETURN:
                 Select(Row, Pad);
@@ -217,7 +306,5 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
                 _Save(library);
                 break;
         }
-
-        return false;
     }
 }

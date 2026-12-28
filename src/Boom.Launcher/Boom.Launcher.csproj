@@ -20,6 +20,7 @@
     <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
+    <Compile Include="..\MouseProfile.cs" />
     <Compile Include="..\PlayerSlots.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
     <ProjectReference Include="..\Boom.Formats\Boom.Formats.csproj" />

@@ -36,6 +36,7 @@ internal static class Misc
     public static volatile int Touch;
     private static VpadTouch _touchState;
     private static readonly Kpad EXTRA_PADS = new();
+    internal static readonly MouseInput MOUSE = new();
     private static uint GamePadButtons => Combine(HostButtons, ScriptButtons);
     private static uint _previous;
     private static float _lx, _ly, _rx, _ry;
@@ -57,14 +58,18 @@ internal static class Misc
         Runtime.Occlusion?.OnInput();
         Runtime.Split?.OnInput();
         Runtime.Coop?.OnInput();
+        const int firstPlayer = 0;
+        var (rx, ry) = (_rx, _ry);
         var hold = GamePadButtons;
+        if (MOUSE.Active)
+            hold = Combine(hold, MOUSE.Sample(firstPlayer, System.Diagnostics.Stopwatch.GetTimestamp(), ref rx, ref ry));
         if (Interlocked.Increment(ref _reads) == FIRST_READ || (hold != 0 && hold != _previous)) Log.Write(string.Format(VPAD_LOG, _reads, c.r3, c.r5, hold, c.lr));
         M.W32(status + HELD, hold);
         M.W32(status + TRIGGERED, Without(hold, _previous));
         M.W32(status + RELEASED, Without(_previous, hold));
         _previous = hold;
         M.WF32(status + LEFT_X, _lx); M.WF32(status + LEFT_Y, _ly);
-        M.WF32(status + RIGHT_X, _rx); M.WF32(status + RIGHT_Y, _ry);
+        M.WF32(status + RIGHT_X, rx); M.WF32(status + RIGHT_Y, ry);
 
         var touch = _touchState.Read(Touch);
         M.W16(status + TOUCH_X, touch.X);
@@ -109,7 +114,7 @@ internal static class Misc
     public static void KpadReadEx(Cpu c)
     {
         var valid = c.r5 != 0 && c.r4 != 0 && M.IsMapped(c.r4, Kpad.STATUS_SIZE);
-        var result = EXTRA_PADS.Read(c.r3, valid ? M.Span(c.r4, Kpad.STATUS_SIZE) : Span<byte>.Empty);
+        var result = EXTRA_PADS.Read(c.r3, valid ? M.Span(c.r4, Kpad.STATUS_SIZE) : Span<byte>.Empty, MOUSE);
         if (c.r6 != 0) M.W32(c.r6, unchecked((uint)result));
         c.r3 = result == SUCCESS ? (uint)SAMPLE_COUNT : NO_SAMPLES;
     }

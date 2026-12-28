@@ -62,6 +62,10 @@ internal static unsafe partial class Display
 
     internal static void MenuFileOpened(string path)
     {
+        const string pause = "/logbook_bg_01.bk2";
+        if (Misc.MOUSE.Active && (path.EndsWith(pause, StringComparison.OrdinalIgnoreCase) ||
+            path.EndsWith(TITLE_MOVIE, StringComparison.OrdinalIgnoreCase))) Misc.MOUSE.Release();
+
         if (!MenuStartup.Waiting) return;
 
         if (path.EndsWith(LOGOS, StringComparison.OrdinalIgnoreCase))

@@ -21,7 +21,7 @@ internal static unsafe partial class Program
             if (!editor.Capturing)
             {
                 var action = button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID
-                    ? ControlEditor.Navigation.Keyboard(key) : ControlEditor.Navigation.Controller(button);
+                    ? ControlEditor.NAVIGATION.Keyboard(key) : ControlEditor.NAVIGATION.Controller(button);
                 if (action is ControlId.Previous or ControlId.Next)
                 {
                     view.Navigate(ControlMap.Navigation(action), ref _selected, out _);
@@ -29,7 +29,7 @@ internal static unsafe partial class Program
                 }
             }
 
-            if (!editor.Capturing && (key == SDL_Scancode.SDL_SCANCODE_P ||
+            if (!editor.Capturing && !editor.MouseOpen && (key == SDL_Scancode.SDL_SCANCODE_P ||
                 button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK))
             {
                 editor.CycleStyle(view.Prompts, library);
