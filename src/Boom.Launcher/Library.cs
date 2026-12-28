@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Boom.Formats;
+using Boom.Formats.Ctr;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
@@ -82,7 +83,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     {
         if (renderer == GameRenderer.Vulkan)
         {
-            var version = game.WiiU && !LocalBuild.Available && !MobileHost.Active ? Load(game)?.Version ?? WiiUContent.BASE_VERSION : WiiUContent.BASE_VERSION;
+            var version = !LocalBuild.Available && !MobileHost.Active ? Load(game)?.Version ?? WiiUContent.BASE_VERSION : WiiUContent.BASE_VERSION;
             var exe = _GameExecutable(BuildDirectory(game, version), game.Assembly);
             _CheckVulkan(game, exe, launching: false);
         }
@@ -157,8 +158,16 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         _CheckVulkan(game, info.FileName, launching: true);
         info.ArgumentList.Add(game.VulkanOption);
     }
-    private string _RunDirectory(Game game) => Path.Combine(work, game.Id, game.WiiU ? WII_RUN_DIRECTORY : CTR_RUN_DIRECTORY);
-    public string Preview(Game game) => Path.Combine(_RunDirectory(game), TITLE_FILE);
+    private const string EUROPE_RUN_DIRECTORY = "play-eu";
+    private string _RunDirectory(Game game, int version)
+    {
+        if (game.WiiU) return Path.Combine(work, game.Id, WII_RUN_DIRECTORY);
+
+        var european = CardProfile.Get(game.Id, version).European;
+        return Path.Combine(work, game.Id, european ? EUROPE_RUN_DIRECTORY : CTR_RUN_DIRECTORY);
+    }
+
+    public string Preview(Game game, int version = WiiUContent.BASE_VERSION) => Path.Combine(_RunDirectory(game, version), TITLE_FILE);
 
     public GameFiles? Load(Game game)
     {
@@ -178,6 +187,14 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public void Bind(Game game, GameFiles files)
     {
         files.Validate(game);
+        var reuseCardBuild = !game.WiiU && !MobileHost.Active && HasBuild(game, files.Version);
+        if (reuseCardBuild)
+        {
+            using var image = File.OpenRead(files.Image);
+            if (Convert.ToHexStringLower(SHA256.HashData(image)) != CardProfile.Get(game.Id, files.Version).Digest)
+                throw new InvalidDataException("Image verification failed. Choose a supported decrypted 3DS image.");
+        }
+
         var path = _Binding(game);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path + TEMPORARY_EXTENSION, MobileHost.Ios ? IOS_IMPORT_MARKER : JsonSerializer.Serialize(files));
@@ -189,7 +206,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         var dir = LocalBuild.Available
             ? Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE)
             : MobileHost.GameDirectory(work, game);
-        return version == WiiUContent.BASE_VERSION ? dir : dir + VERSION_SUFFIX + version;
+        return version == WiiUContent.BASE_VERSION || MobileHost.Active ? dir : dir + VERSION_SUFFIX + version;
     }
 
     private static string _GameExecutable(string dir, string assembly)
@@ -303,7 +320,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public ProcessStartInfo Start(Game game, GameFiles files)
     {
         var (dir, exe, rpx) = _CheckBuild(game, files.Version);
-        var run = _RunDirectory(game);
+        var run = _RunDirectory(game, files.Version);
         Directory.CreateDirectory(run);
         var info = new ProcessStartInfo(exe) { WorkingDirectory = run, UseShellExecute = false, CreateNoWindow = true };
         if (LocalBuild.Available)

@@ -4,7 +4,7 @@
 
 Extract the complete ZIP to a writable folder and run `BoomRecompiled.exe`
 on Windows or `./BoomRecompiled` on Linux and Mac.
-Choose **No File** and select your US game. See the Wii U options below.
+Choose **No File** and select a supported game. See the Wii U options below.
 Keep the launcher open while it verifies your selection and
 compiles the game offline. This first step can take several minutes.
 Select **Prepare** if you previously linked an image. Select a prepared
@@ -81,7 +81,20 @@ original image available and choose that same file in the launcher.
 
 ## Supported versions
 
-[config/games.json](../config/games.json) records the US game IDs, target
+Desktop builds from the current source recognize these decrypted 3DS images.
+
+| Game | US trimmed image | US or European full card |
+| --- | ---: | ---: |
+| Shattered Crystal | 863,940,608 bytes | 1,073,741,824 bytes |
+| Fire & Ice | 1,738,280,960 bytes | 2,147,483,648 bytes |
+
+Use **Settings → Change ROM** to switch copies or retry a rejected image.
+The launcher uses separate compiled files for each supported image. The
+two US formats share saves. European saves are stored in a separate
+`play-eu` directory. Switching back restores the original region's saves.
+Rise of Lyric still requires a supported US copy.
+
+[config/games.json](../config/games.json) records the game IDs, target
 assembly names, image sizes and SHA-256 fingerprints. WUX and 3DS imports require the exact tested images. Another dump of the same title can differ in padding or
 container layout. If verification fails, check the title, region and format.
 The 3DS images must already be decrypted. The script stops before extraction

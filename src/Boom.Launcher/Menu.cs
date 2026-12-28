@@ -46,7 +46,7 @@ internal static unsafe partial class Program
             if (_files[i] == null) return;
 
             view.NeedsBuild[i] = !MobileHost.Active && !library.HasBuild(Game.All[i], _files[i]!.Version);
-            view.LoadPreview(i, library.Preview(Game.All[i]));
+            view.LoadPreview(i, library.Preview(Game.All[i], _files[i]!.Version));
         });
 
         public bool Frame()
@@ -356,7 +356,7 @@ internal static unsafe partial class Program
             preloads.Reset(_selected);
             _files[_selected] = current;
             view.Rebind(_selected);
-            if (MobileHost.Active) view.LoadPreview(_selected, library.Preview(game));
+            if (MobileHost.Active) view.LoadPreview(_selected, library.Preview(game, current.Version));
             view.Open(Page.Games);
             if (MobileHost.Active) return;
 
@@ -390,7 +390,7 @@ internal static unsafe partial class Program
             _displays[_selected] = library.Displays(game);
             view.RefreshDisplays();
             view.Open(Page.Games);
-            view.LoadPreview(_selected, library.Preview(game));
+            view.LoadPreview(_selected, library.Preview(game, _files[_selected]!.Version));
         }
     }
 }

@@ -11,6 +11,7 @@ internal static class PortableHost
     private const int FAILURE = 1, SUCCESS = 0, GAME_ID = 1, GAME_ARGUMENTS = 2;
     private const string GENERATED = "gen", BIN = "bin", LOCK = ".import.lock", SOURCE = "--wux";
     private const string INCOMPLETE = ".incomplete-", INVALID = "Unexpected game assembly.";
+    private const string CARD_SOURCE = "--cci";
 
     internal static int Run(Library library, string[] args)
     {
@@ -28,17 +29,14 @@ internal static class PortableHost
             if (args[0] != LocalBuild.RUN) return _Prepare(library, game, args[GAME_ARGUMENTS..], args[0]);
 
             var version = WiiUContent.BASE_VERSION;
-            if (game.WiiU)
-            {
-                var index = Array.IndexOf(args, SOURCE) + 1;
-                if (index <= GAME_ARGUMENTS || index >= args.Length) return FAILURE;
+            var index = Array.IndexOf(args, game.WiiU ? SOURCE : CARD_SOURCE) + 1;
+            if (index <= GAME_ARGUMENTS || index >= args.Length) return FAILURE;
 
-                if (WiiUContent.IsUnpacked(args[index]))
-                {
-                    var files = new GameFiles(args[index]);
-                    files.Validate(game);
-                    version = files.Version;
-                }
+            if (!game.WiiU || WiiUContent.IsUnpacked(args[index]))
+            {
+                var files = new GameFiles(args[index]);
+                files.Validate(game);
+                version = files.Version;
             }
 
             var path = library.GameAssembly(game, version);
@@ -100,7 +98,7 @@ internal static class PortableHost
         if (needsKeys) return new GameFiles(args[image], args[disc], args[common]);
 
         var files = new GameFiles(args[image]);
-        if (game.WiiU) files.Validate(game);
+        files.Validate(game);
 
         return files;
     }

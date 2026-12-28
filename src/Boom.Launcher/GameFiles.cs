@@ -62,9 +62,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
         if (size == 0 || offset + size > length) throw new InvalidDataException("Incomplete 3DS image.");
 
         var app = card.OpenPartition(MAIN_PARTITION);
-        if (app.ProgramId != game.ProgramId) throw new InvalidDataException($"Choose the US version of {game.Name}.");
-
-        if (!app.NoCrypto) throw new InvalidDataException("Choose a decrypted .cci or .3ds image.");
+        Version = CardProfile.Identify(game.Id, app, length).Version;
 
         if (app.RomFsSize == 0 || app.RomFsOffset + app.RomFsSize > size)
             throw new InvalidDataException("Incomplete 3DS RomFS.");

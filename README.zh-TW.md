@@ -9,7 +9,7 @@
 含 `Vulkan` 資料夾的 Windows x64 預覽版已附原生渲染器，可到 **Settings → Renderer → Vulkan** 為每款遊戲分別啟用。從原始碼建置時，請先在本機[安裝原生 Vulkan 後端](docs/building.md#native-vulkan-in-the-launcher)。預設仍使用 OpenGL。桌面版的 OpenGL 和 Vulkan 都支援雙視窗與雙螢幕全螢幕。
 
 > [!IMPORTANT]
-> 請自行準備想玩的遊戲之合法美版映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
+> 請自行準備合法取得且支援的遊戲映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
 > v0.1.6 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 從 v0.1.4 開始，啟動器會在每次開啟時向 GitHub 查詢一次新版（含預覽版）。選 **View release notes** 可用瀏覽器開啟發版頁面，選 **Later** 則本次不再提醒。下載和安裝都由你決定，離線也能玩。
@@ -36,6 +36,8 @@ v0.1.0 下載包只支援 Windows。
 | **Rise of Lyric** · Wii U | 桌面版可選 Loadiine 資料夾、`.wua` 或 `.wux` 加兩把金鑰 | 以 File 1 進主選單。已有 File 2 或 3 時先選擇存檔 |
 | **Shattered Crystal** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | 已解密的 `.cci` 或 `.3ds` | Load Game |
+
+目前原始碼建置的桌面版支援兩款 3DS 遊戲已驗證的美版精簡映像檔，以及美版、歐版完整卡帶映像檔。歐版存檔獨立保存。詳見[支援版本](docs/local-games.md#supported-versions)。
 
 桌面版支援兩種免填金鑰的 *Rise of Lyric* 來源。選 **Choose Folder** 指定已解密的美版遊戲資料夾（內含 `code`、`content`、`meta`），或選 **Choose File** 指定資料夾中的 `code/WiiULauncher.rpx` 或含本體的 Cemu `.wua`。遊玩時請保留原始檔案。[美版 v16 更新支援仍在實驗中](docs/local-games.md#rise-of-lyric-sources)。
 
@@ -159,7 +161,7 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 ## 開發與問題回報
 
 - [建置、本機檔案位置與疑難排解](docs/building.md)
-- [支援的美版映像檔與本機建置腳本](docs/local-games.md)
+- [支援的映像檔與本機建置腳本](docs/local-games.md)
 - [合成資料回歸測試](tests/README.md) · [檔案及散布原則](LEGAL.md)
 - [架構與待改善項目](docs/PLAN.md)
 - [ARM 和 Thumb](src/Boom.Arm/README.md) · [PowerPC](src/Boom.Ppc/README.md) · [3DS 執行階段](src/Boom.Ctr.Runtime/README.md)
