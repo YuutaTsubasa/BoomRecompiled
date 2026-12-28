@@ -352,8 +352,12 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
         Video(game).Append(info.ArgumentList);
-        if (game.WiiU) Wiiu.CrystalLink.Append(info.ArgumentList, CrystalTier());
-        if (!game.WiiU)
+        if (game.WiiU)
+        {
+            Wiiu.CrystalLink.Append(info.ArgumentList, CrystalTier());
+            if (!MobileHost.Active && SuitsEnabled) info.ArgumentList.Add(LyricAddOn.OPTION);
+        }
+        else
         {
             info.ArgumentList.Add(RESOLUTION_OPTION);
             info.ArgumentList.Add(Resolution(game).ToString());

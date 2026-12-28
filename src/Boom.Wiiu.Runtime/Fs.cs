@@ -71,9 +71,16 @@ internal static partial class Fs
                 if (!string.IsNullOrEmpty(mods))
                     content = ModContent.Mount(content, new ModLibrary(mods, LYRIC), name => Log.Write(MOD_LOG + name));
 
+                if (GameLaunch.Arguments.Contains(LyricAddOn.OPTION)) _addOn = LyricAddOn.OpenLocal(path);
                 _Mount(content);
             }
-            catch { content.Dispose(); throw; }
+            catch
+            {
+                _addOn?.Dispose();
+                _addOn = null;
+                content.Dispose();
+                throw;
+            }
         }
         finally { CONTENT_LOCK.ExitWriteLock(); }
     }
@@ -82,6 +89,7 @@ internal static partial class Fs
     {
         var files = new Dictionary<string, FstFile>(content.Files.Count, StringComparer.OrdinalIgnoreCase);
         content.Files.ToList().ForEach(file => files[file.Path] = file);
+        _addOn?.Files.ToList().ForEach(file => files.Add(file.Path, file));
         var dirs = files.Keys.SelectMany(path => Enumerable.Range(0, path.Length)
             .Where(i => i > 0 && path[i] == SLASH).Select(i => path[..i]))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -101,23 +109,14 @@ internal static partial class Fs
         {
             var content = _content;
             _content = null;
+            _addOn?.Dispose();
+            _addOn = null;
             content?.Dispose();
         }
         finally { CONTENT_LOCK.ExitWriteLock(); }
     }
 
-    private static int _ReadContent(FstFile file, long position, Span<byte> buffer)
-    {
-        CONTENT_LOCK.EnterReadLock();
-        try
-        {
-            var content = _content ?? throw new GuestExitException(Threads.ExitCode);
-            return content.ReadAt(file, position, buffer);
-        }
-        finally { CONTENT_LOCK.ExitReadLock(); }
-    }
-
-    private static readonly string[] DISC_VOLUMES = [CONTENT, CODE, META];
+    private static readonly string[] DISC_VOLUMES = [CONTENT, CODE, META, LyricAddOn.MOUNT];
     private static readonly byte[] BINK_MAGIC = "KB2"u8.ToArray();
 
     private static string? _DiscPath(string path)
