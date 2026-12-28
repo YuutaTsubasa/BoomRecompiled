@@ -35,7 +35,7 @@ Starting with v0.1.4, the launcher checks GitHub for new releases, including pre
 
 See the [desktop launcher guide with screenshots](docs/launcher.md) for display settings, controls and update notifications.
 
-Desktop builds from this branch also have a **Mods** tab. See [Installing and making file replacement mods](docs/mods.md) for ZIP support, load order and a sample package.
+On desktop, use **Mods → View conflicts** to see which mods replace the same file and which one wins. Different packages with the same name can be installed side by side. See [Installing and making file replacement mods](docs/mods.md) for ZIP support, load order and a sample package.
 
 All three games reach their menus on Windows x64. You can resize the game
 window and return to the launcher. Full playthroughs have not been verified.

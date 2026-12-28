@@ -117,6 +117,8 @@ internal sealed unsafe partial class Picker
 
         if (Mods is { Confirming: true } dialog) return _ConfirmRemoval(dialog, key, delta, confirm);
 
+        if (Mods is { Conflict: not null } details) return _NavigateConflicts(details, key, delta, confirm);
+
         if (InGame && key == SDL_SCANCODE_C) return MenuAction.None;
 
         if (key == SDL_SCANCODE_F4 && Page == Page.Settings && Dual) return MenuAction.Swap;
@@ -262,6 +264,8 @@ internal sealed unsafe partial class Picker
         if (x is < 0 or >= WIDTH || y is < 0 or >= HEIGHT) return SDL_SCANCODE_UNKNOWN;
 
         if (Mods is { Confirming: true } dialog) return _ClickRemoval(dialog, x, y);
+
+        if (Mods?.Conflict != null) return _ClickConflicts(x, y);
 
         if (Extras is { Confirming: true } restore) return _ClickBackup(restore, x, y);
 

@@ -1,7 +1,16 @@
 namespace Boom.Formats;
 
+public sealed record ModProvider(string Id, string Name, bool Enabled);
+public sealed record ModConflict(string Path, IReadOnlyList<ModProvider> Providers)
+{
+    public ModProvider? Winner => Providers.FirstOrDefault(provider => provider.Enabled);
+}
+
 public readonly record struct ModEntry(string Id, string Name, string Author, string Version, string Description,
-    bool Enabled, int FileCount, int Conflicts, string? Error);
+    bool Enabled, int FileCount, IReadOnlyList<ModConflict> SharedFiles, string? Error)
+{
+    public int Conflicts => SharedFiles.Count;
+}
 
 public sealed partial class ModLibrary(string directory, string gameId)
 {
@@ -36,11 +45,22 @@ public sealed partial class ModLibrary(string directory, string gameId)
     public IReadOnlyList<ModEntry> List()
     {
         var packs = _Scan(false);
-        var counts = packs.Where(p => p.Entry.Enabled).SelectMany(p => p.Files.Keys).CountBy(path => path, PATHS)
-            .ToDictionary(PATHS);
+        var names = packs.CountBy(p => p.Entry.Name, PATHS).ToDictionary(PATHS);
+        string Label(ModEntry entry) => names[entry.Name] > SINGLE ? entry.Id : entry.Name;
+
+        var shared = packs.SelectMany(pack =>
+        {
+            var provider = new ModProvider(pack.Entry.Id, Label(pack.Entry), pack.Entry.Enabled);
+            return pack.Files.Keys.Select(path => (Path: path, Provider: provider));
+        }).GroupBy(item => item.Path, PATHS).Where(group => group.Count() > SINGLE)
+            .OrderBy(group => group.Key, PATHS)
+            .Select(group => new ModConflict(group.Key, group.Select(item => item.Provider).ToArray()))
+            .SelectMany(file => file.Providers.Select(provider => (provider.Id, File: file)))
+            .ToLookup(item => item.Id, item => item.File, PATHS);
         return packs.Select(pack => pack.Entry with
         {
-            Conflicts = pack.Files.Keys.Count(file => counts.GetValueOrDefault(file) > (pack.Entry.Enabled ? SINGLE : NONE))
+            Name = Label(pack.Entry),
+            SharedFiles = shared[pack.Entry.Id].ToArray()
         }).ToArray();
     }
 
@@ -91,7 +111,7 @@ public sealed partial class ModLibrary(string directory, string gameId)
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
             var id = folder.Name;
-            return new Pack(new ModEntry(id, id, string.Empty, string.Empty, string.Empty, false, NONE, NONE,
+            return new Pack(new ModEntry(id, id, string.Empty, string.Empty, string.Empty, false, NONE, [],
                 ex is InvalidDataException ? ex.Message : UNREADABLE), new(PATHS));
         }
     }

@@ -52,7 +52,7 @@ public sealed partial class ModLibrary
                 string.IsNullOrWhiteSpace(_Text(json, NAME))) throw new InvalidDataException(INVALID);
 
             return new ModEntry(Path.GetFileName(folder), _Text(json, NAME), _Text(json, AUTHOR), _Text(json, VERSION),
-                _Text(json, DESCRIPTION), enabled, NONE, NONE, null);
+                _Text(json, DESCRIPTION), enabled, NONE, [], null);
         }
         catch (JsonException ex) { throw new InvalidDataException(INVALID, ex); }
     }

@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Json;
 
 namespace Boom.Formats;
@@ -8,7 +9,7 @@ public sealed partial class ModLibrary
     private const string ZIP = ".zip", FIRST_LOAD = "first_load.wiiu.stream", CRYTEK = "Sonic_Crytek";
     private const string UNSUPPORTED = "Choose a mod ZIP or Rise of Lyric's first_load.wiiu.stream.";
     private const string BAD_ZIP = "Use mod.json and a matching content or romfs folder.";
-    private const string ALREADY = "A mod with this name is already installed.";
+    private const string ALREADY = "This mod is already installed with the same files.";
     private const string FALLBACK = "First Load", SEPARATOR = " - ";
     private const int MAX_ID = 80, MAX_PARTS = MAX_DEPTH + 2, BUFFER = 81920, END = -1;
     private const long MAX_EXPANDED = 4L * 1024 * 1024 * 1024;
@@ -32,11 +33,9 @@ public sealed partial class ModLibrary
             }
 
             var pack = _Read(new DirectoryInfo(stage), false);
-            var id = _FolderName(pack.Entry.Name);
-            if (Directory.EnumerateDirectories(Root).Any(dir => PATHS.Equals(Path.GetFileName(dir), id)))
-                throw new InvalidDataException(ALREADY);
-
-            if (File.Exists(OrderFile)) _Save(List().ToList());
+            var installed = _Scan(false);
+            var id = _InstallId(pack, installed);
+            if (File.Exists(OrderFile)) _Save(installed.Select(item => item.Entry).ToList());
 
             Directory.Move(stage, Path.Combine(Root, id));
             return id;
@@ -46,6 +45,33 @@ public sealed partial class ModLibrary
             if (Directory.Exists(stage)) Directory.Delete(stage, true);
             throw;
         }
+    }
+
+    private string _InstallId(Pack pack, List<Pack> installed)
+    {
+        const int second = 2;
+        const string numbered = " ({0})";
+        var id = _FolderName(pack.Entry.Name);
+        if (installed.Any(other => PATHS.Equals(other.Entry.Name, pack.Entry.Name) &&
+            other.Files.Count == pack.Files.Count && pack.Files.All(file =>
+                other.Files.TryGetValue(file.Key, out var path) && _SameFile(file.Value, path))))
+            throw new InvalidDataException(ALREADY);
+
+        var used = Directory.EnumerateFileSystemEntries(Root).Select(Path.GetFileName).ToHashSet(PATHS);
+        if (!used.Contains(id)) return id;
+
+        return Enumerable.Range(second, used.Count).Select(index =>
+        {
+            var suffix = string.Format(numbered, index);
+            return id[..Math.Min(id.Length, MAX_ID - suffix.Length)] + suffix;
+        }).First(candidate => !used.Contains(candidate));
+    }
+
+    private static bool _SameFile(string first, string second)
+    {
+        using var incoming = File.OpenRead(first);
+        using var existing = File.OpenRead(second);
+        return incoming.Length == existing.Length && SHA256.HashData(incoming).AsSpan().SequenceEqual(SHA256.HashData(existing));
     }
 
     private static string _FolderName(string name)

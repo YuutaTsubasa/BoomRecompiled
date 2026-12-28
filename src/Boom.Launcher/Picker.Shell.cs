@@ -13,7 +13,7 @@ internal sealed unsafe partial class Picker
             _Plate(BLACK, BLACK, _layout.Width, HEADER_HEIGHT + _layout.Top, INK, INK, opacity: HEADER_ALPHA, bottomAlpha: BLACK);
             _Viewport(_layout.Left, _layout.Top);
             _Sidebar(selected, files);
-            if (Extras == null) _Heading(selected, files[selected]);
+            if (Extras == null && Mods?.Conflict == null) _Heading(selected, files[selected]);
             if (Page == Page.Settings)
             {
                 _Options(selected, mode, scale, files[selected] != null, renderer);

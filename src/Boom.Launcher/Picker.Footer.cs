@@ -48,6 +48,14 @@ internal sealed unsafe partial class Picker
         void Prompt(int x, string key, string label, bool primary = false) =>
             _FooterPrompt(x, key, label, primary ? _Accent(selected) : WHITE);
 
+        if (Mods is { Conflict: not null } details)
+        {
+            Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), SHARED_FILES);
+            if (details.ProviderPages > STEP) Prompt(CHANGE_KEY, ADJUST_KEYS, MOD_PROVIDERS);
+            Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), BACK_LABEL);
+            return;
+        }
+
         if (Extras is { } extra)
         {
             Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAVIGATE_LABEL);
