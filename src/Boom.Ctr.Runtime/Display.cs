@@ -190,6 +190,7 @@ public static unsafe partial class Display
     public static void OnVBlank()
     {
         var frame = Interlocked.Increment(ref _frame);
+        WiiUConnect.Update();
         var input = new ScriptedInput(frame);
         PixelTraversal.Apply(ref input, FIRST_ITEM, PRESSES.Count);
         uint scripted = input.Buttons;

@@ -124,6 +124,8 @@ Action[] tests =
     PlatformTests.EmbeddedPerformanceFocus,
     BackgroundTests.FocusChanges,
     BackgroundTests.OptionsRoundTrip,
+    CrystalProgressTests.ReadProgress,
+    CrystalLinkTests.Connection,
     BackgroundTests.ImprovementMenu,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,

@@ -120,6 +120,12 @@ v0.1.0 下載包只支援 Windows。
 
 自動切換已用美版原始版本（v0）驗證。若無法辨識遊戲版本，仍可手動切換畫面。
 
+## 本機 Nintendo 3DS Connect 連動
+
+匯入兩款遊戲並建立《Shattered Crystal》存檔。在大地圖按 **Start → Connect to Wii U → Start connection**，就能指定目前這格存檔。回到啟動器，開啟《Rise of Lyric》，選擇要領取獎勵的存檔，再進入 **Nintendo 3DS Connect**。全程不需另一台裝置或網路。
+
+啟動《Rise of Lyric》時會讀取指定欄位的進度。尚未指定時，採用目前匯入區域中進度最高的有效存檔。指定的欄位為空或無法讀取時不發放獎勵，可回《Shattered Crystal》重新指定。首次連動可提升金環上限，與 Sticks 和 Metal Sonic 賽跑獲勝、擊敗 Lyric 可進一步解鎖 Money Bags 升級。
+
 ## 桌面版 EXTRAS
 
 從 Launcher 或遊戲中的自製設定選單開啟 **EXTRAS**。左右切換功能，上下選取項目，按確認執行。原本的按鍵對照仍在 **Control Guide**。

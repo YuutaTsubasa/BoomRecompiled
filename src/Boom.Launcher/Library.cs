@@ -317,6 +317,15 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         return (dir, exe, rpx);
     }
 
+    internal int? CrystalTier()
+    {
+        const string crystal = "sc";
+        var card = Game.All.Single(title => title.Id == crystal);
+        if (Load(card) is not { } files) return null;
+
+        return CrystalProgress.Linked(_RunDirectory(card, files.Version));
+    }
+
     public ProcessStartInfo Start(Game game, GameFiles files)
     {
         var (dir, exe, rpx) = _CheckBuild(game, files.Version);
@@ -343,6 +352,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
         Video(game).Append(info.ArgumentList);
+        if (game.WiiU) Wiiu.CrystalLink.Append(info.ArgumentList, CrystalTier());
         if (!game.WiiU)
         {
             info.ArgumentList.Add(RESOLUTION_OPTION);
