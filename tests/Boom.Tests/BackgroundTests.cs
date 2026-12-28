@@ -79,10 +79,10 @@ internal static class BackgroundTests
                 page.SelectRow(first);
                 page.Move(-step, true, false, false);
                 bool link = OperatingSystem.IsWindows() && Game.All[index].Id is MenuPipe.CRYSTAL or MenuPipe.LYRIC;
-                var lastGraphic = Game.All[index].WiiU ? Improvement.ShadowScale : Improvement.Scale;
+                var lastGraphic = Game.All[index].WiiU ? Improvement.Suits : Improvement.Scale;
                 Equal(link ? Improvement.Link : lastGraphic, page.Item);
                 Equal(link || Game.All[index].WiiU, page.CanScroll);
-                Equal(true, page.Actionable);
+                Equal(page.Item != Improvement.Suits, page.Actionable);
                 Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
                 page.Move(step, false, false, true);
                 if (link) Equal(page.Quick, Open(first).Quick);
