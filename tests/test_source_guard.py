@@ -81,6 +81,11 @@ class SourceGuard(unittest.TestCase):
         path = "config/games.json"
         data = (guard["ROOT"] / path).read_bytes()
         guard["check_blob"](path, "", data)
+        for field, value in (("region", "US"), ("key", "example"), ("buildVersion", True), ("buildVersion", 1)):
+            obj = json.loads(data)
+            obj["fi-eu"][field] = value
+            with self.assertRaises(ValueError):
+                guard["check_profiles"](json.dumps(obj))
         for field, value in (("entryPoints", ["00000002"]), ("key", "example"), ("entryPoints", ["payload"])):
             obj = json.loads(data)
             obj["sc"][field] = value

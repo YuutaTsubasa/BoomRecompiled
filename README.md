@@ -19,8 +19,8 @@ OpenGL remains the default. Both renderers support Two Windows and Dual
 Fullscreen on desktop.
 
 > [!IMPORTANT]
-> Bring your own legally obtained US copy of each game you
-> want to play. No ROMs, keys, game assets or translated game code are included.
+> You need a legally obtained copy of each game you want to play.
+> No ROMs, keys, game assets or translated game code are included.
 > Extract the complete v0.1.6 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
@@ -62,6 +62,10 @@ The v0.1.0 download only supports Windows.
 | **Rise of Lyric** · Wii U | Desktop: Loadiine folder, `.wua`, or `.wux` with both keys | Main menu on File 1, or File Select if File 2 or 3 exists |
 | **Shattered Crystal** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
 | **Fire & Ice** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
+
+Desktop builds from this branch support the verified US trimmed images and
+full US and European cards of both 3DS games. European saves are separate.
+See [supported versions](docs/local-games.md#supported-versions) for details.
 
 For *Rise of Lyric* on desktop, select **Choose Folder**
 for an already decrypted US game containing `code`, `content` and `meta`.
@@ -313,7 +317,7 @@ screen. Aim with the right stick and hold L3 to touch.
 ## Development
 
 - [Build, local files and troubleshooting](docs/building.md)
-- [Supported US versions and local game builds](docs/local-games.md)
+- [Supported versions and local game builds](docs/local-games.md)
 - [Synthetic regression tests](tests/README.md) · [File and distribution rules](LEGAL.md)
 - [ARM and Thumb](src/Boom.Arm/README.md) · [PowerPC](src/Boom.Ppc/README.md) · [3DS runtime](src/Boom.Ctr.Runtime/README.md)
 - [Architecture and open issues in Traditional Chinese](docs/PLAN.md)

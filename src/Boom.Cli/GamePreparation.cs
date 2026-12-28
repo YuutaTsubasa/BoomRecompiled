@@ -8,7 +8,7 @@ namespace Boom.Cli;
 public static class GamePreparation
 {
     private static readonly string[] CI_VARIABLES = ["CI", "GITHUB_ACTIONS", "TF_BUILD", "JENKINS_URL"];
-    private const string ASSEMBLY = "assembly", REGION = "region", US = "US", WII_U = "rol";
+    private const string ASSEMBLY = "assembly", REGION = "region", WII_U = "rol", CRYSTAL = "sc", FIRE = "fi";
     private const string IMAGE_SIZE = "imageSize", IMAGE_HASH = "imageSha256", GENERATED = "gen";
     private const string LOCAL_ONLY = "Game preparation is local only. Never send an image or keys to CI.";
     private const string EMPTY_REQUIRED = "Game preparation requires an empty directory.";
@@ -26,11 +26,10 @@ public static class GamePreparation
 
         id = id.ToLowerInvariant();
         using var profiles = GameProfiles.Load();
-        if (!profiles.RootElement.TryGetProperty(id, out var profile) || profile.GetProperty(REGION).GetString() != US)
-            throw new ArgumentException(UNSUPPORTED, nameof(id));
+        if (id is not (WII_U or CRYSTAL or FIRE)) throw new ArgumentException(UNSUPPORTED, nameof(id));
 
-        if (id != WII_U && version.HasValue)
-            profile = profiles.RootElement.GetProperty(CardProfile.Get(id, version.Value).Name);
+        var name = id == WII_U ? id : CardProfile.Get(id, version.GetValueOrDefault()).Name;
+        var profile = profiles.RootElement.GetProperty(name);
 
         if (Directory.Exists(destination) && Directory.EnumerateFileSystemEntries(destination).Any())
             throw new IOException(EMPTY_REQUIRED);
@@ -82,7 +81,7 @@ public static class GamePreparation
 
         using var output = File.Create(path);
         data.WriteTo(output);
-        Console.WriteLine($"Verified Rise of Lyric ({US}) v{source.Version} executable.");
+        Console.WriteLine($"Verified Rise of Lyric (US) v{source.Version} executable.");
         return success;
     }
 

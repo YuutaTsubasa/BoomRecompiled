@@ -187,6 +187,14 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public void Bind(Game game, GameFiles files)
     {
         files.Validate(game);
+        // A cached build skips the preparation worker. Verify the replacement before overwriting the binding.
+        if (!game.WiiU && !MobileHost.Active && HasBuild(game, files.Version))
+        {
+            using var image = File.OpenRead(files.Image);
+            if (Convert.ToHexStringLower(SHA256.HashData(image)) != CardProfile.Get(game.Id, files.Version).Digest)
+                throw new InvalidDataException("Image verification failed. Choose a supported decrypted 3DS image.");
+        }
+
         var path = _Binding(game);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path + TEMPORARY_EXTENSION, MobileHost.Ios ? IOS_IMPORT_MARKER : JsonSerializer.Serialize(files));

@@ -6,7 +6,7 @@
 
 Use a separate writable checkout on Linux x64 with the .NET 11 SDK,
 PowerShell 7 and a driver providing OpenGL 4.5 core. Run these commands
-from the project root. Replace the example with your own matching US image.
+from the project root. Replace the example with your own [supported image](local-games.md#supported-versions).
 See [local game builds](local-games.md) for the other two games.
 
 ```sh
@@ -386,7 +386,7 @@ Start with the [one-command local build for your game](local-games.md).
 The manual steps below show what happens under the hood. They also let
 developers investigate different container layouts. Only follow the
 section for a title you own. The filenames below are examples.
-Use the same US image for preparation and play. Keep your images and keys in
+Use the same image for preparation and play. Keep your images and keys in
 the ignored `__ROMs__/` folder or outside the checkout. Keep all output under
 `__work__/`. Stop if a command fails.
 
