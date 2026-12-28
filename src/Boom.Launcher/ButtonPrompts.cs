@@ -11,6 +11,7 @@ internal sealed class ButtonPrompts
     internal PromptStyle Choice { get; set; }
     private readonly Dictionary<SDL_JoystickID, SDL_GamepadType> _connected = new();
     private SDL_JoystickID _active;
+    internal SDL_JoystickID Active => _active;
 
     internal unsafe void ObserveDevice(SDL_Event e)
     {
@@ -49,7 +50,10 @@ internal sealed class ButtonPrompts
         ? Choice == PromptStyle.PlayStation : _deviceStyle == PromptStyle.PlayStation;
 
     internal PromptStyle Style => Choice != PromptStyle.Auto ? Choice : _deviceStyle;
-    private PromptStyle _deviceStyle => _connected.GetValueOrDefault(_active) switch
+    internal PromptStyle Resolve(PromptStyle choice, SDL_GamepadType device) =>
+        choice != PromptStyle.Auto ? choice : device == SDL_GAMEPAD_TYPE_UNKNOWN ? _deviceStyle : _Style(device);
+    private PromptStyle _deviceStyle => _Style(_connected.GetValueOrDefault(_active));
+    private static PromptStyle _Style(SDL_GamepadType device) => device switch
     {
         SDL_GAMEPAD_TYPE_PS3 or SDL_GAMEPAD_TYPE_PS4 or SDL_GAMEPAD_TYPE_PS5 => PromptStyle.PlayStation,
         SDL_GAMEPAD_TYPE_XBOX360 or SDL_GAMEPAD_TYPE_XBOXONE => PromptStyle.Xbox,
@@ -73,11 +77,13 @@ internal sealed class ButtonPrompts
         [SDL_GAMEPAD_BUTTON_BACK] = ("-", "View", "Share")
     };
 
-    internal string Label(SDL_GamepadButton button)
+    internal string Label(SDL_GamepadButton button) => Label(button, Style);
+
+    internal static string Label(SDL_GamepadButton button, PromptStyle style)
     {
         if (!LABELS.TryGetValue(button, out var names)) return ControlMap.PadName(button);
 
-        return Style switch
+        return style switch
         {
             PromptStyle.PlayStation => names.PlayStation,
             PromptStyle.Xbox => names.Xbox,

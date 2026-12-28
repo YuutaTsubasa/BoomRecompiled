@@ -11,7 +11,7 @@ internal static class Misc
     private const int LEFT_Y = 0x10, LEFT_X = 0x0C, RIGHT_Y = 0x18, RIGHT_X = 0x14;
     private const int TOUCH_X = 0x52, TOUCH_Y = 0x54, AVAILABLE = 1, PRESSED = 0x56;
     private const int DEVICE_STATUS = 0xC0, HEADPHONES = 0xA0, SAMPLE_COUNT = 1, TOUCH_BYTES = 8;
-    private const int NO_CONTROLLER = 2, WORD_BYTES = 4, HANDLE = 1, SETTING_BYTES = 0x54;
+    private const int WORD_BYTES = 4, HANDLE = 1, SETTING_BYTES = 0x54;
     private const int KEY_LENGTH = 64, SETTING_SIZE = 0x4C, SETTING_DATA = 0x50, ENGLISH = 1;
     private const int US_REGION = 49, SETUP_DONE = 2, UNSET = 0, SHORT_BYTES = 2, BYTE_SIZE = 1;
     private const int SETTING_ERROR = 0x48, LOG_LIMIT = 30, PRODUCT_SIZE = 0x46, USA = 2;
@@ -35,6 +35,7 @@ internal static class Misc
     public static volatile uint HostButtons, ScriptButtons;
     public static volatile int Touch;
     private static VpadTouch _touchState;
+    private static readonly Kpad EXTRA_PADS = new();
     private static uint GamePadButtons => Combine(HostButtons, ScriptButtons);
     private static uint _previous;
     private static float _lx, _ly, _rx, _ry;
@@ -100,12 +101,16 @@ internal static class Misc
     [Export("padscore", "WPADControlMotor")]
     public static void InputNothing(Cpu c) => c.r3 = SUCCESS;
 
+    public static void SetExtraPad(int channel, bool connected, uint buttons, float lx, float ly, float rx, float ry) =>
+        EXTRA_PADS.Set(channel, connected, buttons, lx, ly, rx, ry);
+
     [Export("padscore", "KPADReadEx")]
     public static void KpadReadEx(Cpu c)
     {
-
-        if (c.r6 != 0) M.W32(c.r6, unchecked((uint)-NO_CONTROLLER));
-        c.r3 = SUCCESS;
+        var valid = c.r5 != 0 && c.r4 != 0 && M.IsMapped(c.r4, Kpad.STATUS_SIZE);
+        var result = EXTRA_PADS.Read(c.r3, valid ? M.Span(c.r4, Kpad.STATUS_SIZE) : Span<byte>.Empty);
+        if (c.r6 != 0) M.W32(c.r6, unchecked((uint)result));
+        c.r3 = result == SUCCESS ? (uint)SAMPLE_COUNT : NO_SAMPLES;
     }
 
     [Export("nn_save", "SAVEInit")]

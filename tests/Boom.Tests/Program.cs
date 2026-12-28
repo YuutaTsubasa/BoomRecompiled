@@ -48,6 +48,8 @@ Action[] tests =
     ControlTests.TriggerEdges,
     ControlTests.EmbeddedGamepadFocus,
     PromptTests.PhysicalButtons,
+    KpadTests.ExtraPads,
+    PlayerTests.Assignments,
     PromptTests.MenuDefaults,
     MenuTests.PickerShortcut,
     MenuTests.NativeMenuInput,

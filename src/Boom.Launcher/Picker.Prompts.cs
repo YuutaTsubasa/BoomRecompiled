@@ -43,8 +43,21 @@ internal sealed unsafe partial class Picker
         }
     }
 
-    private string _GameShortcut(bool controller, ControlId id) =>
-        controller && GameControls.Pad(id) != SDL_GAMEPAD_BUTTON_INVALID ? _GameLabel(id) : KeyName(GameControls.Key(id));
+    private (ControlMap Map, PromptStyle Style) _ControllerGuide()
+    {
+        if (_currentLocal is not { } local) return (GameControls, Prompts.Style);
+
+        int player = local.Slots.PlayerFor(Prompts.Active);
+        return (local[player], local.Style(player, Prompts));
+    }
+
+    private void _GameShortcut(int x, bool controller, ControlId id)
+    {
+        var (map, style) = _ControllerGuide();
+        var pad = map.Pad(id);
+        var key = controller && pad != SDL_GAMEPAD_BUTTON_INVALID ? ButtonPrompts.Label(pad, style) : KeyName(GameControls.Key(id));
+        _Keycap(x, KEY_TOP, key, style: style);
+    }
 
     private void _PadGuide(int selected)
     {
@@ -54,11 +67,12 @@ internal sealed unsafe partial class Picker
         _Text(DISPLAY_X, HEADING_Y, HEADING_SIZE, other, _Accent(selected), GUIDE_HEIGHT, Face.BlackItalic);
         _Box(CONTROLS_RULE_LEFT, CONTROLS_RULE_TOP, RULE_THICKNESS, CONTROLS_RULE_LENGTH, QUIET, RULE_OPACITY);
 
+        var (map, style) = _ControllerGuide();
         void Line(int x, int row, ControlId id)
         {
             int y = LINE_TOP + row * LINE_STEP;
-            _Keycap(x - KEY_OFFSET, y, _GameLabel(id));
-            _Text(x + offset, y - LABEL_RISE, LABEL_SIZE, GameControls[id].Name, WHITE, CONTROLS_LABEL_LIMIT);
+            _Keycap(x - KEY_OFFSET, y, ButtonPrompts.Label(map.Pad(id), style), style: style);
+            _Text(x + offset, y - LABEL_RISE, LABEL_SIZE, map[id].Name, WHITE, CONTROLS_LABEL_LIMIT);
         }
 
         Line(KEY_COLUMN, MOVEMENT_ROW, ControlId.A);
@@ -72,9 +86,6 @@ internal sealed unsafe partial class Picker
         Line(DISPLAY_COLUMN, START_ROW, ControlId.ZR);
         Line(DISPLAY_COLUMN, LAST_ROW, ControlId.Select);
     }
-
-    private string _GameLabel(ControlId id) =>
-        Prompts.Label(GameControls.Pad(id));
 
     private void _Controls(int selected, bool controller)
     {

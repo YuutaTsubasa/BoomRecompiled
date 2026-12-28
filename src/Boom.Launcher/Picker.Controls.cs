@@ -9,11 +9,15 @@ internal sealed unsafe partial class Picker
 {
     internal ControlMap MenuControls { get; }
     private readonly ControlMap[] _profiles = Game.All.Select(game => ControlMap.Gameplay(game.WiiU)).ToArray();
-    internal ControlMap GameControls => _profiles[_activeGame];
+    private LocalControls? _local;
+    private LocalControls? _currentLocal => _activeGame == LYRIC_INDEX ? _local : null;
+    private ControlMap GameControls => _currentLocal is { } local ? local[local.Slots.KeyboardPlayer] : _profiles[_activeGame];
     private int _activeGame;
     internal ControlEditor? Editor { get; private set; }
     private const int BIND_TOP = 144, BIND_ROW = 36, KEY_LEFT = 574, PAD_LEFT = 839, BIND_WIDTH = 265;
-    private const int GRID_LEFT = 176, GRID_RIGHT = PAD_LEFT + BIND_WIDTH, BIND_END = BIND_TOP + ControlEditor.PAGE_SIZE * BIND_ROW;
+    private const int GRID_LEFT = 176, GRID_RIGHT = PAD_LEFT + BIND_WIDTH;
+    private const int PLAYER_TOP = 96, PLAYER_HEIGHT = 41, PLAYER_SPACE = 44;
+    private const int PLAYER_LEFT = 240, PLAYER_WIDTH = 82, DEVICE_LEFT = 744, DEVICE_INSET = 21;
     private const int EDIT_HEIGHT = 46, ROW_GAP = 2, CELL_CENTER = (BIND_ROW - ROW_GAP) / HALVES;
     private const float BIND_SCALE = .82f;
     private const int COMMAND_Y = 600, COMMAND_WIDTH = 188;
@@ -24,6 +28,14 @@ internal sealed unsafe partial class Picker
         Prompts.Choice = library.Prompts;
         MenuControls.Load(library.ControlPath(null));
         Array.ForEach(Game.Indices, index => _profiles[index].Load(library.ControlPath(Game.All[index])));
+        _local = new LocalControls(library.ControlPath(Game.All[LYRIC_INDEX]), _profiles[LYRIC_INDEX]);
+    }
+
+    internal void ObserveDevice(SDL_Event e)
+    {
+        Prompts.ObserveDevice(e);
+        if ((SDL_EventType)e.type is SDL_EventType.SDL_EVENT_GAMEPAD_ADDED or SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED
+            or SDL_EventType.SDL_EVENT_GAMEPAD_REMAPPED) _local?.Slots.Refresh();
     }
 
     private const string ESCAPE_KEY = "Esc", ENTER_KEY = "Enter";
@@ -41,14 +53,26 @@ internal sealed unsafe partial class Picker
 
         if (y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y, selected);
 
-        if (x >= PAD_LEFT && x < GRID_RIGHT && y >= BIND_TOP - BIND_ROW && y < BIND_TOP)
-            return SDL_SCANCODE_P;
-
         if (x < GRID_LEFT || x >= GRID_RIGHT) return SDL_SCANCODE_UNKNOWN;
 
-        if (y >= BIND_TOP && y < BIND_END)
+        if (editor.ShowPlayers && y is >= PLAYER_TOP and < PLAYER_TOP + PLAYER_HEIGHT)
         {
-            editor.Select(editor.Page * ControlEditor.PAGE_SIZE + (int)(y - BIND_TOP) / BIND_ROW, x >= PAD_LEFT);
+            if (x < PLAYER_LEFT) return SDL_SCANCODE_C;
+
+            if (x < PLAYER_LEFT + PLAYER_WIDTH * PlayerSlots.Count)
+                return (SDL_Scancode)((int)SDL_SCANCODE_1 + (int)(x - PLAYER_LEFT) / PLAYER_WIDTH);
+
+            if (x < KEY_LEFT) return SDL_SCANCODE_UNKNOWN;
+
+            return x >= DEVICE_LEFT && x < DEVICE_LEFT + DEVICE_INSET * HALVES ? SDL_SCANCODE_A : SDL_SCANCODE_D;
+        }
+
+        var top = _BindingTop(editor);
+        if (x >= PAD_LEFT && y >= top - BIND_ROW && y < top) return SDL_SCANCODE_P;
+
+        if (y >= top && y < top + editor.PageSize * BIND_ROW)
+        {
+            editor.Select(editor.Page * editor.PageSize + (int)(y - top) / BIND_ROW, x >= PAD_LEFT);
             return SDL_SCANCODE_UNKNOWN;
         }
 
@@ -57,10 +81,38 @@ internal sealed unsafe partial class Picker
         return EDIT_COMMANDS[(int)(x - GRID_LEFT) / COMMAND_WIDTH].Code;
     }
 
+    private static int _BindingTop(ControlEditor editor) => BIND_TOP + (editor.ShowPlayers ? PLAYER_SPACE : ORIGIN);
+
+    private static readonly int[] PLAYERS = Enumerable.Range(ORIGIN, PlayerSlots.Count).ToArray();
+    private void _DrawPlayers(ControlEditor editor, bool controller, uint accent)
+    {
+        const int size = 18, gap = 4, inset = 9, shortcutX = 32, deviceX = 48, labelX = 96, labelWidth = 78;
+        const int center = PLAYER_TOP + PLAYER_HEIGHT / HALVES, middle = (DEVICE_LEFT + GRID_RIGHT) / HALVES;
+        const int nameWidth = GRID_RIGHT - DEVICE_LEFT - DEVICE_INSET * 3;
+        const byte alpha = 22;
+        const string playerKey = "C", deviceKey = "D", device = "Device";
+        _Keycap(GRID_LEFT + shortcutX, center, controller ? Prompts.Label(SDL_GAMEPAD_BUTTON_RIGHT_STICK) : playerKey, accent, scale: BIND_SCALE);
+        Array.ForEach(PLAYERS, player =>
+        {
+            var x = PLAYER_LEFT + player * PLAYER_WIDTH;
+            var active = player == editor.Player;
+            _Box(x, PLAYER_TOP, PLAYER_WIDTH - gap, PLAYER_HEIGHT, active ? accent : WHITE, active ? (byte)OPAQUE : alpha);
+            _Text(x + (PLAYER_WIDTH - gap) / HALVES, PLAYER_TOP + inset, size, $"P{player + STEP}", active ? INK : WHITE,
+                PLAYER_WIDTH - gap, Face.BlackItalic);
+        });
+
+        _Box(KEY_LEFT, PLAYER_TOP, GRID_RIGHT - KEY_LEFT, PLAYER_HEIGHT, WHITE, alpha);
+        _Keycap(KEY_LEFT + deviceX, center, controller ? Prompts.Label(SDL_GAMEPAD_BUTTON_START) : deviceKey, accent, scale: BIND_SCALE);
+        _Text(KEY_LEFT + labelX, PLAYER_TOP + inset, size, device, QUIET, labelWidth, Face.ExtraBold, true);
+        _Chevron(DEVICE_LEFT + DEVICE_INSET, center, -ADVANCE, accent);
+        _Text(middle, PLAYER_TOP + inset, size, editor.Device, WHITE, nameWidth, Face.ExtraBold);
+        _Chevron(GRID_RIGHT - DEVICE_INSET, center, ADVANCE, accent);
+    }
+
     private void _DrawEditor(ControlEditor editor, int selected, bool controller)
     {
         const int profileX = 166, profileY = 27, profileSize = 25, profileWidth = 274;
-        const int numberY = 61, numberSize = 18, headerY = 109, headerWidth = 170;
+        const int numberY = 61, numberSize = 18, headerWidth = 170;
         const int labelInset = 19, size = 18;
         const byte shade = 238, buttonAlpha = 22;
         const string format = "Page {0} / {1}", action = "ACTION", keyboard = "KEYBOARD", padHeading = "Prompts   /   {0}";
@@ -71,15 +123,18 @@ internal sealed unsafe partial class Picker
         _Tabs(selected, controller);
         _Text(profileX, profileY, profileSize, editor.Title, accent, profileWidth, Face.BlackItalic);
         _Text(profileX, numberY, numberSize, string.Format(format, editor.Page + STEP, editor.PageCount), QUIET);
+        if (editor.ShowPlayers) _DrawPlayers(editor, controller, accent);
+        var top = _BindingTop(editor) - BIND_ROW;
+        var headerY = top + STEP;
         _Text(GRID_LEFT + labelInset, headerY, size, action, QUIET, headerWidth, Face.ExtraBold, true);
         _Text(KEY_LEFT + BIND_WIDTH / HALVES, headerY, size, keyboard, QUIET, BIND_WIDTH, Face.ExtraBold);
         const int shortcutX = 30, headingX = 154, headingWidth = 200, headingInset = 6;
         const string promptKey = "P";
         var shortcut = controller ? Prompts.Label(SDL_GAMEPAD_BUTTON_LEFT_STICK) : promptKey;
-        _Box(PAD_LEFT, BIND_TOP - BIND_ROW, BIND_WIDTH, BIND_ROW - ROW_GAP, WHITE, buttonAlpha);
-        _Keycap(PAD_LEFT + shortcutX, BIND_TOP - BIND_ROW + CELL_CENTER, shortcut, accent, scale: BIND_SCALE);
-        _Text(PAD_LEFT + headingX, BIND_TOP - BIND_ROW + headingInset, size,
-            string.Format(padHeading, Prompts.Choice), accent, headingWidth, Face.ExtraBold);
+        _Box(PAD_LEFT, top, BIND_WIDTH, BIND_ROW - ROW_GAP, WHITE, buttonAlpha);
+        _Keycap(PAD_LEFT + shortcutX, top + CELL_CENTER, shortcut, accent, scale: BIND_SCALE);
+        _Text(PAD_LEFT + headingX, top + headingInset, size,
+            string.Format(padHeading, editor.Choice(Prompts)), accent, headingWidth, Face.ExtraBold);
         _DrawBindings(editor, accent);
         _EditorCommands(editor, controller, accent);
     }
@@ -114,11 +169,12 @@ internal sealed unsafe partial class Picker
     {
         const int labelInset = 19, size = 18, labelWidth = 355, rowInset = 6;
         const byte selectedAlpha = 43, idleAlpha = 13;
-        var start = editor.Page * ControlEditor.PAGE_SIZE;
-        Array.ForEach(editor.Map.Actions[start..Math.Min(start + ControlEditor.PAGE_SIZE, editor.Map.Actions.Length)], id =>
+        var start = editor.Page * editor.PageSize;
+        var style = editor.Style(Prompts);
+        Array.ForEach(editor.Map.Actions[start..Math.Min(start + editor.PageSize, editor.Map.Actions.Length)], id =>
         {
             var row = Array.IndexOf(editor.Map.Actions, id);
-            var y = BIND_TOP + (row - start) * BIND_ROW;
+            var y = _BindingTop(editor) + (row - start) * BIND_ROW;
             var active = row == editor.Row;
             var binding = editor.Map[id];
             _Box(GRID_LEFT, y, GRID_RIGHT - GRID_LEFT, BIND_ROW - ROW_GAP, WHITE, active ? selectedAlpha : idleAlpha);
@@ -136,12 +192,12 @@ internal sealed unsafe partial class Picker
                     return;
                 }
 
-                _Keycap(center, y + CELL_CENTER, name, focus ? INK : WHITE, focus ? accent : INK, BIND_SCALE, BIND_WIDTH);
+                _Keycap(center, y + CELL_CENTER, name, focus ? INK : WHITE, focus ? accent : INK, BIND_SCALE, BIND_WIDTH, style);
             }
 
             var button = editor.Map.Pad(id);
             Cell(KEY_LEFT, false, binding.Key == SDL_SCANCODE_UNKNOWN ? null : KeyName(binding.Key));
-            Cell(PAD_LEFT, true, button == SDL_GAMEPAD_BUTTON_INVALID ? null : Prompts.Label(button));
+            Cell(PAD_LEFT, true, button == SDL_GAMEPAD_BUTTON_INVALID ? null : ButtonPrompts.Label(button, style));
         });
     }
 

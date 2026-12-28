@@ -213,6 +213,29 @@ On desktop, open the **Controls** tab next to **Settings**
 or press **F6** in the launcher or pause menu. Each game and the launcher
 have separate profiles. Keyboard and controller bindings are saved independently.
 
+### Rise of Lyric local multiplayer (desktop)
+
+Open **Controls** for Rise of Lyric and select **P1–P4** with the mouse,
+**1–4**, or **C / R3**. Use **A / D**, the device arrows or the controller's
+**Start** button to change the device for that player. Bindings and prompt
+preferences are saved separately for each player. **Tab** switches to the
+shared Launcher profile. Any device can still navigate the launcher and its
+in-game overlay.
+
+P1 starts on **Auto** and uses the keyboard and any unassigned controllers.
+P2–P4 start **Disabled**. Each device can be assigned to one player at a time.
+For example, leave P1 on Auto and give P2 the keyboard to play with one
+controller and one keyboard. To move an assigned device, release it in the
+current player's tab first. If identical controllers expose no unique serial
+or device path, check their order after restarting the game.
+
+- **Story Mode** supports two players. Press **Plus** on P2's device during
+  gameplay to join. Use **Player 2 Dropout** in the game's pause menu to leave.
+- **Team Challenges** supports up to four players. At **Select Hero**, press
+  the mapped **A** button on each extra device to join, then choose a hero.
+
+### Editing bindings
+
 PlayStation controllers default to **Cross (×)** to confirm and **Circle (○)**
 to go back in the launcher. Saved button assignments take priority. To restore
 automatic defaults, reset the Launcher profile. Gameplay bindings stay separate.

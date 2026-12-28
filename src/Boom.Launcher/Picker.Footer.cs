@@ -77,11 +77,11 @@ internal sealed unsafe partial class Picker
     }
 
     private float _Keycap(float x, float y, string label, uint fill = WHITE, uint ink = INK,
-        float scale = STEP, int maxWidth = MAX_KEY_WIDTH)
+        float scale = STEP, int maxWidth = MAX_KEY_WIDTH, PromptStyle? style = null)
     {
         float radius = ROUND_RADIUS * scale;
         float height = KEY_HEIGHT * scale;
-        if (Prompts.Style == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
+        if ((style ?? Prompts.Style) == PromptStyle.PlayStation && label is ButtonPrompts.CIRCLE or ButtonPrompts.CROSS or ButtonPrompts.SQUARE or ButtonPrompts.TRIANGLE)
         {
             _Plate(x-radius, y-radius, height, height, fill, fill, radius: radius);
             _Symbol(x, y, label, ink, scale);
