@@ -179,9 +179,10 @@ public static unsafe partial class Display
             Hid.Keys = NO_INPUT;
             Hid.SetCircle(IDLE, IDLE);
             Hid.Touching = false;
+            Hid.SlingAxis = SlingshotDrag.DISABLED;
             LcdRenderer.Pointer = POINTER_OFF;
         }
-        else _ReadInput(pads, mouseDown);
+        else _ReadInput(pads, mouseDown, foreground);
     }
 
     private static bool _SecondaryReady() => Gpu.Vulkan.DualOutput

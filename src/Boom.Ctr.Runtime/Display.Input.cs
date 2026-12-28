@@ -9,7 +9,7 @@ public static unsafe partial class Display
     private struct PadInput(List<nint> pads) : IPixelVisitor
     {
         public uint Buttons;
-        public float CircleX, CircleY, DeltaX, DeltaY;
+        public float CircleX, CircleY, DeltaX, DeltaY, Pull;
         public bool Tap;
 
         public void Visit(int index)
@@ -24,7 +24,12 @@ public static unsafe partial class Display
             if (GameOverlay.Button(pad, ControlId.MoveDown)) CircleY = -PRESSED;
             if (GameOverlay.Button(pad, ControlId.MoveLeft)) CircleX = -PRESSED;
             if (GameOverlay.Button(pad, ControlId.MoveRight)) CircleX = PRESSED;
-            if (!ScreenComposition.Expand) return;
+            if (!ScreenComposition.Expand)
+            {
+                if (ScreenComposition.SlingshotActive)
+                    Pull = Math.Max(Pull, SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY) / AXIS_MAX);
+                return;
+            }
 
             DeltaX += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTX) / AXIS_MAX;
             DeltaY += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY) / AXIS_MAX;
@@ -84,7 +89,7 @@ public static unsafe partial class Display
         return b;
     }
 
-    private static void _ReadInput(List<nint> pads, bool mouseDown)
+    private static void _ReadInput(List<nint> pads, bool mouseDown, bool foreground)
     {
         int count;
         var keys = SDL_GetKeyboardState(&count);
@@ -101,6 +106,9 @@ public static unsafe partial class Display
         Hid.Keys = MenuStartup.FilterInitialButtons(input.Buttons, Combine(Combine(A, B), START));
         Hid.SetCircle(input.CircleX, input.CircleY);
         _Touch(input.DeltaX, input.DeltaY, input.Tap, mouseDown);
+        bool focused = foreground || SDL_GetKeyboardFocus() != null;
+        Hid.SlingAxis = focused && pads.Count > 0 && !mouseDown && ScreenComposition.SlingshotActive
+            ? input.Pull : SlingshotDrag.DISABLED;
     }
 
     private static void _Touch(float dx, float dy, bool tap, bool mouseDown)

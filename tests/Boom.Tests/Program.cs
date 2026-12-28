@@ -79,6 +79,7 @@ Action[] tests =
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     DisplayTests.StageHints,
+    DisplayTests.SlingshotStick,
     DisplayTests.SeparateScreens,
     DisplayTests.MonitorAssignments,
     PlatformTests.PerGameDisplays,

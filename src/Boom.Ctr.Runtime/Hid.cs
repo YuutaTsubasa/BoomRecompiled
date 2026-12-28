@@ -68,6 +68,8 @@ public sealed class Hid() : Service(PORT)
     }
     public static volatile bool Touching;
     public static volatile ushort TouchX, TouchY;
+    internal static volatile float SlingAxis = SlingshotDrag.DISABLED;
+    private SlingshotDrag _sling;
     private uint _previous;
     private int _index;
 
@@ -111,9 +113,12 @@ public sealed class Hid() : Service(PORT)
         M.W64(t, tick);
         M.W32(t + ENTRY_INDEX, (uint)_index);
         var te = t + TOUCH_ENTRIES + (uint)_index * touchStride;
-        M.W16(te, Touching ? TouchX : (ushort)RELEASED);
-        M.W16(te + SAMPLE_BYTES, Touching ? TouchY : (ushort)RELEASED);
-        M.W32(te + WORD_BYTES, Touching ? PRESSED : IDLE);
+        bool direct = Touching;
+        bool drag = _sling.Sample(SlingAxis, !direct && ScreenComposition.SlingshotActive, out var x, out var y);
+        if (!drag) x = y = (ushort)RELEASED;
+        M.W16(te, direct ? TouchX : x);
+        M.W16(te + SAMPLE_BYTES, direct ? TouchY : y);
+        M.W32(te + WORD_BYTES, direct || drag ? PRESSED : IDLE);
         const int padEvents = 2;
         IndexRange.Apply(padEvents, i => _events[i].Signal());
     }

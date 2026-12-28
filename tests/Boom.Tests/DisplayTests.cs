@@ -170,6 +170,7 @@ internal static class DisplayTests
             Equal(false, Screens.Map(center, grab, out _, out _));
             Paint(new(right, beamY, beamWidth, beamHeight), magenta);
             Screens.Observe(top, bottom, frame++);
+            Equal(!fire, Screens.SlingshotActive);
             Equal(!fire, Screens.Map(center, grab, out x, out y));
             if (fire) return;
 
@@ -177,13 +178,49 @@ internal static class DisplayTests
             Equal(true, Screens.Map(center, release, out x, out y));
             Equal((target, end), ((int)x, (int)y));
             Screens.Expand = true;
+            Equal(false, Screens.SlingshotActive);
             const int expandedCenter = 640, expandedGrab = 150;
             Equal(true, Screens.Map(expandedCenter, expandedGrab, out x, out y));
             Equal((target, origin), ((int)x, (int)y));
             Screens.Expand = false;
             Array.Clear(bottom);
             Screens.Observe(top, bottom, frame++);
+            Equal(false, Screens.SlingshotActive);
             Equal(false, Screens.Map(center, grab, out _, out _));
         });
+    }
+
+    internal static void SlingshotStick()
+    {
+        const float neutral = 0, drift = .12f, partial = .5f, down = 1;
+        const int settle = 20, center = 160, grab = 48, halfway = 133, pulled = 218;
+        var drag = new Ctr.SlingshotDrag();
+        bool Hold(float axis, int expected)
+        {
+            if (!drag.Sample(axis, true, out var x, out var y)) return false;
+
+            Equal((center, expected), ((int)x, (int)y));
+            return true;
+        }
+
+        void Advance(float axis) => Array.ForEach(Enumerable.Range(0, settle).ToArray(),
+            sample => Equal(true, drag.Sample(axis, true, out _, out _)));
+
+        Equal(false, drag.Sample(down, true, out _, out _));
+        Equal(false, drag.Sample(drift, true, out _, out _));
+        Equal(true, Hold(partial, grab));
+        Advance(partial);
+        Equal(true, Hold(partial, halfway));
+        Advance(down);
+        Equal(true, Hold(down, pulled));
+        Equal(true, Hold(partial, pulled));
+        Equal(false, drag.Sample(neutral, true, out _, out _));
+        Equal(true, Hold(down, grab));
+        Equal(false, drag.Sample(down, false, out _, out _));
+        Equal(false, drag.Sample(down, true, out _, out _));
+        Equal(false, drag.Sample(neutral, true, out _, out _));
+        Equal(true, Hold(down, grab));
+        Equal(false, drag.Sample(Ctr.SlingshotDrag.DISABLED, true, out _, out _));
+        Equal(false, drag.Sample(down, true, out _, out _));
     }
 }
