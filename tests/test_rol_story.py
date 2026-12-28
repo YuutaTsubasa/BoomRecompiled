@@ -206,6 +206,8 @@ class TransitionEvidence(unittest.TestCase):
             ("check_bay", island, gorge_road, "", ""),
             ("check_gorge", gorge_road, gorge, "", ""),
             ("check_eggman", gorge, island, "L07-01", ""),
+            ("check_harbor", island, "level09_cloudcity", "L09-01", ""),
+            ("check_sky", "level09_cloudcity", "level10_lyricslair", "L09-02 L09-04", "L10-10"),
         ):
             log = (f"[fs] open levels/{start}.wiiu.stream -> #1\n"
                    "[thread] RenderLoadingThread returned 0x0\n")

@@ -198,6 +198,12 @@ in a new batch with two more captures. After a clean stop, run
 | `check-bay` | Bygone Island | Unlock Mystery Bay and start running on the road to Creeper Gorge. |
 | `check-gorge` | Road to Creeper Gorge | Enter the gorge and move after the camera settles. |
 | `check-eggman` | Creeper Gorge | Reach the first Eggman movie, defeat Eggman and move back on Bygone Island. |
+| `check-harbor` | Bygone Island | Use Seaside Harbor Light to reach Sky Citadel and move after the flight. |
+| `check-sky` | Sky Citadel | Recover the last crystal, escape to the plane and move after the crash in Lyric's Lair. |
+
+For `check-sky`, review the last crystal, both locks above the gate,
+the flight and the first playable frames beside the wreck. Allow the
+arrival movie to end or skip it before sending a movement batch.
 
 For `check-eggman`, review all three cockpit attacks, the crystal pickup
 and the new objective at Seaside Harbor Light. The movie precedes the
