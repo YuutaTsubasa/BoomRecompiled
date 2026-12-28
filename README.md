@@ -201,6 +201,10 @@ its touch buttons. Click **−** to collapse it. **F2** or **R3** enlarges
 the touch screen, and **F3** switches layouts without leaving the game.
 Some menus still show both screens, and transitions can switch layouts briefly.
 
+At an Enerbeam slingshot in *Shattered Crystal*, Single Screen shows a
+touch panel in the lower right. Drag the purple ring down and release it
+to launch. The panel disappears as you take off.
+
 ## Recompiled Settings
 
 On desktop, launch the game from **Boom Recompiled**. Press **F1** or click **L3 + R3**
