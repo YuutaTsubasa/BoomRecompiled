@@ -20,27 +20,30 @@ internal static class ProgressTests
     private static readonly (int Offset, uint Value)[] FIELDS = [(4, SIZE), (8, 12), (12, TAG), (16, 40), (56, TAG), (60, 16), (76, TAG),
         (80, STRIDE), (84, SIZE - HEADER_LENGTH), (SIZE - sizeof(uint), TAG)];
 
-    internal static void Unlocks()
+    internal static void Placeholder()
     {
-        const int none = 0, quarter = 25, nearly = 99, earned = 3, full = 100, last = 1;
-        var directory = Directory.CreateTempSubdirectory();
+        const int next = 1;
+        var root = Directory.CreateTempSubdirectory();
         try
         {
-            var library = new Library(directory.FullName);
-            Array.ForEach(Game.All, game =>
+            var library = new Library(root.FullName);
+            Array.ForEach(Game.Indices, index =>
             {
-                Equal(none, library.RecordProgress(game, null).Best);
-                Equal(none, library.RecordProgress(game, quarter - last).Unlocked);
-                Equal(earned, library.RecordProgress(game, nearly).Unlocked);
-                var reopened = new Library(directory.FullName);
-                Equal(none, reopened.RecordProgress(game, nearly).Unlocked);
-                Equal(earned * quarter, reopened.RecordProgress(game, quarter).Best);
-                Equal(last, reopened.RecordProgress(game, full).Unlocked);
-                Equal(full, library.RecordProgress(game, null).Best);
-                Equal(none, library.RecordProgress(game, full).Unlocked);
+                var pages = new ExtraPages(index, null, null, null, library);
+                var initial = pages.Current;
+                Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Guide, initial);
+                pages.Move(-next, false, true, false);
+                Equal(ExtraSection.Achievements, pages.Current);
+                Equal(false, pages.Actionable);
+                pages.Move(next, false, false, true);
+                Equal(false, pages.Confirming);
+                Equal(ExtraSection.Achievements, pages.Current);
+                pages.Move(next, false, true, false);
+                Equal(initial, pages.Current);
             });
+            Equal(false, root.EnumerateFileSystemInfos().Any());
         }
-        finally { directory.Delete(true); }
+        finally { root.Delete(true); }
     }
 
     internal static void Goals()

@@ -25,7 +25,7 @@ internal sealed unsafe partial class Picker
     private static string _SectionLabel(ExtraSection section) => section switch
     {
         ExtraSection.Progress => TRACKER,
-        ExtraSection.Achievements => MILESTONES_LABEL,
+        ExtraSection.Achievements => ACHIEVEMENTS_LABEL,
         ExtraSection.Backups => BACKUPS_LABEL,
         ExtraSection.Options => BACKGROUND_LABEL,
         _ => GUIDE
@@ -46,7 +46,7 @@ internal sealed unsafe partial class Picker
         });
         _Text(GUIDE_X, SUBTITLE_Y, SUBTITLE_SIZE, Game.All[selected].Name, WHITE, GUIDE_WIDTH, Face.BlackItalic, true);
         if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
-        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(extra.Awards, accent);
+        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
         else if (extra.Current == ExtraSection.Options) _DrawBackgroundOptions(extra, accent);
         else _Controls(selected, controller);
