@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Boom.Formats.Ctr;
 
-public sealed record CardProfile(string Name, int Version, ulong Program, long Size, string Header, string Digest, bool European)
+public readonly record struct CardProfile(string Name, int Version, ulong Program, long Size, string Header, string Digest, bool European)
 {
     private const string RESOURCE = "Boom.Formats.games.json", PROGRAM = "programId", VERSION = "buildVersion";
     private const string SIZE = "imageSize", HEADER = "headerSha256", IMAGE = "imageSha256", REGION = "region", EUROPE = "EU";
@@ -25,11 +25,13 @@ public sealed record CardProfile(string Name, int Version, ulong Program, long S
     private bool _Matches(string game) => Name == game || Name.StartsWith(game + SEPARATOR, StringComparison.Ordinal);
 
     public static CardProfile Get(string game, int version = ORIGINAL) =>
-        PROFILES.SingleOrDefault(p => p._Matches(game) && p.Version == version) ?? throw new InvalidDataException(UNSUPPORTED);
+        _Require(PROFILES.SingleOrDefault(p => p._Matches(game) && p.Version == version));
 
     public static CardProfile Find(string game, ulong program, long size, string header) =>
-        PROFILES.SingleOrDefault(p => p._Matches(game) && p.Program == program && p.Size == size && p.Header == header)
-        ?? throw new InvalidDataException(UNSUPPORTED);
+        _Require(PROFILES.SingleOrDefault(p => p._Matches(game) && p.Program == program && p.Size == size && p.Header == header));
+
+    private static CardProfile _Require(CardProfile profile) =>
+        profile.Name == null ? throw new InvalidDataException(UNSUPPORTED) : profile;
 
     public static CardProfile Identify(string game, Ncch app, long size)
     {

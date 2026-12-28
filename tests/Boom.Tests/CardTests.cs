@@ -12,7 +12,7 @@ internal static class CardTests
     internal static void RegionalCards()
     {
         var library = new Library(WORK);
-        foreach (var game in Game.All.Where(g => !g.WiiU))
+        Array.ForEach(Game.All.Where(g => !g.WiiU).ToArray(), game =>
         {
             var original = CardProfile.Get(game.Id);
             var us = CardProfile.Get(game.Id, US_CARD);
@@ -27,20 +27,21 @@ internal static class CardTests
             Equal(false, library.Preview(game) == library.Preview(game, EU_CARD));
             Equal(false, library.BuildDirectory(game) == library.BuildDirectory(game, US_CARD));
             Equal(false, library.BuildDirectory(game, US_CARD) == library.BuildDirectory(game, EU_CARD));
-            foreach (var card in new[] { original, us, eu })
-                Equal(card, CardProfile.Find(game.Id, card.Program, card.Size, card.Header));
+            Array.ForEach(new[] { original, us, eu }, card =>
+                Equal(card, CardProfile.Find(game.Id, card.Program, card.Size, card.Header)));
 
             _Reject(() => CardProfile.Find(game.Id, us.Program, us.Size, eu.Header));
             _Reject(() => CardProfile.Find(game.Id, eu.Program, original.Size, eu.Header));
             _Reject(() => CardProfile.Find(game.Id == FIRE ? CRYSTAL : FIRE, us.Program, us.Size, us.Header));
-        }
+        });
     }
 
     private static void _Reject(Action test)
     {
+        var rejected = false;
         try { test(); }
-        catch (InvalidDataException) { return; }
+        catch (InvalidDataException) { rejected = true; }
 
-        throw new InvalidOperationException("Accepted mismatched card metadata.");
+        Equal(true, rejected);
     }
 }

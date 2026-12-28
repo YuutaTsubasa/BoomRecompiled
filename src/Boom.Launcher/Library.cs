@@ -187,8 +187,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public void Bind(Game game, GameFiles files)
     {
         files.Validate(game);
-        // A cached build skips the preparation worker. Verify the replacement before overwriting the binding.
-        if (!game.WiiU && !MobileHost.Active && HasBuild(game, files.Version))
+        var reuseCardBuild = !game.WiiU && !MobileHost.Active && HasBuild(game, files.Version);
+        if (reuseCardBuild)
         {
             using var image = File.OpenRead(files.Image);
             if (Convert.ToHexStringLower(SHA256.HashData(image)) != CardProfile.Get(game.Id, files.Version).Digest)
