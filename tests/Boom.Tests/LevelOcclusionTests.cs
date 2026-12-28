@@ -97,7 +97,7 @@ internal static class LevelOcclusionTests
     private const uint CAMERA = CAMERA_PAGE + 0x48EC, VARIABLES = VARIABLES_PAGE + 0x3764;
     private const uint PORTALS = MANAGER + 328, X = 12, Y = 28, Z = 44, FORWARD_Z = 36;
     private const uint NORMAL = 1, DEBUG = 2;
-    private const float BOARD_TILT = -0.63f, WALK_TILT = -0.34f, JUMP_Z = 102.4f;
+    private const float BOARD_TILT = -0.44f, WALK_TILT = -0.34f, JUMP_Z = 102.4f;
     private const float BOARD_X = 1040.53f, BOARD_Y = 918.93f, BOARD_Z = 100.81f, CONSOLE_Z = 98.33f;
 
     internal static void SimonBoard()

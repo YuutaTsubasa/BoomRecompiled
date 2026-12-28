@@ -11,7 +11,7 @@ internal sealed class LairVisibility
     private const int GETTER_SIZE = 12;
     private const uint NONE = 0, ENABLED = 1, DISABLED = 0;
     private const float LEFT = 1038, RIGHT = 1043, NEAR = 918, FAR = 925, LOW = 100.5f, HIGH = 101.5f;
-    private const float DOWNWARD = -0.58f, CONSOLE_HEIGHT = 99, JUMP_HEIGHT = 104;
+    private const float DOWNWARD = -0.4f, CONSOLE_HEIGHT = 99, JUMP_HEIGHT = 104;
     private readonly bool _supported;
     private volatile bool _active;
     private bool _inside;
