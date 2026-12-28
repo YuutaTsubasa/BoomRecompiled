@@ -108,6 +108,7 @@ internal static class MaterialTests
         var log = new List<string>();
         var errors = new List<string>();
         using var content = ModContent.Mount(new Archive(original), mods, log.Add, errors.Add);
+        Equal(false, content is ModContent { ReplacesFirstLoad: true });
         var file = content.Files.Single();
         Equal(expected.LongLength, content.Resolve(file).Size);
         using var copy = new MemoryStream();

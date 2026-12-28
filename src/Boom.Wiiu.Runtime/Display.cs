@@ -23,8 +23,7 @@ internal static unsafe partial class Display
 
     private const int FRAME_PENDING = 1, NORMAL_ADVANCE = 2, BOOT_FRAMES = 12, CONFIRM = 62;
     private const int FAST_CONFIRM = 10, NO_INPUT = 0, PRESS = 8, FAST_PRESS = 3, PARK = 132;
-    private const int FAST_PARK = 26, TITLE_PULSE = 6, TITLE_PERIOD = 18, TITLE_READY = 144;
-    private const int FAST_PULSE = 2, FAST_PERIOD = 4, FAST_TITLE = 12, HALF_HEIGHT = 360;
+    private const int FAST_PARK = 26, HALF_HEIGHT = 360;
     private const int HALF_WIDTH = 640, SIDE_Y = 180, INSET_HEIGHT = 225, INSET_WIDTH = 400;
     private const int INSET_Y = 471, INSET_X = 856;
     private const int PIXEL_STRIDE = 4, CHANNEL_MASK = 0xFF, RED_SHIFT = 16, GREEN_SHIFT = 8;
@@ -109,12 +108,12 @@ internal static unsafe partial class Display
 
     private static uint _PulseTitle(int frame)
     {
-        if (_titleFrame >= 0)
-        {
-            var age = frame - _titleFrame;
-            if (_fastMenu ? age >= FAST_TITLE && age % FAST_PERIOD < FAST_PULSE : age >= TITLE_READY && age % TITLE_PERIOD < TITLE_PULSE) return PLUS;
-        }
+        if (_titleFrame < 0) return NO_INPUT;
 
+        var step = TitleAdvance.Next(frame - _titleFrame, _fastMenu, Fs.FirstLoadMod);
+        if (step == TitleStep.PressPlus) return PLUS;
+
+        if (step == TitleStep.Reveal) MenuStartup.ParkAtMenu();
         return NO_INPUT;
     }
     internal static readonly StoryInput? STORY =
@@ -254,7 +253,7 @@ internal static unsafe partial class Display
         }
 
         if (!MenuStartup.Waiting || !MenuStartup.CAPTURE || _titleFrame < 0 ||
-            n - _titleFrame != (_fastMenu ? FAST_PREVIEW : TITLE_READY) || read(false) is not { } preview) return;
+            n - _titleFrame != (_fastMenu ? FAST_PREVIEW : TitleAdvance.READY) || read(false) is not { } preview) return;
 
         MenuStartup.SavePreview(preview.Pixels, preview.W, preview.H);
     }

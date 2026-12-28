@@ -8,6 +8,22 @@ internal static class StoryTests
     private const string BUTTON_A = "A", BUTTON_B = "B";
     private const uint MASK_A = 1, MASK_B = 2;
 
+    internal static void AlternateTitleMenu()
+    {
+        const int fastReady = 12, fastRelease = 14, beforeTitle = 143, regularReady = 144;
+        const int lastPress = 198, beforeReveal = 215, reveal = 216, later = 720;
+        Equal(TitleStep.PressPlus, TitleAdvance.Next(fastReady, true, false));
+        Equal(TitleStep.Wait, TitleAdvance.Next(fastRelease, true, true));
+        Equal(TitleStep.Wait, TitleAdvance.Next(beforeTitle, false, true));
+        Equal(TitleStep.PressPlus, TitleAdvance.Next(regularReady, false, true));
+        Equal(TitleStep.PressPlus, TitleAdvance.Next(lastPress, false, true));
+        Equal(TitleStep.Wait, TitleAdvance.Next(beforeReveal, false, true));
+        Equal(TitleStep.Reveal, TitleAdvance.Next(reveal, false, true));
+        Equal(TitleStep.Reveal, TitleAdvance.Next(later, true, true));
+        Equal(TitleStep.PressPlus, TitleAdvance.Next(reveal, false, false));
+        Equal(TitleStep.PressPlus, TitleAdvance.Next(later, true, false));
+    }
+
     private static uint _Key(string name) => name switch
     {
         BUTTON_A => MASK_A,
