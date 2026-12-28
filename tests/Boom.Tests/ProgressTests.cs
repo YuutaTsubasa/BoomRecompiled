@@ -20,6 +20,29 @@ internal static class ProgressTests
     private static readonly (int Offset, uint Value)[] FIELDS = [(4, SIZE), (8, 12), (12, TAG), (16, 40), (56, TAG), (60, 16), (76, TAG),
         (80, STRIDE), (84, SIZE - HEADER_LENGTH), (SIZE - sizeof(uint), TAG)];
 
+    internal static void Unlocks()
+    {
+        const int none = 0, quarter = 25, nearly = 99, earned = 3, full = 100, last = 1;
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new Library(directory.FullName);
+            Array.ForEach(Game.All, game =>
+            {
+                Equal(none, library.RecordProgress(game, null).Best);
+                Equal(none, library.RecordProgress(game, quarter - last).Unlocked);
+                Equal(earned, library.RecordProgress(game, nearly).Unlocked);
+                var reopened = new Library(directory.FullName);
+                Equal(none, reopened.RecordProgress(game, nearly).Unlocked);
+                Equal(earned * quarter, reopened.RecordProgress(game, quarter).Best);
+                Equal(last, reopened.RecordProgress(game, full).Unlocked);
+                Equal(full, library.RecordProgress(game, null).Best);
+                Equal(none, library.RecordProgress(game, full).Unlocked);
+            });
+        }
+        finally { directory.Delete(true); }
+    }
+
     internal static void Goals()
     {
         byte[] data = new byte[SIZE];

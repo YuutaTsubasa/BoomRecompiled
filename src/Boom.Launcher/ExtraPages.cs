@@ -9,6 +9,8 @@ internal sealed class ExtraPages
     private const int OPTIONS = 2;
     private const string WRITE_ERROR = "Could not save this preference. Check file permissions.";
     private readonly Library _library;
+    private readonly Action<Game, Achievements>? _notify;
+    internal Achievements Awards { get; private set; }
     private readonly string? _folder;
     private readonly SaveBackups? _store;
     private readonly Action? _reset;
@@ -28,26 +30,29 @@ internal sealed class ExtraPages
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
-    internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library)
+    internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library, Action<Game, Achievements>? notify = null)
     {
         GameIndex = gameIndex;
+        _notify = notify;
         _library = library;
         _folder = folder;
         _store = store;
         _reset = reset;
         Sections = Game.All[gameIndex].WiiU
-            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Options, ExtraSection.Guide]
-            : [ExtraSection.Backups, ExtraSection.Options, ExtraSection.Guide];
+            ? [ExtraSection.Progress, ExtraSection.Achievements, ExtraSection.Backups, ExtraSection.Options, ExtraSection.Guide]
+            : [ExtraSection.Achievements, ExtraSection.Backups, ExtraSection.Options, ExtraSection.Guide];
         _Read();
         _Reset();
     }
 
     private void _Read()
     {
-        if (!Game.All[GameIndex].WiiU) return;
-
-        Progress = Enumerable.Range(FIRST_SLOT, LyricProgress.FILE_COUNT)
-            .Select(slot => _folder == null ? null : LyricProgress.Read(_folder, slot)).ToArray();
+        var game = Game.All[GameIndex];
+        if (game.WiiU)
+            Progress = Enumerable.Range(FIRST_SLOT, LyricProgress.FILE_COUNT)
+                .Select(slot => _folder == null ? null : LyricProgress.Read(_folder, slot)).ToArray();
+        Awards = _library.RecordProgress(game, Achievements.Highest(game, _folder, Progress));
+        _notify?.Invoke(game, Awards);
     }
 
     private void _Reset()

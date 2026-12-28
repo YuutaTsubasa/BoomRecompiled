@@ -25,6 +25,7 @@ internal sealed unsafe partial class Picker
     private static string _SectionLabel(ExtraSection section) => section switch
     {
         ExtraSection.Progress => TRACKER,
+        ExtraSection.Achievements => MILESTONES_LABEL,
         ExtraSection.Backups => BACKUPS_LABEL,
         ExtraSection.Options => BACKGROUND_LABEL,
         _ => GUIDE
@@ -45,6 +46,7 @@ internal sealed unsafe partial class Picker
         });
         _Text(GUIDE_X, SUBTITLE_Y, SUBTITLE_SIZE, Game.All[selected].Name, WHITE, GUIDE_WIDTH, Face.BlackItalic, true);
         if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
+        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(extra.Awards, accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
         else if (extra.Current == ExtraSection.Options) _DrawBackgroundOptions(extra, accent);
         else _Controls(selected, controller);
@@ -98,16 +100,9 @@ internal sealed unsafe partial class Picker
         if (y >= SECTION_Y && y < SECTION_Y + SECTION_H && x < GUIDE_X + cell * extra.Sections.Length)
             extra.Select((int)(x - GUIDE_X) / cell);
         else if (extra.Current is ExtraSection.Backups or ExtraSection.Options && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
-        {
-            int row = (int)(y - HISTORY_Y) / HISTORY_STEP;
-            int count = extra.Current == ExtraSection.Backups ? extra.Backups.Length : extra.Options.Length;
-            if (row < count && (y - HISTORY_Y) % HISTORY_STEP < HISTORY_H)
-            {
-                extra.SelectRow(row);
-                return SDL_SCANCODE_RETURN;
-            }
-        }
-        else if (extra.Current == ExtraSection.Progress && x >= FILE_X && x < FILE_X + FILE_W && y >= FILE_TOP)
+            return _ClickHistory(extra, x, y);
+
+        if (extra.Current == ExtraSection.Progress && x >= FILE_X && x < FILE_X + FILE_W && y >= FILE_TOP)
         {
             int row = (int)(y - FILE_TOP) / (FILE_H + FILE_GAP);
             if (row < extra.Progress.Length && (y - FILE_TOP) % (FILE_H + FILE_GAP) < FILE_H) extra.SelectRow(row);

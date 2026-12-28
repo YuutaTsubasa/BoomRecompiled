@@ -12,7 +12,7 @@ internal sealed unsafe partial class Picker
 
     private void _DrawBackgroundOptions(ExtraPages extra, uint accent)
     {
-        _Text(SCOPE_X, SCOPE_Y, HEAD_SIZE, OPTIONS_SCOPE, QUIET, SCOPE_WIDTH, Face.ExtraBold);
+        if (!ShowingUnlock) _Text(SCOPE_X, SCOPE_Y, HEAD_SIZE, OPTIONS_SCOPE, QUIET, SCOPE_WIDTH, Face.ExtraBold);
         int row = ORIGIN;
         Array.ForEach(BACKGROUND_OPTIONS, label =>
         {

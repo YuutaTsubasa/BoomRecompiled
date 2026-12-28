@@ -11,10 +11,23 @@ internal sealed unsafe partial class Picker
     private const string NO_HISTORY = "No backups yet. Play and save to create one.";
     private const string GAME_RUNNING = "Return to Games before restoring a backup.";
     private const string NEED_GAME = "Import this game to manage its saves.";
-    private const string TIMESTAMP = "{0:yyyy-MM-dd   HH:mm:ss}", HISTORY_COUNT = "Files: {0}", CURRENT_DATA = "Current save";
+    private const string TIMESTAMP = "{0:yyyy-MM-dd   HH:mm:ss.fff}", HISTORY_COUNT = "Files: {0}", CURRENT_DATA = "Current save";
     private const string BACKUP_NOTE = "The last five different saves are kept on this device, before and after play.";
     private const int HISTORY_Y = 235, HISTORY_STEP = 66, HISTORY_H = 58, HISTORY_PAD = 16;
     private const int HISTORY_X = 326, HISTORY_SIZE = 20, HISTORY_FILES = 801, HISTORY_STATUS = 1112;
+    private const int RESTORE_HIT_WIDTH = 105;
+
+    private static SDL_Scancode _ClickHistory(ExtraPages extra, float x, float y)
+    {
+        int row = (int)(y - HISTORY_Y) / HISTORY_STEP;
+        int count = extra.Current == ExtraSection.Backups ? extra.Backups.Length : extra.Options.Length;
+        if (row >= count || (y - HISTORY_Y) % HISTORY_STEP >= HISTORY_H) return SDL_SCANCODE_UNKNOWN;
+
+        extra.SelectRow(row);
+        if (extra.Current == ExtraSection.Options) return SDL_SCANCODE_RETURN;
+
+        return extra.CanRestore && Math.Abs(x - HISTORY_STATUS) <= RESTORE_HIT_WIDTH ? SDL_SCANCODE_RETURN : SDL_SCANCODE_UNKNOWN;
+    }
 
     private static string _Date(SaveBackup backup) =>
         string.Format(System.Globalization.CultureInfo.InvariantCulture, TIMESTAMP, backup.SavedAt);

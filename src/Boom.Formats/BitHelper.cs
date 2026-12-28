@@ -38,4 +38,14 @@ internal static class BitHelper
     }
 
     internal static uint Replace(uint value, uint field, uint mask) => (value & ~mask) | (field & mask);
+
+    private const uint CRC_POLYNOMIAL = 0xEDB88320u;
+    private const int CRC_SHIFT = 1;
+    private static readonly uint[] CRC_TABLE = Enumerable.Range(0, byte.MaxValue + 1)
+        .Select(value => Enumerable.Range(0, BYTE_BITS).Aggregate((uint)value, (crc, _) => _CrcStep(crc))).ToArray();
+
+    private static uint _CrcStep(uint crc) => uint.IsOddInteger(crc) ? (crc >> CRC_SHIFT) ^ CRC_POLYNOMIAL : crc >> CRC_SHIFT;
+
+    internal static uint Crc32(byte[] data, int offset) => ~data.Skip(offset).Aggregate(uint.MaxValue,
+        (crc, value) => (crc >> BYTE_BITS) ^ CRC_TABLE[(crc ^ value) & byte.MaxValue]);
 }

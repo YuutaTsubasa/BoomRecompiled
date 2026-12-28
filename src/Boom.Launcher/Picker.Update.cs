@@ -45,6 +45,7 @@ internal sealed unsafe partial class Picker
             _Viewport(_layout.Left, _layout.FooterOffset);
             _Text(WIDTH / SUPERSAMPLE, FOOTER - ERROR_OFFSET, ERROR_SIZE, message, ERROR_COLOR);
         }
+        else _DrawUnlock();
     }
 
     private void _DrawUpdate(Version version) => _Dialog(UPDATE_TITLE, string.Format(UPDATE_VERSIONS, LauncherVersion.Current, version),

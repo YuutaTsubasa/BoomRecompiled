@@ -228,6 +228,15 @@ your choices per game. Render scale and renderer changes apply on the next
 launch. **Return to Games** asks for confirmation before closing the game.
 Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
+## Desktop Extras
+
+Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act. The **Control Guide** still lists your bindings.
+
+- **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
+- **Achievements** checks your highest single save when you open Extras or return to the launcher. Each game has four local milestones at 25%, 50%, 75% and 100%. Previously earned milestones survive restoring an older save. Nothing is sent to an online service.
+- **Save Backups** keeps up to five distinct snapshots per game and save location, taken before and after play. Return to Games to restore one. The confirmation defaults to Cancel. Restoring replaces **all slots** in that save location and backs up current saves first. US and European 3DS saves have separate histories.
+- **Background** lets you mute or pause gameplay when neither game window has focus. Both options are off by default and apply to all three desktop games.
+
 ## Controls
 
 In desktop **Controls** (F6), select **Prompts** with the mouse,
