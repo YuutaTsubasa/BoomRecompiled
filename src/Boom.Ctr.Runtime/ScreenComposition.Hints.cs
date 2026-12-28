@@ -9,25 +9,31 @@ internal static partial class ScreenComposition
         public void Visit(int index)
         {
             int x = area.X + index;
-            if (Count(pixels, BOTTOM.W, new(x, area.Y, COLUMN_WIDTH, area.H), _Gold) == 0) return;
+            if (Count(pixels, BOTTOM.W, new(x, area.Y, COLUMN_WIDTH, area.H), _HeadingPixel) == 0) return;
 
             Left = Math.Min(Left, x);
             Right = Math.Max(Right, x);
         }
     }
 
+    private static readonly Rect EXIT = new(260, 184, 60, 56);
+    private static readonly Rect BUBBLE = new(106, 90, 156, 68);
+    private static readonly Rect HINT_TEXT = new(80, 66, 176, 104);
+    private static readonly Rect HINT_PANEL = new(70, 66, 196, 112);
     private static readonly Rect FIRE_HEADING = new(56, 28, 208, 34), CRYSTAL_HEADING = new(102, 10, 204, 52);
     private static readonly Rect FIRE_FRAME = new(306, 76, 8, 52), CRYSTAL_PAPER = new(302, 134, 10, 20);
     private const int COLUMN_WIDTH = 1, TITLE_PAD = 2, BANNER_INDEX = 1, BAR_TOP = 64, BAR_LEFT = 132, BAR_RIGHT = 615;
     private static readonly Rect THIRD_LINE = new(108, 107, 194, 21), LOWER_LINES = new(108, 128, 194, 30);
-    private const int INK_RED = 110, INK_SAMPLES = 4, THIRD_LINE_SPACE = 32, FULL_TEXT_SPACE = 76;
+    private const int INK_RED = 24, HEADING_TINT = 104, PAPER_SAMPLES = 25, INK_SAMPLES = 4, THIRD_LINE_SPACE = 32, FULL_TEXT_SPACE = 76;
     private const float BAR_SLOPE = .123f;
+
+    private static bool _HeadingPixel(uint p) => _Gold(p) && (FireAndIce || _Red(p) > _BlueChannel(p) + HEADING_TINT);
 
     private static int _HintSpace(uint[] bottom)
     {
         if (FireAndIce) return EMPTY;
 
-        bool Ink(Rect area) => Count(bottom, BOTTOM.W, area, static p => _Red(p) < INK_RED) >= INK_SAMPLES;
+        bool Ink(Rect area) => Count(bottom, BOTTOM.W, area, static p => _Red(p) < INK_RED || _Blue(p)) >= INK_SAMPLES;
         if (Ink(LOWER_LINES)) return FULL_TEXT_SPACE;
 
         return Ink(THIRD_LINE) ? THIRD_LINE_SPACE : EMPTY;
@@ -36,7 +42,7 @@ internal static partial class ScreenComposition
     private static Layer[] _Hint(uint[] bottom)
     {
         if (FireAndIce ? Count(bottom, BOTTOM.W, FIRE_FRAME, _Gold) == 0 :
-            Count(bottom, BOTTOM.W, CRYSTAL_PAPER, static p => _Red(p) > BUBBLE_RED) == 0)
+            Count(bottom, BOTTOM.W, CRYSTAL_PAPER, static p => _Red(p) > BUBBLE_RED) < PAPER_SAMPLES)
             return STAGE_ONLY;
 
         bool open = _scene == _detail;
