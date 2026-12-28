@@ -220,7 +220,31 @@ the transfers but cannot confirm inventory. Check that the farm gate
 opens after reloading the island save. The ruins check ends on the first
 bridge, before the second water chase.
 
-A successful process exit only confirms the input ended. Require direct
-evidence of the last boss, ending, credits and a subsequent successful
-load before declaring a full story pass. Report hangs, crashes, incomplete
-routes and unexpected menus separately.
+## Ending and reload
+
+Start the last segment in Lyric's Lair. Capture the four barrier pulls,
+the four character routes and the final attack. Let the finale, credits
+and post-credits movie play through. Send neutral input with periodic TV
+captures during playback. Keep a clear frame from each movie and the
+Extreme Mode unlock prompt. Close the menus, capture free play on Bygone
+Island, then move with the left stick in a new batch and capture twice.
+Use Save + Quit and stop at the title.
+
+Launch another run with `--resume $ending` and select File 1. The runner
+stores a local SHA-256 digest of the copied save in `resume.sha256` before
+the game can overwrite it. Capture the island, then move and capture twice
+in a new batch. Verify the remaining exploration objective and Extreme Mode
+in Options. Stop and supply both run directories and the reviewed frame numbers.
+
+```powershell
+python tools/rol-story.py check-ending $ending --movies $finale $credits $epilogue --from-frame $freePlay --reload $reopened
+```
+
+The check requires the ordered movies, captures, save access, island loads,
+matching initial save digest and clean stops. Closing the menus with B
+does not count as movement. Inspect the listed pictures for the correct
+content and actual movement. The checker cannot tell whether playback
+was skipped between captures. A successful final segment alone cannot
+prove a playthrough from an empty slot. Keep the earlier runs and review
+their transitions too. Report hangs, crashes, incomplete routes and
+unexpected menus separately.
