@@ -108,6 +108,7 @@ Action[] tests =
     PlatformTests.GuestMemoryMapping,
     LevelOcclusionTests.Visibility,
     LevelOcclusionTests.SlowpokeGate,
+    LevelOcclusionTests.SimonBoard,
     RoadNormalTests.OppositeNormals,
     SplitRouteTests.WaterPlant,
     SplitRouteTests.PitRespawn,
