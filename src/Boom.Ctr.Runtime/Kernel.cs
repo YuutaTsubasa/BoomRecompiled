@@ -7,7 +7,6 @@ public static partial class Kernel
 {
     private sealed class ThreadExit : Exception;
 
-    private sealed class ArbiterWaiter { public uint Address; public KThread Thread = null!; public long Order; public bool Woken; }
     private const int FIRST_HANDLE = 0x100;
     private const int INITIAL_COUNT = 1;
     private const int HEAP_LIMIT = 0x10000000;
@@ -205,9 +204,9 @@ public static partial class Kernel
     private static void _Run(KThread t, uint entry)
     {
         _current = t;
-        AppCore.Acquire(t);
         try
         {
+            AppCore.Acquire(t);
             Guest.Dispatch(t.Cpu, entry);
             if (t.Cpu.Npc != 0)
                 EventPump.RunUntil(() =>
@@ -228,9 +227,11 @@ public static partial class Kernel
             if (Guest.Tracing) Guest.WriteTraces();
             Runtime.Exit(FATAL_EXIT);
         }
-
-        AppCore.Release(t);
-        lock (SCHED) { t.Done = true; Monitor.PulseAll(SCHED); }
+        finally
+        {
+            AppCore.Release(t);
+            lock (SCHED) { t.Done = true; Monitor.PulseAll(SCHED); }
+        }
     }
 
     public static void Svc(Cpu c, uint number)
