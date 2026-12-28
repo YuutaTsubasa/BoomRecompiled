@@ -50,6 +50,7 @@ Action[] tests =
     ControlTests.Edits,
     ControlTests.TriggerEdges,
     ControlTests.EmbeddedGamepadFocus,
+    HandheldGamepadTests.FocusAndReconnect,
     PromptTests.PhysicalButtons,
     KpadTests.ExtraPads,
     PlayerTests.Assignments,
