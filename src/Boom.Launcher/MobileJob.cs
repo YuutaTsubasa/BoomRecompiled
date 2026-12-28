@@ -1,4 +1,4 @@
-#if BOOM_PORTABLE
+#if BOOM_DESKTOP
 using System.Diagnostics;
 
 namespace Boom.Launcher;

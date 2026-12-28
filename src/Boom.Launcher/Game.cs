@@ -25,9 +25,13 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
             : CTR_MODULE;
     internal string VulkanOption => WiiU ? WII_OPTION : CTR_OPTION;
 
+    private const string MANAGED_EXTENSION = ".dll";
+    internal bool UsesHost(string exe) => LocalBuild.Portable ||
+        LocalBuild.CanPrepare(this) && (exe == LocalBuild.Host || Path.GetExtension(exe) == MANAGED_EXTENSION);
+
     internal bool RuntimeSupports(string exe, string typeName, string method)
     {
-        if (LocalBuild.Available) return true;
+        if (UsesHost(exe)) return true;
 
         var path = Path.Combine(Path.GetDirectoryName(exe)!, WiiU ? WII_RUNTIME : CTR_RUNTIME);
         if (!File.Exists(path)) return false;

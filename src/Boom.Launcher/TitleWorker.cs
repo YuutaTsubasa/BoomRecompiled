@@ -7,7 +7,7 @@ namespace Boom.Launcher;
 internal static class TitleWorker
 {
     public const string OPTION = "--rol-title";
-    private const string CHECKED = "--checked-memory", DOTNET = "dotnet";
+    private const string CHECKED = "--checked-memory";
     private const int SUCCESS = 0, FAILURE = 1;
 
     public static ProcessStartInfo Start(ITitleSource files)
@@ -19,10 +19,7 @@ internal static class TitleWorker
             UseShellExecute = false,
             RedirectStandardOutput = true
         };
-#if !BOOM_PORTABLE
-        if (Path.GetFileNameWithoutExtension(exe).Equals(DOTNET, StringComparison.OrdinalIgnoreCase))
-            info.ArgumentList.Add(typeof(TitleWorker).Assembly.Location);
-#endif
+        LocalBuild.AppendLauncher(info);
 
         info.ArgumentList.Add(OPTION);
         info.ArgumentList.Add(files.Image);

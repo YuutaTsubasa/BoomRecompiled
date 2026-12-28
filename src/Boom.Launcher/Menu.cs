@@ -109,7 +109,7 @@ internal static unsafe partial class Program
             view.Queued[index] = false;
             try
             {
-                _build.Start(index, _files[index]!);
+                _build.Start(library, index, _files[index]!);
                 view.BuildIndex = index;
                 view.BuildStage = _build.Stage;
             }
@@ -360,7 +360,7 @@ internal static unsafe partial class Program
             view.Open(Page.Games);
             if (MobileHost.Active) return;
 
-            if (!LocalBuild.Available)
+            if (!LocalBuild.CanPrepare(game))
             {
                 view.NeedsBuild[_selected] = !library.HasBuild(game, current.Version);
                 return;

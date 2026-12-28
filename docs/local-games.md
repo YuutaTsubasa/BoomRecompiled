@@ -51,8 +51,16 @@ Source builds use `__work__/rol-v16/`. Both versions share the save directory.
 For older Windows previews containing `scripts/build.zip`, install PowerShell 7
 and the .NET 11 SDK. For v0.1.1, follow the source build instructions below.
 
-For source checkouts, build the [launcher and tools](building.md#build-the-tools) first. Run one
-command below for a game you own. Use PowerShell 7 on Windows or follow
+For source checkouts, build the [launcher and tools](building.md#build-the-tools) first.
+For Shattered Crystal or Fire & Ice, select the image in the desktop launcher.
+Select **Prepare** if the image is already linked. Both Debug and Release
+use the built-in compiler when a standalone build is missing. The launcher
+keeps the cache in the checkout's private `__work__/<id>/portable-v1` directory
+with a version suffix for regional cards. Existing standalone builds take
+precedence, and both paths use the same saves.
+
+For Rise of Lyric or an optional standalone 3DS build, run one command
+below for a game you own. Use PowerShell 7 on Windows or follow
 the [Linux x64](building.md#linux-x64-preview) or
 [Apple Silicon](building.md#macos-on-apple-silicon) instructions.
 On macOS, run `./tools/build-macos.sh install` after building your games.

@@ -89,11 +89,13 @@ StreetPass off. Keep a backup of your saves while testing.
 
 1. On Windows x64, install the .NET 11 SDK and use a graphics driver with
    OpenGL 4.5 support. [Build the launcher](docs/building.md#build-the-tools)
-   and follow the [local build steps](docs/local-games.md) for your game.
+   and follow the [local build steps](docs/local-games.md) for Rise of Lyric.
+   For either 3DS game, the desktop launcher can prepare the game directly.
 2. Run `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`.
    Select a gray **No File** panel and choose your image. For Wii U, select
    your two key files if prompted. The launcher returns to the three panels.
-3. Select the game again to expand its title screen. Press **Enter** or
+3. For a previously linked 3DS image, select **Prepare** if prompted.
+   Once ready, select the game again to expand its title screen. Press **Enter** or
    **Start** to open the game menu. The first launch can take a while.
 4. Close the game window to return to the picker. During play, **Esc** sends
    the game's own Start or Plus button. During startup, **Esc** cancels the launch.
