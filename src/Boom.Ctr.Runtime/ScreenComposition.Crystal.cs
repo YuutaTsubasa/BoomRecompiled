@@ -1,0 +1,69 @@
+namespace Boom.Ctr;
+
+internal static partial class ScreenComposition
+{
+    private static readonly Rect INSCRIPTION = new(75, 0, 148, 240), BRASS_EDGE = new(0, 0, 35, 240);
+    private static readonly Rect DIAL = new(34, 83, 252, 50);
+    private const int PANEL_TEXT = 35, RUNE_PIXELS = 380, BRASS_PIXELS = 55;
+    private const int DIAL_PIXELS = 160, LIGHT_PIXELS = 9, LIGHT_BLUE = 150, LIGHT_GREEN = 145;
+
+    private static readonly Rect PAGE_LEFT = new(0, 180, 60, 60), PAGE_RIGHT = new(260, 180, 60, 60);
+    private static readonly Rect PAGE_BACK = new(186, 180, 60, 60), GRID = new(0, 0, 320, 164);
+
+    private const int PAGE_PIXELS = 75, GRID_BLUE = 120, RAIL_RED = 155, RAIL_DARK = 45, RAIL_PIXELS = 100;
+
+    private const int GALLERY_WIPE = 60;
+    private static long _lastGallery = NO_SCENE;
+
+    private static bool _ObserveCrystal(uint[] top, uint[] bottom, long frame)
+    {
+        var panel = _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(bottom, frame);
+        if (panel is null) return false;
+
+        _lastLevel = _lastMenu = NO_SCENE;
+        _lastMap = panel == ADVENTURE ? NO_SCENE : frame;
+        _scene = panel;
+        return true;
+    }
+
+    private static Layer[] _CrystalMap(uint[] bottom)
+    {
+        bool content = Count(bottom, BOTTOM.W, BOTTOM, static p =>
+            _Red(p) > MAP_RED || _BlueChannel(p) > MAP_BLUE || _Green(p) > MAP_GREEN, COARSE) >= MAP_PIXELS;
+        return content ? CRYSTAL_MAP : TRANSITION;
+    }
+
+    private static Layer[]? _CrystalPanel(uint[] bottom, long frame)
+    {
+        bool Button(Rect area) => Count(bottom, BOTTOM.W, area, _Blue, COARSE) >= PAGE_PIXELS;
+        if (Button(PAGE_BACK) && Button(PAGE_LEFT) && Button(PAGE_RIGHT) &&
+            Count(bottom, BOTTOM.W, GRID, _Blue, COARSE) < GRID_BLUE &&
+            Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE) < SIGN_THRESHOLD)
+        {
+            _lastGallery = frame;
+            return ADVENTURE;
+        }
+
+        static bool Red(uint p) => _Red(p) > RAIL_RED && _BlueChannel(p) < RAIL_DARK && _Green(p) < RAIL_DARK;
+        if (Count(bottom, BOTTOM.W, DIAL, _Wood, COARSE) >= DIAL_PIXELS &&
+            Count(bottom, BOTTOM.W, GRID, Red, COARSE) >= RAIL_PIXELS)
+            return TOY_SHOP;
+
+        if (_scene == ADVENTURE && frame - _lastGallery is >= EMPTY and <= GALLERY_WIPE) return ADVENTURE;
+
+        return _scene != MENU && _StoryTablet(bottom) ? TRANSITION : null;
+    }
+
+    private static bool _StoryTablet(uint[] bottom)
+    {
+        static bool Light(uint p) => _BlueChannel(p) > LIGHT_BLUE && _Green(p) > LIGHT_GREEN && _Red(p) < BUTTON_RED;
+        int Samples(Rect area, Func<uint, bool> test) => Count(bottom, BOTTOM.W, area, test, COARSE);
+
+        if (Samples(INSCRIPTION, _White) >= PANEL_TEXT) return false;
+
+        if (Samples(DIAL, _Wood) >= DIAL_PIXELS)
+            return Samples(PAGE_LEFT, _Blue) < PAGE_PIXELS && Samples(DIAL, Light) >= LIGHT_PIXELS;
+
+        return Samples(BRASS_EDGE, _Wood) >= BRASS_PIXELS && Samples(INSCRIPTION, _Blue) >= RUNE_PIXELS;
+    }
+}

@@ -134,6 +134,7 @@ internal static partial class ScreenComposition
     private static readonly Layer PANORAMA = new(false, TOP, new(40, 0, 1200, 720));
     private static readonly Layer[] TRANSITION = [BACKDROP, PANORAMA];
     private static readonly Layer[] CRYSTAL_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(808, 360, 448, 336))];
+    private static readonly Layer[] TOY_SHOP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(416, 360, 448, 336))];
     private static readonly Layer[] FIRE_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(24, 360, 448, 336))];
     private static readonly Layer[] ISLANDS = [
         BACKDROP, new(true, BOTTOM, new(24, 18, 912, 684)),
@@ -252,15 +253,7 @@ internal static partial class ScreenComposition
             return;
         }
 
-        if (!FireAndIce && _CrystalOverworld(top))
-        {
-            _lastMap = frame;
-            _lastLevel = _lastMenu = NO_SCENE;
-            bool content = Count(bottom, BOTTOM.W, BOTTOM, static p =>
-                _Red(p) > MAP_RED || _BlueChannel(p) > MAP_BLUE || _Green(p) > MAP_GREEN, COARSE) >= MAP_PIXELS;
-            _scene = content ? CRYSTAL_MAP : TRANSITION;
-            return;
-        }
+        if (!FireAndIce && _ObserveCrystal(top, bottom, frame)) return;
 
         bool playing = _scene[0] == WIDE;
         if (!playing && _TitleVisible(top, frame))

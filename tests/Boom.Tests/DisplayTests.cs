@@ -265,4 +265,83 @@ internal static class DisplayTests
         Equal(false, drag.Sample(Ctr.SlingshotDrag.DISABLED, true, out _, out _));
         Equal(false, drag.Sample(down, true, out _, out _));
     }
+
+    private static readonly Screens.Rect TABLET_EDGE = new(0, 0, 24, 240), TABLET_DIAL = new(48, 90, 224, 36);
+    private static readonly Screens.Rect TABLET_LIGHT = new(150, 100, 20, 20), CABINET_SIDE = new(0, 0, 16, 160);
+    private static readonly Screens.Rect LEFT_PAGE = new(0, 180, 60, 60), BACK = new(186, 180, 60, 60), RIGHT_PAGE = new(260, 180, 60, 60);
+
+    internal static void CrystalStoryAndToys()
+    {
+        const int upper = 400, lower = 320, height = 240, start = 10000, timer = 180, rings = 805;
+        const int width = 40, left = 40, panorama = 1200, preview = 800, previewIndex = 1, menu = 832;
+        const int shopX = 640, shopY = 528, oldX = 1200;
+        const ushort middleX = 160, middleY = 120;
+        const uint white = 0xffffff, gold = 0xffb000, red = 0xf01808, blue = 0x2255ff, brass = 0xa34a16, light = 0x28e0ef;
+        var top = new uint[upper * height];
+        var bottom = new uint[lower * height];
+        long frame = start;
+        Screens.Mode = ScreenMode.Single;
+        Screens.FireAndIce = false;
+        void Paint(Screens.Rect r, uint color) =>
+            Array.ForEach(Enumerable.Range(r.Y, r.H).ToArray(), y => Array.Fill(bottom, color, y * lower + r.X, r.W));
+        void Observe() => Screens.Observe(top, bottom, frame++);
+
+        Array.Fill(top, white, timer, width);
+        Array.Fill(top, gold, rings, width);
+        Array.Fill(bottom, blue);
+        Paint(TABLET_EDGE, brass);
+        Observe();
+        var story = Screens.Current;
+        Equal(left, story[^1].Destination.X);
+        Equal(panorama, story[^1].Destination.W);
+        Equal(false, story[^1].Touch);
+        Array.Clear(top);
+        Observe();
+        Equal(story, Screens.Current);
+        Array.Clear(bottom);
+        Paint(TABLET_DIAL, brass);
+        Paint(TABLET_LIGHT, light);
+        Observe();
+        Equal(story, Screens.Current);
+
+        Paint(CABINET_SIDE, red);
+        Observe();
+        Equal(true, Screens.Map(shopX, shopY, out var tx, out var ty));
+        Equal((middleX, middleY), (tx, ty));
+        Equal(false, Screens.Map(oldX, shopY, out _, out _));
+
+        Array.Clear(bottom);
+        Paint(LEFT_PAGE, blue);
+        Paint(BACK, blue);
+        Paint(RIGHT_PAGE, blue);
+        Array.Fill(top, white, timer, width);
+        Array.Fill(top, gold, rings, width);
+        Observe();
+        var grid = Screens.Current;
+        Equal(preview, grid[previewIndex].Destination.W);
+        Array.Fill(top, gold);
+        const int redRow = 104, redHeight = 55;
+        Array.Fill(top, red, upper * redRow, upper * redHeight);
+        Observe();
+        Equal(grid, Screens.Current);
+        Array.Clear(top);
+        Array.Clear(bottom);
+        Paint(BACK, white);
+        Observe();
+        Equal(grid, Screens.Current);
+        Array.Fill(top, gold);
+        Array.Fill(top, red, upper * redRow, upper * redHeight);
+        Array.Clear(bottom);
+        const int wipeFrames = 45, menuFrames = 30;
+        frame += wipeFrames;
+        Observe();
+        Equal(grid, Screens.Current);
+        frame += menuFrames;
+        Observe();
+        Equal(menu, Screens.Current[^1].Destination.W);
+        Paint(TABLET_DIAL, brass);
+        Paint(TABLET_LIGHT, light);
+        Observe();
+        Equal(menu, Screens.Current[^1].Destination.W);
+    }
 }
