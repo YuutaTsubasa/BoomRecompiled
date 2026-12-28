@@ -18,6 +18,7 @@
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
+    <Compile Include="..\MouseProfile.cs" />
     <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\MenuPreview.cs" />

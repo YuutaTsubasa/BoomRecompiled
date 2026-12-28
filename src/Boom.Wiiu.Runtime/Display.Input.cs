@@ -121,7 +121,7 @@ internal static unsafe partial class Display
     {
         GameOverlay.Configure(tv: true);
         _coopLayout = new(Environment.GetEnvironmentVariable(ControlMap.SETTING));
-        using var players = new LocalPlayers();
+        using var players = new LocalPlayers(window);
         using var embeddedInput = new EmbeddedGamepadInput();
         using var performance = new EmbeddedPerformance();
         Log.Write(WINDOW_LOG);
@@ -191,6 +191,8 @@ internal static unsafe partial class Display
         if (!waiting)
         {
             if (GameOverlay.Handle(e, out var released)) return false;
+
+            players.MouseEvent(e);
 
             var shortcut = GameOverlay.Shortcut(e, released, players.MapFor(e));
             if (shortcut != SDL_Scancode.SDL_SCANCODE_UNKNOWN) _LayoutKey(shortcut, SDL_GetModState());
@@ -264,6 +266,8 @@ internal static unsafe partial class Display
         uint buttonsDown = players.Read(firstPlayer, out var lx, out var ly, out var rx, out var ry);
         Misc.HostButtons = MenuStartup.FilterInitialButtons(buttonsDown, Combine(A, PLUS));
         Misc.SetSticks(lx, ly, rx, ry);
+        if (players.BlockTouch()) { Misc.Touch = NO_INPUT; return; }
+
         float mx, my;
         var buttons = SDL_GetMouseState(&mx, &my);
         int ww, wh;

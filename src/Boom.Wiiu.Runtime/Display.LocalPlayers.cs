@@ -6,7 +6,7 @@ namespace Boom.Wiiu;
 internal static unsafe partial class Display
 {
     // The overlay sees every pad. Only gameplay is partitioned by player.
-    private sealed class LocalPlayers : IDisposable
+    private sealed partial class LocalPlayers : IDisposable
     {
         private readonly Dictionary<SDL_JoystickID, nint> _opened = new();
         internal List<nint> Pads { get; } = [];
@@ -16,7 +16,11 @@ internal static unsafe partial class Display
         private PlayerSlots _slots = null!;
         private int _revision = -1;
 
-        internal LocalPlayers() => _Reload();
+        internal LocalPlayers(SDL_Window* window)
+        {
+            _window = window;
+            _Reload();
+        }
 
         private void _Reload()
         {
@@ -77,12 +81,17 @@ internal static unsafe partial class Display
             _ => Profiles[_slots.KeyboardPlayer]
         };
 
-        internal uint Read(int player, out float lx, out float ly, out float rx, out float ry) =>
-            _ReadButtons(Profiles[player], _slots.KeyboardOwner == player, _assigned[player], out lx, out ly, out rx, out ry);
+        internal uint Read(int player, out float lx, out float ly, out float rx, out float ry)
+        {
+            var buttons = _ReadButtons(Profiles[player], _slots.KeyboardOwner == player, _assigned[player], out lx, out ly, out rx, out ry);
+            if (_relative && BitHelper.HasAny(buttons, PLUS)) _ReleaseMouse();
+            return buttons;
+        }
 
         internal void PollExtras(bool captured)
         {
             _Reload();
+            _UpdateMouse(captured);
             for (var player = 1; player < PlayerSlots.Count; player++)
             {
                 var connected = _slots.KeyboardOwner == player || _assigned[player].Count != 0;
@@ -99,6 +108,7 @@ internal static unsafe partial class Display
 
         public void Dispose()
         {
+            _ReleaseMouse();
             foreach (var pad in Pads) SDL_CloseGamepad((SDL_Gamepad*)pad);
             Pads.Clear();
             _opened.Clear();

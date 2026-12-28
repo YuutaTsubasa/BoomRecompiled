@@ -55,30 +55,44 @@ internal sealed unsafe partial class Picker
 
         if (x < GRID_LEFT || x >= GRID_RIGHT) return SDL_SCANCODE_UNKNOWN;
 
-        if (editor.ShowPlayers && y is >= PLAYER_TOP and < PLAYER_TOP + PLAYER_HEIGHT)
-        {
-            if (x < PLAYER_LEFT) return SDL_SCANCODE_C;
-
-            if (x < PLAYER_LEFT + PLAYER_WIDTH * PlayerSlots.Count)
-                return (SDL_Scancode)((int)SDL_SCANCODE_1 + (int)(x - PLAYER_LEFT) / PLAYER_WIDTH);
-
-            if (x < KEY_LEFT) return SDL_SCANCODE_UNKNOWN;
-
-            return x >= DEVICE_LEFT && x < DEVICE_LEFT + DEVICE_INSET * HALVES ? SDL_SCANCODE_A : SDL_SCANCODE_D;
-        }
+        if (editor.ShowPlayers && y is >= PLAYER_TOP and < PLAYER_TOP + PLAYER_HEIGHT) return _PlayerClick(x);
 
         var top = _BindingTop(editor);
-        if (x >= PAD_LEFT && y >= top - BIND_ROW && y < top) return SDL_SCANCODE_P;
+        if (y >= top - BIND_ROW && y < top) return _HeaderClick(editor, x);
 
         if (y >= top && y < top + editor.PageSize * BIND_ROW)
-        {
-            editor.Select(editor.Page * editor.PageSize + (int)(y - top) / BIND_ROW, x >= PAD_LEFT);
-            return SDL_SCANCODE_UNKNOWN;
-        }
+            return _RowClick(editor, x, (int)(y - top) / BIND_ROW);
 
         if (y < COMMAND_Y || y >= COMMAND_Y + EDIT_HEIGHT) return SDL_SCANCODE_UNKNOWN;
 
         return EDIT_COMMANDS[(int)(x - GRID_LEFT) / COMMAND_WIDTH].Code;
+    }
+
+    private static SDL_Scancode _PlayerClick(float x)
+    {
+        if (x < PLAYER_LEFT) return SDL_SCANCODE_C;
+
+        if (x < PLAYER_LEFT + PLAYER_WIDTH * PlayerSlots.Count)
+            return (SDL_Scancode)((int)SDL_SCANCODE_1 + (int)(x - PLAYER_LEFT) / PLAYER_WIDTH);
+
+        if (x < KEY_LEFT) return SDL_SCANCODE_UNKNOWN;
+
+        return x >= DEVICE_LEFT && x < DEVICE_LEFT + DEVICE_INSET * HALVES ? SDL_SCANCODE_A : SDL_SCANCODE_D;
+    }
+
+    private static SDL_Scancode _HeaderClick(ControlEditor editor, float x)
+    {
+        if (editor.ShowPlayers && x is >= MOUSE_TAB and < KEY_LEFT) return SDL_SCANCODE_M;
+
+        return !editor.MouseOpen && x >= PAD_LEFT ? SDL_SCANCODE_P : SDL_SCANCODE_UNKNOWN;
+    }
+
+    private static SDL_Scancode _RowClick(ControlEditor editor, float x, int row)
+    {
+        if (editor.MouseOpen) return editor.MouseClick(row, x >= KEY_LEFT && x < PAD_LEFT);
+
+        editor.Select(editor.Page * editor.PageSize + row, x >= PAD_LEFT);
+        return SDL_SCANCODE_UNKNOWN;
     }
 
     private static int _BindingTop(ControlEditor editor) => BIND_TOP + (editor.ShowPlayers ? PLAYER_SPACE : ORIGIN);
@@ -112,10 +126,9 @@ internal sealed unsafe partial class Picker
     private void _DrawEditor(ControlEditor editor, int selected, bool controller)
     {
         const int profileX = 166, profileY = 27, profileSize = 25, profileWidth = 274;
-        const int numberY = 61, numberSize = 18, headerWidth = 170;
-        const int labelInset = 19, size = 18;
-        const byte shade = 238, buttonAlpha = 22;
-        const string format = "Page {0} / {1}", action = "ACTION", keyboard = "KEYBOARD", padHeading = "Prompts   /   {0}";
+        const int numberY = 61, numberSize = 18;
+        const byte shade = 238;
+        const string format = "Page {0} / {1}";
         SDL_SetRenderViewport(_r, null);
         _Box(ORIGIN, ORIGIN, _layout.Width, _layout.Height, INK, shade);
         _Viewport(_layout.Left, _layout.Top);
@@ -125,6 +138,17 @@ internal sealed unsafe partial class Picker
         _Text(profileX, numberY, numberSize, string.Format(format, editor.Page + STEP, editor.PageCount), QUIET);
         if (editor.ShowPlayers) _DrawPlayers(editor, controller, accent);
         var top = _BindingTop(editor) - BIND_ROW;
+        if (editor.ShowPlayers) _MouseTab(editor, top, accent);
+        if (editor.MouseOpen) _MousePage(editor, top, accent);
+        else _BindingPage(editor, controller, top, accent);
+        _EditorCommands(editor, controller, accent);
+    }
+
+    private void _BindingPage(ControlEditor editor, bool controller, int top, uint accent)
+    {
+        const int labelInset = 19, size = 18, headerWidth = 170;
+        const byte buttonAlpha = 22;
+        const string action = "ACTION", keyboard = "KEYBOARD", padHeading = "Prompts   /   {0}";
         var headerY = top + STEP;
         _Text(GRID_LEFT + labelInset, headerY, size, action, QUIET, headerWidth, Face.ExtraBold, true);
         _Text(KEY_LEFT + BIND_WIDTH / HALVES, headerY, size, keyboard, QUIET, BIND_WIDTH, Face.ExtraBold);
@@ -136,7 +160,6 @@ internal sealed unsafe partial class Picker
         _Text(PAD_LEFT + headingX, top + headingInset, size,
             string.Format(padHeading, editor.Choice(Prompts)), accent, headingWidth, Face.ExtraBold);
         _DrawBindings(editor, accent);
-        _EditorCommands(editor, controller, accent);
     }
 
     private void _EditorCommands(ControlEditor editor, bool controller, uint accent)

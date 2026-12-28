@@ -54,7 +54,7 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        var map = Editor == null ? MenuControls : ControlEditor.Navigation;
+        var map = Editor == null ? MenuControls : ControlEditor.NAVIGATION;
         string Label(ControlId id) => _KeyLabel(controller, Prompts.Label(map.Pad(id)), KeyName(map.Key(id)));
         _Keycap(PREV_X, TAB_MIDLINE, Label(ControlId.Previous));
         _Keycap(_nextX, TAB_MIDLINE, Label(ControlId.Next));

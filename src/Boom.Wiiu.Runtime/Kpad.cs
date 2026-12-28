@@ -46,9 +46,7 @@ internal sealed class Kpad
             }
 
             pad.Connected = true;
-            pad.Buttons = 0;
-            foreach (var (vpad, pro) in BUTTONS)
-                if (HasAny(buttons, vpad)) pad.Buttons = Combine(pad.Buttons, pro);
+            pad.Buttons = buttons;
             pad.LeftX = lx;
             pad.LeftY = ly;
             pad.RightX = rx;
@@ -56,7 +54,7 @@ internal sealed class Kpad
         }
     }
 
-    internal int Read(uint channel, Span<byte> status)
+    internal int Read(uint channel, Span<byte> status, MouseInput? mouse = null)
     {
         if (channel >= PLAYERS) return NO_CONTROLLER;
 
@@ -64,20 +62,34 @@ internal sealed class Kpad
         {
             ref var pad = ref _pads[channel];
             if (!pad.Connected) return NO_CONTROLLER;
+
             if (status.Length < STATUS_SIZE) return NO_SAMPLES;
 
             // Return one sample. Only the Pro extension carries buttons and sticks.
             status[..STATUS_SIZE].Clear();
             status[EXTENSION] = PRO_CONTROLLER;
             status[FORMAT] = PRO_FORMAT;
-            BinaryPrimitives.WriteUInt32BigEndian(status[HELD..], pad.Buttons);
-            BinaryPrimitives.WriteUInt32BigEndian(status[TRIGGERED..], Without(pad.Buttons, pad.Previous));
-            BinaryPrimitives.WriteUInt32BigEndian(status[RELEASED..], Without(pad.Previous, pad.Buttons));
+            var (rx, ry) = (pad.RightX, pad.RightY);
+            var input = pad.Buttons;
+            if (mouse?.Active == true)
+            {
+                var sampled = mouse.Sample((int)channel + 1, System.Diagnostics.Stopwatch.GetTimestamp(), ref rx, ref ry);
+                input = Combine(input, sampled);
+            }
+
+            const uint none = 0;
+            uint buttons = none;
+            foreach (var (vpad, pro) in BUTTONS)
+                if (HasAny(input, vpad)) buttons = Combine(buttons, pro);
+
+            BinaryPrimitives.WriteUInt32BigEndian(status[HELD..], buttons);
+            BinaryPrimitives.WriteUInt32BigEndian(status[TRIGGERED..], Without(buttons, pad.Previous));
+            BinaryPrimitives.WriteUInt32BigEndian(status[RELEASED..], Without(pad.Previous, buttons));
             BinaryPrimitives.WriteSingleBigEndian(status[LEFT_X..], pad.LeftX);
             BinaryPrimitives.WriteSingleBigEndian(status[LEFT_Y..], pad.LeftY);
-            BinaryPrimitives.WriteSingleBigEndian(status[RIGHT_X..], pad.RightX);
-            BinaryPrimitives.WriteSingleBigEndian(status[RIGHT_Y..], pad.RightY);
-            pad.Previous = pad.Buttons;
+            BinaryPrimitives.WriteSingleBigEndian(status[RIGHT_X..], rx);
+            BinaryPrimitives.WriteSingleBigEndian(status[RIGHT_Y..], ry);
+            pad.Previous = buttons;
             return SUCCESS;
         }
     }
