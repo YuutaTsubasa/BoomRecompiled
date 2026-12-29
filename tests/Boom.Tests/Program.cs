@@ -54,6 +54,8 @@ Action[] tests =
     GameplayMouseTests.Sample,
     ControlTests.Edits,
     ControlTests.TriggerEdges,
+    ControlTests.StickCapture,
+    ControlTests.HandheldBindings,
     ControlTests.EmbeddedGamepadFocus,
     ArbiterTests.WakeOrder,
     HandheldGamepadTests.FocusAndReconnect,

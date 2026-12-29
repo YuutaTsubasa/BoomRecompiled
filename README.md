@@ -337,7 +337,20 @@ automatic defaults, reset the Launcher profile. Gameplay bindings stay separate.
 
 The editor keeps its own fixed navigation. **F1**, **F6**, **F11** and the
 **L3 + R3** pause shortcut stay reserved. In-game changes take effect when you
-resume. Analog sticks still work alongside digital movement bindings.
+resume.
+
+For **Shattered Crystal** and **Fire & Ice**, you can also tilt the left stick
+to bind each direction. To move with the D-pad, select the controller cell
+for **Move up**, press D-pad up twice to confirm the swap, and repeat for
+down, left and right. The left stick now sends the game's D-pad inputs for
+character selection. The default layout preserves analog movement. Stick
+clicks, the right stick and launcher navigation are independent.
+
+Old 3DS profiles that already use a matching D-pad direction for movement
+get the corresponding stick direction in the empty D-pad slot. Existing
+button assignments are kept. When a button handles movement and the matching
+stick direction is unused, that direction still works for movement until
+you assign it elsewhere. Each game has its own profile.
 
 ### Default controls
 

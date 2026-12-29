@@ -109,6 +109,107 @@ internal static class ControlTests
         Equal(original, Background());
     }
 
+    internal static void StickCapture()
+    {
+        const short drift = 3000, held = 23000, partial = 13000;
+        var input = new ControlEvents();
+        var e = new SDL_Event { type = (uint)SDL_EVENT_GAMEPAD_AXIS_MOTION };
+        SDL_GamepadButton Tilt(short value)
+        {
+            e.gaxis.value = value;
+            return input.Press(e, stick: true);
+        }
+
+        e.gaxis.axis = (byte)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX;
+        e.gaxis.value = held;
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, input.Press(e));
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, Tilt(drift));
+        Equal(ControlMap.STICK_RIGHT, Tilt(held));
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, Tilt(partial));
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, Tilt(held));
+        Equal(ControlMap.STICK_LEFT, Tilt(short.MinValue));
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, Tilt(-held));
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, Tilt(drift));
+        Equal(ControlMap.STICK_LEFT, Tilt(-held));
+        e.gaxis.axis = (byte)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY;
+        Equal(ControlMap.STICK_UP, Tilt(-held));
+        Equal(ControlMap.STICK_DOWN, Tilt(held));
+        input.Press(new SDL_Event { type = (uint)SDL_EVENT_GAMEPAD_REMOVED });
+        Equal(ControlMap.STICK_DOWN, Tilt(held));
+        e.gaxis.axis = (byte)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY;
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, Tilt(held));
+    }
+
+    internal static void HandheldBindings()
+    {
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new Library(folder.FullName);
+            var game = ControlMap.Gameplay(false);
+            var editor = new ControlEditor(ControlMap.Launcher(), game, Game.All[CRYSTAL]);
+            void Choose(ControlId action) => editor.Select(Array.IndexOf(game.Actions, action), true);
+            void Pad(SDL_GamepadButton button) => editor.Handle(SDL_SCANCODE_UNKNOWN, button, library);
+            Equal(false, ControlMap.Launcher().Handheld);
+            Equal(false, ControlMap.Gameplay(true).Handheld);
+            Equal(ControlMap.STICK_RIGHT, game.Pad(ControlId.MoveRight));
+            Choose(ControlId.MoveRight);
+            Pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+            Equal(true, editor.Capturing);
+            Equal(ControlMap.STICK_RIGHT, game.Pad(ControlId.MoveRight));
+            Pad(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+            Equal(false, editor.Capturing);
+            Equal(ControlMap.STICK_RIGHT, game.Pad(ControlId.Right));
+            Equal(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, game.Pad(ControlId.MoveRight));
+            Choose(ControlId.A);
+            var events = new ControlEvents();
+            var tilt = new SDL_Event { type = (uint)SDL_EVENT_GAMEPAD_AXIS_MOTION };
+            tilt.gaxis.axis = (byte)SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY;
+            tilt.gaxis.value = short.MinValue;
+            Pad(editor.Press(events, tilt));
+            Pad(editor.Press(events, tilt));
+            Equal(true, editor.Capturing);
+            const short centered = 0;
+            tilt.gaxis.value = centered;
+            Pad(editor.Press(events, tilt));
+            tilt.gaxis.value = short.MinValue;
+            Pad(editor.Press(events, tilt));
+            Equal(false, editor.Capturing);
+            game.Load(library.ControlPath(Game.All[CRYSTAL]));
+            Equal(ControlMap.STICK_UP, game.Pad(ControlId.A));
+            Equal(SDL_GAMEPAD_BUTTON_EAST, game.Pad(ControlId.MoveUp));
+            Equal(ControlId.Right, game.Controller(ControlMap.STICK_RIGHT));
+            Equal(SDL_SCANCODE_RIGHT, game.Key(ControlId.MoveRight));
+            Equal(SDL_GAMEPAD_BUTTON_LEFT_STICK, game.Pad(ControlId.LeftStick));
+            game.Load(library.ControlPath(Game.All[ICE]));
+            Equal(ControlId.MoveRight, game.Controller(ControlMap.STICK_RIGHT));
+            _OldBindings(game, library.ControlPath(Game.All[ICE]));
+        }
+        finally { folder.Delete(true); }
+    }
+
+    private static void _OldBindings(ControlMap game, string path)
+    {
+        const string legacy = "MoveUp 82 -1\nMoveDown 81 -1\nMoveLeft 80 -1\nMoveRight 79 14\nRight 15 -1\n";
+        File.WriteAllText(path, legacy);
+        game.Load(path);
+        Equal(SDL_GAMEPAD_BUTTON_DPAD_RIGHT, game.Pad(ControlId.MoveRight));
+        Equal(ControlId.Right, game.Controller(ControlMap.STICK_RIGHT));
+        Equal(ControlId.MoveUp, game.Controller(ControlMap.STICK_UP));
+        Equal(ControlId.MoveDown, game.Controller(ControlMap.STICK_DOWN));
+        Equal(ControlId.MoveLeft, game.Controller(ControlMap.STICK_LEFT));
+        Equal(legacy, File.ReadAllText(path));
+        const string alternate = "MoveUp 82 1\nMoveDown 81 -1\nMoveLeft 80 -1\nMoveRight 79 -1\nA 27 -1\n";
+        File.WriteAllText(path, alternate);
+        game.Load(path);
+        Equal(SDL_GAMEPAD_BUTTON_EAST, game.Pad(ControlId.MoveUp));
+        Equal(ControlMap.STICK_UP, game.AlternateStick(ControlId.MoveUp));
+        game.Assign(ControlId.A, ControlMap.STICK_UP);
+        Equal(SDL_GAMEPAD_BUTTON_INVALID, game.AlternateStick(ControlId.MoveUp));
+        game.Reset();
+        Equal(ControlId.MoveRight, game.Controller(ControlMap.STICK_RIGHT));
+    }
+
     internal static void TriggerEdges()
     {
         const short down = 21000, up = 0;

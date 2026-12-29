@@ -40,6 +40,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
     private const string REPLACE = "Press again to remove this binding from {0}.   F6 to cancel";
     private const string RESET = "Press Reset again to restore this profile.";
     private const string KEY = "Press a key.   F6 to cancel", BUTTON = "Press a controller button or trigger.   F6 to cancel";
+    private const string HANDHELD = "Press a button or trigger, or tilt the left stick.   F6 to cancel";
     private const string RESERVED = "Reserved shortcut. Try a different key or press F6 to cancel.";
     private const string SAVE_ERROR = "Could not save controls. Check folder permissions.";
     internal bool Menu { get; private set; }
@@ -86,6 +87,12 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Status = SAVE_ERROR; }
     }
 
+    internal SDL_GamepadButton Press(ControlEvents events, SDL_Event e)
+    {
+        var button = events.Press(e, stick: true);
+        return ControlMap.IsStick(button) && !(Pad && Capturing && Map.Handheld) ? SDL_GAMEPAD_BUTTON_INVALID : button;
+    }
+
     internal void Select(int index, bool pad)
     {
         if (index >= Map.Actions.Length) return;
@@ -94,7 +101,11 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
         Pad = pad;
         Capturing = true;
         _conflict = ControlId.None;
-        Status = Pad ? BUTTON : KEY;
+        Status = Pad
+            ? Map.Handheld
+                ? HANDHELD
+                : BUTTON
+            : KEY;
     }
 
     private void _Save(Library library)

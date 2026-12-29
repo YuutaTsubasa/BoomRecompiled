@@ -16,14 +16,10 @@ public static unsafe partial class Display
         {
             var pad = (SDL_Gamepad*)pads[index];
             Buttons = _PadButtons(pad, Buttons);
-            var ax = SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX) / AXIS_MAX;
-            var ay = -SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY) / AXIS_MAX;
-            if (MathF.Abs(ax) > DEAD_ZONE) CircleX = ax;
-            if (MathF.Abs(ay) > DEAD_ZONE) CircleY = ay;
-            if (GameOverlay.Button(pad, ControlId.MoveUp)) CircleY = PRESSED;
-            if (GameOverlay.Button(pad, ControlId.MoveDown)) CircleY = -PRESSED;
-            if (GameOverlay.Button(pad, ControlId.MoveLeft)) CircleX = -PRESSED;
-            if (GameOverlay.Button(pad, ControlId.MoveRight)) CircleX = PRESSED;
+            _Move(pad, ControlId.MoveUp, PRESSED, ref CircleY);
+            _Move(pad, ControlId.MoveDown, -PRESSED, ref CircleY);
+            _Move(pad, ControlId.MoveLeft, -PRESSED, ref CircleX);
+            _Move(pad, ControlId.MoveRight, PRESSED, ref CircleX);
             if (!ScreenComposition.Expand)
             {
                 if (ScreenComposition.SlingshotActive)
@@ -35,6 +31,24 @@ public static unsafe partial class Display
             DeltaY += SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHTY) / AXIS_MAX;
             Tap = GameOverlay.Button(pad, ControlId.LeftStick) || Tap;
         }
+    }
+
+    private static void _Move(SDL_Gamepad* pad, ControlId id, float sign, ref float axis)
+    {
+        var map = GameOverlay.Controls;
+        var binding = map.Pad(id);
+        if (!ControlMap.IsStick(binding))
+        {
+            if (GameOverlay.Button(pad, id)) { axis = sign; return; }
+
+            binding = map.AlternateStick(id);
+            if (binding == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID) return;
+        }
+
+        float amount = GameOverlay.StickValue(pad, binding) / AXIS_MAX;
+        if (amount <= DEAD_ZONE) return;
+
+        axis = sign * amount;
     }
 
     private const float DEAD_ZONE = 0.15f, AXIS_MAX = 32767f;
