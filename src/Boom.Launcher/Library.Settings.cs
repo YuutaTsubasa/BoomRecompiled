@@ -3,6 +3,8 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
+internal enum LyricAwards { None, Story, Complete }
+
 internal sealed partial class Library
 {
     private const string VIDEO_SETTING = ".video", SEPARATOR = " ";
@@ -23,9 +25,41 @@ internal sealed partial class Library
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
     internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
 
+    private const string AWARDS_SETTING = "rol.achievements";
+
+    internal LyricAwards Awards => _ReadSetting(AWARDS_SETTING) switch
+    {
+        nameof(LyricAwards.Complete) => LyricAwards.Complete,
+        nameof(LyricAwards.Story) => LyricAwards.Story,
+        _ => LyricAwards.None
+    };
+
+    internal bool RecordAwards(LyricProgress?[] slots, bool clear = false)
+    {
+        var saved = Awards;
+        var earned = slots.Any(slot => slot?.Complete == true)
+            ? LyricAwards.Complete
+            : slots.Any(slot => slot?.StoryFinished == true)
+                ? LyricAwards.Story
+                : LyricAwards.None;
+        if (earned == saved || !clear && earned < saved) return true;
+
+        try { _SaveSetting(AWARDS_SETTING, earned.ToString()); }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
+
+        return true;
+    }
+
+    internal void CheckAwards(Game game, int version)
+    {
+        if (!game.WiiU || MobileHost.Active || Awards == LyricAwards.Complete) return;
+
+        RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
+    }
+
     private const string HUB_SETTING = "rol.faster-hub", STAGE_SETTING = "rol.faster-stage";
-    internal RunSpeed FasterHub => RunSpeeds.Parse(_ReadSetting(HUB_SETTING));
-    internal RunSpeed FasterStage => RunSpeeds.Parse(_ReadSetting(STAGE_SETTING));
+    internal RunSpeed FasterHub => Awards == LyricAwards.None ? RunSpeed.Off : RunSpeeds.Parse(_ReadSetting(HUB_SETTING));
+    internal RunSpeed FasterStage => Awards == LyricAwards.Complete ? RunSpeeds.Parse(_ReadSetting(STAGE_SETTING)) : RunSpeed.Off;
     internal void SaveFasterHub(RunSpeed value) => _SaveSetting(HUB_SETTING, value.Value());
     internal void SaveFasterStage(RunSpeed value) => _SaveSetting(STAGE_SETTING, value.Value());
 

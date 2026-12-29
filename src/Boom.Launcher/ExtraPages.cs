@@ -8,7 +8,7 @@ internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, Kn
 
 internal sealed class ExtraPages
 {
-    private const int FIRST = 0, FIRST_SLOT = 1, STEP = 1;
+    private const int FIRST = 0, STEP = 1;
     private const string RESTORED = "Save data restored.";
     internal const int VISIBLE_ROWS = 5;
     private const string WRITE_ERROR = "Could not save this preference. Check file permissions.";
@@ -40,7 +40,16 @@ internal sealed class ExtraPages
     internal bool Quick { get; private set; }
     internal bool Muted { get; private set; }
     internal bool Paused { get; private set; }
-    internal bool Actionable => CanRestore || Current == ExtraSection.Improvement;
+    internal LyricAwards Awards { get; private set; }
+    internal bool CanClear => Current == ExtraSection.Achievements && Awards != LyricAwards.None;
+    internal bool Actionable => CanRestore || CanClear || Current == ExtraSection.Improvement && !Locked(Item);
+    internal bool Locked(Improvement item) => item switch
+    {
+        Improvement.HubRun => Awards == LyricAwards.None,
+        Improvement.StageRun => Awards != LyricAwards.Complete,
+        _ => false
+    };
+
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
@@ -53,8 +62,6 @@ internal sealed class ExtraPages
         _store = store;
         _reset = reset;
         AddOn = Game.All[gameIndex].WiiU && library.AddOn.Folder != null;
-        FasterHub = Game.All[gameIndex].WiiU ? library.FasterHub : RunSpeed.Off;
-        FasterStage = Game.All[gameIndex].WiiU ? library.FasterStage : RunSpeed.Off;
         Accurate = Game.All[gameIndex].WiiU && library.AccurateCompletion;
         Items = Game.All[gameIndex].WiiU
             ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
@@ -78,12 +85,17 @@ internal sealed class ExtraPages
         _Reset();
     }
 
-    private void _Read()
+    private bool _awardError;
+
+    private void _Read(bool clear = false)
     {
         if (!Game.All[GameIndex].WiiU) return;
 
-        Progress = Enumerable.Range(FIRST_SLOT, LyricProgress.FILE_COUNT)
-            .Select(slot => _folder == null ? null : LyricProgress.Read(_folder, slot)).ToArray();
+        Progress = LyricProgress.Slots(_folder);
+        _awardError = !_library.RecordAwards(Progress, clear);
+        Awards = _library.Awards;
+        FasterHub = _library.FasterHub;
+        FasterStage = _library.FasterStage;
     }
 
     private void _Reset()
@@ -92,6 +104,7 @@ internal sealed class ExtraPages
         if (Current == ExtraSection.Progress) Row = Math.Max(FIRST, Array.FindIndex(Progress, value => value != null));
         Message = null;
         ScrollTop = FIRST;
+        if (Current == ExtraSection.Achievements && _awardError) Message = WRITE_ERROR;
         if (Current == ExtraSection.Improvement)
         {
             Quick = _library.QuickLink;
@@ -156,10 +169,14 @@ internal sealed class ExtraPages
         }
 
         _reset?.Invoke();
+
+        _reset?.Invoke();
     }
 
     private void _Toggle()
     {
+        if (Locked(Item)) return;
+
         try
         {
             if (Item is Improvement.HubRun or Improvement.StageRun) _CycleSpeed();
@@ -223,7 +240,23 @@ internal sealed class ExtraPages
     internal void Resolve(bool confirm)
     {
         Confirming = false;
-        if (!confirm || !Accept || !CanRestore || _store == null) return;
+        if (!confirm || !Accept) return;
+
+        if (CanClear)
+        {
+            const string cleared = "Achievements cleared. Your saves and backups are unchanged.";
+            const string earned = "Achievements earned by existing saves have been unlocked again.";
+            _Read(clear: true);
+            if (!_awardError) _reset?.Invoke();
+            Message = _awardError
+                ? WRITE_ERROR
+                : Awards == LyricAwards.None
+                    ? cleared
+                    : earned;
+            return;
+        }
+
+        if (!CanRestore || _store == null) return;
 
         _reset?.Invoke();
         var error = _store.Restore(Backups[Row]);
@@ -244,7 +277,7 @@ internal sealed class ExtraPages
         if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
         else if (vertical && length > FIRST) SelectRow((Row + delta + length) % length);
         else if (confirm && Current == ExtraSection.Improvement) _Toggle();
-        else if (confirm && CanRestore)
+        else if (confirm && (CanRestore || CanClear))
         {
             Accept = false;
             Confirming = true;

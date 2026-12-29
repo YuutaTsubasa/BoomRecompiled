@@ -35,6 +35,8 @@ internal sealed unsafe partial class Picker
     private static string _ExtraAction(ExtraPages extra)
     {
         const string select = "Select", unlink = "Unlink";
+        if (extra.CanClear) return CLEAR_AWARDS;
+
         if (extra.CanRestore) return RESTORE_LABEL;
 
         if (extra.Item == Improvement.AddOn) return extra.AddOn ? unlink : select;
@@ -74,6 +76,8 @@ internal sealed unsafe partial class Picker
 
     private string _ImprovementHint(Improvement item) => item switch
     {
+        Improvement.HubRun when Extras?.Locked(item) == true => STORY_TASK,
+        Improvement.StageRun when Extras?.Locked(item) == true => FULL_TASK,
         Improvement.AddOn => Extras?.AddOn == true ? UNLINK_HINT : DLC_HINT,
         Improvement.KnucklesFix when NeedsBuild[LYRIC_INDEX] => PREPARE_FIX,
         Improvement.HubRun or Improvement.StageRun or Improvement.KnucklesFix when InGame => ON_RESUME,
@@ -161,7 +165,8 @@ internal sealed unsafe partial class Picker
                 Improvement.Pause => (PAUSE_BACKGROUND, _ToggleState(page.Paused)),
                 _ => _GraphicsValue(_GraphicsAction(item), scale)
             };
-            _ImprovementRow(y, label, value, accent, page.Row == index);
+            if (page.Locked(item)) _LockedSpeed(y, label, item, page.Row == index);
+            else _ImprovementRow(y, label, value, accent, page.Row == index);
         });
         _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, page.Message ?? _ImprovementHint(page.Item),
             page.Message == null ? QUIET : accent, GUIDE_WIDTH, alignLeft: true);
@@ -182,6 +187,24 @@ internal sealed unsafe partial class Picker
         int header = y - GROUP_STEP + GROUP_PAD;
         _Text(GUIDE_X, header, GROUP_SIZE, group, accent, GROUP_W, Face.ExtraBold, true);
         _Text(SCOPE_X, header, HEAD_SIZE, _Scope(group), QUIET, RANGE_W, Face.ExtraBold);
+    }
+
+    private void _LockedSpeed(int y, string label, Improvement item, bool active)
+    {
+        const int lockX = GUIDE_X + 342, body = 16, half = 8, loop = 10, radius = 5, weight = 2;
+        const int title = lockX + 28, nameWidth = 305, titleWidth = GUIDE_X + LIST_WIDTH - title - LIST_INSET;
+        const int inset = 12, mid = OPTION_H / HALVES, height = 12;
+        const uint dim = 0xb2b4b4, focused = 0x474949, idle = 0x282a2a;
+        const string required = "Complete \"{0}\"";
+        uint color = active ? WHITE : dim;
+        _Box(GUIDE_X, y, LIST_WIDTH, OPTION_H, active ? focused : idle, PANEL_ALPHA);
+        if (active) _Box(GUIDE_X, y, SECTION_GAP, OPTION_H, WHITE);
+        _Text(GUIDE_X + LIST_INSET, y + ITEM_PAD, HISTORY_SIZE, label, color, nameWidth, Face.ExtraBold, true);
+        _Plate(lockX - radius, y + mid - loop, loop, height, color, color, radius: radius);
+        _Plate(lockX - radius + weight, y + mid - loop + weight, loop - weight * HALVES, loop, INK, INK, radius: radius);
+        _Box(lockX - half, y + mid - weight, body, height, color);
+        string name = item == Improvement.HubRun ? SYNERGY_TITLE : HEROES_TITLE;
+        _Text(title, y + inset, GROUP_SIZE, string.Format(required, name), color, titleWidth, Face.SemiBold, true);
     }
 
     private void _ImprovementRow(int y, string label, string value, uint accent, bool active)

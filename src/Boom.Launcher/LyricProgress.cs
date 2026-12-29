@@ -5,6 +5,8 @@ namespace Boom.Launcher;
 
 internal sealed class LyricProgress(float percentage, LyricProgress.Goal[] goals)
 {
+    internal bool StoryFinished => Goals[STORY_INDEX].Remaining == EMPTY;
+    internal bool Complete => AccuratePercentage == PERCENT_SCALE;
     internal float Percentage => percentage;
     internal decimal AccuratePercentage { get; } = _Calculate(goals);
 
@@ -26,7 +28,7 @@ internal sealed class LyricProgress(float percentage, LyricProgress.Goal[] goals
 
     internal const string OPTION = "--completion-setting";
     internal const string SETTING = "accurate-completion";
-    private const int EMPTY = 0, FULL = 1;
+    private const int EMPTY = 0, FULL = 1, STORY_INDEX = 0, FIRST_SLOT = 1;
     internal const int FILE_COUNT = 3;
     private const string FILE_NAME = "game_{0:00}.sav";
     private const int LENGTH = 29252, START = 88, RECORD_SIZE = 24, TAG = 0x20627262, PERCENT = 72;
@@ -46,6 +48,9 @@ internal sealed class LyricProgress(float percentage, LyricProgress.Goal[] goals
         (4, LENGTH), (8, 12), (12, TAG), (16, 40), (56, TAG), (60, 16), (76, TAG),
         (80, RECORD_SIZE), (84, LENGTH - START - sizeof(uint)), (LENGTH - sizeof(uint), TAG)
     ];
+
+    internal static LyricProgress?[] Slots(string? folder) =>
+        Enumerable.Range(FIRST_SLOT, FILE_COUNT).Select(slot => folder == null ? null : Read(folder, slot)).ToArray();
 
     internal static LyricProgress? Read(string folder, int slot)
     {

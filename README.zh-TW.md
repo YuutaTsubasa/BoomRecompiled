@@ -140,9 +140,9 @@ v0.1.0 下載包只支援 Windows。
 從 Launcher 或遊戲中的自製設定選單開啟 **EXTRAS**。左右切換功能，上下選取項目，按確認執行。原本的按鍵對照仍在 **Control Guide**。
 
 - **Completion Tracker** 顯示《Rise of Lyric》各欄位上次存檔時的完成度及七項目標。累計金環以跨關卡收集 25,000 枚為目標，主線以進度節點計算。
-- **Achievements** 目前施工中，暫不記錄或解鎖成就。
+- **Extras → Achievements** 會記錄《Rise of Lyric》的兩項本機成就。任一格存檔完成主線即可解鎖城鎮加速。在同一格存檔達成 Completion Tracker 的全部目標，就能解鎖關卡加速。僅靠四捨五入顯示 100% 不算達標。舊存檔也會計入，開新檔仍保留獎勵。選 **Clear** 並確認後，只會清除成就，存檔與備份都會保留。若仍有達標的存檔，對應成就會立刻重新解鎖。兩款 3DS 遊戲的成就頁仍在施工中。
 - **Save Backups** 在開始和結束遊戲時備份，每個遊戲存檔目錄保留最多五份不同的快照。請先回到三遊戲選單再還原，確認視窗預設選「取消」。還原前會先備份目前的存檔，接著替換**所有存檔欄位**。3DS 美版與歐版各自保留備份。
-- 《Rise of Lyric》可在 **Extras → Improvement → Gameplay** 分別調整 **Faster Hub Movement**（城鎮）和 **Faster Stage Movement**（一般關卡）。按確認鍵依序切換 **OFF、1.25×、1.5×、1.75×、2×**，選 **Resume** 後生效。兩項預設關閉，舊版已開啟城鎮加速的玩家會保留 1.25×。倍率只影響玩家角色的水平跑步與衝刺，AI 隊友、垂直速度及自動追逐動作維持原速。高速時轉彎較容易跑過頭，助跑起跳也可能跳得更遠。
+- 《Rise of Lyric》可在 **Extras → Improvement → Gameplay** 分別調整 **Faster Hub Movement**（城鎮）和 **Faster Stage Movement**（一般關卡）。按確認鍵依序切換 **OFF、1.25×、1.5×、1.75×、2×**，選 **Resume** 後生效。兩項預設關閉，灰色選項會列出所需成就。先前儲存的倍率會在對應成就解鎖後生效。倍率只影響玩家角色的水平跑步與衝刺，AI 隊友、垂直速度及自動追逐動作維持原速。高速時轉彎較容易跑過頭，助跑起跳也可能跳得更遠。
 - 《Rise of Lyric》未更新版可在 **Extras → Improvement → Gameplay → Knuckles Jump Fix** 修正無限跳。開啟後，Knuckles 在空中攻擊上升時暫停，恢復遊戲會接續原本的動作，無法藉此反覆升高。預設關閉，遊戲中切換後選擇 **Resume** 即可套用。若開啟後桌面版顯示 **Prepare**，請選一次以更新本機建置。
 - 《Rise of Lyric》在 **Extras → Improvement → Gameplay → Luminous Suits DLC** 選擇自己的美版 DLC 展開資料夾（內含 `code`、`content`、`meta`）。若跳出選檔視窗，請選同一份 DLC 的 `title.tik`。啟動器只記住本機路徑。重新進入遊戲、選擇存檔後，在 **Nintendo 3DS Connect** 下方將 **Alternate Outfits** 切為 **On**。選 **Unlink** 會恢復自動偵測遊戲的 `dlc` 資料夾或 WUA。此功能取代原先的自製發光配色。
 - 《Rise of Lyric》可在 **Extras → Improvement → Gameplay → Accurate Completion** 開啟精確完成度，預設關閉。選檔畫面和完成度追蹤會依上次存檔的七項目標計算到小數點後兩位，扣除原版額外加成。未全數達成時最高顯示 99.99%，不會改動存檔或解鎖條件。

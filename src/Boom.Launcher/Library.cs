@@ -379,7 +379,11 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
         Video(game).Append(info.ArgumentList);
-        if (game.WiiU) _AppendLyricOptions(info.ArgumentList, files.Version);
+        if (game.WiiU)
+        {
+            CheckAwards(game, files.Version);
+            _AppendLyricOptions(info.ArgumentList, files.Version);
+        }
         else
         {
             info.ArgumentList.Add(RESOLUTION_OPTION);

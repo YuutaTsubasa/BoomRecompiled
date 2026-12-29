@@ -25,7 +25,7 @@ internal static class ProgressTests
     private static readonly (int Offset, uint Value)[] FIELDS = [(4, SIZE), (8, 12), (12, TAG), (16, 40), (56, TAG), (60, 16), (76, TAG),
         (80, STRIDE), (84, SIZE - HEADER_LENGTH), (SIZE - sizeof(uint), TAG)];
 
-    internal static void Placeholder()
+    internal static void AchievementNavigation()
     {
         const int next = 1;
         var root = Directory.CreateTempSubdirectory();
@@ -51,7 +51,7 @@ internal static class ProgressTests
         finally { root.Delete(true); }
     }
 
-    internal static void Goals()
+    internal static byte[] Sample(uint collected = EXTRA, bool finished = true)
     {
         byte[] data = new byte[SIZE];
         void Word(int offset, uint value) => BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
@@ -68,15 +68,23 @@ internal static class ProgressTests
         }
 
         Field(STORY, PREVIOUS, LAST, HALF);
-        Field(STORY, NEXT, LAST, HALF);
-        int rings = pos;
-        Field(RINGS, NUMBER, COLLECTED);
+        const uint penultimate = 0x00800000;
+        Field(STORY, NEXT, finished ? LAST : penultimate, HALF);
+        Field(RINGS, NUMBER, collected);
         Field(CHESTS, COUNT, CHEST_GOAL, CHEST_GOAL);
         Field(CROWNS, COUNT, CROWN_GOAL, CROWN_GOAL);
         Field(SHINIES, COUNT, SHINY_GOAL, SHINY_GOAL);
         Field(GLYPHS, BITS, MASK, GLYPH_TARGET);
         Array.ForEach(Enumerable.Range(START, (int)TEAM).ToArray(), n => Field(TIERS + (uint)n, NUMBER, TEAM));
 
+        return data;
+    }
+
+    internal static void Goals()
+    {
+        const int rings = HEADER + STRIDE * 2;
+        var data = Sample(COLLECTED);
+        void Word(int offset, uint value) => BinaryPrimitives.WriteUInt32BigEndian(data.AsSpan(offset), value);
         var parsed = LyricProgress.Parse(data)!;
         Equal(DISPLAY, parsed.Percentage);
         Equal(TOTAL, parsed.Goals[START].Count);
@@ -96,7 +104,83 @@ internal static class ProgressTests
         BinaryPrimitives.WriteSingleBigEndian(data.AsSpan(PERCENT), float.NaN);
         Equal(null, LyricProgress.Parse(data));
         BinaryPrimitives.WriteSingleBigEndian(data.AsSpan(PERCENT), SCORE);
-        Field(RINGS, NUMBER, EXTRA);
+        const int finalRecord = SIZE - sizeof(uint) - STRIDE;
+        data.AsSpan(rings, STRIDE).CopyTo(data.AsSpan(finalRecord));
         Equal(null, LyricProgress.Parse(data));
+    }
+
+    internal static void AchievementRewards()
+    {
+        const int step = 1;
+        const uint almost = 24999;
+        const string first = "game_01.sav", last = "game_03.sav";
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new Library(root.FullName);
+            var folder = root.FullName;
+            var slot = Path.Combine(folder, last);
+            var index = Array.FindIndex(Game.All, game => game.WiiU);
+            ExtraPages Open(ExtraSection section)
+            {
+                var page = new ExtraPages(index, folder, null, null, new Library(folder));
+                page.Select(Array.IndexOf(page.Sections, section));
+                return page;
+            }
+
+            library.SaveFasterHub(RunSpeed.X150);
+            library.SaveFasterStage(RunSpeed.X175);
+            File.WriteAllBytes(slot, Sample(finished: false));
+            File.WriteAllBytes(Path.Combine(folder, first), []);
+            var page = Open(ExtraSection.Improvement);
+            Equal(LyricAwards.None, page.Awards);
+            Array.ForEach(new[] { Improvement.HubRun, Improvement.StageRun }, item =>
+            {
+                page.SelectRow(Array.IndexOf(page.Items, item));
+                Equal(false, page.Actionable);
+                page.Move(step, false, false, true);
+            });
+            Equal(RunSpeed.Off, library.FasterHub);
+            Equal(RunSpeed.Off, library.FasterStage);
+            var partial = Sample(almost);
+            const float roundedFull = 1;
+            BinaryPrimitives.WriteSingleBigEndian(partial.AsSpan(PERCENT), roundedFull);
+            File.WriteAllBytes(Path.Combine(folder, first), partial);
+            page = Open(ExtraSection.Improvement);
+            Equal(LyricAwards.Story, page.Awards);
+            Equal(RunSpeed.X150, page.FasterHub);
+            Equal(RunSpeed.Off, page.FasterStage);
+            Equal(true, page.Locked(Improvement.StageRun));
+            File.WriteAllBytes(slot, Sample());
+            page = Open(ExtraSection.Achievements);
+            Equal(LyricAwards.Complete, page.Awards);
+            Equal(RunSpeed.X175, page.FasterStage);
+            Equal(true, page.CanClear);
+            File.Delete(slot);
+            Equal(LyricAwards.Complete, Open(ExtraSection.Achievements).Awards);
+            page.Move(step, false, false, true);
+            Equal(true, page.Confirming);
+            Equal(false, page.Accept);
+            page.Resolve(true);
+            Equal(LyricAwards.Complete, library.Awards);
+            void Clear()
+            {
+                page.Move(step, false, false, true);
+                page.Accept = true;
+                page.Resolve(true);
+            }
+
+            Clear();
+            Equal(LyricAwards.Story, library.Awards);
+            Equal(true, File.ReadAllBytes(Path.Combine(folder, first)).SequenceEqual(partial));
+            File.Delete(Path.Combine(folder, first));
+            Equal(LyricAwards.Story, Open(ExtraSection.Achievements).Awards);
+            Clear();
+            Equal(LyricAwards.None, library.Awards);
+            Equal(false, page.Actionable);
+            Equal(RunSpeed.Off, library.FasterHub);
+            Equal(RunSpeed.Off, library.FasterStage);
+        }
+        finally { root.Delete(true); }
     }
 }

@@ -53,6 +53,7 @@ internal static class BackgroundTests
         try
         {
             var library = new Library(temp.FullName);
+            Equal(true, library.RecordAwards([LyricProgress.Parse(ProgressTests.Sample())]));
             ExtraPages Open(int index)
             {
                 var page = new ExtraPages(index, null, null, null, library);
