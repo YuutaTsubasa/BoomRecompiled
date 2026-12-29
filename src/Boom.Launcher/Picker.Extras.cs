@@ -31,7 +31,7 @@ internal sealed unsafe partial class Picker
         _ => GUIDE
     };
 
-    private void _DrawExtras(ExtraPages extra, int selected, bool controller, int scale)
+    private void _DrawExtras(ExtraPages extra, int selected, GameFiles? files, bool controller, int scale)
     {
         var accent = _Accent(selected);
         int cell = GUIDE_WIDTH / extra.Sections.Length;
@@ -44,7 +44,7 @@ internal sealed unsafe partial class Picker
             _Text(x + (cell - SECTION_GAP) / HALVES, SECTION_Y + SECTION_PAD, SECTION_SIZE,
                 _SectionLabel(section), active ? INK : WHITE, cell - TABLE_PAD, Face.ExtraBold);
         });
-        _Text(GUIDE_X, SUBTITLE_Y, SUBTITLE_SIZE, Game.All[selected].Name, WHITE, GUIDE_WIDTH, Face.BlackItalic, true);
+        _ExtrasHeading(selected, files);
         if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
         else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);

@@ -24,7 +24,8 @@ internal sealed unsafe partial class Picker
         var heading = Page == Page.Settings ? SETTINGS_HEADING : CONTROLS_HEADING;
         if (Page == Page.Mods) _Text(CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, MODS_TAB, _Accent(selected), CATEGORY_LIMIT, Face.ExtraBold, true);
         else _GameHeading(selected, CATEGORY_X, CATEGORY_Y, CATEGORY_SIZE, CATEGORY_LIMIT, heading, _Accent(selected), false);
-        if (_DrawHeadingArt(selected, files)) return;
+        var area = new SDL_FRect { x = HEADING_X, y = SUBTITLE_TOP, w = SUBTITLE_WIDTH, h = SUBTITLE_HEIGHT };
+        if (_DrawHeadingArt(selected, files, area)) return;
 
         _Text(SHADOW_X, SHADOW_Y, GAME_TITLE_SIZE, name, SHADOW_COLOR, HEADING_LIMIT, Face.BlackItalic, true);
         _Text(HEADING_X, GAME_TITLE_Y, GAME_TITLE_SIZE, name, WHITE, HEADING_LIMIT, Face.BlackItalic, true);
@@ -39,11 +40,15 @@ internal sealed unsafe partial class Picker
         _Text(x, y, size, text, color, limit, Face.ExtraBold, true);
     }
 
-    private bool _DrawHeadingArt(int index, GameFiles? files)
+    private void _ExtrasHeading(int selected, GameFiles? files)
     {
-        if (files == null || _scenes[index] is not { } scene || scene.Files != files) return false;
+        const int top = SECTION_Y + SECTION_H + SECTION_PAD, height = LIST_TOP - top - SECTION_PAD;
+        var area = new SDL_FRect { x = GUIDE_X, y = top, w = SUBTITLE_WIDTH, h = height };
+        if (_DrawHeadingArt(selected, files, area)) return;
 
-        var area = new SDL_FRect { x = HEADING_X, y = SUBTITLE_TOP, w = SUBTITLE_WIDTH, h = SUBTITLE_HEIGHT };
-        return scene.DrawSubtitle(_r, area, centered: false);
+        _Text(GUIDE_X, SUBTITLE_Y, SUBTITLE_SIZE, Game.All[selected].Name, WHITE, GUIDE_WIDTH, Face.BlackItalic, true);
     }
+
+    private bool _DrawHeadingArt(int index, GameFiles? files, SDL_FRect area) =>
+        files != null && _scenes[index] is { } scene && scene.Files == files && scene.DrawSubtitle(_r, area, centered: false);
 }
