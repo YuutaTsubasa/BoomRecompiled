@@ -18,6 +18,8 @@ internal sealed class AwbBank
 
     public AwbBank(DiscAsset asset)
     {
+        if (asset.Bytes > CueSheet.MAX_PREVIEW_BYTES) throw new InvalidDataException("Title music bank is too large.");
+
         using var stream = new MemoryStream(checked((int)asset.Bytes));
         asset.Copy(stream);
         _data = stream.GetBuffer();

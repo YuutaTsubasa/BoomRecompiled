@@ -1,3 +1,4 @@
+using Boom.Formats;
 using Boom.Formats.Ctr;
 using Boom.Formats.Wiiu;
 
@@ -20,7 +21,7 @@ internal sealed class GameDisc(IDisposable image, IEnumerable<DiscAsset> assets)
     public DiscAsset Find(string path) =>
         Assets.Single(asset => asset.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
 
-    public static GameDisc Open(ITitleSource files)
+    public static GameDisc Open(ITitleSource files, ModLibrary? mods = null)
     {
         if (!TitleScene.IsWiiU(files))
         {
@@ -36,6 +37,7 @@ internal sealed class GameDisc(IDisposable image, IEnumerable<DiscAsset> assets)
         var content = WiiUContent.Open(files.Image, files.DiscKey, files.CommonKey);
         try
         {
+            if (mods != null) content = ModContent.Mount(content, mods, _ => { });
             return new(content, content.Files.Select(f => new DiscAsset(f.Path, f.Size, output => content.CopyTo(f, output))));
         }
         catch { content.Dispose(); throw; }

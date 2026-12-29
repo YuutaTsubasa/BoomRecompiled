@@ -52,7 +52,7 @@ internal static class TitleWorker
             };
             using var video = Runtime.OpenTitle(options, assembly);
             LyricStream.Write(output, files, video.DecodeMusic, video.Width, video.Height, video.Rate, video.Divisor,
-                pixels => video.ReadFrame(pixels));
+                pixels => video.ReadFrame(pixels), library.Mods(Game.All.Single(game => game.WiiU)));
             return SUCCESS;
         }
         catch (Exception ex)

@@ -64,8 +64,9 @@ class PackageChecks(unittest.TestCase):
     def test_three_desktops(self):
         for rid in HEADERS:
             with self.subTest(rid=rid):
-                self.assertEqual(len(tool["inventory"](rid)), 18)
+                self.assertEqual(len(tool["inventory"](rid)), 19)
                 self.assertIn("ZstdSharp.dll", tool["inventory"](rid))
+                self.assertIn("SharpCompress.dll", tool["inventory"](rid))
                 verify(self.fixture(rid))
 
     def test_extra_and_missing(self):
@@ -209,7 +210,7 @@ class PackageChecks(unittest.TestCase):
         for bad in (HEADERS["win-x64"], data[:-1], data + b"extra", self.bundle(sdl="linux-x64")):
             with self.assertRaises(ValueError):
                 inspect(*host, bad, preview=True)
-        for name in ("SDL3.dll", "ZstdSharp.dll", "Boom.Compiler.dll", "Microsoft.CodeAnalysis.CSharp.dll",
+        for name in ("SDL3.dll", "ZstdSharp.dll", "SharpCompress.dll", "Boom.Compiler.dll", "Microsoft.CodeAnalysis.CSharp.dll",
                      "Boom.Ctr.Runtime.dll", "System.Private.CoreLib.dll"):
             with self.subTest(missing=name), self.assertRaises(ValueError):
                 inspect(*host, self.bundle(missing=name), preview=True)

@@ -5,11 +5,17 @@ The launcher can replace existing game files when a game starts. Your source ima
 ## Try a mod
 
 1. Return to the three-game picker. Choose the game, press **Tab**, then select **Mods**. You can also press **E** twice from Settings. The tab is hidden during play and on mobile.
-2. Select **Install mod** and choose a ZIP. To install a folder, use **Open mods folder**, copy the complete package folder there, then choose **Refresh list**.
+2. Select **Install mod** and choose a ZIP or one of the *Rise of Lyric* formats below. To install a folder, use **Open mods folder**, copy the complete package folder there, then choose **Refresh list**.
 3. Select the new entry and choose **Enable**. New installations start disabled. With the list focused, **Enter** toggles the selected mod. Left and right switch between the list and its actions.
 4. Return to Games and start the game. To restore the original files, disable all mods for that game and start it again. Use **Refresh list** after editing files outside the launcher to discard preloaded game state.
 
 For *Rise of Lyric*, the [Better Drawing Configuration](https://gamebanana.com/mods/54027) download containing only `first_load.wiiu.stream` works directly. You can also select that file on its own. The launcher maps it to `content/Sonic_Crytek/first_load.wiiu.stream`. These packages have no manifest, so look for **First Load** in the list. The mod is a separate download. Its effects on performance depend on your setup.
+
+### Rise of Lyric title music
+
+Select the original `.7z` from [Green Hill Remix](https://gamebanana.com/sounds/61126) in **Install mod** and enable **Title Music**. The picker reloads the title music when you change the active replacement. Disable the mod to restore the original. If you edit a mod outside the launcher, choose **Refresh list**.
+
+The desktop importer accepts a 7z containing only `Music/music.acb` and `Music/music.awb` (up to 16 MiB each, 32 MiB archive). It installs both under `content/Sonic_Crytek/Sounds/`. Keep the pair together when changing priority. This replaces whole files and does not edit individual sounds or add loop points. The download is separate.
 
 ## Priority and removal
 

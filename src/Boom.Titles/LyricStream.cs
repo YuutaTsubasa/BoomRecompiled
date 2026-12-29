@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Boom.Formats;
 using Boom.Titles.Assets;
 
 namespace Boom.Titles;
@@ -13,10 +14,14 @@ public static class LyricStream
     private const int WARMUP = 5;
 
     public static void Write(Stream output, ITitleSource files, Func<ReadOnlyMemory<byte>, short[]> decode,
-        int width, int height, int rate, int divisor, Action<byte[]> readFrame)
+        int width, int height, int rate, int divisor, Action<byte[]> readFrame, ModLibrary? mods = null)
     {
         PcmClip? music = null;
-        try { music = TitleTheme.Lyric(files, decode); }
+        try
+        {
+            var clip = TitleTheme.Lyric(files, decode, mods);
+            if (clip.Rate is > NO_AUDIO and <= MAX_SAMPLE_RATE && clip.Channels == CHANNELS) music = clip;
+        }
         catch (Exception ex) { Console.Error.WriteLine("RoL music: " + ex.Message); }
 
         WriteHeader(output, width, height, rate, divisor, music);

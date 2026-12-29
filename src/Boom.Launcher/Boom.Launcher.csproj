@@ -11,6 +11,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
+    <Compile Include="../LyricMusicMod.cs" />
     <Compile Include="..\ScreenLayout.cs" />
     <Compile Include="..\CoopLayout.cs" />
     <Compile Include="..\VideoOptions.cs" />

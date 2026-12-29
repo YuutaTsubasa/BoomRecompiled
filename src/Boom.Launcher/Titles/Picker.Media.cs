@@ -144,6 +144,7 @@ internal sealed unsafe partial class Picker
 
     partial void _ResetMedia(int index)
     {
+        if (_focused != null && _scenes[index]?.Files == _focused) _StopMusic();
         if (index == _previewIndex) _ReleasePreview();
         _scenes[index]?.Dispose();
         _scenes[index] = null;

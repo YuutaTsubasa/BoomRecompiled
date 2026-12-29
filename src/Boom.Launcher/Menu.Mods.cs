@@ -7,7 +7,7 @@ internal static unsafe partial class Program
 {
     private sealed partial class Menu
     {
-        private const string MOD_FILE = "Mod package", MOD_ARCHIVE = "zip", MOD_WII = "zip;stream";
+        private const string MOD_FILE = "Mod package", MOD_ARCHIVE = "zip", MOD_WII = "zip;stream;7z";
         private const string MOD_ERROR = "Could not access mods. Check the folder and file permissions.";
         private const string FOLDER_ERROR = "The mods folder could not be opened.";
         private const int HIGHER = -1, LOWER = 1;
@@ -40,7 +40,12 @@ internal static unsafe partial class Program
             {
                 if (!refresh) preloads.Reset(_selected);
                 var storage = library.Mods(game);
+                var watchMusic = !refresh && game.WiiU && browser.Command is
+                    ModCommand.Toggle or ModCommand.Remove or ModCommand.Raise or ModCommand.Lower or ModCommand.Refresh;
+                var previous = watchMusic ? storage.MusicFiles() : default;
                 string? id = refresh ? null : _Command(browser, storage, game);
+                if (watchMusic && (browser.Command == ModCommand.Refresh || previous != storage.MusicFiles()))
+                    view.Rebind(_selected);
                 browser.Reload(storage.List(), id);
             }
             catch (Exception ex) when (ex is InvalidDataException or InvalidOperationException)
@@ -59,6 +64,10 @@ internal static unsafe partial class Program
             {
                 case ModCommand.Install:
                     var path = _Choose(window, MOD_FILE, game.WiiU ? MOD_WII : MOD_ARCHIVE, string.Empty);
+#if BOOM_DESKTOP
+                    if (path != null && game.WiiU) return LyricMusicMod.Install(storage, path);
+#endif
+
                     return path == null ? null : storage.Install(path);
                 case ModCommand.Folder:
                     Directory.CreateDirectory(storage.Root);

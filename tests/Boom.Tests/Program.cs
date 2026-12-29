@@ -9,6 +9,7 @@ Action[] tests =
     WuaTests.Archive,
     VolumeTests.Sources,
     ModTests.Packages,
+    ModTests.TitleMusic,
     MaterialTests.Overrides,
     MaterialTests.LuminousStyle,
     ArmTests.DiscoverMixedModeCalls,
