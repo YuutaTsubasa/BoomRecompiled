@@ -40,6 +40,8 @@ public static unsafe partial class Runtime
     internal static LevelOcclusion? Occlusion { get; private set; }
     internal static SplitRoute? Split { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
+    internal static HubRun? Hub { get; private set; }
+    public const string FASTER_HUB = "--faster-hub";
     internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
@@ -87,6 +89,8 @@ public static unsafe partial class Runtime
         Occlusion = new(symbols);
         Split = new(symbols);
         Coop = new(symbols);
+        Hub = HubRun.Create(symbols, GameLaunch.Arguments.Contains(FASTER_HUB));
+        Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);
         symbols.ForEach(sym =>
         {
@@ -107,7 +111,17 @@ public static unsafe partial class Runtime
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
         try { return Threads.RunMain(Image.Rpl.Entry); }
-        finally { Completion = null; Coop = null; Split = null; Occlusion = null; RoadNormalCopy = RoadNormal.UNKNOWN; Fs.CloseContent(); }
+        finally
+        {
+            Completion = null;
+            Coop = null;
+            Hub = null;
+            Guest.HubReturn = HubRun.DISABLED;
+            Split = null;
+            Occlusion = null;
+            RoadNormalCopy = RoadNormal.UNKNOWN;
+            Fs.CloseContent();
+        }
     }
 
     private static (int Start, int End) _Range(string value)

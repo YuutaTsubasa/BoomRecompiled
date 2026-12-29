@@ -37,7 +37,7 @@ public static unsafe class Guest
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void InvokeCompiled(Cpu cpu, int index) => _entries[index](cpu);
 
-    internal static uint MovieAdvance, FlashAdvance, SlotElement, ScoreDraw;
+    internal static uint MovieAdvance, FlashAdvance, SlotElement, ScoreDraw, HubReturn;
 
     public static volatile System.Collections.Concurrent.ConcurrentDictionary<uint, int>? DispatchCounts;
 
@@ -47,6 +47,7 @@ public static unsafe class Guest
         if (target == MovieAdvance && target != 0 && FlashAdvance != 0 &&
             c.lr == FlashAdvance + FLASH_RETURN_OFFSET && MenuStartup.Waiting)
             Display.AdvanceBootAnimation(c);
+        if (c.lr == HubReturn) Runtime.Hub?.Adjust(c, target, Runtime.Coop);
         if (c.lr == ScoreDraw) Runtime.Completion?.Center(c);
         if (target == SlotElement && target != 0) Runtime.Completion?.Format(c, Fs.SaveRoot, static size => SystemHeap.Alloc(size));
         if (DispatchCounts is { } dc) dc.AddOrUpdate(target, FIRST_CALL, (_, n) => n + 1);

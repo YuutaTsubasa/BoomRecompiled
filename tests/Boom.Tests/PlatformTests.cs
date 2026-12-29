@@ -224,6 +224,10 @@ internal static class PlatformTests
         var info = reopened.Start(game, files);
         var native = Library.NativePlatform || Library.RequiresVulkan;
         Equal(game.WiiU, info.ArgumentList.Contains(LyricProgress.OPTION));
+        Equal(false, info.ArgumentList.Contains(Wiiu.Runtime.FASTER_HUB));
+        reopened.SaveFasterHub(true);
+        Equal(game.WiiU, library.Start(game, files).ArgumentList.Contains(Wiiu.Runtime.FASTER_HUB));
+        reopened.SaveFasterHub(false);
         Equal(native, Library.RequestsVulkan(info));
         Equal(native, info.ArgumentList.Contains(game.WiiU ? wiiOption : ctrOption));
         Equal(false, info.ArgumentList.Contains(game.WiiU ? ctrOption : wiiOption));

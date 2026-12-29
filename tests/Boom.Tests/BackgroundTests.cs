@@ -73,6 +73,8 @@ internal static class BackgroundTests
                 Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.LuminousStyle));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
+                Equal(false, page.FasterHub);
                 Equal(false, page.LuminousStyle);
                 Equal(false, page.Accurate);
                 if (Game.All[index].WiiU)
@@ -88,6 +90,13 @@ internal static class BackgroundTests
                     Equal(false, Open(index).Accurate);
                     page.Move(step, false, false, true);
                     Equal(false, Open(index).LuminousStyle);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.HubRun));
+                    page.Move(step, false, false, true);
+                    Equal(true, Open(index).FasterHub);
+                    Equal(false, Open(index).Accurate);
+                    Equal(false, Open(index).LuminousStyle);
+                    page.Move(step, false, false, true);
+                    Equal(false, Open(index).FasterHub);
                     page.SelectRow(first);
                 }
 

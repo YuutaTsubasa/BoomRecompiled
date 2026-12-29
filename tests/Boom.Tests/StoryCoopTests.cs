@@ -29,6 +29,79 @@ internal static class StoryCoopTests
         Equal(expected, coop.Active);
     }
 
+    private static readonly RplSymbol[] MOVEMENT =
+    [
+        .. SYMBOLS,
+        new("StateUpdate__15CBrbAICompanionFf", 0x032135C8, 6028, 0, 0),
+        new("UpdateMovement__15CBrbAICompanionFv", 0x03209E60, 4812, 0, 0),
+        new("AddMovement__18CAnimatedCharacterFRC21SCharacterMoveRequest", 0x0284C9A8, 236, 0, 0)
+    ];
+
+    internal static void HubMovement()
+    {
+        const uint apply = 0x0284C9A8, submit = 0x0320AD04;
+        const uint stack = ACTOR + STRIDE * 3, request = stack + 0x108;
+        const uint x = request + 4, y = request + 8, z = request + 12;
+        const uint run = 2, sprint = 3, airborne = 6, chase = 68, state = ACTOR + 0x1B48, speed = ACTOR + 0x161C;
+        const float vx = 3, vy = -4, vz = 2, fasterX = 3.75f, fasterY = -5, normal = 7.5f;
+        Equal(null, HubRun.Create(MOVEMENT, false));
+        Equal(null, HubRun.Create(MOVEMENT[..^1], true));
+        var hook = HubRun.Create(MOVEMENT, true)!;
+        Equal(submit, hook.ReturnAddress);
+        var story = new StoryCoop(MOVEMENT);
+        M.Initialize();
+        M.Map(TABLE_PAGE, PAGE);
+        M.Map(ACTOR, PAGE);
+        M.W32(ROSTER, ACTOR);
+        M.W8(ACTOR + HUMAN, PLAYER);
+        M.W32(state, run);
+        M.WF32(speed, normal);
+        var cpu = new Cpu { r30 = ACTOR, r1 = stack, r4 = request, lr = submit };
+
+        void CheckMove(bool active)
+        {
+            M.WF32(x, vx);
+            M.WF32(y, vy);
+            M.WF32(z, vz);
+            hook.Adjust(cpu, apply, story);
+            Equal((double)(active ? fasterX : vx), M.RF32(x));
+            Equal((double)(active ? fasterY : vy), M.RF32(y));
+            Equal((double)vz, M.RF32(z));
+            Equal((double)normal, M.RF32(speed));
+        }
+
+        CheckMove(false);
+        story.Opened(HUB);
+        CheckMove(true);
+        M.W8(ACTOR + HUMAN, BOT);
+        CheckMove(false);
+        M.W8(ACTOR + HUMAN, PLAYER);
+        M.W32(state, sprint);
+        CheckMove(true);
+        const float nearLimit = 8, limit = 9.375f, launch = 12, stationary = 0;
+        M.WF32(x, nearLimit);
+        M.WF32(y, stationary);
+        hook.Adjust(cpu, apply, story);
+        Equal((double)limit, M.RF32(x));
+        M.WF32(x, launch);
+        hook.Adjust(cpu, apply, story);
+        Equal((double)launch, M.RF32(x));
+        M.W32(state, chase);
+        CheckMove(false);
+        M.W32(state, airborne);
+        CheckMove(false);
+        M.W32(state, run);
+        cpu.lr = MISSING;
+        CheckMove(false);
+        cpu.lr = submit;
+        story.Opened(STAGE);
+        CheckMove(false);
+        story.Opened(HUB);
+        CheckMove(true);
+        story.Opened(TITLE);
+        CheckMove(false);
+    }
+
     internal static void StoryPlayers()
     {
         M.Initialize();
