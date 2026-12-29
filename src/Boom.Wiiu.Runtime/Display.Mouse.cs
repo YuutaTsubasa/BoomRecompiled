@@ -31,7 +31,12 @@ internal static unsafe partial class Display
                 return;
             }
 
-            if (!_relative) return;
+            if (!_relative)
+            {
+                if (!_waitForRelease && type == SDL_EVENT_MOUSE_BUTTON_DOWN && e.button.which != SDL_TOUCH_MOUSEID &&
+                    e.button.button == LEFT_MOUSE) _ClickTv(e.button);
+                return;
+            }
 
             switch (type)
             {
@@ -49,6 +54,22 @@ internal static unsafe partial class Display
                     Misc.MOUSE.Button(e.button.button, _ButtonMask(action), type == SDL_EVENT_MOUSE_BUTTON_DOWN);
                     break;
             }
+        }
+
+        private void _ClickTv(SDL_MouseButtonEvent button)
+        {
+            _Reload();
+            var owner = _slots.KeyboardOwner;
+            if (owner < NO_INPUT || !Profiles[owner].Mouse.Enabled || !_Focused) return;
+
+            int width, height;
+            if (!SDL_GetWindowSize(_tv, &width, &height) ||
+                !TvLayout.TvAt(button.x, button.y, width, height, _mode, _expand, Gpu.Renderer.WideTv)) return;
+
+            var result = _CaptureMouse(owner, button.windowID, fromClick: true);
+            if (result is not (Notice.MouseCaptured or Notice.MouseFailed)) return;
+
+            MenuStartup.MouseStatus(result);
         }
 
         private void _ToggleMouse(SDL_WindowID source)
@@ -69,7 +90,7 @@ internal static unsafe partial class Display
             MenuStartup.MouseStatus(result);
         }
 
-        private Notice _CaptureMouse(int owner, SDL_WindowID source)
+        private Notice _CaptureMouse(int owner, SDL_WindowID source, bool fromClick = false)
         {
             if (owner < NO_INPUT) return Notice.MouseKeyboard;
 
@@ -80,7 +101,9 @@ internal static unsafe partial class Display
             var target = SDL_GetWindowID(_tv);
             if (source != target && !(_EmbeddedTv && (uint)source == NO_INPUT)) return Notice.MouseFocus;
 
-            if ((uint)SDL_GetMouseState(null, null) != NO_INPUT) return Notice.MouseHeld;
+            var buttons = (uint)SDL_GetMouseState(null, null);
+            if (fromClick) buttons = BitHelper.Without(buttons, LEFT_MOUSE);
+            if (buttons != NO_INPUT) return Notice.MouseHeld;
 
             if (_EmbeddedTv)
             {

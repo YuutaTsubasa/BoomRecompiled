@@ -60,7 +60,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
     private const string NO_KEYBOARD = "Set Device to Keyboard to use the mouse.";
     private const string OTHER_KEYBOARD = "P{0} has the keyboard. Select P{0} to set up the mouse.";
     private const string MOUSE_OFF = "Turn on Mouse controls first.";
-    private const string MOUSE_PLAY = "Close Controls, then press F7 in the TV window during gameplay.";
+    private const string MOUSE_PLAY = "Click the TV during gameplay. F1 opens settings and releases the mouse.";
     internal string MouseHint
     {
         get

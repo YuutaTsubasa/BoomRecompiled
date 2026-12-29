@@ -25,9 +25,9 @@ internal sealed class MenuPipe : IDisposable
     {
         private const int HINT_MS = 5000;
         private const string FORMAT = "{0}  |  {1}";
-        private const string CAPTURED = "Mouse camera on (F7 to release)", RELEASED = "Mouse released";
+        private const string CAPTURED = "Mouse camera on (F1 menu / F7 release)", RELEASED = "Mouse released";
         private const string KEYBOARD = "Assign Keyboard in Controls", DISABLED = "Enable Mouse controls for the keyboard player";
-        private const string FOCUS = "Focus the TV window and press F7", HELD = "Release mouse buttons and press F7";
+        private const string FOCUS = "Click the TV window to capture the mouse", HELD = "Release mouse buttons and press F7";
         private const string FAILED = "Mouse capture failed. Check play.log";
         private long _until;
         private string? _hint;

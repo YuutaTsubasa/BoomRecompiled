@@ -316,14 +316,15 @@ If the switch reads **On (inactive)**, select the player who has the keyboard
 or assign **Keyboard** under **Device**. P1 on **Auto** uses the keyboard
 unless another player has it.
 
-During play, release all mouse buttons and press **F7** in the TV window
-to capture the mouse. This also closes the enlarged **F2** GamePad view.
-In windowed mode, the title bar shows capture status and troubleshooting hints. Press **F7**
-again to use the pointer on the GamePad. After leaving the window or opening
-the launcher overlay, press **F7** again when ready to resume mouse look.
+During play, **left-click the TV picture** to capture the mouse. The first
+click only captures the pointer. GamePad clicks still work as touch input.
+Press **F1** to open settings and release the pointer. After **Resume** or
+switching back to the game, click the TV again. **F7** still toggles capture
+without opening settings and closes the enlarged **F2** GamePad view on capture.
 
 - Move the mouse to control the right stick. Adjust sensitivity and invert
-  vertical movement on the Mouse page.
+  vertical movement on the Mouse page. Levels 6–10 reach full stick deflection
+  with less travel. The game still limits maximum turn speed.
 - Left click defaults to **Y** (attack). Use the arrows to assign any of
   the five buttons or leave them unbound. Mouse settings are saved per player.
 - If F7 already has a keyboard binding, move it to another key first.

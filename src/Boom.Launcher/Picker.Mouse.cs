@@ -40,8 +40,8 @@ internal sealed unsafe partial class Picker
     private void _MousePage(ControlEditor editor, int top, uint accent)
     {
         const string title = "MOUSE", heading = "RISE OF LYRIC", capture = "F7";
-        const string instructions = "Toggle mouse camera / cursor during gameplay.";
-        const string captureTip = "Release all mouse buttons before switching modes.";
+        const string instructions = "Toggle capture or click the TV to start. F1 opens settings.";
+        const string captureTip = "Click the TV to aim. F1 opens settings and releases the cursor.";
         const int inset = 19, padding = 6, size = 18, labelWidth = 350, valueWidth = 418;
         const int hint = 522, keyX = 323, textX = 380, textWidth = 688;
         const byte idle = 13, selected = 43;
