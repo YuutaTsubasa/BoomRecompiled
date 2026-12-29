@@ -95,6 +95,7 @@ Action[] tests =
     CrystalStageTests.RingFlash,
     DisplayTests.SlingshotStick,
     SubmarineTests.TouchMap,
+    CrystalRaceTests.RaceAndResults,
     DisplayTests.SeparateScreens,
     DisplayTests.MonitorAssignments,
     DisplayTests.CrystalStoryAndToys,
