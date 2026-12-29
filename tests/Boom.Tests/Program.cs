@@ -91,6 +91,7 @@ Action[] tests =
     DisplayTests.SlingshotStick,
     DisplayTests.SeparateScreens,
     DisplayTests.MonitorAssignments,
+    DisplayTests.CrystalStoryAndToys,
     PlatformTests.PerGameDisplays,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
