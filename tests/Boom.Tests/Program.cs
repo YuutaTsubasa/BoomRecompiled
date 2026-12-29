@@ -60,6 +60,7 @@ Action[] tests =
     MouseProfileTests.KeyboardOwner,
     MouseProfileTests.Shortcut,
     GameplayMouseTests.Sample,
+    GameplayMouseTests.Embedded,
     ControlTests.Edits,
     ControlTests.TriggerEdges,
     ControlTests.StickCapture,

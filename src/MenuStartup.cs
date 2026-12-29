@@ -278,13 +278,20 @@ internal static unsafe class MenuStartup
     }
     internal static bool ParentForeground => Embedded && _GetForegroundWindow() == PARENT;
     internal static bool LauncherForeground => PLAYING.IsSet && ParentForeground;
+    internal static bool ChildFocused => LauncherForeground && _GetFocus() == _child;
+    internal static SDL_Point? ChildCenter() => ChildFocused ? _Center(_child) : null;
+    private static SDL_Point? _Center(nint window)
+    {
+        if (!_GetWindowRect(window, out var rect)) return null;
+
+        const int halves = 2;
+        return new SDL_Point { x = (rect.Left + rect.Right) / halves, y = (rect.Top + rect.Bottom) / halves };
+    }
 
     internal static SDL_DisplayID MainDisplay(SDL_Window* window)
     {
-        if (_child == 0 || !_GetWindowRect(PARENT, out var bounds)) return SDL_GetDisplayForWindow(window);
+        if (!Embedded || _Center(PARENT) is not { } center) return SDL_GetDisplayForWindow(window);
 
-        const int halves = 2;
-        var center = new SDL_Point { x = (bounds.Left + bounds.Right) / halves, y = (bounds.Top + bounds.Bottom) / halves };
         return SDL_GetDisplayForPoint(&center);
     }
 
