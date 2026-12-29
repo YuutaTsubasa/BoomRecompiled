@@ -2,7 +2,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Completion, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -30,6 +30,7 @@ internal sealed class ExtraPages
     internal bool CanScroll => Items.Length > VISIBLE_ROWS;
     internal int ScrollTop { get; private set; }
     internal Improvement Item => Items[Row];
+    internal bool Accurate { get; private set; }
     internal bool Quick { get; private set; }
     internal bool Muted { get; private set; }
     internal bool Paused { get; private set; }
@@ -44,9 +45,10 @@ internal sealed class ExtraPages
         _folder = folder;
         _store = store;
         _reset = reset;
+        Accurate = Game.All[gameIndex].WiiU && library.AccurateCompletion;
         Items = Game.All[gameIndex].WiiU
             ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
-                Improvement.TvScale, Improvement.ShadowScale]
+                Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion]
             : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.Scale];
         if (OperatingSystem.IsWindows() && Game.All[gameIndex].Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL)
@@ -90,7 +92,13 @@ internal sealed class ExtraPages
     {
         try
         {
-            if (Item == Improvement.Link)
+            if (Item == Improvement.Completion)
+            {
+                _library.SaveAccurateCompletion(!Accurate);
+                Accurate = !Accurate;
+                _reset?.Invoke();
+            }
+            else if (Item == Improvement.Link)
             {
                 _library.SaveQuickLink(!Quick);
                 Quick = !Quick;
