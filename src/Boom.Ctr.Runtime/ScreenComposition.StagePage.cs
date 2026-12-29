@@ -8,7 +8,9 @@ internal static partial class ScreenComposition
             WIDE,
             new(true, new(26, 0, 206, 240), new(24, 456, 206, 240), Style.Card),
             CRYSTAL[^1]];
-        internal static readonly Layer[] PAGE = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240), Style.Card)];
+        private const int MARGIN = 24;
+        internal static readonly Layer[] PAGE = [WIDE,
+            new(true, BOTTOM, BOTTOM with { X = ScreenLayout.CANVAS_WIDTH - BOTTOM.W - MARGIN, Y = MARGIN }, Style.Card)];
     }
 
     private static readonly Rect TUNNEL_FINISH = new(132, 14, 56, 16);

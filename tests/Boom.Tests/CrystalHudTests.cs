@@ -83,8 +83,7 @@ internal static class CrystalHudTests
 
     private static void _CheckPages(uint[] bottom, uint[] top, ref long frame)
     {
-        const int width = 320, height = 240, pageSize = 2, mapX = 296, mapY = 662;
-        const int rightX = 272, rightY = 206;
+        const int width = 320, height = 240, pageSize = 2;
         const uint grid = 0x0059ca, land = 0xcee3fe, wood = 0xa34a16, blue = 0x0055ff;
         void Paint(Screens.Rect r, uint color) =>
             Array.ForEach(Enumerable.Range(r.Y, r.H).ToArray(), y => Array.Fill(bottom, color, y * width + r.X, r.W));
@@ -98,9 +97,7 @@ internal static class CrystalHudTests
         Equal(pageSize, page.Length);
         Equal(width, page[^1].Source.W);
         Equal(height, page[^1].Source.H);
-        Equal(true, Screens.Map(mapX, mapY, out var x, out var y));
-        Equal(rightX, (int)x);
-        Equal(rightY, (int)y);
+        _CheckCorner(page);
         Paint(GRID, land);
         Screens.Observe(top, bottom, frame++);
         Equal(page, Screens.Current);
@@ -109,10 +106,35 @@ internal static class CrystalHudTests
         Paint(ROW, blue);
         Screens.Observe(top, bottom, frame++);
         Equal(page, Screens.Current);
+        _CheckCorner(Screens.Current);
         Array.Clear(bottom);
         Paint(MARKER, blue);
         Paint(RIGHT, blue);
         Screens.Observe(top, bottom, frame++);
         Equal(false, page == Screens.Current);
+    }
+
+    private static void _CheckCorner(Screens.Layer[] page)
+    {
+        const int margin = 24, wide = 1720, rightX = 272, rightY = 206, oldX = 296, oldY = 662;
+        int previous = Screens.ViewWidth;
+        try
+        {
+            void CheckWidth(int width)
+            {
+                Screens.ViewWidth = width;
+                var bounds = Screens.Destination(page[^1], page);
+                Equal(margin, bounds.Y);
+                Equal(margin, width - bounds.X - bounds.W);
+                Equal(true, Screens.Map(bounds.X + rightX, bounds.Y + rightY, out var x, out var y));
+                Equal(rightX, (int)x);
+                Equal(rightY, (int)y);
+                Equal(false, Screens.Map(oldX, oldY, out _, out _));
+            }
+
+            CheckWidth(ScreenLayout.CANVAS_WIDTH);
+            CheckWidth(wide);
+        }
+        finally { Screens.ViewWidth = previous; }
     }
 }
