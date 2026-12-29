@@ -86,6 +86,7 @@ Action[] tests =
     DisplayTests.CrystalShopTransition,
     DisplayTests.StageHints,
     DisplayTests.SlingshotStick,
+    SubmarineTests.TouchMap,
     DisplayTests.SeparateScreens,
     DisplayTests.MonitorAssignments,
     PlatformTests.PerGameDisplays,
