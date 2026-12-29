@@ -368,6 +368,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (!MobileHost.Active) info.Environment[ControlMap.SETTING] = ControlPath(game);
         if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         if (!MobileHost.Active) info.Environment[ModLibrary.SETTING] = Mods(game).Root;
+        if (!MobileHost.Active && game.WiiU) _ConfigureAddOn(info.Environment);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image]
             : [dir, CCI_OPTION, files.Image];

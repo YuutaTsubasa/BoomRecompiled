@@ -14,7 +14,9 @@ internal static partial class Fs
     private static void _OpenAddOnContent(string path, WiiUContent content)
     {
         const string message = "[aoc] add-on status: ";
-        _addOn = LyricAddOn.OpenForGame(path, content, out var status);
+        _addOn = LyricAddOn.OpenForGame(path, content, out var status,
+            Environment.GetEnvironmentVariable(LyricAddOn.FOLDER_SETTING),
+            Environment.GetEnvironmentVariable(LyricAddOn.TICKET_SETTING));
         if (status == AddOnStatus.NotFound && !GameLaunch.Arguments.Contains(LyricAddOn.OPTION)) return;
 
         Log.Write(message + status);

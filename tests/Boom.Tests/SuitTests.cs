@@ -71,6 +71,14 @@ internal static class SuitTests
             _CheckGame(root, update, AddOnStatus.MissingTicket);
             _CheckGame(root, other, AddOnStatus.WrongGame);
             Equal(AddOnStatus.MissingTicket, LyricAddOn.Inspect(folder + Path.DirectorySeparatorChar));
+            const string us = "10175b00", eu = "10177800";
+            File.WriteAllText(Path.Combine(code, APP), XML.Replace(us, eu));
+            Equal(AddOnStatus.WrongGame, LyricAddOn.Inspect(folder));
+            File.WriteAllText(Path.Combine(code, APP), XML);
+            var external = Path.Combine(root, TICKET);
+            File.WriteAllText(external, BAD);
+            Equal(AddOnStatus.InvalidTicket, LyricAddOn.Inspect(folder, external));
+            _FolderSetting(root, folder, external);
             const string cos = "cos.xml", valid = "<app/>";
             File.WriteAllText(Path.Combine(code, cos), BAD);
             _Unavailable(root, AddOnStatus.InvalidContent);
@@ -116,6 +124,25 @@ internal static class SuitTests
         File.Delete(path);
     }
 
+    private static void _FolderSetting(string root, string folder, string ticket)
+    {
+        const int first = 0;
+        var library = new Library(root);
+        var page = new ExtraPages(first, null, null, null, library);
+        Equal(AddOnStatus.MissingTicket, page.SetAddOn(folder, null));
+        Equal(AddOnStatus.InvalidTicket, page.SetAddOn(folder, ticket));
+        Equal(false, page.AddOn);
+        Equal(null, library.AddOn.Folder);
+        library.SaveAddOn(folder, ticket);
+        var linked = new ExtraPages(first, null, null, null, library);
+        Equal(true, linked.AddOn);
+        Equal(ticket, library.AddOn.Ticket);
+        linked.SetAddOn(null, null);
+        Equal(null, library.AddOn.Folder);
+        Equal(null, library.AddOn.Ticket);
+        Equal(true, File.Exists(ticket));
+    }
+
     internal static void LegacyPreference(string root, Library library, Game game, GameFiles files)
     {
         if (!game.WiiU) return;
@@ -126,11 +153,14 @@ internal static class SuitTests
         var original = library.Start(game, files).ArgumentList;
         Equal(false, original.Contains(LyricAddOn.OPTION));
         Equal(false, original.Contains(ModContent.LUMINOUS_STYLE));
-        library.SaveLuminousStyle(true);
-        var styled = library.Start(game, files).ArgumentList;
-        Equal(true, styled.Contains(ModContent.LUMINOUS_STYLE));
-        Equal(false, styled.Contains(LyricAddOn.OPTION));
-        library.SaveLuminousStyle(false);
-        Equal(false, library.Start(game, files).ArgumentList.Contains(ModContent.LUMINOUS_STYLE));
+        const string style = "rol.luminous-style", external = "external DLC";
+        File.WriteAllText(Path.Combine(settings.FullName, style), bool.TrueString);
+        library.SaveAddOn(external, TICKET);
+        var linked = library.Start(game, files);
+        Equal(false, linked.ArgumentList.Contains(ModContent.LUMINOUS_STYLE));
+        Equal(external, linked.Environment[LyricAddOn.FOLDER_SETTING]);
+        Equal(TICKET, linked.Environment[LyricAddOn.TICKET_SETTING]);
+        library.SaveAddOn(null, null);
+        Equal(null, library.Start(game, files).Environment[LyricAddOn.FOLDER_SETTING]);
     }
 }

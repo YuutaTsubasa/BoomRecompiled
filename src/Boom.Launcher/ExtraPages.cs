@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, LuminousStyle, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -32,7 +32,7 @@ internal sealed class ExtraPages
     internal bool CanScroll => Items.Length > VISIBLE_ROWS;
     internal int ScrollTop { get; private set; }
     internal Improvement Item => Items[Row];
-    internal bool LuminousStyle { get; private set; }
+    internal bool AddOn { get; private set; }
     internal RunSpeed FasterHub { get; private set; }
     internal RunSpeed FasterStage { get; private set; }
     internal bool KnucklesFix { get; private set; }
@@ -52,14 +52,14 @@ internal sealed class ExtraPages
         _folder = folder;
         _store = store;
         _reset = reset;
-        LuminousStyle = Game.All[gameIndex].WiiU && library.LuminousStyle;
+        AddOn = Game.All[gameIndex].WiiU && library.AddOn.Folder != null;
         FasterHub = Game.All[gameIndex].WiiU ? library.FasterHub : RunSpeed.Off;
         FasterStage = Game.All[gameIndex].WiiU ? library.FasterStage : RunSpeed.Off;
         Accurate = Game.All[gameIndex].WiiU && library.AccurateCompletion;
         Items = Game.All[gameIndex].WiiU
             ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion, Improvement.HubRun,
-                Improvement.StageRun, Improvement.LuminousStyle]
+                Improvement.StageRun, Improvement.AddOn]
             : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.Scale];
         if (Game.All[gameIndex].WiiU && version == WiiUContent.BASE_VERSION)
@@ -105,6 +105,41 @@ internal sealed class ExtraPages
         Message = _store?.Error;
     }
 
+    internal AddOnStatus SetAddOn(string? folder, string? ticket)
+    {
+        const string wrongGame = "Choose the US DLC folder, not the game, update or another region.";
+        const string missing = "Choose the matching DLC title.tik when prompted. No changes saved.";
+        const string invalid = "Cannot use this ticket. Choose title.tik from the matching US DLC.";
+        const string empty = "This ticket has no DLC entries.";
+        const string incomplete = "Select the extracted DLC folder containing code, content and meta.";
+        const string linked = "Linked. Relaunch, select a save, then turn on Alternate Outfits.";
+        const string unlinked = "Folder unlinked. Automatic detection resumes next launch.";
+        var status = folder == null ? AddOnStatus.NotFound : LyricAddOn.Inspect(folder, ticket);
+        if (folder != null && status != AddOnStatus.Loaded)
+        {
+            Message = status switch
+            {
+                AddOnStatus.WrongGame => wrongGame,
+                AddOnStatus.MissingTicket => missing,
+                AddOnStatus.InvalidTicket => invalid,
+                AddOnStatus.NoEntries => empty,
+                _ => incomplete
+            };
+            return status;
+        }
+
+        try
+        {
+            _library.SaveAddOn(folder, ticket);
+            AddOn = folder != null;
+            _reset?.Invoke();
+            Message = AddOn ? linked : unlinked;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
+
+        return status;
+    }
+
     private void _CycleSpeed()
     {
         if (Item == Improvement.HubRun)
@@ -127,13 +162,7 @@ internal sealed class ExtraPages
     {
         try
         {
-            if (Item == Improvement.LuminousStyle)
-            {
-                _library.SaveLuminousStyle(!LuminousStyle);
-                LuminousStyle = !LuminousStyle;
-                _reset?.Invoke();
-            }
-            else if (Item is Improvement.HubRun or Improvement.StageRun) _CycleSpeed();
+            if (Item is Improvement.HubRun or Improvement.StageRun) _CycleSpeed();
             else if (Item == Improvement.KnucklesFix)
             {
                 _library.SaveKnucklesFix(!KnucklesFix);
