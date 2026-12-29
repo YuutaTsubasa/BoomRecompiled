@@ -59,9 +59,9 @@ def check_file(name, data):
         raise ValueError(f"Incorrect device target or executable in {name}")
     if name == "Info.plist" and (
             info["CFBundleIdentifier"] != "org.boomrecompiled.preview" or
-            info["CFBundleShortVersionString"] != "0.1.9" or str(info["CFBundleVersion"]) != "109" or
+            info["CFBundleShortVersionString"] != "0.1.10" or str(info["CFBundleVersion"]) != "110" or
             not info["UIFileSharingEnabled"] or not info["LSSupportsOpeningDocumentsInPlace"]):
-        raise ValueError("Expected the 0.1.9 device preview with Files support")
+        raise ValueError("Expected the 0.1.10 device preview with Files support")
 
 
 def collect(stage):

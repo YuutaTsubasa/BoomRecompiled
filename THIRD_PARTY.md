@@ -7,7 +7,8 @@ the player's own imports. Release packages do not include these game assets.
 Thanks to [@CEOofBoomSonic](https://x.com/CEOofBoomSonic) for suggesting
 these Settings improvements. Thanks to
 [@arielxhxrdfg](https://github.com/arielxhxrdfg) for documenting visual
-and companion issues in *Rise of Lyric* with screenshots.
+and companion issues in *Rise of Lyric* and single-screen layout issues in
+*Shattered Crystal* with screenshots.
 
 - [SharpCompress](https://github.com/adamhathcock/sharpcompress) 0.50.12, MIT,
   reads 7z title music mods in the desktop launcher.
