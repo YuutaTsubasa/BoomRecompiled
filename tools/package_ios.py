@@ -29,7 +29,7 @@ System.Net.Security System.Net.Sockets System.Numerics.Vectors
 System.ObjectModel System.Private.CoreLib System.Private.Uri System.Private.Xml.Linq
 System.Private.Xml System.Reflection.Metadata System.Runtime.InteropServices System.Runtime
 System.Security.Cryptography System.Text.Encodings.Web System.Text.Json System.Text.RegularExpressions
-System.Threading.Thread System.Threading System.Xml.Linq System.Xml.ReaderWriter System.Xml.XDocument System
+System.Threading.Thread System.Threading System.Threading.Channels System.Xml.Linq System.Xml.ReaderWriter System.Xml.XDocument System
 """.split()
 FONTS = {"Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"}
 NOTICES = ("dotnet.txt", "dotnet-third-party.txt", "dotnet-ios.txt", "MoltenVK.txt", "glslang.txt")
