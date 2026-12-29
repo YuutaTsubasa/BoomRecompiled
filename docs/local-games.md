@@ -46,6 +46,12 @@ An unrecognized executable stops preparation. Use the supported US base
 game in that case. The v16 portable cache is `__work__/rol/portable-v2-v16/`.
 Source builds use `__work__/rol-v16/`. Both versions share the save directory.
 
+### Rise of Lyric add-ons
+
+The US game checks for a local `dlc` folder next to the disc image or inside the extracted game directory on startup. A `dlc` folder next to a WUA takes precedence over its embedded add-on. For embedded add-ons the loader checks only the highest version for the matching title. The runtime logs the result under `[aoc]`. Missing or unreadable ticket data leaves the add-on unmounted and the base game playable.
+
+Run `dotnet run --project src/Boom.Cli -c Release -- rol-addon "<folder-or-wua>"` with the extracted DLC folder containing `code`, `content` and `meta`, or with a WUA. The check is read-only and reports missing content separately from missing or unreadable ticket data. A successful structural check does not establish entitlement or confirm in-game outfit changes. The command does not install or enable DLC.
+
 ## Source builds and older previews
 
 For older Windows previews containing `scripts/build.zip`, install PowerShell 7

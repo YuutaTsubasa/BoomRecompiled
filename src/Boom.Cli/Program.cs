@@ -12,6 +12,7 @@ const string rpl = "rpl";
 const string wuxList = "wux-ls";
 const string wuxGet = "wux-get";
 const string wux = "wux", volume = "rol-volume";
+const string addOn = "rol-addon";
 const string disassemble = "dis";
 const string scan = "scan";
 const string romFsFlag = "--romfs";
@@ -36,6 +37,7 @@ return args[0] switch
     wuxList => WiiuCommands.List(args[input], args[secondary], args[third], args.Length > fourth ? args[fourth] : null),
     wuxGet => WiiuCommands.Extract(args[input], args[secondary], args[third], args[fourth], args[fifth]),
     wux => Commands.Wux(args[input], args.Length > secondary ? args[secondary] : null),
+    addOn when args.Length == secondary => Commands.AddOn(args[input]),
     disassemble => Commands.Disassemble(args[input], Convert.ToUInt32(args[secondary], hex), args.Length > third ? int.Parse(args[third]) : defaultCount, args.Contains(thumbFlag)),
     scan => Commands.Scan(args[input]),
     _ => Commands.Usage(),
