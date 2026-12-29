@@ -21,7 +21,7 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > You need a legally obtained copy of each game you want to play.
 > No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.9 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.10 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
@@ -409,7 +409,8 @@ Thank you to everyone who has opened an issue or submitted a pull request.
   in *Rise of Lyric*. Their screenshots also helped us track down texture
   and visibility issues at Crater Lake and Slowpoke Isle, and a companion
   issue at Ocean Purification Plant. They also reported controller input
-  issues in *Shattered Crystal* and *Fire & Ice*.
+  issues in *Shattered Crystal* and *Fire & Ice* and documented the comic,
+  submarine and race layouts in *Shattered Crystal*.
 
 *Sonic Boom* and its characters belong to their respective owners. This is
 an independent fan project with no affiliation with SEGA or Nintendo.
