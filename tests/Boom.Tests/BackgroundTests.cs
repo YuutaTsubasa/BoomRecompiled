@@ -62,55 +62,55 @@ internal static class BackgroundTests
             }
 
             var start = Open(first);
-            Equal(false, start.Muted);
-            Equal(false, start.Paused);
+            Equal(false, start.Values.Muted);
+            Equal(false, start.Values.Paused);
             start.Move(step, false, false, true);
             Array.ForEach(Game.Indices, index =>
             {
                 var page = Open(index);
-                Equal(true, page.Muted);
-                Equal(false, page.Paused);
+                Equal(true, page.Values.Muted);
+                Equal(false, page.Values.Paused);
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.ShadowScale));
                 Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.AddOn));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));
-                Equal(false, page.KnucklesFix);
-                Equal(RunSpeed.Off, page.FasterHub);
-                Equal(RunSpeed.Off, page.FasterStage);
+                Equal(false, page.Values.KnucklesFix);
+                Equal(RunSpeed.Off, page.Values.FasterHub);
+                Equal(RunSpeed.Off, page.Values.FasterStage);
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.StageRun));
                 Equal(false, page.AddOn);
-                Equal(false, page.Accurate);
+                Equal(false, page.Values.Accurate);
                 if (Game.All[index].WiiU)
                 {
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.Completion));
                     page.Move(step, false, false, true);
-                    Equal(true, Open(index).Accurate);
+                    Equal(true, Open(index).Values.Accurate);
                     page.Move(step, false, false, true);
-                    Equal(false, Open(index).Accurate);
+                    Equal(false, Open(index).Values.Accurate);
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.HubRun));
                     page.Move(step, false, false, true);
-                    Equal(RunSpeed.X125, Open(index).FasterHub);
-                    Equal(false, Open(index).Accurate);
+                    Equal(RunSpeed.X125, Open(index).Values.FasterHub);
+                    Equal(false, Open(index).Values.Accurate);
                     Equal(false, Open(index).AddOn);
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.StageRun));
                     RunSpeed[] cycle = [RunSpeed.X125, RunSpeed.X150, RunSpeed.X175, RunSpeed.X200, RunSpeed.Off];
                     Array.ForEach(cycle, speed =>
                     {
                         page.Move(step, false, false, true);
-                        Equal(speed, Open(index).FasterStage);
-                        Equal(RunSpeed.X125, Open(index).FasterHub);
+                        Equal(speed, Open(index).Values.FasterStage);
+                        Equal(RunSpeed.X125, Open(index).Values.FasterHub);
                     });
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.KnucklesFix));
                     page.Move(step, false, false, true);
-                    Equal(true, Open(index).KnucklesFix);
+                    Equal(true, Open(index).Values.KnucklesFix);
                     var updated = new ExtraPages(index, null, null, null, library, Formats.Wiiu.WiiUContent.PATCH_VERSION);
                     Equal(false, updated.Items.Contains(Improvement.KnucklesFix));
-                    Equal(false, updated.KnucklesFix);
-                    Equal(RunSpeed.X125, Open(index).FasterHub);
+                    Equal(false, updated.Values.KnucklesFix);
+                    Equal(RunSpeed.X125, Open(index).Values.FasterHub);
                     page.Move(step, false, false, true);
-                    Equal(false, Open(index).KnucklesFix);
+                    Equal(false, Open(index).Values.KnucklesFix);
                     page.SelectRow(first);
                 }
 
@@ -128,7 +128,7 @@ internal static class BackgroundTests
                 Equal(true, page.Actionable);
                 Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
                 page.Move(step, false, false, true);
-                if (link) Equal(page.Quick, Open(first).Quick);
+                if (link) Equal(page.Values.Quick, Open(first).Values.Quick);
                 Equal(true, library.MuteInBackground);
                 Equal(false, library.PauseInBackground);
                 page.Move(step, true, false, false);

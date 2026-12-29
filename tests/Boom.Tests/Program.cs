@@ -165,6 +165,7 @@ Action[] tests =
     LinkExchangeTests.Pair,
     LinkExchangeTests.Stacked,
     BackgroundTests.ImprovementMenu,
+    ImprovementTests.ChangeNotifications,
     SuitTests.MissingAddOn,
     SuitTests.AddOnDetection,
     PlatformTests.GpuShutdown,
