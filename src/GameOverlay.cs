@@ -53,6 +53,15 @@ internal static unsafe class GameOverlay
         return code != SDL_SCANCODE_UNKNOWN && (int)code < count && keys[(int)code];
     }
 
+    internal static int StickValue(SDL_Gamepad* pad, SDL_GamepadButton button) => button switch
+    {
+        ControlMap.STICK_LEFT => -SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX),
+        ControlMap.STICK_RIGHT => SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX),
+        ControlMap.STICK_UP => -SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY),
+        ControlMap.STICK_DOWN => SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY),
+        _ => throw new ArgumentOutOfRangeException(nameof(button))
+    };
+
     internal static bool Button(SDL_Gamepad* pad, ControlId id, ControlMap? map = null) => (map ?? _controls).Pad(id) switch
     {
         SDL_GAMEPAD_BUTTON_INVALID => false,
@@ -60,6 +69,7 @@ internal static unsafe class GameOverlay
         SDL_GAMEPAD_BUTTON_RIGHT_STICK => Stick(pad, false),
         ControlMap.LT => SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > ControlEvents.TRIGGER,
         ControlMap.RT => SDL_GetGamepadAxis(pad, SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > ControlEvents.TRIGGER,
+        var button when ControlMap.IsStick(button) => StickValue(pad, button) > ControlEvents.TRIGGER,
         var button => SDL_GetGamepadButton(pad, button)
     };
 
@@ -68,13 +78,13 @@ internal static unsafe class GameOverlay
         if ((SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && SettingsShortcut.IsSystemChord(e.key))
             return SDL_SCANCODE_UNKNOWN;
 
-        var button = EVENTS.Press(e);
+        map ??= _controls;
+        var button = EVENTS.Press(e, map.Handheld);
         if (Available && button is SDL_GAMEPAD_BUTTON_LEFT_STICK or SDL_GAMEPAD_BUTTON_RIGHT_STICK)
             return SDL_SCANCODE_UNKNOWN;
 
         if (Available && released) button = (SDL_GamepadButton)e.gbutton.button;
 
-        map ??= _controls;
         var action = (SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat
             ? map.Keyboard(e.key.scancode) : map.Controller(button);
         if ((SDL_EventType)e.type == SDL_EVENT_KEY_DOWN) GameScreenshot.Request(e.key, action);

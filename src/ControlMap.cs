@@ -19,6 +19,12 @@ internal sealed class ControlMap
 {
     internal const string SETTING = "BOOM_CONTROLS", EXTENSION = ".controls";
     internal const SDL_GamepadButton LT = (SDL_GamepadButton)100, RT = (SDL_GamepadButton)101;
+    internal const SDL_GamepadButton STICK_UP = (SDL_GamepadButton)102, STICK_DOWN = (SDL_GamepadButton)103;
+    internal const SDL_GamepadButton STICK_LEFT = (SDL_GamepadButton)104, STICK_RIGHT = (SDL_GamepadButton)105;
+    internal static bool IsStick(SDL_GamepadButton pad) => pad is STICK_UP or STICK_DOWN or STICK_LEFT or STICK_RIGHT;
+    internal bool Handheld { get; }
+    private readonly Dictionary<ControlId, SDL_GamepadButton> _alternateSticks = new();
+    internal SDL_GamepadButton AlternateStick(ControlId id) => _alternateSticks.GetValueOrDefault(id, SDL_GAMEPAD_BUTTON_INVALID);
     private const string TEMP = ".tmp";
     private const char SEPARATOR = ' ';
     private const int FIELDS = 3, KEY_FIELD = 1, PAD_FIELD = 2;
@@ -49,6 +55,7 @@ internal sealed class ControlMap
         _defaults = defaults;
         Actions = defaults.Select(row => row.Id).ToArray();
         _rows = defaults.ToDictionary(row => row.Id);
+        Handheld = !_tv && _rows.ContainsKey(MoveUp);
     }
 
     private const string LABEL_D_PAD_UP = "D-pad up", LABEL_D_PAD_DOWN = "D-pad down";
@@ -70,6 +77,8 @@ internal sealed class ControlMap
     private const string LABEL_SOUTH = "South", LABEL_NORTH = "North";
     private const string LABEL_WEST = "West", LABEL_LB = "LB";
     private const string LABEL_RB = "RB", LABEL_L3 = "L3";
+    private const string LABEL_STICK_UP = "LS up", LABEL_STICK_DOWN = "LS down";
+    private const string LABEL_STICK_LEFT = "LS left", LABEL_STICK_RIGHT = "LS right";
     private const string LABEL_R3 = "R3", LABEL_D_UP = "D-up";
     private const string LABEL_D_DOWN = "D-down", LABEL_D_LEFT = "D-left";
     private const string LABEL_D_RIGHT = "D-right", LABEL_LT = "LT";
@@ -103,10 +112,10 @@ internal sealed class ControlMap
     ], playStation);
 
     private static Binding[] _Movement(bool tv) => [
-        new(MoveUp, LABEL_MOVE_UP, tv ? SDL_SCANCODE_W : SDL_SCANCODE_UP),
-        new(MoveDown, LABEL_MOVE_DOWN, tv ? SDL_SCANCODE_S : SDL_SCANCODE_DOWN),
-        new(MoveLeft, LABEL_MOVE_LEFT, tv ? SDL_SCANCODE_A : SDL_SCANCODE_LEFT),
-        new(MoveRight, LABEL_MOVE_RIGHT, tv ? SDL_SCANCODE_D : SDL_SCANCODE_RIGHT),
+        new(MoveUp, LABEL_MOVE_UP, tv ? SDL_SCANCODE_W : SDL_SCANCODE_UP, tv ? SDL_GAMEPAD_BUTTON_INVALID : STICK_UP),
+        new(MoveDown, LABEL_MOVE_DOWN, tv ? SDL_SCANCODE_S : SDL_SCANCODE_DOWN, tv ? SDL_GAMEPAD_BUTTON_INVALID : STICK_DOWN),
+        new(MoveLeft, LABEL_MOVE_LEFT, tv ? SDL_SCANCODE_A : SDL_SCANCODE_LEFT, tv ? SDL_GAMEPAD_BUTTON_INVALID : STICK_LEFT),
+        new(MoveRight, LABEL_MOVE_RIGHT, tv ? SDL_SCANCODE_D : SDL_SCANCODE_RIGHT, tv ? SDL_GAMEPAD_BUTTON_INVALID : STICK_RIGHT),
     ];
 
     private static readonly Binding[] HANDHELD_DIRECTIONS =
@@ -183,10 +192,12 @@ internal sealed class ControlMap
 
         if (other != None) _rows[other] = this[other] with { Pad = Pad(action) };
         _rows[action] = this[action] with { Pad = pad };
+        _RefreshAlternates();
     }
 
     internal void Reset()
     {
+        _alternateSticks.Clear();
         ResetMouse();
         _automatic = true;
         Array.ForEach(_defaults, row => _rows[row.Id] = row);
@@ -234,10 +245,40 @@ internal sealed class ControlMap
         if (id is Confirm or Back) _automatic = false;
         var pad = (SDL_GamepadButton)button;
 
-        if (pad is not (LT or RT) && (pad < SDL_GAMEPAD_BUTTON_INVALID || pad >= SDL_GAMEPAD_BUTTON_COUNT)) return false;
+        if (!(Handheld && IsStick(pad)) && pad is not (LT or RT) && (pad < SDL_GAMEPAD_BUTTON_INVALID || pad >= SDL_GAMEPAD_BUTTON_COUNT)) return false;
 
         _rows[id] = this[id] with { Key = code, Pad = pad };
         return true;
+    }
+
+    private void _RefreshAlternates()
+    {
+        if (!Handheld) return;
+
+        _alternateSticks.Clear();
+        Array.ForEach(_defaults, row =>
+        {
+            if (!IsStick(row.Pad) || Controller(row.Pad) != None) return;
+
+            var assigned = Pad(row.Id);
+            if (assigned != SDL_GAMEPAD_BUTTON_INVALID && !IsStick(assigned)) _alternateSticks[row.Id] = row.Pad;
+        });
+    }
+
+    private void _RestoreStick(ControlId move, ControlId direction, SDL_GamepadButton pad, SDL_GamepadButton stick)
+    {
+        if (Pad(move) == SDL_GAMEPAD_BUTTON_INVALID) Assign(move, stick);
+        else if (Pad(move) == pad && Pad(direction) == SDL_GAMEPAD_BUTTON_INVALID) Assign(direction, stick);
+    }
+
+    private void _UpgradeHandheld()
+    {
+        if (!Handheld || Actions.Any(id => IsStick(Pad(id)))) return;
+
+        _RestoreStick(MoveUp, Up, SDL_GAMEPAD_BUTTON_DPAD_UP, STICK_UP);
+        _RestoreStick(MoveDown, Down, SDL_GAMEPAD_BUTTON_DPAD_DOWN, STICK_DOWN);
+        _RestoreStick(MoveLeft, Left, SDL_GAMEPAD_BUTTON_DPAD_LEFT, STICK_LEFT);
+        _RestoreStick(MoveRight, Right, SDL_GAMEPAD_BUTTON_DPAD_RIGHT, STICK_RIGHT);
     }
 
     internal void Load(string? path)
@@ -251,6 +292,8 @@ internal sealed class ControlMap
                 Actions.All(id => Keyboard(Key(id)) is None || Keyboard(Key(id)) == id) &&
                 Actions.All(id => Controller(Pad(id)) is None || Controller(Pad(id)) == id))
             {
+                _UpgradeHandheld();
+                _RefreshAlternates();
                 if (Keyboard(SDL_SCANCODE_F7) != None) Mouse.Enabled = false;
                 return;
             }
@@ -278,6 +321,10 @@ internal sealed class ControlMap
         SDL_GAMEPAD_BUTTON_DPAD_RIGHT => LABEL_D_RIGHT,
         SDL_GAMEPAD_BUTTON_START => nameof(Start),
         SDL_GAMEPAD_BUTTON_BACK => nameof(Back),
+        STICK_UP => LABEL_STICK_UP,
+        STICK_DOWN => LABEL_STICK_DOWN,
+        STICK_LEFT => LABEL_STICK_LEFT,
+        STICK_RIGHT => LABEL_STICK_RIGHT,
         LT => LABEL_LT,
         RT => LABEL_RT,
         _ => pad.ToString().Replace(BUTTON_PREFIX, string.Empty)
@@ -288,30 +335,41 @@ internal sealed class ControlEvents
 {
     internal const int TRIGGER = 16000;
     private const int RELEASE = 8000;
-    private readonly HashSet<(SDL_JoystickID, SDL_GamepadButton)> _triggers = new();
+    private readonly HashSet<(SDL_JoystickID, SDL_GamepadButton)> _held = new();
 
-    internal void Reset() => _triggers.Clear();
+    internal void Reset() => _held.Clear();
 
-    internal SDL_GamepadButton Press(SDL_Event e)
+    private SDL_GamepadButton _Edge(SDL_JoystickID device, SDL_GamepadButton button, int value)
+    {
+        var key = (device, button);
+        if (value < RELEASE) _held.Remove(key);
+        return value > TRIGGER && _held.Add(key) ? button : SDL_GAMEPAD_BUTTON_INVALID;
+    }
+
+    private SDL_GamepadButton _Direction(SDL_Event e, SDL_GamepadButton negative, SDL_GamepadButton positive)
+    {
+        var first = _Edge(e.gaxis.which, negative, -e.gaxis.value);
+        var second = _Edge(e.gaxis.which, positive, e.gaxis.value);
+        return first != SDL_GAMEPAD_BUTTON_INVALID ? first : second;
+    }
+
+    internal SDL_GamepadButton Press(SDL_Event e, bool stick = false)
     {
         var type = (SDL_EventType)e.type;
         if (type == SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED)
-            _triggers.RemoveWhere(entry => entry.Item1 == e.gdevice.which);
+            _held.RemoveWhere(entry => entry.Item1 == e.gdevice.which);
 
         if (type == SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN) return (SDL_GamepadButton)e.gbutton.button;
 
         if (type != SDL_EventType.SDL_EVENT_GAMEPAD_AXIS_MOTION) return SDL_GAMEPAD_BUTTON_INVALID;
 
-        var button = (SDL_GamepadAxis)e.gaxis.axis switch
+        return (SDL_GamepadAxis)e.gaxis.axis switch
         {
-            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER => ControlMap.LT,
-            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER => ControlMap.RT,
+            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFT_TRIGGER => _Edge(e.gaxis.which, ControlMap.LT, e.gaxis.value),
+            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_RIGHT_TRIGGER => _Edge(e.gaxis.which, ControlMap.RT, e.gaxis.value),
+            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTX when stick => _Direction(e, ControlMap.STICK_LEFT, ControlMap.STICK_RIGHT),
+            SDL_GamepadAxis.SDL_GAMEPAD_AXIS_LEFTY when stick => _Direction(e, ControlMap.STICK_UP, ControlMap.STICK_DOWN),
             _ => SDL_GAMEPAD_BUTTON_INVALID
         };
-        if (button == SDL_GAMEPAD_BUTTON_INVALID) return button;
-
-        var key = (e.gaxis.which, button);
-        if (e.gaxis.value < RELEASE) _triggers.Remove(key);
-        return e.gaxis.value > TRIGGER && _triggers.Add(key) ? button : SDL_GAMEPAD_BUTTON_INVALID;
     }
 }

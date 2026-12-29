@@ -258,7 +258,7 @@ internal static unsafe partial class Program
                 return released
                     ? (SDL_GamepadButton)e.gbutton.button : SDL_GamepadButton.SDL_GAMEPAD_BUTTON_INVALID;
 
-            return _controls.Press(e);
+            return view.Editor?.Press(_controls, e) ?? _controls.Press(e);
         }
 
         private (SDL_Scancode, SDL_GamepadButton) _ReadInput(SDL_Event e, bool released)
