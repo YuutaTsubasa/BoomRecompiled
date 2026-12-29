@@ -85,6 +85,7 @@ Action[] tests =
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     DisplayTests.CrystalShopTransition,
+    DisplayTests.CrystalComic,
     DisplayTests.StageHints,
     CrystalStageTests.ResumePrompts,
     CrystalStageTests.RingFlash,

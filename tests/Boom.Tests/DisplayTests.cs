@@ -9,6 +9,11 @@ internal static class DisplayTests
     private static readonly Screens.Rect EXIT = new(260, 184, 60, 56), PAPER = new(106, 90, 206, 68);
     private static readonly Screens.Rect HEADING = new(126, 32, 60, 18);
 
+    private static readonly Screens.Rect COVER_GOLD = new(100, 30, 160, 58);
+    private static readonly Screens.Rect COVER_RED = new(50, 108, 112, 36);
+    private static readonly Screens.Rect PREVIOUS_ARROW = new(50, 80, 70, 70);
+    private static readonly Screens.Rect NEXT_ARROW = new(196, 80, 70, 70);
+
     internal static void LayoutSelection()
     {
         const int previous = -1;
@@ -108,6 +113,48 @@ internal static class DisplayTests
         Array.Fill(bottom, gold, row * bottomWidth + headingStart, textWidth);
         Screens.Observe(top, bottom, frame++);
         Equal(loading, Screens.Current);
+    }
+
+    internal static void CrystalComic()
+    {
+        const int topWidth = 400, bottomWidth = 320, height = 240, start = 650;
+        const int pageLayer = 2, origin = 0, signHeight = 40, nextX = 1120, nextY = 520;
+        const uint gold = 0xffb000, red = 0xe03510, wood = 0xa34a16, blue = 0x0055ff;
+        long frame = start;
+        var top = new uint[topWidth * height];
+        var bottom = new uint[bottomWidth * height];
+        Screens.Mode = ScreenMode.Single;
+        Screens.FireAndIce = false;
+        void Paint(uint[] pixels, int width, Screens.Rect r, uint color) =>
+            Array.ForEach(Enumerable.Range(r.Y, r.H).ToArray(), y => Array.Fill(pixels, color, y * width + r.X, r.W));
+
+        Paint(top, topWidth, COVER_GOLD, gold);
+        Paint(top, topWidth, COVER_RED, red);
+        Screens.Observe(top, bottom, frame++);
+        var title = Screens.Current;
+        Equal(true, title[^1].Touch);
+        Array.Fill(bottom, wood, origin, bottomWidth * signHeight);
+        Paint(bottom, bottomWidth, PREVIOUS_ARROW, blue);
+        Screens.Observe(top, bottom, frame++);
+        Equal(title, Screens.Current);
+        Paint(bottom, bottomWidth, NEXT_ARROW, blue);
+        Screens.Observe(top, bottom, frame++);
+        var comic = Screens.Current;
+        Equal(false, comic[^pageLayer].Touch);
+        Equal(Screens.Style.Plain, comic[^pageLayer].Style);
+        Equal(true, comic[^1].Touch);
+        Equal(true, Screens.Map(nextX, nextY, out _, out _));
+        Array.Clear(top);
+        Screens.Observe(top, bottom, frame++);
+        Equal(comic, Screens.Current);
+        Paint(top, topWidth, COVER_GOLD, gold);
+        Paint(top, topWidth, COVER_RED, red);
+        Screens.Observe(top, bottom, frame++);
+        Equal(comic, Screens.Current);
+        Screens.FireAndIce = true;
+        Screens.Observe(top, bottom, frame);
+        Equal(title, Screens.Current);
+        Screens.FireAndIce = false;
     }
 
     internal static void StageHints()
