@@ -37,6 +37,37 @@ internal static class StoryCoopTests
         new("AddMovement__18CAnimatedCharacterFRC21SCharacterMoveRequest", 0x0284C9A8, 236, 0, 0)
     ];
 
+    internal static void KnucklesAttack()
+    {
+        const uint knuckles = SLOT + WORD, caller = 0x0306EBA4, state = ACTOR + 0x1B48, attack = 7;
+        const uint move = ACTOR + 0x17EC, rising = 0x9970D617, stomp = 0xC1CFDABB;
+        var story = new StoryCoop(SYMBOLS);
+        bool Keep() => story.KeepKnucklesAttack(ACTOR, caller);
+
+        M.Initialize();
+        M.Map(TABLE_PAGE, PAGE);
+        M.Map(ACTOR, PAGE);
+        M.W32(knuckles, ACTOR);
+        M.W8(ACTOR + HUMAN, PLAYER);
+        M.W32(state, attack);
+        M.W32(move, PARTNER);
+        M.W32(PARTNER, rising);
+        Equal(true, Keep());
+        Equal(false, new StoryCoop([]).KeepKnucklesAttack(ACTOR, caller));
+        Equal(false, story.KeepKnucklesAttack(ACTOR, caller + WORD));
+        M.W32(PARTNER, stomp);
+        Equal(false, Keep());
+        M.W32(PARTNER, rising);
+        M.W8(ACTOR + HUMAN, BOT);
+        Equal(false, Keep());
+        M.W8(ACTOR + HUMAN, PLAYER);
+        M.W32(knuckles, PARTNER);
+        Equal(false, Keep());
+        M.W32(knuckles, ACTOR);
+        M.W32(move, uint.MaxValue);
+        Equal(false, Keep());
+    }
+
     internal static void HubMovement()
     {
         const uint apply = 0x0284C9A8, submit = 0x0320AD04;

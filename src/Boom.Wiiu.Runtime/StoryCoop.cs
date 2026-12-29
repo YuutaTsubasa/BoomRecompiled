@@ -51,6 +51,19 @@ internal sealed class StoryCoop
         (actor == M.R32(ROSTER) || actor == M.R32(TAILS) || actor == M.R32(KNUCKLES) || actor == M.R32(AMY)) &&
         _Human(actor) == SOLO;
 
+    internal bool KeepKnucklesAttack(uint actor, uint caller)
+    {
+        const uint hudResetReturn = 0x0306EBA4, state = 0x1B48, attacking = 7;
+        const uint currentMove = 0x17EC, risingAttack = 0x9970D617;
+        const uint actorBytes = HUMAN + sizeof(byte);
+        if (!_supported || caller != hudResetReturn || !M.IsMapped(KNUCKLES, WORD) ||
+            actor != M.R32(KNUCKLES) || !M.IsMapped(actor, actorBytes) ||
+            _Human(actor) != SOLO || M.R32(actor + state) != attacking) return false;
+
+        var move = M.R32(actor + currentMove);
+        return M.IsMapped(move, WORD) && M.R32(move) == risingAttack;
+    }
+
     private static int? _PlayerControlled(uint slot) => _Human(M.R32(slot));
 
     private static int? _Human(uint actor)

@@ -18,6 +18,11 @@ the settings, saves and generated game code. Back up saves before upgrading.
 Portable builds keep the same save paths and prepare their own cache once.
 No installation of PowerShell, a .NET SDK or a .NET runtime is needed.
 
+Enabling **Knuckles Jump Fix** for the base game requires code generated
+with the HUD pause guard. Portable builds offer **Prepare** once if the
+existing cache predates this change. Source builds should rerun
+`scripts/build-game.ps1` for Rise of Lyric. The option is hidden for v16.
+
 ## Rise of Lyric sources
 
 The new desktop picker accepts these US sources for Rise of Lyric (BSSE).

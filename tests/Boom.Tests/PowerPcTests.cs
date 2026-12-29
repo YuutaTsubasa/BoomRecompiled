@@ -126,6 +126,22 @@ internal static class PowerPcTests
         finally { root.Delete(true); }
     }
 
+    internal static void HudAttackReset()
+    {
+        const int count = 3, hud = 0, other = 1, reset = 2, word = sizeof(uint);
+        const uint call = 0x48000001;
+        const string controls = "HUD_Enable_GameplayControls__14BRB_HUDManagerFb", idle = "ForceIdle__15CBrbAICompanionFv";
+        const string guard = "if (!Runtime.KeepKnucklesAttack(c.r3, c.lr))";
+        var image = _Image(count, controls, string.Empty, idle);
+        WriteUInt32BigEndian(image.Code, call + reset * word);
+        WriteUInt32BigEndian(image.Code.AsSpan(word), call + word);
+        var program = new PpcProgram(image);
+        var direct = new PpcEmitter(program);
+        Equal(true, direct.EmitFunction(program.Functions[hud]).Contains(guard));
+        Equal(true, new PpcEmitter(program, true).EmitFunction(program.Functions[hud]).Contains(guard));
+        Equal(false, direct.EmitFunction(program.Functions[other]).Contains(guard));
+    }
+
     internal static void PartitionedCalls()
     {
         const int boundary = 32000, word = sizeof(uint), first = 0, second = 1;

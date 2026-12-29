@@ -74,6 +74,8 @@ internal static class BackgroundTests
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.LuminousStyle));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));
+                Equal(false, page.KnucklesFix);
                 Equal(false, page.FasterHub);
                 Equal(false, page.LuminousStyle);
                 Equal(false, page.Accurate);
@@ -97,6 +99,15 @@ internal static class BackgroundTests
                     Equal(false, Open(index).LuminousStyle);
                     page.Move(step, false, false, true);
                     Equal(false, Open(index).FasterHub);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.KnucklesFix));
+                    page.Move(step, false, false, true);
+                    Equal(true, Open(index).KnucklesFix);
+                    var updated = new ExtraPages(index, null, null, null, library, Formats.Wiiu.WiiUContent.PATCH_VERSION);
+                    Equal(false, updated.Items.Contains(Improvement.KnucklesFix));
+                    Equal(false, updated.KnucklesFix);
+                    Equal(false, Open(index).FasterHub);
+                    page.Move(step, false, false, true);
+                    Equal(false, Open(index).KnucklesFix);
                     page.SelectRow(first);
                 }
 
@@ -108,7 +119,7 @@ internal static class BackgroundTests
                 page.SelectRow(first);
                 page.Move(-step, true, false, false);
                 bool link = OperatingSystem.IsWindows() && Game.All[index].Id is MenuPipe.CRYSTAL or MenuPipe.LYRIC;
-                var lastSetting = Game.All[index].WiiU ? Improvement.LuminousStyle : Improvement.Scale;
+                var lastSetting = Game.All[index].WiiU ? Improvement.KnucklesFix : Improvement.Scale;
                 Equal(link ? Improvement.Link : lastSetting, page.Item);
                 Equal(link || Game.All[index].WiiU, page.CanScroll);
                 Equal(true, page.Actionable);

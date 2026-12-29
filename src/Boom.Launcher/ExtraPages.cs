@@ -1,8 +1,10 @@
+using Boom.Formats.Wiiu;
+
 namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, LuminousStyle, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Completion, HubRun, LuminousStyle, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -32,6 +34,7 @@ internal sealed class ExtraPages
     internal Improvement Item => Items[Row];
     internal bool LuminousStyle { get; private set; }
     internal bool FasterHub { get; private set; }
+    internal bool KnucklesFix { get; private set; }
     internal bool Accurate { get; private set; }
     internal bool Quick { get; private set; }
     internal bool Muted { get; private set; }
@@ -40,7 +43,8 @@ internal sealed class ExtraPages
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
-    internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library)
+    internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library,
+        int version = WiiUContent.BASE_VERSION)
     {
         GameIndex = gameIndex;
         _library = library;
@@ -55,6 +59,12 @@ internal sealed class ExtraPages
                 Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion, Improvement.HubRun, Improvement.LuminousStyle]
             : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.Scale];
+        if (Game.All[gameIndex].WiiU && version == WiiUContent.BASE_VERSION)
+        {
+            Items = [.. Items, Improvement.KnucklesFix];
+            KnucklesFix = library.KnucklesFix;
+        }
+
         if (OperatingSystem.IsWindows() && Game.All[gameIndex].Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL)
             Items = [.. Items, Improvement.Link];
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
@@ -106,6 +116,12 @@ internal sealed class ExtraPages
             {
                 _library.SaveFasterHub(!FasterHub);
                 FasterHub = !FasterHub;
+                _reset?.Invoke();
+            }
+            else if (Item == Improvement.KnucklesFix)
+            {
+                _library.SaveKnucklesFix(!KnucklesFix);
+                KnucklesFix = !KnucklesFix;
                 _reset?.Invoke();
             }
             else if (Item == Improvement.Completion)
