@@ -273,10 +273,11 @@ internal static partial class ScreenComposition
 
         int sign = playing ? EMPTY : Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE);
         bool controls = _ControlsVisible(bottom);
-        if (stage && (playing || (controls && sign < SIGN_THRESHOLD))) _lastLevel = frame;
+        var page = stage && !FireAndIce ? _CrystalStagePage(bottom, playing && controls) : null;
+        if (stage && (playing || page != null || (controls && sign < SIGN_THRESHOLD))) _lastLevel = frame;
         if (frame - _lastLevel <= STAGE_LINGER)
         {
-            if (stage) _scene = _Stage(bottom, controls);
+            if (stage) _scene = page ?? _Stage(bottom, controls);
             return;
         }
 

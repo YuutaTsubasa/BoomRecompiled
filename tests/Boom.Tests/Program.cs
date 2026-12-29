@@ -82,6 +82,7 @@ Action[] tests =
     VideoTests.IndexBounds,
     VideoTests.FrameTitle,
     CtrWideTests.Layout,
+    CrystalHudTests.Tunnel,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,
     DisplayTests.CrystalShopTransition,
