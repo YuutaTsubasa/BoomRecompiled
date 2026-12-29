@@ -50,6 +50,7 @@ Action[] tests =
     ControlTests.Profiles,
     ScreenshotTests.Hotkey,
     MouseProfileTests.Bindings,
+    MouseProfileTests.KeyboardOwner,
     MouseProfileTests.Shortcut,
     GameplayMouseTests.Sample,
     ControlTests.Edits,

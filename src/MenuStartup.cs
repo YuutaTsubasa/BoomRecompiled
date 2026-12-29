@@ -237,6 +237,13 @@ internal static unsafe class MenuStartup
 
     internal static bool Embedded => _child != 0;
     private static string? _baseTitle;
+    private static readonly MenuPipe.MouseCaption MOUSE_CAPTION = new();
+
+    internal static void MouseStatus(MenuPipe.Notice notice)
+    {
+        if (Embedded) Settings?.Send(notice);
+        else MOUSE_CAPTION.Show(notice, Environment.TickCount64);
+    }
 
     internal static void UpdateTitle(SDL_Window* window)
     {
@@ -251,7 +258,7 @@ internal static unsafe class MenuStartup
         }
 
         _baseTitle ??= SDL_GetWindowTitle(window) ?? string.Empty;
-        SDL_SetWindowTitle(window, MenuPipe.WithRate(_baseTitle, rate));
+        SDL_SetWindowTitle(window, MOUSE_CAPTION.Apply(MenuPipe.WithRate(_baseTitle, rate), Environment.TickCount64));
     }
     internal static bool ParentForeground => Embedded && _GetForegroundWindow() == PARENT;
     internal static bool LauncherForeground => PLAYING.IsSet && ParentForeground;

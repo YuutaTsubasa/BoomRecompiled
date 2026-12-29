@@ -21,6 +21,15 @@ internal sealed class GameSession : IDisposable
     private volatile bool _separate;
     private const int NO_SAMPLE = -1;
     private int _fps = NO_SAMPLE;
+    private int _mouse = NO_SAMPLE;
+    internal void UpdateMouse(MenuPipe.MouseCaption caption)
+    {
+        var notice = Interlocked.Exchange(ref _mouse, NO_SAMPLE);
+        if (notice == NO_SAMPLE) return;
+
+        caption.Show((MenuPipe.Notice)notice, Environment.TickCount64);
+    }
+
     internal int TakeRate() => Interlocked.Exchange(ref _fps, NO_SAMPLE);
     internal bool Separate => _separate;
     private const int NO_TOGGLES = 0, TOGGLE_PAIR = 2;
@@ -81,6 +90,12 @@ internal sealed class GameSession : IDisposable
 
     private void _Receive(MenuPipe.Notice signal)
     {
+        if (signal is >= MenuPipe.Notice.MouseCaptured and <= MenuPipe.Notice.MouseFailed)
+        {
+            Interlocked.Exchange(ref _mouse, (int)signal);
+            return;
+        }
+
         if (MenuPipe.ReadRate(signal) is int fps)
         {
             Interlocked.Exchange(ref _fps, fps);

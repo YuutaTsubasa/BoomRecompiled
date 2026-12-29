@@ -310,7 +310,13 @@ or device path, check their order after restarting the game.
 
 For **Rise of Lyric** on desktop, open **Controls**, select the player using
 the keyboard and click **Mouse** or press **M**. Turn on **Mouse controls**.
-During play, press **F7** in the main window to capture the mouse. Press it
+If the switch reads **On (inactive)**, select the player who has the keyboard
+or assign **Keyboard** under **Device**. P1 on **Auto** uses the keyboard
+unless another player has it.
+
+During play, release all mouse buttons and press **F7** in the TV window
+to capture the mouse. This also closes the enlarged **F2** GamePad view.
+In windowed mode, the title bar shows capture status and troubleshooting hints. Press **F7**
 again to use the pointer on the GamePad. After leaving the window or opening
 the launcher overlay, press **F7** again when ready to resume mouse look.
 

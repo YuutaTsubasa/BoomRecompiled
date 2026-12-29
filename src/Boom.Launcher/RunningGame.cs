@@ -23,6 +23,7 @@ internal static unsafe partial class Program
         private const string EXIT_MESSAGE = "Game exited with code {0}. Check play.log.";
 
         private readonly Stopwatch _timer = Stopwatch.StartNew();
+        private readonly MenuPipe.MouseCaption _mouse = new();
         private bool _playing;
         private long _cancelledAt = NOT_CANCELLED;
         public string? Result { get; private set; }
@@ -64,7 +65,12 @@ internal static unsafe partial class Program
             {
                 _CheckLink();
                 var rate = session.TakeRate();
-                if (rate >= 0) SDL_SetWindowTitle(window, MenuPipe.WithRate(TITLE, rate));
+                if (rate >= 0)
+                {
+                    session.UpdateMouse(_mouse);
+                    SDL_SetWindowTitle(window, _mouse.Apply(MenuPipe.WithRate(TITLE, rate), Environment.TickCount64));
+                }
+
                 _SyncFullscreen();
                 return false;
             }
