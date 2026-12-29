@@ -23,9 +23,7 @@ internal static unsafe partial class Display
 
     private const int FRAME_PENDING = 1, NORMAL_ADVANCE = 2, BOOT_FRAMES = 12, CONFIRM = 62;
     private const int FAST_CONFIRM = 10, NO_INPUT = 0, PRESS = 8, FAST_PRESS = 3, PARK = 132;
-    private const int FAST_PARK = 26, HALF_HEIGHT = 360;
-    private const int HALF_WIDTH = 640, SIDE_Y = 180, INSET_HEIGHT = 225, INSET_WIDTH = 400;
-    private const int INSET_Y = 471, INSET_X = 856;
+    private const int FAST_PARK = 26;
     private const int PIXEL_STRIDE = 4, CHANNEL_MASK = 0xFF, RED_SHIFT = 16, GREEN_SHIFT = 8;
     private const int DELTA_MAX = 45, DELTA_MIN = 15, BLUE_MAX = 180, BLUE_MIN = 115, GREEN_MAX = 205;
     private const int GREEN_MIN = 140, RED_MAX = 30, FAST_PREVIEW = 11, BUTTON_MASK = 0x00FFFFFF;
@@ -129,31 +127,14 @@ internal static unsafe partial class Display
 
     internal static int Source(bool pad) => HashCode.Combine(_mode, _expand, pad);
 
-    internal static (SDL_Rect Tv, SDL_Rect Pad) Screens()
-    {
-        var full = new SDL_Rect { w = WIDTH, h = HEIGHT };
-        if (_expand) return (full, full);
-
-        return _mode switch
-        {
-            ScreenMode.SideBySide => (new SDL_Rect { y = SIDE_Y, w = HALF_WIDTH, h = HALF_HEIGHT }, new SDL_Rect { x = HALF_WIDTH, y = SIDE_Y, w = HALF_WIDTH, h = HALF_HEIGHT }),
-            ScreenMode.Inset => (full, new SDL_Rect { x = INSET_X, y = INSET_Y, w = INSET_WIDTH, h = INSET_HEIGHT }),
-            _ => (full, default)
-        };
-    }
-
-    internal static SDL_Rect Inset(SDL_Rect pad, float width)
-    {
-        pad.x = Math.Max(NO_INPUT, (int)MathF.Round(width) - (WIDTH - pad.x));
-        return pad;
-    }
+    internal static (SDL_Rect Tv, SDL_Rect Pad) Screens() => TvLayout.Screens(_mode, _expand);
 
     internal static int TouchAt(float x, float y, int width, int height, bool secondary = false)
     {
         var pad = secondary ? new SDL_Rect { w = WIDTH, h = HEIGHT } : Screens().Pad;
         var view = WideView.Fit(width, height, !secondary && _mode == ScreenMode.Inset && !_expand && Renderer.WideTv);
         var (lx, ly, scale) = (view.X, view.Y, view.Scale);
-        if (view.Width != WIDTH) pad = Inset(pad, view.Width);
+        if (view.Width != WIDTH) pad = TvLayout.Inset(pad, view.Width);
         if (pad.w == 0 || scale <= 0) return NO_INPUT;
 
         var u = ((x - lx) / scale - pad.x) / pad.w;

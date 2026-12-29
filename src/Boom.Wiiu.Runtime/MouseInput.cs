@@ -7,6 +7,7 @@ internal sealed class MouseInput
 {
     private const int OFF = -1, EMPTY = 0, MAX_CHANGES = 16;
     private const float FULL = 1, DEAD_ZONE = .22f, PIXELS_PER_SECOND = 850;
+    private const float MAX_GAIN = 6, SWIPE_SECONDS = 1f / 30;
     private const double MIN_SECONDS = 1.0 / 120, MAX_SECONDS = 1.0 / 15;
     private readonly Lock _gate = new();
     private readonly Queue<uint> _changes = new();
@@ -14,6 +15,7 @@ internal sealed class MouseInput
     private volatile int _owner = OFF;
     private long _last;
     private float _dx, _dy, _speed, _vertical;
+    private float _directionX, _directionY, _remaining;
     private uint _physical, _sampled;
 
     internal bool Active => _owner != OFF;
@@ -26,10 +28,17 @@ internal sealed class MouseInput
             if (owner < EMPTY || !profile.Enabled) return;
 
             _owner = owner;
-            _speed = profile.Sensitivity / (MouseProfile.DEFAULT * PIXELS_PER_SECOND);
+            _speed = _Gain(profile.Sensitivity) / PIXELS_PER_SECOND;
             _vertical = profile.InvertY ? FULL : -FULL;
             _last = now;
         }
+    }
+
+    private static float _Gain(int sensitivity)
+    {
+        var linear = (float)sensitivity / MouseProfile.DEFAULT;
+        var high = Math.Max(EMPTY, sensitivity - MouseProfile.DEFAULT) / (float)(MouseProfile.MAX - MouseProfile.DEFAULT);
+        return linear + high * high * (MAX_GAIN - (float)MouseProfile.MAX / MouseProfile.DEFAULT);
     }
 
     private void _Clear()
@@ -38,7 +47,7 @@ internal sealed class MouseInput
         _changes.Clear();
         Array.Clear(_held);
         _physical = _sampled = EMPTY;
-        _dx = _dy = EMPTY;
+        _dx = _dy = _remaining = EMPTY;
     }
 
     internal void Release()
@@ -52,6 +61,9 @@ internal sealed class MouseInput
         {
             if (!Active) return;
 
+            if (dx == EMPTY && dy == EMPTY) return;
+
+            _remaining = EMPTY;
             _dx += dx;
             _dy += dy * _vertical;
         }
@@ -94,11 +106,21 @@ internal sealed class MouseInput
     private void _Aim(float seconds, ref float rx, ref float ry)
     {
         var length = MathF.Sqrt(_dx * _dx + _dy * _dy);
-        if (length <= EMPTY) return;
+        if (length > EMPTY)
+        {
+            _directionX = _dx / length;
+            _directionY = _dy / length;
+            _remaining = length * _speed;
+            _dx = _dy = EMPTY;
+        }
+        else if (seconds >= MAX_SECONDS || rx != EMPTY || ry != EMPTY) _remaining = EMPTY;
 
-        var strength = MathF.Min(FULL, DEAD_ZONE + (FULL - DEAD_ZONE) * length * _speed / seconds);
-        rx = _dx / length * strength;
-        ry = _dy / length * strength;
-        _dx = _dy = EMPTY;
+        if (_remaining <= EMPTY) return;
+
+        var strength = DEAD_ZONE + (FULL - DEAD_ZONE) * MathF.Min(FULL, _remaining / seconds);
+        rx = _directionX * strength;
+        ry = _directionY * strength;
+        const float minimumCarry = .001f;
+        _remaining = _remaining - seconds < minimumCarry ? EMPTY : Math.Min(_remaining - seconds, SWIPE_SECONDS);
     }
 }

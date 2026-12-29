@@ -167,7 +167,7 @@ internal static unsafe partial class Renderer
             if (_projected)
             {
                 (x, y, scale) = (view.X, view.Y, view.Scale);
-                if (pad.w > 0) pad = Display.Inset(pad, view.Width);
+                if (pad.w > 0) pad = TvLayout.Inset(pad, view.Width);
             }
         }
         else if (tv.w > 0) _viewWidth = Display.WIDTH;

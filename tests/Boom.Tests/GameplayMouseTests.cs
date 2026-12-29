@@ -13,6 +13,56 @@ internal static class GameplayMouseTests
     private const float REST = 0, FULL = 1, SMALL = 3, LARGE = 500;
     private const int FPS = 30;
 
+    internal static void CameraRegion()
+    {
+        const int left = 320, right = 960, top = 20, middle = 360, bottom = 600;
+        const int wide = 1920, edge = 1850, outside = 1400;
+        bool Tv(ScreenMode mode, int x, int y, bool expanded = false) =>
+            TvLayout.TvAt(x, y, ScreenLayout.CANVAS_WIDTH, ScreenLayout.CANVAS_HEIGHT, mode, expanded, false);
+        Equal(true, Tv(ScreenMode.Single, left, top));
+        Equal(false, Tv(ScreenMode.Single, left, middle, true));
+        Equal(true, Tv(ScreenMode.SideBySide, left, middle));
+        Equal(false, Tv(ScreenMode.SideBySide, right, middle));
+        Equal(false, Tv(ScreenMode.SideBySide, left, top));
+        Equal(true, Tv(ScreenMode.Inset, left, bottom));
+        Equal(false, Tv(ScreenMode.Inset, right, bottom));
+        Equal(false, TvLayout.TvAt(edge, middle, wide, ScreenLayout.CANVAS_HEIGHT, ScreenMode.Windows, false, false));
+        Equal(true, TvLayout.TvAt(edge, middle, wide, ScreenLayout.CANVAS_HEIGHT, ScreenMode.Windows, false, true));
+        Equal(false, TvLayout.TvAt(edge, bottom, wide, ScreenLayout.CANVAS_HEIGHT, ScreenMode.Inset, false, true));
+        Equal(true, TvLayout.TvAt(outside, bottom, wide, ScreenLayout.CANVAS_HEIGHT, ScreenMode.Inset, false, true));
+    }
+
+    internal static void Sensitivity()
+    {
+        const float swipe = 5, oldMax = .5f;
+        var profile = new MouseProfile { Enabled = true };
+        var mouse = new MouseInput();
+        var now = Stopwatch.GetTimestamp();
+        float Read(float dx)
+        {
+            mouse.Motion(dx, REST);
+            now += Stopwatch.Frequency / FPS;
+            var (x, y) = (REST, REST);
+            mouse.Sample(SOLO, now, ref x, ref y);
+            Equal(REST, y);
+            return x;
+        }
+
+        mouse.Capture(SOLO, profile, now);
+        Equal(true, Read(swipe) < oldMax);
+        profile.Adjust(MouseProfile.MAX);
+        mouse.Capture(SOLO, profile, now);
+        Equal(FULL, Read(swipe));
+        Equal(FULL, Read(LARGE));
+        Equal(true, Read(REST) > REST);
+        Equal(REST, Read(REST));
+        Equal(FULL, Read(LARGE));
+        Equal(-FULL, Read(-swipe));
+        mouse.Release();
+        mouse.Capture(SOLO, profile, now);
+        Equal(REST, Read(REST));
+    }
+
     internal static void Embedded()
     {
         const int start = 10, mid = 400, right = 480;
@@ -129,9 +179,13 @@ internal static class GameplayMouseTests
         Equal(proAttack + proJump, BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(trigger)));
         Equal(FULL, BinaryPrimitives.ReadSingleBigEndian(data.AsSpan(rx)));
         Equal(REST, BinaryPrimitives.ReadSingleBigEndian(data.AsSpan(ry)));
+        pads.Set((int)channel, true, jump, REST, REST, -FULL, REST);
         Equal(success, pads.Read(channel, data, mouse));
         Equal(proAttack, BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(released)));
         Equal(NONE, BinaryPrimitives.ReadUInt32BigEndian(data.AsSpan(trigger)));
+        Equal(-FULL, BinaryPrimitives.ReadSingleBigEndian(data.AsSpan(rx)));
+        pads.Set((int)channel, true, jump, REST, REST, REST, REST);
+        Equal(success, pads.Read(channel, data, mouse));
         Equal(REST, BinaryPrimitives.ReadSingleBigEndian(data.AsSpan(rx)));
     }
 }

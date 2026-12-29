@@ -61,6 +61,8 @@ Action[] tests =
     MouseProfileTests.Shortcut,
     GameplayMouseTests.Sample,
     GameplayMouseTests.Embedded,
+    GameplayMouseTests.CameraRegion,
+    GameplayMouseTests.Sensitivity,
     ControlTests.Edits,
     ControlTests.TriggerEdges,
     ControlTests.StickCapture,
