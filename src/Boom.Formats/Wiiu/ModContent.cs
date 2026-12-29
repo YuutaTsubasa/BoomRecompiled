@@ -4,6 +4,7 @@ public sealed class ModContent : WiiUContent
 {
     public const string LUMINOUS_STYLE = "--luminous-style";
     private const string CONTENT = "/content/";
+    private const string FIRST_LOAD = CONTENT + "Sonic_Crytek/first_load.wiiu.stream";
     private const string STREAM = ".wiiu.stream", SEPARATOR = " / ";
     private readonly Dictionary<string, Lazy<MaterialStream>> _streams = new(StringComparer.OrdinalIgnoreCase);
     private const int PREFIX = 1, NONE = 0;
@@ -12,6 +13,7 @@ public sealed class ModContent : WiiUContent
     private readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
     public override IReadOnlyList<FstFile> Files { get; }
     public override int Version => _source.Version;
+    public bool ReplacesFirstLoad => _paths.Contains(FIRST_LOAD);
 
     public static WiiUContent Mount(WiiUContent source, ModLibrary? library, Action<string> replaced,
         Action<string>? skipped = null, bool luminousStyle = false)

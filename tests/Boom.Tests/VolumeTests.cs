@@ -9,7 +9,7 @@ internal static class VolumeTests
 {
     private const string GAME = "0005000010175b00", PATCH = "0005000e10175b00";
     private const string APP = "code/app.xml", META = "meta/meta.xml", RPX = "code/WiiULauncher.rpx";
-    private const string SHARED = "content/Sonic_Crytek/shared", BASE = "content/Sonic_Crytek/frontend.wiiu.stream";
+    private const string SHARED = "content/Sonic_Crytek/first_load.wiiu.stream", BASE = "content/Sonic_Crytek/frontend.wiiu.stream";
     private const string ARCHIVE_ENTRY = "{0}_v{1}/{2}";
     private const string UPDATE = "update", ARCHIVE = "game.WUA";
     private const int VERSION = 16, ORIGINAL = 0, KEYLESS_ARGS = 4;
@@ -88,6 +88,7 @@ internal static class VolumeTests
         var replaced = new List<string>();
         using (var source = ModContent.Mount(WiiUContent.Open(dir), mods, replaced.Add))
         {
+            Equal(true, source is ModContent { ReplacesFirstLoad: true });
             Equal(ROOT + SHARED, replaced.Single());
             Equal(VERSION, source.Version);
             Equal(false, source.Files.Any(f => f.Path == ROOT + extra));
@@ -103,6 +104,7 @@ internal static class VolumeTests
 
         mods.Toggle(pack);
         using var restored = ModContent.Mount(WiiUContent.Open(dir), mods, replaced.Add);
+        Equal(false, restored is ModContent { ReplacesFirstLoad: true });
         Equal(ROOT + SHARED, replaced.Single());
         Equal((long)FILE_SIZE, restored.Files.Single(f => f.Path == ROOT + SHARED).Size);
         _Check(dir, VERSION);

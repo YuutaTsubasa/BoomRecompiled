@@ -50,6 +50,7 @@ internal static partial class Fs
     private static readonly ConcurrentDictionary<uint, OpenDir> DIRS = new();
     private static int _nextHandle = FIRST_HANDLE;
     public static string SaveRoot = SAVE_DIRECTORY;
+    internal static bool FirstLoadMod => _content is ModContent { ReplacesFirstLoad: true };
 
     private static void _EnsureDisc()
     {
