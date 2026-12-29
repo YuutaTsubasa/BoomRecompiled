@@ -175,18 +175,37 @@ internal static class VideoTests
         });
     }
 
+    internal static void MovementPreferences(Library library, Library reopened, Game game, GameFiles files)
+    {
+        const string legacy = "True", invalid = "8";
+        Equal(RunSpeed.X125, RunSpeeds.Parse(legacy));
+        Equal(RunSpeed.Off, RunSpeeds.Parse(invalid));
+        Equal(RunSpeed.X125, RunSpeeds.Read([LiveOptions.HUB, LiveOptions.KNUCKLES], LiveOptions.HUB));
+        reopened.SaveFasterHub(RunSpeed.X150);
+        reopened.SaveFasterStage(RunSpeed.X175);
+        var args = library.Start(game, files).ArgumentList.ToArray();
+        Equal(game.WiiU ? RunSpeed.X150 : RunSpeed.Off, RunSpeeds.Read(args, LiveOptions.HUB));
+        Equal(game.WiiU ? RunSpeed.X175 : RunSpeed.Off, RunSpeeds.Read(args, LiveOptions.STAGE));
+        reopened.SaveFasterHub(RunSpeed.Off);
+        reopened.SaveFasterStage(RunSpeed.Off);
+    }
+
     internal static void LiveSettings()
     {
         bool[] states = [false, true];
         int[] rates = [VideoOptions.NATIVE, VideoOptions.STANDARD, VideoOptions.HIGH];
-        var settings = from rate in rates from wide in states from hub in states from fix in states
-                       select new LiveOptions(wide, rate, hub, fix);
+        var speeds = Enum.GetValues<RunSpeed>();
+        var settings = from rate in rates from wide in states from hub in speeds from fix in states from stage in speeds
+                       select new LiveOptions(wide, rate, hub, fix, stage);
         Array.ForEach(settings.ToArray(), options =>
         {
             var signal = MenuPipe.Options(options);
             Equal(false, MenuPipe.TryLayout(signal, out _));
             Equal(false, Enum.IsDefined(signal));
-            Equal(options, MenuPipe.ReadOptions(signal));
+            var movement = MenuPipe.Movement(options);
+            Equal(false, Enum.IsDefined(movement));
+            Equal(null, MenuPipe.ReadOptions(movement));
+            Equal(options, MenuPipe.ReadOptions(movement, MenuPipe.ReadOptions(signal)));
         });
         Array.ForEach(Enum.GetValues<MenuPipe.Notice>(), signal => Equal(null, MenuPipe.ReadOptions(signal)));
     }

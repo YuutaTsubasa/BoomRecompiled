@@ -11,7 +11,7 @@ internal sealed class HubRun
     private const int MOVE_SIZE = 4812, APPLY_SIZE = 236, UPDATE_SIZE = 6028;
     private const uint NONE = 0, STATE = 0x1B48, RUN = 2, SPRINT = 3, BASE_SPEED = 0x161C;
     private const uint MOVE_RETURN = 0xEA4, REQUEST = 0x108, X = 4, Y = 8, REQUEST_SIZE = 16;
-    private const double MULTIPLIER = 1.25, UNCHANGED = 1;
+    private const double UNCHANGED = 1;
     private readonly uint _target;
     internal uint ReturnAddress { get; }
 
@@ -32,11 +32,12 @@ internal sealed class HubRun
 
     internal void Adjust(Cpu cpu, uint target, StoryCoop? story)
     {
-        if (!LiveOptions.Current.FasterHub) return;
+        var boost = story?.Speed ?? RunSpeed.Off;
+        if (boost == RunSpeed.Off) return;
 
         var actor = cpu.r30;
         var request = cpu.r4;
-        if (story?.InHub != true || target != _target || cpu.lr != ReturnAddress ||
+        if (target != _target || cpu.lr != ReturnAddress ||
             request != cpu.r1 + REQUEST || !M.IsMapped(request, REQUEST_SIZE) ||
             !StoryCoop.HumanHero(actor) || M.R32(actor + STATE) is not (RUN or SPRINT)) return;
 
@@ -46,7 +47,7 @@ internal sealed class HubRun
         var length = Math.Sqrt(x * x + y * y);
         if (!double.IsFinite(length) || length <= NONE || !double.IsFinite(speed) || speed <= NONE) return;
 
-        var scale = Math.Min(MULTIPLIER, speed * MULTIPLIER / length);
+        var scale = boost.Multiplier() * Math.Min(UNCHANGED, speed / length);
         if (scale <= UNCHANGED) return;
 
         M.WF32D(request + X, x * scale);

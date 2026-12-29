@@ -208,7 +208,7 @@ internal static unsafe class MenuStartup
     {
         const int pending = 1;
         if (notice == MenuPipe.LAUNCHER_TO_GAME_MOUSE_TOGGLE) Interlocked.Exchange(ref _mouseToggle, pending);
-        else if (MenuPipe.ReadOptions(notice) is { } options) _pendingOptions = options;
+        else if (MenuPipe.ReadOptions(notice, _pendingOptions) is { } options) _pendingOptions = options;
         else if (MenuPipe.TryLayout(notice, out _))
         {
             if (_pendingOptions is { } next) LiveOptions.Current = next;

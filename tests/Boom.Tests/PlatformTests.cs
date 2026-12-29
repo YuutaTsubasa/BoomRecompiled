@@ -225,9 +225,7 @@ internal static class PlatformTests
         var native = Library.NativePlatform || Library.RequiresVulkan;
         Equal(game.WiiU, info.ArgumentList.Contains(LyricProgress.OPTION));
         Equal(false, info.ArgumentList.Contains(Wiiu.Runtime.FASTER_HUB));
-        reopened.SaveFasterHub(true);
-        Equal(game.WiiU, library.Start(game, files).ArgumentList.Contains(Wiiu.Runtime.FASTER_HUB));
-        reopened.SaveFasterHub(false);
+        VideoTests.MovementPreferences(library, reopened, game, files);
         Equal(false, info.ArgumentList.Contains(Wiiu.Runtime.KNUCKLES_FIX));
         Equal(false, library.NeedsKnucklesBuild(game, files.Version, dir));
         reopened.SaveKnucklesFix(true);
@@ -358,8 +356,9 @@ internal static class PlatformTests
                 _Exchange(client, inbox, request);
                 Equal(true, TryLayout(request, out var decoded));
                 Equal(current, decoded);
-                var options = new LiveOptions(true, VideoOptions.HIGH, true, false);
+                var options = new LiveOptions(true, VideoOptions.HIGH, RunSpeed.X125, false, RunSpeed.X200);
                 _Exchange(server, commands, Options(options));
+                _Exchange(server, commands, Movement(options));
                 _Exchange(server, commands, Layout(current.Next()));
             }));
     }

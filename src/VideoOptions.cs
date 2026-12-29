@@ -48,14 +48,52 @@ internal readonly record struct VideoOptions(bool Wide, int Rate, bool DoubleTv 
     }
 }
 
-internal readonly record struct LiveOptions(bool Wide, int Rate, bool FasterHub, bool KnucklesFix)
+internal enum RunSpeed { Off, X125, X150, X175, X200 }
+
+internal static class RunSpeeds
+{
+    internal const int COUNT = (int)RunSpeed.X200 + 1;
+    private const string LEGACY = "True", OFF = "OFF", SUFFIX = "x";
+    private static readonly string[] VALUES = [OFF, "1.25", "1.5", "1.75", "2"];
+    internal static string Value(this RunSpeed speed) => VALUES[(int)speed];
+    internal static string Label(this RunSpeed speed) => speed == RunSpeed.Off ? OFF : speed.Value() + SUFFIX;
+    internal static RunSpeed Next(this RunSpeed speed) => (RunSpeed)(((int)speed + 1) % COUNT);
+    internal static double Multiplier(this RunSpeed speed)
+    {
+        const double normal = 1, step = .25;
+        return normal + step * (int)speed;
+    }
+
+    internal static RunSpeed Parse(string? value)
+    {
+        if (string.Equals(value, LEGACY, StringComparison.OrdinalIgnoreCase)) return RunSpeed.X125;
+
+        var index = Array.IndexOf(VALUES, value);
+        return index < 0 ? RunSpeed.Off : (RunSpeed)index;
+    }
+
+    internal static RunSpeed Read(string[] args, string option)
+    {
+        var index = Array.IndexOf(args, option);
+        if (index < 0) return RunSpeed.Off;
+
+        const string prefix = "--";
+        if (index + 1 == args.Length || args[index + 1].StartsWith(prefix, StringComparison.Ordinal))
+            return option == LiveOptions.HUB ? RunSpeed.X125 : RunSpeed.Off;
+
+        return Parse(args[index + 1]);
+    }
+}
+
+internal readonly record struct LiveOptions(bool Wide, int Rate, RunSpeed FasterHub, bool KnucklesFix,
+    RunSpeed FasterStage = RunSpeed.Off)
 {
     private sealed class Snapshot(LiveOptions options)
     {
         internal readonly LiveOptions Value = options;
     }
 
-    internal const string HUB = "--faster-hub", KNUCKLES = "--knuckles-jump-fix";
+    internal const string HUB = "--faster-hub", STAGE = "--faster-stage", KNUCKLES = "--knuckles-jump-fix";
     private static volatile Snapshot _current = new(_Initial());
     internal static LiveOptions Current
     {
@@ -67,7 +105,7 @@ internal readonly record struct LiveOptions(bool Wide, int Rate, bool FasterHub,
     {
         var args = GameLaunch.Arguments;
         var video = VideoOptions.Parse(args);
-        return new(video.Wide, video.Rate, args.Contains(HUB), args.Contains(KNUCKLES));
+        return new(video.Wide, video.Rate, RunSpeeds.Read(args, HUB), args.Contains(KNUCKLES), RunSpeeds.Read(args, STAGE));
     }
 }
 

@@ -107,13 +107,13 @@ internal static class StoryCoopTests
             Equal((double)normal, M.RF32(speed));
         }
 
-        LiveOptions.Current = LiveOptions.Current with { FasterHub = true };
+        LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.X125, FasterStage = RunSpeed.Off };
         CheckMove(false);
         story.Opened(HUB);
         CheckMove(true);
-        LiveOptions.Current = LiveOptions.Current with { FasterHub = false };
+        LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.Off };
         CheckMove(false);
-        LiveOptions.Current = LiveOptions.Current with { FasterHub = true };
+        LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.X125 };
         CheckMove(true);
         M.W8(ACTOR + HUMAN, BOT);
         CheckMove(false);
@@ -137,6 +137,17 @@ internal static class StoryCoopTests
         CheckMove(false);
         cpu.lr = submit;
         story.Opened(STAGE);
+        CheckMove(false);
+        LiveOptions.Current = LiveOptions.Current with { FasterStage = RunSpeed.X200 };
+        const double twice = 2;
+        hook.Adjust(cpu, apply, story);
+        Equal(vx * twice, M.RF32(x));
+        Equal(vy * twice, M.RF32(y));
+        Equal((double)vz, M.RF32(z));
+        M.W32(state, chase);
+        CheckMove(false);
+        M.W32(state, run);
+        story.Opened(TEAM);
         CheckMove(false);
         story.Opened(HUB);
         CheckMove(true);

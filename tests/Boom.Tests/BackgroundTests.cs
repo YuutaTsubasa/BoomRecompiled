@@ -76,7 +76,9 @@ internal static class BackgroundTests
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));
                 Equal(false, page.KnucklesFix);
-                Equal(false, page.FasterHub);
+                Equal(RunSpeed.Off, page.FasterHub);
+                Equal(RunSpeed.Off, page.FasterStage);
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.StageRun));
                 Equal(false, page.LuminousStyle);
                 Equal(false, page.Accurate);
                 if (Game.All[index].WiiU)
@@ -94,18 +96,24 @@ internal static class BackgroundTests
                     Equal(false, Open(index).LuminousStyle);
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.HubRun));
                     page.Move(step, false, false, true);
-                    Equal(true, Open(index).FasterHub);
+                    Equal(RunSpeed.X125, Open(index).FasterHub);
                     Equal(false, Open(index).Accurate);
                     Equal(false, Open(index).LuminousStyle);
-                    page.Move(step, false, false, true);
-                    Equal(false, Open(index).FasterHub);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.StageRun));
+                    RunSpeed[] cycle = [RunSpeed.X125, RunSpeed.X150, RunSpeed.X175, RunSpeed.X200, RunSpeed.Off];
+                    Array.ForEach(cycle, speed =>
+                    {
+                        page.Move(step, false, false, true);
+                        Equal(speed, Open(index).FasterStage);
+                        Equal(RunSpeed.X125, Open(index).FasterHub);
+                    });
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.KnucklesFix));
                     page.Move(step, false, false, true);
                     Equal(true, Open(index).KnucklesFix);
                     var updated = new ExtraPages(index, null, null, null, library, Formats.Wiiu.WiiUContent.PATCH_VERSION);
                     Equal(false, updated.Items.Contains(Improvement.KnucklesFix));
                     Equal(false, updated.KnucklesFix);
-                    Equal(false, Open(index).FasterHub);
+                    Equal(RunSpeed.X125, Open(index).FasterHub);
                     page.Move(step, false, false, true);
                     Equal(false, Open(index).KnucklesFix);
                     page.SelectRow(first);
