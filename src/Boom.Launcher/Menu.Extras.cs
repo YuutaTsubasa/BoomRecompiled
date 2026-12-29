@@ -14,7 +14,15 @@ internal static unsafe partial class Program
             var folder = files == null ? null : library.SaveFolder(game, files.Version);
             var backups = view.InGame || files == null ? null : library.Backups(game, files.Version);
             var section = view.Extras?.Current ?? (view.FromSettings ? ExtraSection.Improvement : (ExtraSection?)null);
-            view.Extras = new ExtraPages(index, folder, backups, () => preloads.Reset(index), library);
+            void Reset()
+            {
+                preloads.Reset(index);
+                if (!LocalBuild.Portable || !game.WiiU || files == null) return;
+
+                view.NeedsBuild[index] = !library.HasBuild(game, files.Version);
+            }
+
+            view.Extras = new ExtraPages(index, folder, backups, Reset, library, files?.Version ?? Formats.Wiiu.WiiUContent.BASE_VERSION);
             if (section == null) return;
 
             int tab = Array.IndexOf(view.Extras.Sections, section.Value);

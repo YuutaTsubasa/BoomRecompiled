@@ -325,11 +325,17 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
     internal string GameAssembly(Game game, int version) => _CheckBuild(game, version).Executable;
 
+    internal const string KNUCKLES_MARKER = "knuckles-jump.supported";
+    internal bool NeedsKnucklesBuild(Game game, int version, string dir) =>
+        game.WiiU && version == WiiUContent.BASE_VERSION && KnucklesFix &&
+        !File.Exists(Path.Combine(dir, KNUCKLES_MARKER));
+
     private (string Directory, string Executable, string Rpx) _CheckBuild(Game game, int version = WiiUContent.BASE_VERSION)
     {
         var (dir, exe) = _BuildTarget(game, version);
         var rpx = Path.Combine(dir, CODE_DIRECTORY, RPX_FILE);
-        if (!File.Exists(exe) || game.UsesHost(exe) && !PortableAssembly(exe, game.Assembly) ||
+        if (!File.Exists(exe) || LocalBuild.Portable && NeedsKnucklesBuild(game, version, dir) ||
+            game.UsesHost(exe) && !PortableAssembly(exe, game.Assembly) ||
             !(game.WiiU ? _HasProgram(rpx, version) : _HasCardFiles(dir)))
             throw new InvalidOperationException(MobileHost.Active ? MobileHost.ImportMessage(game) : $"Missing local build for {game.Name}. See README.");
 
@@ -372,14 +378,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
         Video(game).Append(info.ArgumentList);
-        if (game.WiiU)
-        {
-            if (LuminousStyle) info.ArgumentList.Add(ModContent.LUMINOUS_STYLE);
-            if (FasterHub) info.ArgumentList.Add(Wiiu.Runtime.FASTER_HUB);
-            info.ArgumentList.Add(LyricProgress.OPTION);
-            info.ArgumentList.Add(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricProgress.SETTING)));
-            Wiiu.CrystalLink.Append(info.ArgumentList, CrystalTier());
-        }
+        if (game.WiiU) _AppendLyricOptions(info.ArgumentList, files.Version);
         else
         {
             info.ArgumentList.Add(RESOLUTION_OPTION);

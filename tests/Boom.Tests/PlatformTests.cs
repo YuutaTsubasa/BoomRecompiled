@@ -228,6 +228,15 @@ internal static class PlatformTests
         reopened.SaveFasterHub(true);
         Equal(game.WiiU, library.Start(game, files).ArgumentList.Contains(Wiiu.Runtime.FASTER_HUB));
         reopened.SaveFasterHub(false);
+        Equal(false, info.ArgumentList.Contains(Wiiu.Runtime.KNUCKLES_FIX));
+        Equal(false, library.NeedsKnucklesBuild(game, files.Version, dir));
+        reopened.SaveKnucklesFix(true);
+        Equal(game.WiiU, library.Start(game, files).ArgumentList.Contains(Wiiu.Runtime.KNUCKLES_FIX));
+        Equal(game.WiiU, library.NeedsKnucklesBuild(game, files.Version, dir));
+        Equal(false, library.NeedsKnucklesBuild(game, Formats.Wiiu.WiiUContent.PATCH_VERSION, dir));
+        File.WriteAllText(Path.Combine(dir, Library.KNUCKLES_MARKER), string.Empty);
+        Equal(false, library.NeedsKnucklesBuild(game, files.Version, dir));
+        reopened.SaveKnucklesFix(false);
         Equal(native, Library.RequestsVulkan(info));
         Equal(native, info.ArgumentList.Contains(game.WiiU ? wiiOption : ctrOption));
         Equal(false, info.ArgumentList.Contains(game.WiiU ? ctrOption : wiiOption));

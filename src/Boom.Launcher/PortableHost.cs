@@ -133,6 +133,8 @@ internal static class PortableHost
             Directory.Delete(source, recursive: true);
             if (mobile) return _Export(game, scratch, target, files);
 
+            if (game.WiiU && files.Version == WiiUContent.BASE_VERSION)
+                File.WriteAllText(Path.Combine(scratch, Library.KNUCKLES_MARKER), string.Empty);
             if (library.HasBuild(game, files.Version)) return SUCCESS;
 
             if (Directory.Exists(cache)) Directory.Move(cache, cache + INCOMPLETE + job);

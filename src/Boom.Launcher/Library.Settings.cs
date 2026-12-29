@@ -1,3 +1,5 @@
+using Boom.Formats.Wiiu;
+
 namespace Boom.Launcher;
 
 internal sealed partial class Library
@@ -23,6 +25,20 @@ internal sealed partial class Library
     private const string HUB_SETTING = "rol.faster-hub";
     internal bool FasterHub => bool.TryParse(_ReadSetting(HUB_SETTING), out var enabled) && enabled;
     internal void SaveFasterHub(bool value) => _SaveSetting(HUB_SETTING, value.ToString());
+
+    private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
+    internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
+    internal void SaveKnucklesFix(bool value) => _SaveSetting(KNUCKLES_SETTING, value.ToString());
+
+    private void _AppendLyricOptions(ICollection<string> args, int version)
+    {
+        if (LuminousStyle) args.Add(ModContent.LUMINOUS_STYLE);
+        if (FasterHub) args.Add(Wiiu.Runtime.FASTER_HUB);
+        if (version == WiiUContent.BASE_VERSION && KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
+        args.Add(LyricProgress.OPTION);
+        args.Add(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricProgress.SETTING)));
+        Wiiu.CrystalLink.Append(args, CrystalTier());
+    }
 
     private const string STYLE_SETTING = "rol.luminous-style";
     internal bool LuminousStyle => bool.TryParse(_ReadSetting(STYLE_SETTING), out var enabled) && enabled;

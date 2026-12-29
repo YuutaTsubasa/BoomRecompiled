@@ -18,6 +18,9 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
     private const char NEW_LINE = '\n';
     private const string GUARDED_TRANSFER = "if ({0}) {{ {1} }}";
     private const string DIRECT_CALL = "{0}(c);";
+    private const string HUD_CONTROLS = "HUD_Enable_GameplayControls__14BRB_HUDManagerFb";
+    private const string FORCE_IDLE = "ForceIdle__15CBrbAICompanionFv";
+    private const string RESET_ATTACK = "!Runtime.KeepKnucklesAttack(c.r3, c.lr)";
     private const string INDEXED_CALL = "Guest.InvokeCompiled(c, {0});";
     private const string LOCAL_CALL = "F{0:D3}.{1}(c);";
     private const string DISPATCH = "Guest.Dispatch(c, 0x{0:X}u);";
@@ -112,8 +115,15 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
 
     private string _Call(PpcFunction from, uint target)
     {
-        if (!program.ByStart.ContainsKey(target)) return Format(DISPATCH, target);
+        if (!program.ByStart.TryGetValue(target, out var callee)) return Format(DISPATCH, target);
 
+        var call = _CompiledCall(from, target);
+        return from.Name == HUD_CONTROLS && callee.Name == FORCE_IDLE
+            ? Format(GUARDED_TRANSFER, RESET_ATTACK, call) : call;
+    }
+
+    private string _CompiledCall(PpcFunction from, uint target)
+    {
         if (_slots == null) return Format(DIRECT_CALL, Name(target));
 
         var index = _slots[target];
