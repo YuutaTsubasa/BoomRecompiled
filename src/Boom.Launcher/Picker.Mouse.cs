@@ -19,11 +19,14 @@ internal sealed unsafe partial class Picker
         _Text(MOUSE_TAB + labelX, top + inset, size, editor.MouseOpen ? bindings : mouse, accent, labelWidth, Face.ExtraBold);
     }
 
-    private static string _MouseValue(ControlMap map, int row)
+    private static string _MouseValue(ControlEditor editor, int row)
     {
-        const string on = "On", off = "Off", disabled = "Unbound", attack = "Y   /   Attack", scale = "{0} / {1}";
+        const string on = "On", off = "Off", inactive = "On (inactive)", disabled = "Unbound", attack = "Y   /   Attack", scale = "{0} / {1}";
         const int enabled = 0, speed = 1, inverted = 2;
+        var map = editor.Map;
         var mouse = map.Mouse;
+        if (row == enabled && mouse.Enabled && !editor.OwnsKeyboard) return inactive;
+
         if (row == enabled) return mouse.Enabled ? on : off;
 
         if (row == speed) return string.Format(scale, mouse.Sensitivity, MouseProfile.MAX);
@@ -37,8 +40,8 @@ internal sealed unsafe partial class Picker
     private void _MousePage(ControlEditor editor, int top, uint accent)
     {
         const string title = "MOUSE", heading = "RISE OF LYRIC", capture = "F7";
-        const string instructions = "Switch between camera and cursor during gameplay.";
-        const string assign = "Assign Keyboard to this player to use the mouse.";
+        const string instructions = "Toggle mouse camera / cursor during gameplay.";
+        const string captureTip = "Release all mouse buttons before switching modes.";
         const int inset = 19, padding = 6, size = 18, labelWidth = 350, valueWidth = 418;
         const int hint = 522, keyX = 323, textX = 380, textWidth = 688;
         const byte idle = 13, selected = 43;
@@ -54,15 +57,17 @@ internal sealed unsafe partial class Picker
             var text = active ? INK : WHITE;
             _Chevron(KEY_LEFT + inset, y + CELL_CENTER, -ADVANCE, text);
             _Chevron(GRID_RIGHT - inset, y + CELL_CENTER, ADVANCE, text);
-            _Text(PAD_LEFT, y + padding, size, _MouseValue(editor.Map, row), text, valueWidth, Face.ExtraBold);
+            _Text(PAD_LEFT, y + padding, size, _MouseValue(editor, row), text, valueWidth, Face.ExtraBold);
         });
-        if (!editor.OwnsKeyboard)
+        bool showingHint = editor.Status == editor.MouseHint;
+        if (!editor.OwnsKeyboard && !showingHint)
         {
-            _Text(CENTER_X, hint, size, assign, accent, textWidth, Face.ExtraBold);
+            _Text(CENTER_X, hint, size, editor.MouseHint, accent, textWidth, Face.ExtraBold);
             return;
         }
 
         _Keycap(keyX, hint + CELL_CENTER, capture, accent, scale: BIND_SCALE);
-        _Text(textX, hint + padding, size, instructions, WHITE, textWidth, Face.ExtraBold, true);
+        _Text(textX, hint + padding, size, showingHint && editor.OwnsKeyboard && editor.Map.Mouse.Enabled ? captureTip : instructions,
+            WHITE, textWidth, Face.ExtraBold, true);
     }
 }

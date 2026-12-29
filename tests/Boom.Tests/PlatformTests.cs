@@ -330,6 +330,8 @@ internal static class PlatformTests
         using var client = Connect(name, commands.Add);
         _Exchange(client, inbox, Notice.Ready);
         _Exchange(client, inbox, Notice.ToggleWindow);
+        _Exchange(client, inbox, Notice.MouseCaptured);
+        _Exchange(client, inbox, Notice.MouseReleased);
         _Exchange(server, commands, Notice.Fullscreen);
         _Exchange(client, inbox, Notice.Separate);
         _Exchange(client, inbox, Notice.Joined);

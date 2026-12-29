@@ -12,6 +12,38 @@ internal static class MouseProfileTests
     private const byte LEFT = 1, RIGHT = 3, SIDE = 5;
     private const string LEGACY = "Y 9 -1", INVALID = "Mouse True 99 False Y Y Y Y Y";
 
+    internal static void KeyboardOwner()
+    {
+        const string p1 = "P1", p2 = "P2", gameplay = "gameplay";
+        var folder = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new Library(folder.FullName);
+            var game = Game.All[FIRST];
+            var path = library.ControlPath(game);
+            var map = ControlMap.Gameplay(true);
+            var local = new LocalControls(path, map);
+            var editor = new ControlEditor(ControlMap.Launcher(), map, game, local);
+            void Key(SDL_Scancode key) => editor.Handle(key, SDL_GAMEPAD_BUTTON_INVALID, library);
+            Key(SDL_SCANCODE_M);
+            Key(SDL_SCANCODE_2);
+            Key(SDL_SCANCODE_RETURN);
+            Key(SDL_SCANCODE_F7);
+            Equal(true, editor.Status.Contains(p1, StringComparison.Ordinal));
+            Equal(false, editor.OwnsKeyboard);
+            Equal(true, editor.Map.Mouse.Enabled);
+            local.Slots.Cycle(SECOND, STEP);
+            Equal(true, editor.OwnsKeyboard);
+            Key(SDL_SCANCODE_F7);
+            Equal(true, editor.Status.Contains(gameplay, StringComparison.Ordinal));
+            Key(SDL_SCANCODE_1);
+            Equal(false, editor.OwnsKeyboard);
+            Equal(true, editor.MouseHint.Contains(p2, StringComparison.Ordinal));
+            Equal(false, map.Mouse.Enabled);
+        }
+        finally { folder.Delete(true); }
+    }
+
     internal static void Bindings()
     {
         var folder = Directory.CreateTempSubdirectory();

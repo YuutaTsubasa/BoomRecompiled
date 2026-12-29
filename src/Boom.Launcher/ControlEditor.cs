@@ -57,6 +57,21 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
     internal bool MouseOpen { get; private set; }
     internal int MouseRow { get; private set; }
     internal bool OwnsKeyboard => local?.Slots.KeyboardOwner == Player;
+    private const string NO_KEYBOARD = "Set Device to Keyboard to use the mouse.";
+    private const string OTHER_KEYBOARD = "P{0} has the keyboard. Select P{0} to set up the mouse.";
+    private const string MOUSE_OFF = "Turn on Mouse controls first.";
+    private const string MOUSE_PLAY = "Close Controls, then press F7 in the TV window during gameplay.";
+    internal string MouseHint
+    {
+        get
+        {
+            if (OwnsKeyboard) return Map.Mouse.Enabled ? MOUSE_PLAY : MOUSE_OFF;
+
+            var owner = local?.Slots.KeyboardOwner;
+            return owner is >= FIRST ? string.Format(OTHER_KEYBOARD, owner + STEP) : NO_KEYBOARD;
+        }
+    }
+
     internal const int MOUSE_BUTTON_ROW = 3, MOUSE_ROWS = MOUSE_BUTTON_ROW + MouseProfile.BUTTONS;
     private const int ENABLE_ROW = 0, SPEED_ROW = 1, INVERT_ROW = 2;
     private const string MOUSE_RESET = "Press Reset again to restore mouse settings for this player.";
@@ -211,6 +226,9 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
         Status = string.Empty;
         switch (key)
         {
+            case SDL_SCANCODE_F7:
+                Status = MouseHint;
+                return;
             case SDL_SCANCODE_UP:
             case SDL_SCANCODE_DOWN:
                 MouseRow = (MouseRow + MOUSE_ROWS + (key == SDL_SCANCODE_UP ? -STEP : STEP)) % MOUSE_ROWS;

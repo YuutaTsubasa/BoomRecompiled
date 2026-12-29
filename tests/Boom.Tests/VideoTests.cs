@@ -155,6 +155,17 @@ internal static class VideoTests
         Array.ForEach(Enumerable.Range(start, high).ToArray(), _ => rate.Presented(true));
         Equal<int?>(standard, rate.Sample(resumedEnd * second));
         Equal(expectedTitle, MenuPipe.WithRate(title, standard));
+        var mouse = new MenuPipe.MouseCaption();
+        const long later = 10000;
+        const string toggle = "F7";
+        Equal(expectedTitle, mouse.Apply(expectedTitle, start));
+        mouse.Show(MenuPipe.Notice.MouseCaptured, start);
+        Equal(true, mouse.Apply(expectedTitle, later).Contains(toggle, StringComparison.Ordinal));
+        mouse.Show(MenuPipe.Notice.MouseReleased, later);
+        Equal(false, mouse.Apply(expectedTitle, later) == expectedTitle);
+        Equal(expectedTitle, mouse.Apply(expectedTitle, later + later));
+        Equal(false, MenuPipe.TryRequest(MenuPipe.Notice.MouseKeyboard, out _));
+        Equal(false, MenuPipe.LinkSignal(MenuPipe.Notice.MouseFailed));
         Array.ForEach(Enum.GetValues<MenuPipe.Notice>(), notice => Equal<int?>(null, MenuPipe.ReadRate(notice)));
         Array.ForEach(new[] { idle, native, standard, high }, fps =>
         {

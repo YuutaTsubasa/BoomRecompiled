@@ -2,6 +2,7 @@ using SDL;
 using static SDL.SDL3;
 using static Boom.Wiiu.VpadButtons;
 using static SDL.SDL_EventType;
+using Notice = Boom.Launcher.MenuPipe.Notice;
 
 namespace Boom.Wiiu;
 
@@ -12,8 +13,11 @@ internal static unsafe partial class Display
         private readonly SDL_Window* _window;
         private bool _relative, _waitForRelease;
 
-        private bool _Focused => SDL_GetKeyboardFocus() == _window && !TouchWindow.HasMouse &&
-            (!MenuStartup.Embedded || MenuStartup.LauncherForeground);
+        private SDL_WindowID _camera;
+        private SDL_Window* _tv => TouchWindow.Swapped ? TouchWindow.Window : _window;
+        private bool _Focused => _tv != null && SDL_GetKeyboardFocus() == _tv &&
+            (TouchWindow.Swapped ? TouchWindow.Visible && TouchWindow.HasMouse :
+                !TouchWindow.HasMouse && (!MenuStartup.Embedded || MenuStartup.LauncherForeground));
 
         internal void MouseEvent(SDL_Event e)
         {
@@ -21,7 +25,15 @@ internal static unsafe partial class Display
             if (type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F7)
             {
                 if (_relative) _ReleaseMouse();
-                else if (e.key.windowID == SDL_GetWindowID(_window)) _CaptureMouse();
+                else
+                {
+                    _Reload();
+                    var owner = _slots.KeyboardOwner;
+                    if (owner >= NO_INPUT && Profiles[owner].Keyboard(e.key.scancode) != ControlId.None) return;
+
+                    MenuStartup.MouseStatus(_CaptureMouse(owner, e.key.windowID));
+                }
+
                 return;
             }
 
@@ -30,31 +42,44 @@ internal static unsafe partial class Display
             switch (type)
             {
                 case SDL_EVENT_WINDOW_FOCUS_LOST or SDL_EVENT_WINDOW_MINIMIZED or SDL_EVENT_WINDOW_HIDDEN
-                    when e.window.windowID == SDL_GetWindowID(_window):
+                    when e.window.windowID == _camera:
                     _ReleaseMouse();
                     break;
                 case SDL_EVENT_MOUSE_MOTION when e.motion.which != SDL_TOUCH_MOUSEID &&
-                    e.motion.windowID == SDL_GetWindowID(_window):
+                    e.motion.windowID == _camera:
                     Misc.MOUSE.Motion(e.motion.xrel, e.motion.yrel);
                     break;
                 case SDL_EVENT_MOUSE_BUTTON_DOWN or SDL_EVENT_MOUSE_BUTTON_UP when e.button.which != SDL_TOUCH_MOUSEID &&
-                    e.button.windowID == SDL_GetWindowID(_window):
+                    e.button.windowID == _camera:
                     var action = Profiles[_slots.KeyboardPlayer].Mouse.Action(e.button.button);
                     Misc.MOUSE.Button(e.button.button, _ButtonMask(action), type == SDL_EVENT_MOUSE_BUTTON_DOWN);
                     break;
             }
         }
 
-        private void _CaptureMouse()
+        private Notice _CaptureMouse(int owner, SDL_WindowID source)
         {
-            var owner = _slots.KeyboardOwner;
-            if (owner < NO_INPUT || !Profiles[owner].Mouse.Enabled || _expand || TouchWindow.Swapped || !_Focused) return;
+            if (owner < NO_INPUT) return Notice.MouseKeyboard;
 
-            if ((uint)SDL_GetMouseState(null, null) != NO_INPUT || !SDL_SetWindowRelativeMouseMode(_window, true)) return;
+            if (!Profiles[owner].Mouse.Enabled) return Notice.MouseDisabled;
 
+            if (!_Focused || source != SDL_GetWindowID(_tv)) return Notice.MouseFocus;
+
+            if ((uint)SDL_GetMouseState(null, null) != NO_INPUT) return Notice.MouseHeld;
+
+            if (!SDL_SetWindowRelativeMouseMode(_tv, true))
+            {
+                const string failure = "[mouse] Cannot capture the pointer: {0}";
+                Log.Write(string.Format(failure, SDL_GetError()));
+                return Notice.MouseFailed;
+            }
+
+            _expand = false;
+            _camera = source;
             Misc.Touch = NO_INPUT;
             Misc.MOUSE.Capture(owner, Profiles[owner].Mouse, System.Diagnostics.Stopwatch.GetTimestamp());
             _relative = true;
+            return Notice.MouseCaptured;
         }
 
         private void _ReleaseMouse()
@@ -62,16 +87,18 @@ internal static unsafe partial class Display
             if (!_relative) return;
 
             Misc.MOUSE.Release();
-            SDL_SetWindowRelativeMouseMode(_window, false);
+            var target = SDL_GetWindowFromID(_camera);
+            if (target != null) SDL_SetWindowRelativeMouseMode(target, false);
             _relative = false;
             _waitForRelease = true;
+            MenuStartup.MouseStatus(Notice.MouseReleased);
         }
 
         private void _UpdateMouse(bool captured)
         {
             if (!_relative) return;
 
-            if (!captured && Misc.MOUSE.Active && !_expand && !TouchWindow.Swapped && _Focused) return;
+            if (!captured && Misc.MOUSE.Active && !_expand && _Focused && _camera == SDL_GetWindowID(_tv)) return;
 
             _ReleaseMouse();
         }
