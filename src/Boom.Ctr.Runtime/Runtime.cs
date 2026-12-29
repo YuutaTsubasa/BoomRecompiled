@@ -90,6 +90,8 @@ public static unsafe class Runtime
             var id = BinaryPrimitives.ReadUInt64LittleEndian(ex[EXHEADER_OFFSET..]);
             WiiUConnect.Configure(id, imageEnd);
             ScreenComposition.FireAndIce = id is Guest.FIRE_ID or Guest.FIRE_EU_ID;
+            if (ScreenComposition.FireAndIce || id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID)
+                MovieSkip.Current = MovieSkip.Create(ScreenComposition.FireAndIce, code, addresses);
             if (MenuStartup.Waiting) Guest.ConfigureIntro(id);
         }
 

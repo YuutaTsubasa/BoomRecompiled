@@ -101,6 +101,7 @@ StreetPass off. Keep a backup of your saves while testing.
    **Start** to open the game menu. The first launch can take a while.
 4. Close the game window to return to the picker. During play, **Esc** sends
    the game's own Start or Plus button. During startup, **Esc** cancels the launch.
+   In both 3DS games, press **Start** (default **Esc** or **Enter**) once during an opening or in-stage story video to skip it. Comic panels and dialogue keep their original controls.
 
 The launcher includes the [Boom.Titles](src/Boom.Titles) animated title renderer. It reads your images and
 plays music only for the highlighted game. The [Rise of Lyric title](docs/building.md#animated-titles)
