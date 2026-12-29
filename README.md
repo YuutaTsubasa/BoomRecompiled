@@ -60,11 +60,13 @@ The v0.1.0 download only supports Windows.
 | Game | Your copy | First menu |
 | --- | --- | --- |
 | **Rise of Lyric** · Wii U | Desktop: Loadiine folder, `.wua`, or `.wux` with both keys | Main menu on File 1, or File Select if File 2 or 3 exists |
-| **Shattered Crystal** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
-| **Fire & Ice** · 3DS | Decrypted `.cci` or `.3ds` | Load Game |
+| **Shattered Crystal** · 3DS | Decrypted `.cci`, `.3ds` or matching `.cia` | Load Game |
+| **Fire & Ice** · 3DS | Decrypted `.cci`, `.3ds` or matching `.cia` | Load Game |
 
 Desktop builds from this branch support the verified US trimmed images and
-full US and European cards of both 3DS games. European saves are separate.
+full US and European cards of both 3DS games. A **decrypted .cia** is
+also accepted if its application matches one of these cards exactly.
+Encrypted CIAs and Japanese builds are unsupported. European saves are separate.
 See [supported versions](docs/local-games.md#supported-versions) for details.
 
 For *Rise of Lyric* on desktop, select **Choose Folder**

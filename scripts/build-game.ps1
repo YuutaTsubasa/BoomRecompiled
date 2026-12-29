@@ -69,7 +69,8 @@ $games = Get-GameProfiles | ConvertFrom-Json
 $profile = $games.$Game
 $source = Get-Item -LiteralPath $Image
 $volume = $Game -eq 'rol' -and ($source.PSIsContainer -or $source.Extension -eq '.wua')
-if (!$volume) {
+$archive = $Game -ne 'rol' -and $source -is [System.IO.FileInfo] -and $source.Extension -eq '.cia'
+if (!$volume -and !$archive) {
     $candidates = @($games.PSObject.Properties | Where-Object {
         ($_.Name -eq $Game -or $_.Name.StartsWith("$Game-")) -and
             $source -is [System.IO.FileInfo] -and $_.Value.imageSize -eq $source.Length
@@ -107,6 +108,13 @@ if ($profile.PSObject.Properties['buildVersion']) { $dir += "-v$($profile.buildV
 $build = Get-BuildSource
 $cli = Join-Path $build 'src/Boom.Cli/bin/Release/net11.0/Boom.Cli.dll'
 Invoke-LocalDotnet build (Join-Path $build 'src/Boom.Cli/Boom.Cli.csproj') -c Release '-m:1'
+if ($archive) {
+    $name = Invoke-LocalDotnet $cli verify-cia $Game $source.FullName
+    $profile = $games.$name
+    Write-Host "Verified $($profile.assembly) ($($profile.region)) CIA application."
+    if ($VerifyOnly) { return }
+    if ($profile.PSObject.Properties['buildVersion']) { $dir += "-v$($profile.buildVersion)" }
+}
 if ($volume) {
     $version = [int](Invoke-LocalDotnet $cli rol-volume $source.FullName)
     Write-Host "Verified US Rise of Lyric v$version executable."

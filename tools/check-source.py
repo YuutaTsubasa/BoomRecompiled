@@ -86,7 +86,7 @@ def check_profiles(source):
     if not isinstance(profiles, dict) or set(profiles) != {"sc", "fi", "rol", *cards}:
         raise ValueError("unexpected game profile")
     for game, profile in profiles.items():
-        extra = {"productCode", "v16ExecutableSha256"} if game == "rol" else {"programId", "entryPoints", "headerSha256"}
+        extra = {"productCode", "v16ExecutableSha256"} if game == "rol" else {"programId", "entryPoints", "headerSha256", "applicationSha256"}
         if game in cards:
             extra.add("buildVersion")
             if not isinstance(profile, dict) or type(profile.get("buildVersion")) is not int or profile["buildVersion"] != cards[game]:

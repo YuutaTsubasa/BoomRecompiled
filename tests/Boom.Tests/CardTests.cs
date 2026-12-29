@@ -28,7 +28,11 @@ internal static class CardTests
             Equal(false, library.BuildDirectory(game) == library.BuildDirectory(game, US_CARD));
             Equal(false, library.BuildDirectory(game, US_CARD) == library.BuildDirectory(game, EU_CARD));
             Array.ForEach(new[] { original, us, eu }, card =>
-                Equal(card, CardProfile.Find(game.Id, card.Program, card.Size, card.Header)));
+            {
+                Equal(card, CardProfile.Find(game.Id, card.Program, card.Size, card.Header));
+                Equal(card, CardProfile.Find(game.Id, card.Program, null, card.Header));
+                _Reject(() => CardProfile.Find(game.Id == FIRE ? CRYSTAL : FIRE, card.Program, null, card.Header));
+            });
 
             _Reject(() => CardProfile.Find(game.Id, us.Program, us.Size, eu.Header));
             _Reject(() => CardProfile.Find(game.Id, eu.Program, original.Size, eu.Header));

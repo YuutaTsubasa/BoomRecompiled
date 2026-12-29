@@ -70,6 +70,7 @@ Action[] tests =
     VideoTests.Preferences,
     VideoTests.QualityPreferences,
     CardTests.RegionalCards,
+    CiaTests.Archives,
     ProgressTests.Goals,
     ProgressTests.Placeholder,
     SaveTests.Backups,

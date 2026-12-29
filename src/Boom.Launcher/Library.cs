@@ -188,12 +188,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     {
         files.Validate(game);
         var reuseCardBuild = !game.WiiU && !MobileHost.Active && HasBuild(game, files.Version);
-        if (reuseCardBuild)
-        {
-            using var image = File.OpenRead(files.Image);
-            if (Convert.ToHexStringLower(SHA256.HashData(image)) != CardProfile.Get(game.Id, files.Version).Digest)
-                throw new InvalidDataException("Image verification failed. Choose a supported decrypted 3DS image.");
-        }
+        if (reuseCardBuild) CardProfile.Get(game.Id, files.Version).Verify(files.Image);
 
         var path = _Binding(game);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
