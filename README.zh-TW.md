@@ -143,7 +143,7 @@ v0.1.0 下載包只支援 Windows。
 - **Achievements** 目前施工中，暫不記錄或解鎖成就。
 - **Save Backups** 在開始和結束遊戲時備份，每個遊戲存檔目錄保留最多五份不同的快照。請先回到三遊戲選單再還原，確認視窗預設選「取消」。還原前會先備份目前的存檔，接著替換**所有存檔欄位**。3DS 美版與歐版各自保留備份。
 - 《Rise of Lyric》可在 **Extras → Improvement → Gameplay → Faster Hub Movement** 開啟城鎮加速。玩家操控角色的水平跑速最多提升 25%，預設關閉，切換後重新進入遊戲生效。一般關卡、AI 隊友及垂直速度不變，助跑起跳時可能因慣性跳得更遠。
-- 《Rise of Lyric》未更新版可在 **Extras → Improvement → Bugfix → Knuckles Jump Fix** 修正無限跳。開啟後，Knuckles 在空中攻擊上升時暫停，恢復遊戲會接續原本的動作，無法藉此反覆升高。預設關閉，切換後重新進入遊戲生效。若開啟後桌面版顯示 **Prepare**，請選一次以更新本機建置。
+- 《Rise of Lyric》未更新版可在 **Extras → Improvement → Gameplay → Knuckles Jump Fix** 修正無限跳。開啟後，Knuckles 在空中攻擊上升時暫停，恢復遊戲會接續原本的動作，無法藉此反覆升高。預設關閉，切換後重新進入遊戲生效。若開啟後桌面版顯示 **Prepare**，請選一次以更新本機建置。
 - 《Rise of Lyric》的 **Extras → Improvement → Gameplay → Luminous Style** 可為四位角色套用自製發光配色。預設關閉，切換後重新進入遊戲生效。[自訂材質](docs/mods.md#rise-of-lyric-materials) 優先套用。此選項不影響存檔或官方 DLC。
 - 《Rise of Lyric》可在 **Extras → Improvement → Gameplay → Accurate Completion** 開啟精確完成度，預設關閉。選檔畫面和完成度追蹤會依上次存檔的七項目標計算到小數點後兩位，扣除原版額外加成。未全數達成時最高顯示 99.99%，不會改動存檔或解鎖條件。
 - **Improvement** 以分組清單顯示選項。也可以從 **Settings → Advanced Options** 直接進入，按返回會回到原本的設定列。用上下方向鍵、滑鼠滾輪或右側捲軸瀏覽，按確認或點選項目可變更數值。
