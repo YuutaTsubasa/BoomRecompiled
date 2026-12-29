@@ -94,6 +94,7 @@ public static unsafe class Runtime
         }
 
         Guest.SvcHandler = Kernel.Svc;
+        using var race = BotRaceService.Start(args);
         Hle.RegisterAll();
         var main = Kernel.StartMain(CODE_BASE, STACK_TOP);
         Display.Run(EXITED, Title, main.Host!);

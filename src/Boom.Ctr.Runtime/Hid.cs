@@ -141,7 +141,7 @@ public sealed class Cfg(string name) : Service(name)
     private const int USA = 49;
     private const int SOUND = 0x00070001;
     private const int USER_PROFILE = 0x000A0000;
-    private const string USER_NAME = "Player";
+    private const string USER_NAME = "Player", SECOND_NAME = "Player 2";
     private const int BIRTHDAY = 0x000A0001;
     private const int STEREO_CALIBRATION = 0x00050005;
     private const float EYE_DISTANCE = 62.0f;
@@ -161,6 +161,7 @@ public sealed class Cfg(string name) : Service(name)
     private const string BLOCK_TRACE = "[cfg] block 0x{0:X8} (size {1}) left zero";
     private const int REGION = 0x0002;
     private const int GET_HASH = 0x0003;
+    private const uint PLAYER_OFFSET = 1;
     private const int CONSOLE_LOW = 0x12345678;
     private const int CONSOLE_HIGH = 0x9ABC;
     private const int GET_REGION_FLAG = 0x0004;
@@ -195,8 +196,9 @@ public sealed class Cfg(string name) : Service(name)
                         case COUNTRY: M.W8(dst + SIZE_INDEX, ENABLED); M.W8(dst + COUNTRY_OFFSET, USA); break;
                         case SOUND: M.W8(dst, ENABLED); break;
                         case USER_PROFILE:
-                            var profile = System.Runtime.InteropServices.MemoryMarshal.AsBytes(USER_NAME.AsSpan());
-                            profile.CopyTo(M.Span(dst, profile.Length));
+                            var profile = System.Runtime.InteropServices.MemoryMarshal.AsBytes((BotRaceService.SecondPlayer ? SECOND_NAME : USER_NAME).AsSpan());
+                            var length = Math.Min(profile.Length, (int)size);
+                            profile[..length].CopyTo(M.Span(dst, length));
                             break;
                         case BIRTHDAY: M.W8(dst, ENABLED); M.W8(dst + 1, ENABLED); break;
                         case STEREO_CALIBRATION:
@@ -218,7 +220,7 @@ public sealed class Cfg(string name) : Service(name)
                     break;
                 }
             case REGION: r.Ok(ENABLED); break;
-            case GET_HASH: r.Ok(CONSOLE_LOW, CONSOLE_HIGH); break;
+            case GET_HASH: r.Ok(BotRaceService.SecondPlayer ? CONSOLE_LOW + PLAYER_OFFSET : CONSOLE_LOW, CONSOLE_HIGH); break;
             case GET_REGION_FLAG: r.Ok(ENABLED); break;
             case GET_MODEL: r.Ok(CLEAR); break;
             case GET_2DS: r.Ok(ENABLED); break;

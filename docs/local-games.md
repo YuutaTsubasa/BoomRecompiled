@@ -100,6 +100,14 @@ checks the extracted executable, checks the extended header on 3DS, then
 generates and builds the local project under `__work__/<id>/gen/`. Keep the
 original image available and choose that same file in the launcher.
 
+### Fire & Ice Bot Racing test
+
+This is an experimental two-process test for [#171](https://github.com/YuutaTsubasa/BoomRecompiled/issues/171). A complete race is still unverified.
+
+Use two local instances of the same standalone FI build under the same OS account. Start from a disposable copy of your run directory with Thunder Island and a Bot Racer available. Append `--fi-host <guid>` to the game arguments for one instance and `--fi-guest <guid>` for the other. Use the same new GUID for both (PowerShell can generate one with `[guid]::NewGuid()`). Start the second process within one minute. Pass these arguments directly to the game runtime. The launcher has no pairing option yet.
+
+The first instance uses the run directory's save. The second starts with a copy on first use and writes to `bot-p2/save`. Existing P2 progress persists across launches. In Thunder Island, enter Bot Racing on both sides. Pick **Host Race**, a track and a racer on one side. On the other, select **Join Race**, a racer and the host's name. The session uses a local named pipe. No Internet lobby is involved.
+
 ## Supported versions
 
 Desktop builds from the current source recognize these decrypted 3DS images.
