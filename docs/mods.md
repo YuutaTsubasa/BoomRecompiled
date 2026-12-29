@@ -61,6 +61,8 @@ Keep ZIPs to the manifest and matching replacement tree. Use ordinary relative p
 
 ## Rise of Lyric materials
 
+**Luminous Style** in **Extras → Improvement → Gameplay** adds a built-in color and glow preset for the four heroes on the next launch. A mod that targets the same material takes priority for that entire material, even if it changes only one property. The preset skips whole streams replaced by mods. You can disable the preset without changing mod order.
+
 To edit a single material, add a UTF-8 XML file under `content/MaterialOverrides/` in a normal `rol` mod. Use the material's internal path, for example `content/MaterialOverrides/objects/sample/suit.mtl`. The loader searches matching paths in base content `.wiiu.stream` files when the game accesses them. You can leave the rest of the archive alone.
 
 To change only the parts named `Cloth`, use this example as the entire file.

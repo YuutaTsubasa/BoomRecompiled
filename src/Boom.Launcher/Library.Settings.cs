@@ -20,6 +20,10 @@ internal sealed partial class Library
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
     internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
 
+    private const string STYLE_SETTING = "rol.luminous-style";
+    internal bool LuminousStyle => bool.TryParse(_ReadSetting(STYLE_SETTING), out var enabled) && enabled;
+    internal void SaveLuminousStyle(bool value) => _SaveSetting(STYLE_SETTING, value.ToString());
+
     internal bool AccurateCompletion => bool.TryParse(_ReadSetting(LyricProgress.SETTING), out var enabled) && enabled;
     internal void SaveAccurateCompletion(bool value) => _SaveSetting(LyricProgress.SETTING, value.ToString());
 
