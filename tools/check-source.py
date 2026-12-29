@@ -61,6 +61,24 @@ BAD_CONTENT = re.compile(
 LIMIT = 512 * 1024
 
 
+def check_unplayable_discs(discs):
+    expected = {"EU": "WUP-P-BSSP", "JP": "WUP-P-BSSJ"}
+    if not isinstance(discs, list):
+        raise ValueError("expected verification-only WUX profiles")
+    for disc in discs:
+        if not isinstance(disc, dict) or set(disc) != {"region", "productCode", "imageSize", "imageSha256"}:
+            raise ValueError("unexpected WUX metadata fields")
+        region = disc["region"]
+        if not isinstance(region, str) or region not in expected or disc["productCode"] != expected.pop(region):
+            raise ValueError("unexpected WUX region")
+        if type(disc["imageSize"]) is not int or not 0 < disc["imageSize"] < 2**36:
+            raise ValueError("invalid WUX size")
+        if not isinstance(disc["imageSha256"], str) or not re.fullmatch("[a-f0-9]{64}", disc["imageSha256"]):
+            raise ValueError("invalid WUX fingerprint")
+    if expected:
+        raise ValueError("missing WUX region")
+
+
 def check_profiles(source):
     profiles = json.loads(source)
     shared = {"region", "assembly", "imageSize", "imageSha256", "executableSha256"}
@@ -73,6 +91,8 @@ def check_profiles(source):
             extra.add("buildVersion")
             if not isinstance(profile, dict) or type(profile.get("buildVersion")) is not int or profile["buildVersion"] != cards[game]:
                 raise ValueError("invalid build version")
+        if game == "rol":
+            extra.add("verifyOnly")
         if not isinstance(profile, dict) or set(profile) != shared | extra:
             raise ValueError("unexpected metadata fields")
         region = "EU" if game.endswith("-eu") else "US"
@@ -84,6 +104,7 @@ def check_profiles(source):
             if key.endswith("Sha256") and not re.fullmatch("[a-f0-9]{64}", str(profile[key])):
                 raise ValueError("invalid fingerprint")
         if game == "rol":
+            check_unplayable_discs(profile["verifyOnly"])
             if profile["productCode"] != "WUP-P-BSSE":
                 raise ValueError("unexpected disc identifier")
             continue

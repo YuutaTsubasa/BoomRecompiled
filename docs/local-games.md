@@ -32,6 +32,13 @@ The new desktop picker accepts these US sources for Rise of Lyric (BSSE).
 - For a `.wux`, select the file and supply both keys. Mobile Export and
   the mobile setup scripts still require this format.
 
+The launcher identifies European (BSSP) and Japanese (BSSJ) WUX discs
+before asking for any keys. These releases support **image verification
+only**. Run `./scripts/build-game.ps1 -Game rol -Image <path> -VerifyOnly`
+to compare size and SHA-256 locally. This check requires no keys and
+does not verify the executable. Only the US release can be prepared
+and played.
+
 The US 1.1.0 update (v16) is experimental. A WUA may also contain
 `0005000e10175b00_v16`. For folders, use an already merged copy or keep a
 separate `update/` folder beside the base `code/`, `content/` and `meta/`.

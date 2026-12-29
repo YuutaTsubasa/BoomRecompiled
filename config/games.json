@@ -133,7 +133,21 @@
     "v16ExecutableSha256": "d7dbb1bf263e3c0623a9024516650c54d9cc92d354e825e588a4df58a45393b1",
     "executableSha256": "2050169af69d6a913243a74ed5f86ed6484432bd7bcae64c3799c51dcdbb347a",
     "imageSize": 9648537600,
-    "imageSha256": "ccff0b25d0076663d37692b6e8e31dce6b73a61945cba6c735bee15206bf3d31"
+    "imageSha256": "ccff0b25d0076663d37692b6e8e31dce6b73a61945cba6c735bee15206bf3d31",
+    "verifyOnly": [
+      {
+        "region": "EU",
+        "productCode": "WUP-P-BSSP",
+        "imageSize": 9705029632,
+        "imageSha256": "e6c4b83742dbaaee5d09adf757ec56efc37df02c3ba79c767ee9d1354065c413"
+      },
+      {
+        "region": "JP",
+        "productCode": "WUP-P-BSSJ",
+        "imageSize": 9996042240,
+        "imageSha256": "fdab06bda6deb3f1979660679f52f34d0294e83c1fa94361b68f86db92519870"
+      }
+    ]
   },
   "sc-us": {
     "region": "US",
