@@ -10,10 +10,37 @@ internal static unsafe partial class Program
         {
             _SyncExtras();
             _SyncMods();
+            if (_action == MenuAction.GameUpdate) _SwitchUpdate();
             if (_action == MenuAction.AddOn && view.Extras is { } extra) _SelectAddOn(extra);
             if (_action != MenuAction.Mod || view.Mods is not { } mods) return;
 
             _ManageMod(mods);
+        }
+
+        private void _SwitchUpdate()
+        {
+            const string missing = "Select Rise of Lyric first.", busy = "Wait for game preparation to finish.";
+            const string failed = "Could not open the update. Check the folder and file permissions.";
+            const string updated = "Rise of Lyric 1.1.0 (v16) selected.", original = "Original Rise of Lyric selected.";
+            if (view.InGame) return;
+
+            if (_files[_selected] is not { } current) { _message = missing; return; }
+
+            if (_build.Index == _selected || view.Queued[_selected]) { _message = busy; return; }
+
+            try
+            {
+                var next = current.ToggleUpdate(() => _Choose(window, string.Empty, string.Empty, string.Empty, directory: true));
+                if (next == null) return;
+
+                _AcceptFiles(Game.All[_selected], next);
+                _message = next.Version == WiiUContent.PATCH_VERSION ? updated : original;
+            }
+            catch (InvalidDataException ex) { _message = ex.Message; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                _message = failed;
+            }
         }
 
         private void _SelectAddOn(ExtraPages page)

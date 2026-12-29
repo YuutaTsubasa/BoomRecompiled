@@ -3,7 +3,8 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null) : Titles.ITitleSource
+internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null,
+    string? updateFolder = null, bool original = false) : Titles.ITitleSource
 {
     private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
     private const int MAIN_PARTITION = 0;
@@ -16,6 +17,54 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
     public string Image { get; } = image;
     public string? DiscKey { get; } = discKey;
     public string? CommonKey { get; } = commonKey;
+    public string? UpdateFolder { get; } = updateFolder;
+    public bool Original { get; } = original;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? UpdateSource => Original ? WiiUContent.ORIGINAL : UpdateFolder;
+    internal bool UpdateUnavailable { get; private set; }
+
+    internal GameFiles WithUpdate(string? folder, bool useOriginal = false) =>
+        new(Image, DiscKey, CommonKey, folder, useOriginal);
+
+    internal GameFiles? ToggleUpdate(Func<string?> choose)
+    {
+        if (Version == WiiUContent.PATCH_VERSION) return WithUpdate(UpdateFolder, useOriginal: true);
+
+        if (UpdateFolder != null && Directory.Exists(UpdateFolder)) return WithUpdate(UpdateFolder);
+
+        if (WiiUContent.IsUnpacked(Image))
+        {
+            using var source = WiiUContent.Open(Image);
+            if (source.Version == WiiUContent.PATCH_VERSION) return WithUpdate(null);
+        }
+
+        return choose() is { } folder ? WithUpdate(folder) : null;
+    }
+
+    internal GameFiles Restore(Game game)
+    {
+        try
+        {
+            Validate(game);
+            return this;
+        }
+        catch (Exception error) when (game.WiiU && UpdateFolder != null && !Original &&
+            error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            var fallback = WithUpdate(null, useOriginal: true);
+            fallback.Validate(game);
+            fallback.UpdateUnavailable = true;
+            return fallback;
+        }
+    }
+
+    internal static string? SelectedUpdate => Environment.GetEnvironmentVariable(WiiUContent.UPDATE_SETTING);
+    internal static GameFiles ForWorker(string image, string? disc = null, string? common = null)
+    {
+        var source = SelectedUpdate;
+        return source == WiiUContent.ORIGINAL ? new(image, disc, common, original: true)
+            : new(image, disc, common, string.IsNullOrEmpty(source) ? null : source);
+    }
 
     public static GameFiles FromImage(Game game, string path)
     {
@@ -41,7 +90,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
     {
         if (game.WiiU && WiiUContent.IsUnpacked(Image))
         {
-            using var content = WiiUContent.Open(Image);
+            using var content = WiiUContent.Open(Image, update: UpdateSource);
             content.VerifyProgram();
             Version = content.Version;
             return;
@@ -49,7 +98,15 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
 
         if (!File.Exists(Image)) throw new InvalidDataException("Image missing. Choose your ROM again.");
 
-        if (game.WiiU) _ValidateDisc();
+        if (game.WiiU)
+        {
+            _ValidateDisc();
+            if (Original || UpdateFolder == null) return;
+
+            using var patched = WiiUContent.Open(Image, DiscKey, CommonKey, UpdateSource);
+            patched.VerifyProgram();
+            Version = patched.Version;
+        }
         else _ValidateCard(game);
     }
 

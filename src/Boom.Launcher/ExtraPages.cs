@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, GameUpdate, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -33,6 +33,7 @@ internal sealed class ExtraPages
     internal int ScrollTop { get; private set; }
     internal Improvement Item => Items[Row];
     internal bool AddOn { get; private set; }
+    internal bool Updated { get; }
     internal RunSpeed FasterHub { get; private set; }
     internal RunSpeed FasterStage { get; private set; }
     internal bool KnucklesFix { get; private set; }
@@ -53,16 +54,18 @@ internal sealed class ExtraPages
         _store = store;
         _reset = reset;
         AddOn = Game.All[gameIndex].WiiU && library.AddOn.Folder != null;
+        Updated = Game.All[gameIndex].WiiU && version == WiiUContent.PATCH_VERSION;
         FasterHub = Game.All[gameIndex].WiiU ? library.FasterHub : RunSpeed.Off;
         FasterStage = Game.All[gameIndex].WiiU ? library.FasterStage : RunSpeed.Off;
         Accurate = Game.All[gameIndex].WiiU && library.AccurateCompletion;
         Items = Game.All[gameIndex].WiiU
             ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion, Improvement.HubRun,
-                Improvement.StageRun, Improvement.AddOn]
+                Improvement.StageRun, Improvement.AddOn, Improvement.GameUpdate]
             : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
                 Improvement.Scale];
-        if (Game.All[gameIndex].WiiU && version == WiiUContent.BASE_VERSION)
+        if (Updated) Items = Items.Where(item => item is not (Improvement.HubRun or Improvement.StageRun)).ToArray();
+        else if (Game.All[gameIndex].WiiU)
         {
             Items = [.. Items, Improvement.KnucklesFix];
             KnucklesFix = library.KnucklesFix;

@@ -30,20 +30,20 @@ internal static class PortableHost
             if (args.Length <= GAME_ARGUMENTS) return FAILURE;
 
             var game = Game.All.Single(g => g.Id == args[GAME_ID]);
-            if (!LocalBuild.CanPrepare(game)) return FAILURE;
-
             if (args[0] != LocalBuild.RUN) return _Prepare(library, game, args[GAME_ARGUMENTS..], args[0]);
 
-            var version = WiiUContent.BASE_VERSION;
             var index = Array.IndexOf(args, game.WiiU ? SOURCE : CARD_SOURCE) + 1;
             if (index <= GAME_ARGUMENTS || index >= args.Length) return FAILURE;
 
+            var files = game.WiiU ? GameFiles.ForWorker(args[index]) : new GameFiles(args[index]);
+            var version = files.UpdateFolder == null ? WiiUContent.BASE_VERSION : WiiUContent.PATCH_VERSION;
             if (!game.WiiU || WiiUContent.IsUnpacked(args[index]))
             {
-                var files = new GameFiles(args[index]);
                 files.Validate(game);
                 version = files.Version;
             }
+
+            if (!LocalBuild.CanPrepare(game, version)) return FAILURE;
 
             var path = library.GameAssembly(game, version);
             var entry = Assembly.LoadFrom(path).EntryPoint ?? throw new InvalidDataException(INVALID);
@@ -94,17 +94,19 @@ internal static class PortableHost
         return SUCCESS;
     }
 
-    private static GameFiles _Inputs(Game game, string[] args)
+    private static GameFiles _Inputs(Game game, string[] args, bool mobile)
     {
         const int discArgs = 4, cardArgs = 2, image = 1, disc = 2, common = 3;
         const string invalid = "Check the selected game source and key arguments.";
         var needsKeys = game.WiiU && !WiiUContent.IsUnpacked(args[image]);
         if (args.Length != (needsKeys ? discArgs : cardArgs)) throw new InvalidDataException(invalid);
 
-        if (needsKeys) return new GameFiles(args[image], args[disc], args[common]);
+        if (needsKeys && mobile) return new GameFiles(args[image], args[disc], args[common]);
 
-        var files = new GameFiles(args[image]);
-        files.Validate(game);
+        var files = game.WiiU && !mobile
+            ? GameFiles.ForWorker(args[image], needsKeys ? args[disc] : null, needsKeys ? args[common] : null)
+            : new GameFiles(args[image]);
+        if (!needsKeys || files.UpdateFolder != null) files.Validate(game);
 
         return files;
     }
@@ -114,7 +116,10 @@ internal static class PortableHost
         const int minimum = 2;
         if (args.Length < minimum || !Guid.TryParse(args[0], out var job)) return FAILURE;
 
-        var files = _Inputs(game, args);
+        var mobile = target is MobileJob.ANDROID or MobileJob.IOS;
+        var files = _Inputs(game, args, mobile);
+        if (!LocalBuild.CanPrepare(game, files.Version)) return FAILURE;
+
         var cache = library.PreparedDirectory(game, files.Version);
         var parent = Directory.CreateDirectory(Path.GetDirectoryName(cache)!);
         using var lease = File.Open(Path.Combine(parent.FullName, LOCK), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
@@ -123,8 +128,8 @@ internal static class PortableHost
 
         try
         {
-            var mobile = target is MobileJob.ANDROID or MobileJob.IOS;
-            var name = GamePreparation.Emit(game.Id, files.Image, files.DiscKey, files.CommonKey, scratch, mobile, files.Version);
+            var name = GamePreparation.Emit(game.Id, files.Image, files.DiscKey, files.CommonKey, scratch, mobile,
+                files.Version, files.UpdateSource);
             if (name != game.Assembly) throw new InvalidDataException(INVALID);
 
             var source = Path.Combine(scratch, GENERATED);

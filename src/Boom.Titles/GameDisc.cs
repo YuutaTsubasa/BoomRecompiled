@@ -34,7 +34,7 @@ internal sealed class GameDisc(IDisposable image, IEnumerable<DiscAsset> assets)
             catch { card.Dispose(); throw; }
         }
 
-        var content = WiiUContent.Open(files.Image, files.DiscKey, files.CommonKey);
+        var content = WiiUContent.Open(files.Image, files.DiscKey, files.CommonKey, files.UpdateSource);
         try
         {
             if (mods != null) content = ModContent.Mount(content, mods, _ => { });

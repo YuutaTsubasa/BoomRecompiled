@@ -65,7 +65,8 @@ internal static partial class Fs
 
             var options = Runtime.Options;
             var path = options.WuxPath ?? throw new GuestException(MISSING_IMAGE);
-            var content = WiiUContent.Open(path, options.DiscKeyPath, options.CommonKeyPath);
+            var content = WiiUContent.Open(path, options.DiscKeyPath, options.CommonKeyPath,
+                Environment.GetEnvironmentVariable(WiiUContent.UPDATE_SETTING));
             try
             {
                 var mods = Environment.GetEnvironmentVariable(ModLibrary.SETTING);

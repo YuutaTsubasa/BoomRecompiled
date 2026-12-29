@@ -43,8 +43,10 @@ internal static unsafe partial class Program
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
         {
+            const string unavailable = "Game update unavailable. Using the original game. Select the update again in Gameplay.";
             if (_files[i] == null) return;
 
+            if (_files[i]!.UpdateUnavailable) _message = unavailable;
             view.NeedsBuild[i] = !MobileHost.Active && !library.HasBuild(Game.All[i], _files[i]!.Version);
             view.LoadPreview(i, library.Preview(Game.All[i], _files[i]!.Version));
         });
@@ -358,7 +360,7 @@ internal static unsafe partial class Program
             view.Open(Page.Games);
             if (MobileHost.Active) return;
 
-            if (!LocalBuild.CanPrepare(game))
+            if (!LocalBuild.CanPrepare(game, current.Version))
             {
                 view.NeedsBuild[_selected] = !library.HasBuild(game, current.Version);
                 return;

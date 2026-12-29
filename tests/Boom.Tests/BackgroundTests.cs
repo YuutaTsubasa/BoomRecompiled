@@ -73,6 +73,8 @@ internal static class BackgroundTests
                 Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.AddOn));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.GameUpdate));
+                Equal(false, page.Updated);
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));
                 Equal(false, page.KnucklesFix);
@@ -106,6 +108,10 @@ internal static class BackgroundTests
                     Equal(true, Open(index).KnucklesFix);
                     var updated = new ExtraPages(index, null, null, null, library, Formats.Wiiu.WiiUContent.PATCH_VERSION);
                     Equal(false, updated.Items.Contains(Improvement.KnucklesFix));
+                    Equal(true, updated.Updated);
+                    Equal(true, updated.Items.Contains(Improvement.GameUpdate));
+                    Equal(false, updated.Items.Contains(Improvement.HubRun));
+                    Equal(false, updated.Items.Contains(Improvement.StageRun));
                     Equal(false, updated.KnucklesFix);
                     Equal(RunSpeed.X125, Open(index).FasterHub);
                     page.Move(step, false, false, true);

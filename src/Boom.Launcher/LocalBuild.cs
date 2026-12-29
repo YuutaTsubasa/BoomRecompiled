@@ -32,7 +32,8 @@ internal sealed class LocalBuild : IDisposable
 #else
     internal static bool Portable => false;
 #endif
-    internal static bool CanPrepare(Game game) => !MobileHost.Active && (Portable || !game.WiiU);
+    internal static bool CanPrepare(Game game, int version = Formats.Wiiu.WiiUContent.BASE_VERSION) =>
+        !MobileHost.Active && (Portable || !game.WiiU || version == Formats.Wiiu.WiiUContent.PATCH_VERSION);
 
     internal static string Host => Environment.ProcessPath ?? throw new InvalidOperationException(START_FAILED);
 
@@ -62,6 +63,7 @@ internal sealed class LocalBuild : IDisposable
         info.Environment.Remove(COMPUTED);
         info.Environment.Remove(RETURN);
         AppendLauncher(info);
+        if (game.WiiU) info.Environment[Formats.Wiiu.WiiUContent.UPDATE_SETTING] = files.UpdateSource;
         string[] args = [PREPARE, game.Id, job.ToString(), files.Image];
         Array.ForEach(args, info.ArgumentList.Add);
         if (game.WiiU && !Formats.Wiiu.WiiUContent.IsUnpacked(files.Image))
@@ -77,7 +79,7 @@ internal sealed class LocalBuild : IDisposable
     {
         if (_process != null) throw new InvalidOperationException("Wait for the current build to finish.");
 
-        if (!CanPrepare(Game.All[index])) throw new InvalidOperationException(MANUAL);
+        if (!CanPrepare(Game.All[index], files.Version)) throw new InvalidOperationException(MANUAL);
 
         var job = Guid.NewGuid();
         _scratch = library.Scratch(Game.All[index], job);

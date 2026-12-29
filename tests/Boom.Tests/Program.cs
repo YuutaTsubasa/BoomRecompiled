@@ -8,6 +8,7 @@ Action[] tests =
     ReleaseCheckTests.Unavailable,
     WuaTests.Archive,
     VolumeTests.Sources,
+    VolumeTests.UpdateSelection,
     ModTests.Packages,
     ModTests.TitleMusic,
     MaterialTests.Overrides,

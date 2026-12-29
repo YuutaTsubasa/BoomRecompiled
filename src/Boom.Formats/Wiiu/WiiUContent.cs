@@ -18,6 +18,7 @@ public abstract class WiiUContent : IDisposable
     private const int START = 0;
     public const string PROGRAM = "/code/WiiULauncher.rpx";
     public const int PATCH_VERSION = 16;
+    public const string UPDATE_SETTING = "BOOM_LYRIC_UPDATE", ORIGINAL = "original";
     private const string PROFILE = "Boom.Formats.games.json", GAME = "rol";
     private const string PRODUCT = "productCode", VERIFY_ONLY = "verifyOnly", REGION = "region", SEPARATOR = "-";
     private const string BASE_HASH = "executableSha256", UPDATE_HASH = "v16ExecutableSha256";
@@ -33,11 +34,22 @@ public abstract class WiiUContent : IDisposable
     public static bool IsUnpacked(string image) => Directory.Exists(image) ||
         image.EndsWith(ARCHIVE, StringComparison.OrdinalIgnoreCase);
 
-    public static WiiUContent Open(string image, string? discKey = null, string? commonKey = null)
+    public static WiiUContent Open(string image, string? discKey = null, string? commonKey = null, string? update = null)
     {
-        if (Directory.Exists(image)) return TitleVolumes.FromFolder(Path.TrimEndingDirectorySeparator(Path.GetFullPath(image)));
+        var automatic = string.IsNullOrEmpty(update);
+        var game = _OpenSource(image, discKey, commonKey, automatic);
+        if (automatic || update == ORIGINAL) return game;
 
-        if (image.EndsWith(ARCHIVE, StringComparison.OrdinalIgnoreCase)) return TitleVolumes.FromArchive(image);
+        try { return TitleVolumes.Apply(game, update!); }
+        catch { game.Dispose(); throw; }
+    }
+
+    private static WiiUContent _OpenSource(string image, string? discKey, string? commonKey, bool automatic)
+    {
+        if (Directory.Exists(image))
+            return TitleVolumes.FromFolder(Path.TrimEndingDirectorySeparator(Path.GetFullPath(image)), automatic);
+
+        if (image.EndsWith(ARCHIVE, StringComparison.OrdinalIgnoreCase)) return TitleVolumes.FromArchive(image, automatic);
 
         if (string.IsNullOrEmpty(discKey) || string.IsNullOrEmpty(commonKey))
             throw new InvalidDataException("The WUX requires both Wii U keys.");

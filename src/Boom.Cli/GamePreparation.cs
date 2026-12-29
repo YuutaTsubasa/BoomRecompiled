@@ -19,7 +19,7 @@ public static class GamePreparation
     private const string CHANGED = "Game version changed. Select your game again.";
 
     public static string Emit(string id, string image, string? discKey, string? commonKey, string destination,
-        bool mobile = false, int? version = null)
+        bool mobile = false, int? version = null, string? update = null)
     {
         if (CI_VARIABLES.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
             throw new InvalidOperationException(LOCAL_ONLY);
@@ -40,7 +40,7 @@ public static class GamePreparation
         {
             if (mobile) throw new InvalidDataException(MOBILE_DISC);
 
-            PrepareVolume(image, destination, version);
+            PrepareVolume(image, destination, version, update);
             WiiuCommands.PpcEmit(Path.Combine(destination, PROGRAM), gen, splitBuild: true);
             return assembly;
         }
@@ -48,7 +48,12 @@ public static class GamePreparation
         using var source = File.OpenRead(image);
         _VerifyImage(id, version, source, profile);
         Console.WriteLine($"Verified {assembly} ({profile.GetProperty(REGION).GetString()}) image.");
-        if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile, mobile);
+        if (id == WII_U && !mobile && version == WiiUContent.PATCH_VERSION)
+        {
+            PrepareVolume(image, destination, version, update, discKey, commonKey);
+            WiiuCommands.PpcEmit(Path.Combine(destination, PROGRAM), gen, splitBuild: true);
+        }
+        else if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile, mobile);
         else _EmitCard(source.Name, destination, gen, profile, assembly);
         return assembly;
     }
@@ -85,13 +90,14 @@ public static class GamePreparation
         }
     }
 
-    internal static int PrepareVolume(string image, string? destination, int? version = null)
+    internal static int PrepareVolume(string image, string? destination, int? version = null,
+        string? update = null, string? disc = null, string? common = null)
     {
         if (CI_VARIABLES.Any(name => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(name))))
             throw new InvalidOperationException(LOCAL_ONLY);
 
         const int success = 0;
-        using var source = WiiUContent.Open(image);
+        using var source = WiiUContent.Open(image, disc, common, update);
         if (version != null && version != source.Version) throw new InvalidDataException(CHANGED);
 
         if (destination == null)

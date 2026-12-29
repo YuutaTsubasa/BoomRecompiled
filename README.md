@@ -73,7 +73,7 @@ For *Rise of Lyric* on desktop, select **Choose Folder**
 for an already decrypted US game containing `code`, `content` and `meta`.
 **Choose File** also accepts `code/WiiULauncher.rpx` inside that folder or a
 Cemu `.wua` containing the base game. These sources need no key prompt.
-[US v16 update support is experimental](docs/local-games.md#rise-of-lyric-sources).
+Use **Extras > Improvement > Gameplay > Game Update** to [switch between Original and US 1.1.0 (v16)](docs/local-games.md#choosing-a-rise-of-lyric-version).
 Keep the original source available while playing.
 
 For a WUX, including **Mobile Export**, provide both keys. For each missing key

@@ -27,7 +27,7 @@ internal sealed class Game(string id, string name, string assembly, ulong progra
 
     private const string MANAGED_EXTENSION = ".dll";
     internal bool UsesHost(string exe) => LocalBuild.Portable ||
-        LocalBuild.CanPrepare(this) && (exe == LocalBuild.Host || Path.GetExtension(exe) == MANAGED_EXTENSION);
+        !MobileHost.Active && (exe == LocalBuild.Host || Path.GetExtension(exe) == MANAGED_EXTENSION);
 
     internal bool RuntimeSupports(string exe, string typeName, string method)
     {

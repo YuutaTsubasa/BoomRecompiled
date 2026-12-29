@@ -44,19 +44,21 @@ to compare size and SHA-256 locally. This check requires no keys and
 does not verify the executable. Only the US release can be prepared
 and played.
 
-The US 1.1.0 update (v16) is experimental. A WUA may also contain
-`0005000e10175b00_v16`. For folders, use an already merged copy or keep a
-separate `update/` folder beside the base `code/`, `content/` and `meta/`.
-Place the update's own three directories inside `update/`. Select the base
-folder. The update overrides matching paths in memory. The launcher leaves
-the original files untouched. Keep backups and restart after changing files.
+### Choosing a Rise of Lyric version
 
-Only known RPX fingerprints are accepted. The v16 candidate comes from
-[the reference project's RPX checksum](https://github.com/Kaito-Shirakumo/Project-Boom-Boom-Boom-Recompiled/blob/111a17cd2126cae061dd9252c452cc2a0b483412/sdk/sonic/rpx.sha256).
-It has not been confirmed against a US v16 copy or tested in gameplay.
-An unrecognized executable stops preparation. Use the supported US base
-game in that case. The v16 portable cache is `__work__/rol/portable-v2-v16/`.
-Source builds use `__work__/rol-v16/`. Both versions share the save directory.
+On desktop, return to **Games** and select the US game. Open **Extras > Improvement > Gameplay > Game Update**. Confirm to switch between **Original** and **1.1.0 (v16)**. The first launch of each version may require local preparation. Each has its own build cache. Both use the same saves, so back up your saves before switching.
+
+- For a WUX, an extracted base game or a base-only WUA, choose your own extracted US update folder containing `code/`, `content/` and `meta/` when prompted. Keep it available while playing. Switching to Original remembers the folder for later. If the linked folder becomes unavailable, the launcher warns you and tries the original game.
+- A WUA containing both the base and `0005000e10175b00_v16`, or a base folder with a separate `update/` containing the update's three directories, still defaults to v16 on import. Switch to Original to ignore that layer.
+- A merged v16 folder has no separate original files. To play Original, import an unmodified US base game.
+
+The launcher checks the title, version and executable. It reads matching files from the update and everything else from the base without changing either source. A US WUX plus the extracted US update reached the 1.1.0 menu and Excavation Site on Windows. DLC is a separate selection.
+
+**Known limits**
+
+The movement speed options and automatic story co-op layout detection currently depend on the original executable. Switch back to Original to use them. In a Windows replay, the ring counter was visible on Original and absent on v16. The cause is still under investigation.
+
+Version 1.1.0 fixes [Knuckles' infinite jump after pausing](https://www.nintendo-insider.com/sonic-boom-rise-of-lyric-receives-hefty-1-1gb-update/). The optional Knuckles Jump Fix only appears for Original. [Community comparisons reported by Nintendo Life](https://www.nintendolife.com/news/2015/01/sonic_boom_gets_a_whopping_1gbplus_update_in_europe_and_fans_figure_out_what_it_did) mention extra level boundaries, smoother speed sections and lighting changes. These reports concern the Wii U release and do not establish a performance gain in BoomRecompiled.
 
 ### Rise of Lyric add-ons
 

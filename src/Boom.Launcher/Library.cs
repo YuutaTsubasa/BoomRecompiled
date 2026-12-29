@@ -176,8 +176,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
             if (!File.Exists(_Binding(game))) return null;
 
             var files = MobileHost.Active ? Import(game) : JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
-            files?.Validate(game);
-            return files;
+            return files?.Restore(game);
         }
         catch (Exception) { return null; }
     }
@@ -218,7 +217,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         {
             var dir = BuildDirectory(game, version);
             var exe = _GameExecutable(dir, game.Assembly);
-            if (!LocalBuild.CanPrepare(game) || _HasStandaloneCard(dir, exe)) return (dir, exe);
+            if (!LocalBuild.CanPrepare(game, version) || (game.WiiU ? File.Exists(exe) : _HasStandaloneCard(dir, exe)))
+                return (dir, exe);
         }
 
         var cache = PreparedDirectory(game, version);
@@ -368,7 +368,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         if (!MobileHost.Active) info.Environment[ControlMap.SETTING] = ControlPath(game);
         if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         if (!MobileHost.Active) info.Environment[ModLibrary.SETTING] = Mods(game).Root;
-        if (!MobileHost.Active && game.WiiU) _ConfigureAddOn(info.Environment);
+        if (!MobileHost.Active && game.WiiU) _ConfigureContent(info.Environment, files);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image]
             : [dir, CCI_OPTION, files.Image];

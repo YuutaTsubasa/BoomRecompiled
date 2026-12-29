@@ -20,6 +20,7 @@ internal static class TitleWorker
             RedirectStandardOutput = true
         };
         LocalBuild.AppendLauncher(info);
+        info.Environment[Formats.Wiiu.WiiUContent.UPDATE_SETTING] = files.UpdateSource;
 
         info.ArgumentList.Add(OPTION);
         info.ArgumentList.Add(files.Image);
@@ -42,8 +43,9 @@ internal static class TitleWorker
         Console.SetOut(Console.Error);
         try
         {
-            var files = args.Length == discArgs ? new GameFiles(args[image], args[disc], args[common]) : new GameFiles(args[image]);
-            if (args.Length == localArgs) files.Validate(Game.All.Single(game => game.WiiU));
+            var files = args.Length == discArgs ? GameFiles.ForWorker(args[image], args[disc], args[common])
+                : GameFiles.ForWorker(args[image]);
+            if (args.Length == localArgs || files.UpdateFolder != null) files.Validate(Game.All.Single(game => game.WiiU));
 
             var (assembly, rpx) = library.TitleBuild(files.Version);
             var options = new RuntimeOptions

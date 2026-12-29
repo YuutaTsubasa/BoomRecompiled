@@ -39,7 +39,7 @@ v0.1.0 下載包只支援 Windows。
 
 目前原始碼建置的桌面版支援兩款 3DS 遊戲已驗證的美版精簡映像檔，以及美版、歐版完整卡帶映像檔。已解密的 `.cia` 若內含與上述版本完全相符的遊戲主程式分區，也能直接匯入並沿用對應卡帶的存檔。加密的 CIA 和日版目前無法使用。歐版存檔獨立保存。詳見[支援版本](docs/local-games.md#supported-versions)。
 
-桌面版支援兩種免填金鑰的 *Rise of Lyric* 來源。選 **Choose Folder** 指定已解密的美版遊戲資料夾（內含 `code`、`content`、`meta`），或選 **Choose File** 指定資料夾中的 `code/WiiULauncher.rpx` 或含本體的 Cemu `.wua`。遊玩時請保留原始檔案。[美版 v16 更新支援仍在實驗中](docs/local-games.md#rise-of-lyric-sources)。
+桌面版支援兩種免填金鑰的 *Rise of Lyric* 來源。選 **Choose Folder** 指定已解密的美版遊戲資料夾（內含 `code`、`content`、`meta`），或選 **Choose File** 指定資料夾中的 `code/WiiULauncher.rpx` 或含本體的 Cemu `.wua`。遊玩時請保留原始檔案。可在 **Extras > Improvement > Gameplay > Game Update** [切換原版與美版 1.1.0（v16）](docs/local-games.md#choosing-a-rise-of-lyric-version)。
 
 選取 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。啟動器只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
 

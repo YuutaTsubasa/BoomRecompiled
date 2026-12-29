@@ -9,6 +9,10 @@ internal sealed unsafe partial class Picker
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
     private const string DLC_LABEL = "Luminous Suits DLC", AUTO_DLC = "Auto", LINKED_DLC = "Linked";
+    private const string PATCH_LABEL = "Game Update", BASE_GAME = "Original", PATCHED = "1.1.0 (v16)";
+    private const string PATCH_HINT = "Use the US 1.1.0 update. Both versions share your saves.";
+    private const string BASE_HINT = "Switch to the original game. Keep the update files and saves.";
+    private const string EXIT_HINT = "Return to Games before switching versions.";
     private const string HUB_LABEL = "Faster Hub Movement", STAGE_LABEL = "Faster Stage Movement";
     private const string KNUCKLES_LABEL = "Knuckles Jump Fix";
     private const string KNUCKLES_HINT = "Keep Knuckles' rising attack through pauses to prevent infinite jumps.";
@@ -39,7 +43,7 @@ internal sealed unsafe partial class Picker
 
         if (extra.Item == Improvement.AddOn) return extra.AddOn ? unlink : select;
 
-        return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun or Improvement.StageRun
+        return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun or Improvement.StageRun or Improvement.GameUpdate
             ? CYCLE_VALUE : TOGGLE_LABEL;
     }
 
@@ -55,7 +59,8 @@ internal sealed unsafe partial class Picker
 
     private static string _Group(Improvement item) => item switch
     {
-        Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.AddOn or Improvement.KnucklesFix => GAMEPLAY_GROUP,
+        Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.AddOn or
+            Improvement.GameUpdate or Improvement.KnucklesFix => GAMEPLAY_GROUP,
         Improvement.Link => LINK_GROUP,
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
         _ => GRAPHICS_GROUP
@@ -75,6 +80,8 @@ internal sealed unsafe partial class Picker
     private string _ImprovementHint(Improvement item) => item switch
     {
         Improvement.AddOn => Extras?.AddOn == true ? UNLINK_HINT : DLC_HINT,
+        Improvement.GameUpdate when InGame => EXIT_HINT,
+        Improvement.GameUpdate => Extras?.Updated == true ? BASE_HINT : PATCH_HINT,
         Improvement.KnucklesFix when NeedsBuild[LYRIC_INDEX] => PREPARE_FIX,
         Improvement.HubRun or Improvement.StageRun or Improvement.KnucklesFix when InGame => ON_RESUME,
         Improvement.HubRun => HUB_HINT,
@@ -152,6 +159,7 @@ internal sealed unsafe partial class Picker
             var (label, value) = item switch
             {
                 Improvement.AddOn => (DLC_LABEL, page.AddOn ? LINKED_DLC : AUTO_DLC),
+                Improvement.GameUpdate => (PATCH_LABEL, page.Updated ? PATCHED : BASE_GAME),
                 Improvement.HubRun => (HUB_LABEL, page.FasterHub.Label()),
                 Improvement.StageRun => (STAGE_LABEL, page.FasterStage.Label()),
                 Improvement.KnucklesFix => (KNUCKLES_LABEL, _ToggleState(page.KnucklesFix)),

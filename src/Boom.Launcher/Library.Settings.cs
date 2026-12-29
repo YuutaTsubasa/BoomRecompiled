@@ -43,9 +43,13 @@ internal sealed partial class Library
             args.Add(speed.Value());
         }
 
-        AppendSpeed(LiveOptions.HUB, FasterHub);
-        AppendSpeed(LiveOptions.STAGE, FasterStage);
-        if (version == WiiUContent.BASE_VERSION && KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
+        if (version == WiiUContent.BASE_VERSION)
+        {
+            AppendSpeed(LiveOptions.HUB, FasterHub);
+            AppendSpeed(LiveOptions.STAGE, FasterStage);
+            if (KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
+        }
+
         args.Add(LyricProgress.OPTION);
         args.Add(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricProgress.SETTING)));
         Wiiu.CrystalLink.Append(args, CrystalTier());
@@ -68,8 +72,9 @@ internal sealed partial class Library
     internal void SaveAddOn(string? folder, string? ticket) =>
         _SaveSetting(DLC_SETTING, JsonSerializer.Serialize(new[] { folder, ticket }));
 
-    private void _ConfigureAddOn(IDictionary<string, string?> environment)
+    private void _ConfigureContent(IDictionary<string, string?> environment, GameFiles files)
     {
+        environment[WiiUContent.UPDATE_SETTING] = files.UpdateSource;
         var (folder, ticket) = AddOn;
         environment[LyricAddOn.FOLDER_SETTING] = folder;
         environment[LyricAddOn.TICKET_SETTING] = ticket;

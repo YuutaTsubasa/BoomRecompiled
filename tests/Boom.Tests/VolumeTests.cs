@@ -66,6 +66,68 @@ internal static class VolumeTests
         finally { root.Delete(true); }
     }
 
+    internal static void UpdateSelection()
+    {
+        const string separate = "separate", external = "patch", bad = "wrong-region";
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var dir = Path.Combine(root.FullName, separate);
+            var patch = Path.Combine(root.FullName, external);
+            var other = Path.Combine(root.FullName, bad);
+            var archive = Path.Combine(root.FullName, ARCHIVE);
+            _Folder(dir, _Layer(GAME, ORIGINAL));
+            _Folder(patch, _Layer(PATCH, VERSION));
+            _Folder(other, _Layer(OTHER, VERSION));
+            var files = GameFiles.FromImage(TITLE, dir);
+            Equal(null, files.ToggleUpdate(() => null));
+            var candidate = files.ToggleUpdate(() => patch)!;
+            Equal(patch, candidate.UpdateSource);
+            Equal(null, files.UpdateSource);
+            Equal(patch, LocalBuild.Command(dir, HOST, TITLE, candidate, Guid.Empty).Environment[WiiUContent.UPDATE_SETTING]);
+            Equal(true, LocalBuild.CanPrepare(TITLE, VERSION));
+            _CheckOverlay(dir, patch);
+            _Reject(() => WiiUContent.Open(dir, update: other).Dispose());
+            _Reject(() => WiiUContent.Open(dir, update: dir).Dispose());
+            _Folder(Path.Combine(dir, UPDATE), _Layer(PATCH, VERSION));
+            _CheckOriginal(dir);
+            WuaTests.Write(archive, [.. _Entries(GAME, ORIGINAL), .. _Entries(PATCH, VERSION)]);
+            _CheckOriginal(archive);
+            _CheckOverlay(archive, patch);
+            var merged = Path.Combine(root.FullName, MERGED);
+            _Folder(merged, _Layer(GAME, ORIGINAL));
+            _Folder(merged, _Layer(GAME, VERSION));
+            _Reject(() => WiiUContent.Open(merged, update: WiiUContent.ORIGINAL).Dispose());
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static void _CheckOriginal(string path)
+    {
+        var disabled = GameFiles.FromImage(TITLE, path).WithUpdate(null, useOriginal: true);
+        Equal(WiiUContent.ORIGINAL, disabled.UpdateSource);
+        using var source = WiiUContent.Open(path, update: disabled.UpdateSource);
+        Equal(ORIGINAL, source.Version);
+        Equal(false, source.Files.Any(file => file.Path == ROOT + NEW_FILE));
+        var enabled = disabled.ToggleUpdate(() => null)!;
+        Equal(null, enabled.UpdateSource);
+        using var automatic = WiiUContent.Open(path, update: enabled.UpdateSource);
+        Equal(VERSION, automatic.Version);
+    }
+
+    private static void _CheckOverlay(string path, string patch)
+    {
+        using var source = WiiUContent.Open(path, update: patch);
+        Equal(VERSION, source.Version);
+        var bytes = new byte[BUFFER_SIZE];
+        int Read(string name) => source.ReadAt(source.Files.Single(file => file.Path == ROOT + name), START, bytes);
+        Equal(ONE_BYTE, Read(BASE));
+        Equal((byte)ONE_BYTE, bytes[START]);
+        Equal(FILE_SIZE, Read(SHARED));
+        Equal((byte)VERSION, bytes[START]);
+        Equal(ONE_BYTE, Read(NEW_FILE));
+    }
+
     private static void _DiscRegions()
     {
         const string us = "WUP-P-BSSE-00", eu = "WUP-P-BSSP-00", jp = "WUP-P-BSSJ-00", unknown = "WUP-P-TEST-00";
