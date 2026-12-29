@@ -188,6 +188,7 @@ internal static partial class ScreenComposition
     private static volatile Layer[] _scene = ADVENTURE;
     private static long _lastMovie = NO_SCENE, _lastLevel = NO_SCENE, _lastMenu = NO_SCENE, _lastMap = NO_SCENE;
     internal static void MovieFrame(long frame) => Interlocked.Exchange(ref _lastMovie, frame);
+    internal static bool PlayingMovie => _scene == MOVIE;
     internal static bool Widen => !Linked && (Mode == ScreenMode.Single || FillStage) && _scene[0] == WIDE;
     private static int _visible = NO_MASK;
     private static Layer[] _hud = [];

@@ -92,7 +92,7 @@ public sealed class Hid() : Service(PORT)
         if (b == 0) return;
 
         var tick = Kernel.Ticks;
-        var held = Buttons;
+        var held = MovieSkip.Current.Filter(Buttons, ScreenComposition.PlayingMovie);
         _index = (_index + 1) % SAMPLE_COUNT;
 
         M.W64(b + LAST_TIME, M.R64(b));

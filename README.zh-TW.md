@@ -51,6 +51,7 @@ v0.1.0 下載包只支援 Windows。
 2. 執行 `src/Boom.Launcher/bin/Release/net11.0/BoomRecompiled.exe`。選擇灰色的 **No File** 欄位，再指定映像檔。Wii U 版可能會提示選取兩份金鑰檔。選好後會回到三款遊戲的選單。
 3. 再次選擇遊戲展開標題畫面，按 **Enter** 或 **Start** 進入原作選單。首次啟動可能需要一些時間。
 4. 關閉遊戲視窗即可回到三款遊戲的選單。遊戲中按 **Esc** 相當於按下原作的 Start 或 Plus，啟動途中則可用 **Esc** 取消。
+   兩款 3DS 遊戲播放開場或關卡劇情影片時，按一次 **Start**（鍵盤預設 **Esc** 或 **Enter**）就能跳過。漫畫和對話維持原本的操作方式。
 
 啟動器已內建 [Boom.Titles](src/Boom.Titles) 動態標題渲染器，不需要其他 Remake 專案。三個欄位會從你提供的遊戲檔讀取動態標題，只有目前選取的遊戲會播放音樂。[Rise of Lyric 的標題畫面](docs/building.md#animated-titles)會直接使用本機遊戲建置中的原版影音解碼器，無需另裝套件。若想節省記憶體，可加上 `--no-preload` 關閉背景預載。
 
