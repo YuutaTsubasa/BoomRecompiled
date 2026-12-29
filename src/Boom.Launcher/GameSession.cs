@@ -46,7 +46,8 @@ internal sealed class GameSession : IDisposable
     internal void Resume(ScreenMode mode, LiveOptions options)
     {
         _request = MenuPipe.Notice.Cancel;
-        if (_pipe.Send(MenuPipe.Options(options)) && _pipe.Send(MenuPipe.Layout(mode))) return;
+        if (_pipe.Send(MenuPipe.Options(options)) && _pipe.Send(MenuPipe.Movement(options)) &&
+            _pipe.Send(MenuPipe.Layout(mode))) return;
 
         Cancel();
     }

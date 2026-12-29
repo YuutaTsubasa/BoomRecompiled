@@ -22,9 +22,11 @@ internal sealed partial class Library
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
     internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
 
-    private const string HUB_SETTING = "rol.faster-hub";
-    internal bool FasterHub => bool.TryParse(_ReadSetting(HUB_SETTING), out var enabled) && enabled;
-    internal void SaveFasterHub(bool value) => _SaveSetting(HUB_SETTING, value.ToString());
+    private const string HUB_SETTING = "rol.faster-hub", STAGE_SETTING = "rol.faster-stage";
+    internal RunSpeed FasterHub => RunSpeeds.Parse(_ReadSetting(HUB_SETTING));
+    internal RunSpeed FasterStage => RunSpeeds.Parse(_ReadSetting(STAGE_SETTING));
+    internal void SaveFasterHub(RunSpeed value) => _SaveSetting(HUB_SETTING, value.Value());
+    internal void SaveFasterStage(RunSpeed value) => _SaveSetting(STAGE_SETTING, value.Value());
 
     private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
     internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
@@ -33,7 +35,16 @@ internal sealed partial class Library
     private void _AppendLyricOptions(ICollection<string> args, int version)
     {
         if (LuminousStyle) args.Add(ModContent.LUMINOUS_STYLE);
-        if (FasterHub) args.Add(Wiiu.Runtime.FASTER_HUB);
+        void AppendSpeed(string option, RunSpeed speed)
+        {
+            if (speed == RunSpeed.Off) return;
+
+            args.Add(option);
+            args.Add(speed.Value());
+        }
+
+        AppendSpeed(LiveOptions.HUB, FasterHub);
+        AppendSpeed(LiveOptions.STAGE, FasterStage);
         if (version == WiiUContent.BASE_VERSION && KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
         args.Add(LyricProgress.OPTION);
         args.Add(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricProgress.SETTING)));

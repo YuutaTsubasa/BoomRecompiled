@@ -16,7 +16,8 @@ internal static unsafe partial class Program
             var video = _video[index];
             var lyric = Game.All[index].WiiU;
             var original = _files[index]?.Version == Formats.Wiiu.WiiUContent.BASE_VERSION;
-            return new(video.Wide, video.Rate, lyric && library.FasterHub, lyric && original && library.KnucklesFix);
+            return new(video.Wide, video.Rate, lyric ? library.FasterHub : RunSpeed.Off,
+                lyric && original && library.KnucklesFix, lyric ? library.FasterStage : RunSpeed.Off);
         }
 
         public void BeginSettings(MenuPipe.Request request)

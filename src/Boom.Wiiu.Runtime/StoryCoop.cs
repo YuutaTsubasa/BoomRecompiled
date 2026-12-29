@@ -4,6 +4,7 @@ namespace Boom.Wiiu;
 
 internal sealed class StoryCoop
 {
+    private enum Area { Other, Hub, Stage }
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string STAGE = LEVELS + "level", HUB = LEVELS + "hub";
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
@@ -17,12 +18,16 @@ internal sealed class StoryCoop
     private readonly bool _supported;
     private readonly Lock _gate = new();
     private volatile bool _active;
-    private volatile bool _hub;
-    private bool _story;
+    private volatile Area _area;
     private int _changes;
 
     internal bool Active => _active;
-    internal bool InHub => _hub;
+    internal RunSpeed Speed => _area switch
+    {
+        Area.Hub => LiveOptions.Current.FasterHub,
+        Area.Stage => LiveOptions.Current.FasterStage,
+        _ => RunSpeed.Off
+    };
 
     internal StoryCoop(IReadOnlyList<RplSymbol> symbols)
     {
@@ -40,10 +45,13 @@ internal sealed class StoryCoop
 
         lock (_gate)
         {
-            _hub = path.StartsWith(HUB, comparison);
-            _story = path.StartsWith(STAGE, comparison) || _hub;
+            _area = path.StartsWith(HUB, comparison)
+                ? Area.Hub
+                : path.StartsWith(STAGE, comparison)
+                    ? Area.Stage
+                    : Area.Other;
             _changes = NONE;
-            if (!_story) _active = false;
+            if (_area == Area.Other) _active = false;
         }
     }
 
@@ -81,7 +89,7 @@ internal sealed class StoryCoop
 
         lock (_gate)
         {
-            if (!_story) return;
+            if (_area == Area.Other) return;
 
             var players = _PlayerControlled(ROSTER) + _PlayerControlled(TAILS) +
                 _PlayerControlled(KNUCKLES) + _PlayerControlled(AMY);
