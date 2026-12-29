@@ -56,6 +56,12 @@ static void closeWindow(Output *out)
 
 static bool interpolateOutput;
 API void boomEnableInterpolation(void) { interpolateOutput = true; }
+API void boomSetInterpolation(U enabled)
+{
+    if (interpolateOutput == (enabled != 0)) return;
+    interpolateOutput = enabled != 0;
+    primary.recreate = secondary.recreate = true;
+}
 
 // In FIFO mode a slower compositor can leave the entire queue full even on a
 // high-refresh monitor. Mailbox retires superseded samples without tearing.

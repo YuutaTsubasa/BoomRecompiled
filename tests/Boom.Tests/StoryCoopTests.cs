@@ -70,14 +70,20 @@ internal static class StoryCoopTests
 
     internal static void HubMovement()
     {
+        var original = LiveOptions.Current;
+        try { _HubMovement(); }
+        finally { LiveOptions.Current = original; }
+    }
+
+    private static void _HubMovement()
+    {
         const uint apply = 0x0284C9A8, submit = 0x0320AD04;
         const uint stack = ACTOR + STRIDE * 3, request = stack + 0x108;
         const uint x = request + 4, y = request + 8, z = request + 12;
         const uint run = 2, sprint = 3, airborne = 6, chase = 68, state = ACTOR + 0x1B48, speed = ACTOR + 0x161C;
         const float vx = 3, vy = -4, vz = 2, fasterX = 3.75f, fasterY = -5, normal = 7.5f;
-        Equal(null, HubRun.Create(MOVEMENT, false));
-        Equal(null, HubRun.Create(MOVEMENT[..^1], true));
-        var hook = HubRun.Create(MOVEMENT, true)!;
+        Equal(null, HubRun.Create(MOVEMENT[..^1]));
+        var hook = HubRun.Create(MOVEMENT)!;
         Equal(submit, hook.ReturnAddress);
         var story = new StoryCoop(MOVEMENT);
         M.Initialize();
@@ -101,8 +107,13 @@ internal static class StoryCoopTests
             Equal((double)normal, M.RF32(speed));
         }
 
+        LiveOptions.Current = LiveOptions.Current with { FasterHub = true };
         CheckMove(false);
         story.Opened(HUB);
+        CheckMove(true);
+        LiveOptions.Current = LiveOptions.Current with { FasterHub = false };
+        CheckMove(false);
+        LiveOptions.Current = LiveOptions.Current with { FasterHub = true };
         CheckMove(true);
         M.W8(ACTOR + HUMAN, BOT);
         CheckMove(false);

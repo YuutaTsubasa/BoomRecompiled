@@ -81,7 +81,7 @@ internal static unsafe class GpuThread
             BusyTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
             w.Done.Set();
             return true;
-        }, Headless || VideoOptions.TargetFps == 0 ? null : _Tick);
+        }, Headless ? null : _Tick);
     }
 
     private static void _Tick()

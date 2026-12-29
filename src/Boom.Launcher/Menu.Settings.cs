@@ -11,6 +11,14 @@ internal static unsafe partial class Program
 
         private bool _resumeAfterChoice;
 
+        public LiveOptions LiveSettings(int index)
+        {
+            var video = _video[index];
+            var lyric = Game.All[index].WiiU;
+            var original = _files[index]?.Version == Formats.Wiiu.WiiUContent.BASE_VERSION;
+            return new(video.Wide, video.Rate, lyric && library.FasterHub, lyric && original && library.KnucklesFix);
+        }
+
         public void BeginSettings(MenuPipe.Request request)
         {
             _controls.Reset();

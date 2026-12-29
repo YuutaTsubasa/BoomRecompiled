@@ -122,7 +122,7 @@ internal static unsafe partial class Renderer
                 s.VbSize[slot], Without(low, WORD_MASK), high);
         });
 
-        if (VideoOptions.Widescreen) _SetView(s, prog, range, strides, bases);
+        _SetView(s, prog, range, strides, bases);
         if (prog.StrideLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.StrideLoc, VERTEX_SLOTS, strides);
         if (prog.BaseLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.BaseLoc, VERTEX_SLOTS, bases);
         if (prog.AlphaFuncLoc >= 0) Gl.ProgramUniform1i(prog.Id, prog.AlphaFuncLoc, s.AlphaTest ? (int)s.AlphaFunc : WRAP_MASK);

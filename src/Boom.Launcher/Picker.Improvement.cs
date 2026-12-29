@@ -11,8 +11,9 @@ internal sealed unsafe partial class Picker
     private const string STYLE_LABEL = "Luminous Style";
     private const string HUB_LABEL = "Faster Hub Movement";
     private const string KNUCKLES_LABEL = "Knuckles Jump Fix";
-    private const string KNUCKLES_HINT = "Keep Knuckles' rising attack through pauses to prevent infinite jumps. Applies next launch.";
-    private const string HUB_HINT = "Raise your running speed limit by 25% in hubs. Applies next launch.";
+    private const string KNUCKLES_HINT = "Keep Knuckles' rising attack through pauses to prevent infinite jumps.";
+    private const string HUB_HINT = "Raise your running speed limit by 25% in hubs.";
+    private const string PREPARE_FIX = "Return to Games and prepare Rise of Lyric again to enable this fix.";
     private const string STYLE_HINT = "Fan-made glow for all four heroes. Applies next launch. Custom materials take priority.";
     private const string COMPLETION_HINT = "Show two decimals in File Select and Completion Tracker. Reach every goal for 100.00%.";
     private const string LINK_SCOPE = "LC + SC";
@@ -54,9 +55,22 @@ internal sealed unsafe partial class Picker
         _ => GRAPHICS_GROUP
     };
 
+    private string _GraphicsNote(MenuAction action) => action switch
+    {
+        MenuAction.Aspect or MenuAction.Interpolation when InGame => ON_RESUME,
+        _ when InGame => NEXT_START,
+        MenuAction.TvScale => TV_NOTE,
+        MenuAction.ShadowScale => SHADOW_NOTE,
+        MenuAction.Aspect => WIDE_NOTE,
+        MenuAction.Interpolation => RATE_NOTE,
+        _ => RENDER_NOTE
+    };
+
     private string _ImprovementHint(Improvement item) => item switch
     {
         Improvement.LuminousStyle => STYLE_HINT,
+        Improvement.KnucklesFix when NeedsBuild[LYRIC_INDEX] => PREPARE_FIX,
+        Improvement.HubRun or Improvement.KnucklesFix when InGame => ON_RESUME,
         Improvement.HubRun => HUB_HINT,
         Improvement.KnucklesFix => KNUCKLES_HINT,
         Improvement.Completion => COMPLETION_HINT,

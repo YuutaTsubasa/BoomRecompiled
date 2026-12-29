@@ -175,6 +175,48 @@ internal static class VideoTests
         });
     }
 
+    internal static void LiveSettings()
+    {
+        bool[] states = [false, true];
+        int[] rates = [VideoOptions.NATIVE, VideoOptions.STANDARD, VideoOptions.HIGH];
+        var settings = from rate in rates from wide in states from hub in states from fix in states
+                       select new LiveOptions(wide, rate, hub, fix);
+        Array.ForEach(settings.ToArray(), options =>
+        {
+            var signal = MenuPipe.Options(options);
+            Equal(false, MenuPipe.TryLayout(signal, out _));
+            Equal(false, Enum.IsDefined(signal));
+            Equal(options, MenuPipe.ReadOptions(signal));
+        });
+        Array.ForEach(Enum.GetValues<MenuPipe.Notice>(), signal => Equal(null, MenuPipe.ReadOptions(signal)));
+    }
+
+    internal static void RateChanges()
+    {
+        const int start = 0, source = 30;
+        const float complete = 1;
+        var interval = Stopwatch.Frequency / source;
+        var clock = new FramePacer(VideoOptions.NATIVE);
+        void Switch(int fps)
+        {
+            clock.SetRate(fps);
+            Equal(false, clock.Due(interval, out _));
+            clock.Push(start);
+            Equal(true, clock.Due(start, out var first));
+            Equal(complete, first);
+            clock.Push(interval);
+            clock.SetRate(fps);
+            Equal(true, clock.Due(interval, out var phase));
+            Equal((float)source / fps, phase);
+        }
+
+        Switch(VideoOptions.STANDARD);
+        Switch(VideoOptions.HIGH);
+        clock.SetRate(VideoOptions.NATIVE);
+        Equal(false, clock.Due(Stopwatch.Frequency, out _));
+        Switch(VideoOptions.STANDARD);
+    }
+
     internal static void Cadence()
     {
         const int source = 30, second = 1, firstFrame = 0;

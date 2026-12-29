@@ -100,7 +100,8 @@ internal static unsafe partial class GlInterpolation
 
     internal static bool Submit(SDL_Window* window, int width, int height, int source)
     {
-        if (_failed || VideoOptions.TargetFps == 0 || width <= 0 || height <= 0 || !_Ready())
+        CLOCK.SetRate(VideoOptions.TargetFps);
+        if (_failed || CLOCK.Rate == VideoOptions.NATIVE || width <= 0 || height <= 0 || !_Ready())
             return FrameRate.Game.Presented(SDL_GL_SwapWindow(window));
 
         if (_output != window || _source != source) CLOCK.Reset();
@@ -157,6 +158,7 @@ internal static unsafe partial class GlInterpolation
 
     internal static void Tick(SDL_Window* main, SDL_GLContextState* context)
     {
+        CLOCK.SetRate(VideoOptions.TargetFps);
         if (!CLOCK.Due(Stopwatch.GetTimestamp(), out var phase)) return;
 
         bool other = _output != main;

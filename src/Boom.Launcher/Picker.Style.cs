@@ -200,6 +200,7 @@ internal sealed unsafe partial class Picker
     private const string RESUME = "RESUME", RESUME_LABEL = "Resume", EXIT_GAME = "Return to Games";
     private const string CONFIRM_EXIT = "Leave without saving?", EXIT_NOTE = "Confirm to leave. Press Back to cancel.";
     private const string NEXT_START = "Takes effect next time you launch the game.";
+    private const string ON_RESUME = "Applies when you resume the game.";
     private const string RETURN_NOTE = "Close the current game and return to the picker.";
     private const string GAMES_TAB = "GAMES";
     private const string CONTROLS_TAB = "CONTROLS";

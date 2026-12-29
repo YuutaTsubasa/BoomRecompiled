@@ -103,7 +103,7 @@ internal static unsafe partial class Program
                 if (Hidden) SDL_HideWindow(window);
                 session.WindowMode(menu.Fullscreen);
                 _ConfigureLink();
-                session.Resume(layout);
+                session.Resume(layout, menu.LiveSettings(selected));
             }
         }
 
@@ -211,8 +211,7 @@ internal static unsafe partial class Program
             if (!SDL_PollEvent(&e)) return true;
 
             var type = (SDL_EventType)e.type;
-            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F11)
-                _ToggleWindow();
+            if (type == SDL_EventType.SDL_EVENT_KEY_DOWN && !e.key.repeat) _Shortcut(e.key.scancode);
             view.ObserveDevice(e);
             var action = type == SDL_EventType.SDL_EVENT_KEY_DOWN
                 ? view.MenuControls.Keyboard(e.key.scancode)
@@ -224,6 +223,15 @@ internal static unsafe partial class Program
             }
 
             return false;
+        }
+
+        private void _Shortcut(SDL_Scancode key)
+        {
+            if (key == SDL_Scancode.SDL_SCANCODE_F11) _ToggleWindow();
+            if (key != SDL_Scancode.SDL_SCANCODE_F7 || !_playing || !OperatingSystem.IsWindows() ||
+                !Game.All[selected].WiiU) return;
+
+            session.ToggleMouse();
         }
 
         private string? _ExitMessage()

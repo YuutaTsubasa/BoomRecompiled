@@ -163,6 +163,7 @@ public static unsafe partial class Display
             if (SDL_GetWindowSizeInPixels(upper, &width, &height) && width > 0 && height > 0)
                 ScreenComposition.ViewWidth = (int)MathF.Round(WideView.Fit(width, height).Width);
         }
+        else ScreenComposition.ViewWidth = ScreenComposition.ORIGINAL_WIDTH;
 
         if (Gpu.Vulkan.Requested && TouchWindow.Visible && !_SecondaryReady())
             ScreenComposition.Mode = TouchWindow.Apply(window, ScreenMode.SideBySide, handheld: true);

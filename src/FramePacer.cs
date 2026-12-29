@@ -43,7 +43,9 @@ internal sealed class FramePacer(int fps)
         const long start = 0, step = 1;
         Enumerable.InfiniteSequence(start, step).First(_ =>
         {
-            if (queue.TryTake(out var next, POLL_MS)) dispatch(next);
+            var timeout = VideoOptions.TargetFps == VideoOptions.NATIVE ? Timeout.Infinite : POLL_MS;
+            if (queue.TryTake(out var next, timeout) && !dispatch(next)) return true;
+
             if (queue.IsCompleted) return true;
 
             tick();
@@ -53,7 +55,19 @@ internal sealed class FramePacer(int fps)
 
     private const double ROUND = .5;
     private const float COMPLETE = 1;
-    private readonly double _period = fps > 0 ? (double)Stopwatch.Frequency / fps : START_PHASE;
+    internal int Rate { get; private set; } = fps;
+    private double _period = _Period(fps);
+    private static double _Period(int rate) => rate > 0 ? (double)Stopwatch.Frequency / rate : START_PHASE;
+
+    internal void SetRate(int rate)
+    {
+        if (Rate == rate) return;
+
+        Rate = rate;
+        _period = _Period(rate);
+        Reset();
+    }
+
     private long _last, _interval;
     private double _next;
     private bool _first = true, _pending;

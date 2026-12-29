@@ -13,6 +13,44 @@ internal static class GameplayMouseTests
     private const float REST = 0, FULL = 1, SMALL = 3, LARGE = 500;
     private const int FPS = 30;
 
+    internal static void Embedded()
+    {
+        const int start = 10, mid = 400, right = 480;
+        var cursor = new SDL.SDL_Point { x = start, y = start };
+        var center = new SDL.SDL_Point { x = mid, y = mid };
+        bool visible = true, focused = false;
+        bool Move(int x, int y)
+        {
+            cursor = new SDL.SDL_Point { x = x, y = y };
+            return true;
+        }
+
+        var pointer = new EmbeddedPointer(() => focused ? center : null, () => cursor, Move, show => visible = show);
+        var mouse = new MouseInput();
+        var now = Stopwatch.GetTimestamp();
+        mouse.Capture(SOLO, new MouseProfile { Enabled = true }, now);
+        Equal(false, pointer.Capture());
+        focused = true;
+        Equal(true, pointer.Capture());
+        Equal(false, visible);
+        Move(right, mid);
+        Equal(true, pointer.Poll(mouse));
+        Equal(mid, cursor.x);
+        var (x, y) = (REST, REST);
+        mouse.Sample(SOLO, now + Stopwatch.Frequency / FPS, ref x, ref y);
+        Equal((FULL, REST), (x, y));
+        pointer.Release();
+        Equal(start, cursor.x);
+        Equal(true, visible);
+        Equal(true, pointer.Capture());
+        focused = false;
+        Move(right, mid);
+        Equal(false, pointer.Poll(mouse));
+        pointer.Release();
+        Equal(right, cursor.x);
+        Equal(true, visible);
+    }
+
     internal static void Sample()
     {
         var mouse = new MouseInput();

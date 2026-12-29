@@ -38,6 +38,9 @@ internal static unsafe class MenuStartup
     private static long _parkedAt, _pausedTicks;
     internal static MenuPipe? Settings { get; private set; }
     private static volatile MenuPipe.Notice _reply;
+    private static LiveOptions? _pendingOptions;
+    private static int _mouseToggle;
+    internal static bool TakeMouseToggle() => Interlocked.Exchange(ref _mouseToggle, NO_BUTTONS) != NO_BUTTONS;
     private static volatile bool _fullscreen;
     internal static bool WindowFullscreen => _fullscreen;
     internal static bool Request(MenuPipe.Request request, MenuPreview? preview)
@@ -181,7 +184,7 @@ internal static unsafe class MenuStartup
         {
             if (notice == MenuPipe.Notice.Cancel) handle.Set();
             else if (MenuPipe.LinkSignal(notice)) LiveLink.Receive(notice);
-            else _reply = notice;
+            else _SettingsReply(notice);
         });
     }
 
@@ -195,10 +198,23 @@ internal static unsafe class MenuStartup
             if (notice == MenuPipe.Notice.Activate) _activate?.Set();
             if (notice is MenuPipe.Notice.Fullscreen or MenuPipe.Notice.Windowed)
                 _fullscreen = notice == MenuPipe.Notice.Fullscreen;
-            if (MenuPipe.TryLayout(notice, out _)) _reply = notice;
+            _SettingsReply(notice);
         });
         if (Environment.GetEnvironmentVariable(MenuPipe.SETTINGS) == name) Settings = _pipe;
         return cancel;
+    }
+
+    private static void _SettingsReply(MenuPipe.Notice notice)
+    {
+        const int pending = 1;
+        if (notice == MenuPipe.LAUNCHER_TO_GAME_MOUSE_TOGGLE) Interlocked.Exchange(ref _mouseToggle, pending);
+        else if (MenuPipe.ReadOptions(notice) is { } options) _pendingOptions = options;
+        else if (MenuPipe.TryLayout(notice, out _))
+        {
+            if (_pendingOptions is { } next) LiveOptions.Current = next;
+            _pendingOptions = null;
+            _reply = notice;
+        }
     }
 
     public static void TitleLoaded() => _Notify(TITLE_SUFFIX);
@@ -262,13 +278,20 @@ internal static unsafe class MenuStartup
     }
     internal static bool ParentForeground => Embedded && _GetForegroundWindow() == PARENT;
     internal static bool LauncherForeground => PLAYING.IsSet && ParentForeground;
+    internal static bool ChildFocused => LauncherForeground && _GetFocus() == _child;
+    internal static SDL_Point? ChildCenter() => ChildFocused ? _Center(_child) : null;
+    private static SDL_Point? _Center(nint window)
+    {
+        if (!_GetWindowRect(window, out var rect)) return null;
+
+        const int halves = 2;
+        return new SDL_Point { x = (rect.Left + rect.Right) / halves, y = (rect.Top + rect.Bottom) / halves };
+    }
 
     internal static SDL_DisplayID MainDisplay(SDL_Window* window)
     {
-        if (_child == 0 || !_GetWindowRect(PARENT, out var bounds)) return SDL_GetDisplayForWindow(window);
+        if (!Embedded || _Center(PARENT) is not { } center) return SDL_GetDisplayForWindow(window);
 
-        const int halves = 2;
-        var center = new SDL_Point { x = (bounds.Left + bounds.Right) / halves, y = (bounds.Top + bounds.Bottom) / halves };
         return SDL_GetDisplayForPoint(&center);
     }
 

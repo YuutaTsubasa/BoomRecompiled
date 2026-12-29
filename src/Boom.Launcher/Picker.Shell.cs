@@ -20,7 +20,7 @@ internal sealed unsafe partial class Picker
                 _Preview(selected, mode, files[selected] != null, controller);
             }
             else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
-            else if (Extras is { } extra) _DrawExtras(extra, selected, controller, scale);
+            else if (Extras is { } extra) _DrawExtras(extra, selected, files[selected], controller, scale);
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }
@@ -197,15 +197,6 @@ internal sealed unsafe partial class Picker
 
         return MobileHost.Active ? _MobileSettingNote(selected, action) : _DesktopSettingNote(selected, action, mode, renderer);
     }
-
-    private string _GraphicsNote(MenuAction action) => InGame ? NEXT_START : action switch
-    {
-        MenuAction.TvScale => TV_NOTE,
-        MenuAction.ShadowScale => SHADOW_NOTE,
-        MenuAction.Aspect => WIDE_NOTE,
-        MenuAction.Interpolation => RATE_NOTE,
-        _ => RENDER_NOTE
-    };
 
     private static string _MobileSettingNote(int selected, MenuAction action) => action switch
         {

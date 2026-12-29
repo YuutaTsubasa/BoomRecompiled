@@ -120,7 +120,7 @@ submitted for display and excludes the separate touch screen. The monitor
 may show fewer frames. Older Vulkan modules count presentation attempts.
 
 Choose these options in **Settings** for each game. Changes made from the
-in-game menu take effect the next time you start the game.
+in-game menu take effect when you select **Resume**.
 
 - **Aspect Ratio → 16:9** keeps the existing composition. **Widescreen**
   adapts the 3D camera to the window in supported gameplay scenes. The HUD
@@ -227,7 +227,7 @@ tab for the current game. Use the D-pad, arrow keys or mouse. **B / Esc**,
 **Resume** or the shortcut takes you back to the same session. Outside Settings,
 **Esc** still sends Start or Plus. The standalone game executable has no picker.
 
-Layout and monitor changes take effect when you resume. The launcher saves
+Layout, monitor and control changes take effect when you resume. The launcher saves
 your choices per game. Render scale and renderer changes apply on the next
 launch. **Return to Games** asks for confirmation before closing the game.
 Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
@@ -254,8 +254,8 @@ Open **Extras** from the launcher or its in-game settings. Use Left and Right to
 - **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
 - **Achievements** is under construction. The launcher does not track or unlock achievements yet.
 - **Save Backups** keeps up to five distinct snapshots per game and save location, taken before and after play. Return to Games to restore one. The confirmation defaults to Cancel. Restoring replaces **all slots** in that save location and backs up current saves first. US and European 3DS saves have separate histories.
-- **Extras → Improvement → Gameplay → Faster Hub Movement** raises the horizontal running speed of player-controlled heroes in *Rise of Lyric* hubs by up to 25%. It starts off. Relaunch the game to apply a change. The option leaves stages, AI teammates and vertical movement alone. Higher ground speed can carry into a jump.
-- **Extras → Improvement → Gameplay → Knuckles Jump Fix** is off by default for the base version of *Rise of Lyric*. Enable it to resume Knuckles’ rising air attack after a pause, preventing repeated jumps before landing. Relaunch the game to apply changes. If the desktop launcher shows **Prepare** after you enable the fix, select it once to update the local build.
+- **Extras → Improvement → Gameplay → Faster Hub Movement** raises the horizontal running speed of player-controlled heroes in *Rise of Lyric* hubs by up to 25%. It starts off. Select **Resume** to apply a change during play. The option leaves stages, AI teammates and vertical movement alone. Higher ground speed can carry into a jump.
+- **Extras → Improvement → Gameplay → Knuckles Jump Fix** is off by default for the base version of *Rise of Lyric*. Enable it to resume Knuckles’ rising air attack after a pause, preventing repeated jumps before landing. Select **Resume** to apply changes during play. If the desktop launcher shows **Prepare** after you enable the fix, select it once to update the local build.
 - **Extras → Improvement → Gameplay → Luminous Style** gives the four *Rise of Lyric* heroes a fan-made glow. It defaults to off. Relaunch the game after changing it. Your [custom materials](docs/mods.md#rise-of-lyric-materials) take precedence. The setting leaves saves and official DLC untouched.
 - **Extras → Improvement → Gameplay → Accurate Completion** is optional for *Rise of Lyric*. File Select and Completion Tracker show two decimal places based on the seven saved goals, without the original bonus. Incomplete files stop at 99.99% even when rounding would show 100.00%. This leaves saves and unlocks unchanged. Turn it off to restore the original display.
 - **Improvement** groups options in a scrolling list. Open it directly with **Settings → Advanced Options**. Back returns to that row when you use this shortcut. Use Up and Down, the mouse wheel, or the scroll bar. Press Confirm or click a row to change its value.

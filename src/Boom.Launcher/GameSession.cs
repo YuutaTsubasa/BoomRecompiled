@@ -31,6 +31,7 @@ internal sealed class GameSession : IDisposable
     }
 
     internal int TakeRate() => Interlocked.Exchange(ref _fps, NO_SAMPLE);
+    internal void ToggleMouse() => _pipe.Send(MenuPipe.LAUNCHER_TO_GAME_MOUSE_TOGGLE);
     internal bool Separate => _separate;
     private const int NO_TOGGLES = 0, TOGGLE_PAIR = 2;
     internal bool TakeToggle() => Interlocked.Exchange(ref _toggles, NO_TOGGLES) % TOGGLE_PAIR != NO_TOGGLES;
@@ -42,10 +43,10 @@ internal sealed class GameSession : IDisposable
     }
     internal MenuPreview? TakePreview() => _pipe.TakePreview();
     internal bool SettingsRequested(out MenuPipe.Request request) => MenuPipe.TryRequest(_request, out request);
-    internal void Resume(ScreenMode mode)
+    internal void Resume(ScreenMode mode, LiveOptions options)
     {
         _request = MenuPipe.Notice.Cancel;
-        if (_pipe.Send(MenuPipe.Layout(mode))) return;
+        if (_pipe.Send(MenuPipe.Options(options)) && _pipe.Send(MenuPipe.Layout(mode))) return;
 
         Cancel();
     }

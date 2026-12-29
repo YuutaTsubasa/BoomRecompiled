@@ -112,8 +112,8 @@ internal static unsafe partial class Vulkan
 
     internal static void Resize(int width, int height)
     {
-        _resize(width, height);
         VulkanInterpolation.Resize(width, height);
+        _resize(width, height);
         Check();
     }
 

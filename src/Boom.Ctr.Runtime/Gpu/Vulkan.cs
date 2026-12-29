@@ -64,7 +64,7 @@ internal static unsafe class Vulkan
             if (!SDL_Vulkan_CreateSurface(window, instance, null, &surface)) throw new InvalidOperationException(SDL_GetError());
 
             _instance = instance;
-            if (VideoOptions.TargetFps > 0 && NativeLibrary.TryGetExport(_library, ATTACH, out var attach) &&
+            if (NativeLibrary.TryGetExport(_library, ATTACH, out var attach) &&
                 NativeLibrary.TryGetExport(_library, SELECT, out var select))
             {
                 _attach = (delegate* unmanaged<VkSurfaceKHR_T*, uint>)attach;
@@ -81,7 +81,7 @@ internal static unsafe class Vulkan
         }
     }
 
-    internal static bool DualOutput => VideoOptions.TargetFps > 0 && _attach != null;
+    internal static bool DualOutput => _attach != null;
     internal static bool Attached => _attached;
 
     internal static bool AttachWindow(SDL_Window* window)
@@ -118,8 +118,8 @@ internal static unsafe class Vulkan
 
     internal static void Resize(int width, int height)
     {
-        _resize(width, height);
         VulkanInterpolation.Resize(width, height);
+        _resize(width, height);
         Check();
     }
 
