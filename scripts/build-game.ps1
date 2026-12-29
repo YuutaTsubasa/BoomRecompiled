@@ -75,6 +75,16 @@ if (!$volume) {
             $source -is [System.IO.FileInfo] -and $_.Value.imageSize -eq $source.Length
     })
     if (!$candidates.Count) {
+        if ($Game -eq 'rol' -and $profile.PSObject.Properties['verifyOnly']) {
+            foreach ($disc in $profile.verifyOnly) {
+                if ($disc.imageSize -ne $source.Length) { continue }
+                Assert-FileDigest $source.FullName $disc.imageSha256 $disc.productCode
+                $status = "$($profile.assembly) ($($disc.region), $($disc.productCode)) image verified. Playback is unavailable for this region."
+                if (!$VerifyOnly) { throw $status }
+                Write-Host $status
+                return
+            }
+        }
         throw "Unexpected image size for $Game. Check the version and image format."
     }
     $digest = (Get-FileHash -LiteralPath $source.FullName -Algorithm SHA256).Hash

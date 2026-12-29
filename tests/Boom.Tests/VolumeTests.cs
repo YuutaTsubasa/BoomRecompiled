@@ -23,6 +23,7 @@ internal static class VolumeTests
 
     internal static void Sources()
     {
+        _DiscRegions();
         var root = Directory.CreateTempSubdirectory();
         try
         {
@@ -63,6 +64,15 @@ internal static class VolumeTests
             _Reject(() => WiiUContent.Open(archive).Dispose());
         }
         finally { root.Delete(true); }
+    }
+
+    private static void _DiscRegions()
+    {
+        const string us = "WUP-P-BSSE-00", eu = "WUP-P-BSSP-00", jp = "WUP-P-BSSJ-00", unknown = "WUP-P-TEST-00";
+        WiiUContent.ValidateProduct(us);
+        Throws<InvalidDataException>(() => WiiUContent.ValidateProduct(unknown));
+        Throws<InvalidDataException>(() => WiiUContent.ValidateProduct(eu));
+        Throws<InvalidDataException>(() => WiiUContent.ValidateProduct(jp));
     }
 
     private static void _CheckMods(string dir, Library library)

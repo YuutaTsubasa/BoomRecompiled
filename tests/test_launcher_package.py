@@ -230,6 +230,36 @@ class PackageChecks(unittest.TestCase):
     @unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell 7")
     @unittest.skipIf(any(os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "TF_BUILD", "JENKINS_URL")),
                      "the game preparation script is local only")
+    def test_verification_only_disc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            script = root / "scripts/build-game.ps1"
+            script.parent.mkdir()
+            shutil.copyfile(Path(__file__).resolve().parents[1] / "scripts" / script.name, script)
+            image = root / "image.wux"
+            data = b"test image"
+            image.write_bytes(data)
+            metadata = {"region": "EU", "productCode": "WUP-P-BSSP", "imageSize": len(data),
+                        "imageSha256": hashlib.sha256(data).hexdigest()}
+            (root / "config").mkdir()
+            (root / "config/games.json").write_text(json.dumps(
+                {"rol": {"assembly": "Test", "imageSize": len(data) + 1, "verifyOnly": [metadata]}}))
+            command = ["pwsh", "-NoProfile", "-NonInteractive", "-File", str(script),
+                       "-Game", "rol", "-Image", str(image)]
+            result = subprocess.run([*command, "-VerifyOnly"], capture_output=True, check=True)
+            self.assertIn(b"WUP-P-BSSP", result.stdout)
+            result = subprocess.run(command, capture_output=True)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn(b"Playback is unavailable", result.stderr)
+            image.write_bytes(data[::-1])
+            result = subprocess.run([*command, "-VerifyOnly"], capture_output=True)
+            self.assertNotEqual(0, result.returncode)
+            self.assertIn(b"SHA-256 mismatch", result.stderr)
+            self.assertFalse((root / "__work__").exists())
+
+    @unittest.skipUnless(shutil.which("pwsh"), "requires PowerShell 7")
+    @unittest.skipIf(any(os.getenv(k) for k in ("CI", "GITHUB_ACTIONS", "TF_BUILD", "JENKINS_URL")),
+                     "the game preparation script is local only")
     def test_local_kit_extraction(self):
         # Exercise the extraction helper with plain text, without calling a compiler.
         with tempfile.TemporaryDirectory() as tmp:

@@ -7,7 +7,6 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
 {
     private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
     private const int MAIN_PARTITION = 0;
-    private const string LYRIC_PRODUCT = "WUP-P-BSSE-";
     private const string DISC_LABEL = "disc key", COMMON_LABEL = "Wii U common key";
     private const string CODE = "code", LAUNCHER = "WiiULauncher.rpx", RPX = ".rpx";
     private const string INVALID_RPX = "Choose code/WiiULauncher.rpx inside your Rise of Lyric game folder.";
@@ -77,8 +76,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
     private void _ValidateDisc()
     {
         using var image = new WuxImage(Image);
-        if (!image.ReadProductCode().StartsWith(LYRIC_PRODUCT, StringComparison.Ordinal))
-            throw new InvalidDataException("Choose the US Rise of Lyric WUX.");
+        WiiUContent.ValidateProduct(image.ReadProductCode());
 
         static byte[] Key(string? file, string name)
         {

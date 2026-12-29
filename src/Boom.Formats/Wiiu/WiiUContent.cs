@@ -19,6 +19,7 @@ public abstract class WiiUContent : IDisposable
     public const string PROGRAM = "/code/WiiULauncher.rpx";
     public const int PATCH_VERSION = 16;
     private const string PROFILE = "Boom.Formats.games.json", GAME = "rol";
+    private const string PRODUCT = "productCode", VERIFY_ONLY = "verifyOnly", REGION = "region", SEPARATOR = "-";
     private const string BASE_HASH = "executableSha256", UPDATE_HASH = "v16ExecutableSha256";
     private const string ARCHIVE = ".wua";
     private const int BUFFER_SIZE = 128 * 1024, MAX_PROGRAM = 128 * 1024 * 1024;
@@ -94,11 +95,31 @@ public abstract class WiiUContent : IDisposable
         }
     }
 
-    public static string ExpectedHash(int version)
+    private static JsonDocument _Profiles()
     {
         using var stream = typeof(WiiUContent).Assembly.GetManifestResourceStream(PROFILE)
             ?? throw new InvalidDataException(PROFILE);
-        using var profiles = JsonDocument.Parse(stream);
+        return JsonDocument.Parse(stream);
+    }
+
+    public static void ValidateProduct(string product)
+    {
+        using var profiles = _Profiles();
+        var game = profiles.RootElement.GetProperty(GAME);
+        bool Matches(JsonElement disc) =>
+            product.StartsWith(disc.GetProperty(PRODUCT).GetString() + SEPARATOR, StringComparison.Ordinal);
+        if (!Matches(game))
+        {
+            var match = game.GetProperty(VERIFY_ONLY).EnumerateArray().FirstOrDefault(Matches);
+            throw new InvalidDataException(match.ValueKind == JsonValueKind.Undefined
+                ? "Choose the US Rise of Lyric WUX."
+                : $"{match.GetProperty(REGION).GetString()} WUX detected. Only the US release is playable.");
+        }
+    }
+
+    public static string ExpectedHash(int version)
+    {
+        using var profiles = _Profiles();
         var property = version switch
         {
             BASE_VERSION => BASE_HASH,

@@ -77,6 +77,15 @@ class SourceGuard(unittest.TestCase):
         guard["check_path"]("src/Example.cs", "100644")
         guard["check_blob"]("src/Example.cs", "", b"namespace Boom.Launcher;\n")
 
+    def test_verification_only_discs(self):
+        path = "config/games.json"
+        profiles = json.loads((guard["ROOT"] / path).read_bytes())
+        discs = profiles["rol"]["verifyOnly"]
+        for update in ({"key": "example"}, {"imageSize": 0}, {"imageSha256": "invalid"},
+                       {"region": "JP"}, {"productCode": "WUP-P-BSSE"}):
+            with self.subTest(update=update), self.assertRaises(ValueError):
+                guard["check_unplayable_discs"]([dict(discs[0], **update), discs[1]])
+
     def test_profiles_only_allow_metadata(self):
         path = "config/games.json"
         data = (guard["ROOT"] / path).read_bytes()

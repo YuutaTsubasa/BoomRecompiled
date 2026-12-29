@@ -73,6 +73,12 @@ internal static unsafe partial class Program
         {
             if (game.WiiU && !WiiUContent.IsUnpacked(files.Image) && (!KeyImport.Binary(files.DiscKey) || !KeyImport.Binary(files.CommonKey)))
             {
+                if (_selection == null)
+                {
+                    using var image = new WuxImage(files.Image);
+                    WiiUContent.ValidateProduct(image.ReadProductCode());
+                }
+
                 _selection = files;
                 view.OpenPrompt(KeyImport.Binary(files.DiscKey) ? ImportPrompt.CommonKey : ImportPrompt.DiscKey);
                 _FlushInput();
