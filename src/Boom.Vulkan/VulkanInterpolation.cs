@@ -6,6 +6,9 @@ namespace Boom;
 internal sealed unsafe class VulkanInterpolation
 {
     private const string ENABLE = "boomEnableInterpolation";
+    private const string SET_MODE = "boomSetInterpolation";
+    private static delegate* unmanaged<void> _enable;
+    private static delegate* unmanaged<uint, void> _setMode;
     private const string CAPTURE = "boomCaptureFrame", PRESENT = "boomInterpolate";
     private const string DID_PRESENT = "boomDidPresent";
     private static delegate* unmanaged<uint> _didPresent;
@@ -29,28 +32,43 @@ internal sealed unsafe class VulkanInterpolation
         _didPresent = NativeLibrary.TryGetExport(module, DID_PRESENT, out var did) ? (delegate* unmanaged<uint>)did : null;
         MAIN._pacer.Reset();
         OTHER._pacer.Reset();
-        if (VideoOptions.TargetFps == VideoOptions.NATIVE) return;
+        _setMode = NativeLibrary.TryGetExport(module, SET_MODE, out var mode) ? (delegate* unmanaged<uint, void>)mode : null;
 
         if (!NativeLibrary.TryGetExport(module, ENABLE, out var enable) ||
             !NativeLibrary.TryGetExport(module, CAPTURE, out var capture) ||
             !NativeLibrary.TryGetExport(module, PRESENT, out var present))
         {
-            Console.Error.WriteLine(OLD_BACKEND);
+            if (VideoOptions.TargetFps != VideoOptions.NATIVE) Console.Error.WriteLine(OLD_BACKEND);
             return;
         }
 
-        ((delegate* unmanaged<void>)enable)();
+        _enable = (delegate* unmanaged<void>)enable;
         _capture = (delegate* unmanaged<void>)capture;
         _present = (delegate* unmanaged<int, float, void>)present;
+        _SetRate(VideoOptions.TargetFps);
     }
 
     internal static void Select(bool second) => _selected = second ? OTHER : MAIN;
-    internal static void Resize(int width, int height) => _selected._size = (width, height);
+    internal static void Resize(int width, int height)
+    {
+        var rate = VideoOptions.TargetFps;
+        if (_capture != null && MAIN._pacer.Rate != rate) _SetRate(rate);
+        _selected._size = (width, height);
+    }
+
+    private static void _SetRate(int rate)
+    {
+        const uint on = 1, off = 0;
+        MAIN._pacer.SetRate(rate);
+        OTHER._pacer.SetRate(rate);
+        if (_setMode != null) _setMode(rate == VideoOptions.NATIVE ? off : on);
+        else if (rate != VideoOptions.NATIVE) _enable();
+    }
 
     internal static void Present(int source, bool game, delegate* unmanaged<void> native)
     {
         _selected._game = game;
-        if (_capture == null)
+        if (_capture == null || _selected._pacer.Rate == VideoOptions.NATIVE)
         {
             native();
             _selected._Count();
@@ -79,7 +97,7 @@ internal sealed unsafe class VulkanInterpolation
 
     internal static void Tick()
     {
-        if (_present == null) return;
+        if (_present == null || MAIN._pacer.Rate == VideoOptions.NATIVE || MAIN._pacer.Rate != VideoOptions.TargetFps) return;
 
         var now = Stopwatch.GetTimestamp();
         MAIN._Tick(now, PRIMARY);

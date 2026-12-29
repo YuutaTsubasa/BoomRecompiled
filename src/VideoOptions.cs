@@ -10,8 +10,8 @@ internal readonly record struct VideoOptions(bool Wide, int Rate, bool DoubleTv 
     internal static int ShadowScale => CURRENT.DoubleShadows ? DOUBLE_SCALE : ORIGINAL_SCALE;
     internal const int NATIVE = 0, STANDARD = 60, HIGH = 120;
     private static readonly VideoOptions CURRENT = Parse(GameLaunch.Arguments);
-    internal static bool Widescreen => CURRENT.Wide;
-    internal static int TargetFps => CURRENT.Rate;
+    internal static bool Widescreen => LiveOptions.Current.Wide;
+    internal static int TargetFps => LiveOptions.Current.Rate;
 
     internal static VideoOptions Parse(string[] args)
     {
@@ -45,6 +45,29 @@ internal readonly record struct VideoOptions(bool Wide, int Rate, bool DoubleTv 
 
         args.Add(RATE_OPTION);
         args.Add(Rate.ToString());
+    }
+}
+
+internal readonly record struct LiveOptions(bool Wide, int Rate, bool FasterHub, bool KnucklesFix)
+{
+    private sealed class Snapshot(LiveOptions options)
+    {
+        internal readonly LiveOptions Value = options;
+    }
+
+    internal const string HUB = "--faster-hub", KNUCKLES = "--knuckles-jump-fix";
+    private static volatile Snapshot _current = new(_Initial());
+    internal static LiveOptions Current
+    {
+        get => _current.Value;
+        set => _current = new(value);
+    }
+
+    private static LiveOptions _Initial()
+    {
+        var args = GameLaunch.Arguments;
+        var video = VideoOptions.Parse(args);
+        return new(video.Wide, video.Rate, args.Contains(HUB), args.Contains(KNUCKLES));
     }
 }
 

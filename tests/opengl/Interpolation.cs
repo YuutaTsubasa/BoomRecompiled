@@ -89,6 +89,18 @@ internal static unsafe partial class GlInterpolation
             _matched = false;
             _Check(half, stationary, true);
             _Resize(H, W);
+            var original = LiveOptions.Current;
+            int[] rates = [VideoOptions.STANDARD, VideoOptions.HIGH, VideoOptions.NATIVE, VideoOptions.STANDARD];
+            Array.ForEach(rates, rate =>
+            {
+                LiveOptions.Current = original with { Rate = rate };
+                Tick(window, context);
+                if (!Submit(window, W, H, stationary) || CLOCK.Rate != rate)
+                    throw new InvalidOperationException("Failed to change interpolation rate.");
+
+                Tick(window, context);
+            });
+            LiveOptions.Current = original;
             Console.WriteLine("PASS motion, HUD, cut and resize");
         }
         finally

@@ -24,16 +24,7 @@ internal static unsafe partial class Display
             var type = (SDL_EventType)e.type;
             if (type == SDL_EVENT_KEY_DOWN && !e.key.repeat && e.key.scancode == SDL_Scancode.SDL_SCANCODE_F7)
             {
-                if (_relative) _ReleaseMouse();
-                else
-                {
-                    _Reload();
-                    var owner = _slots.KeyboardOwner;
-                    if (owner >= NO_INPUT && Profiles[owner].Keyboard(e.key.scancode) != ControlId.None) return;
-
-                    MenuStartup.MouseStatus(_CaptureMouse(owner, e.key.windowID));
-                }
-
+                _ToggleMouse(e.key.windowID);
                 return;
             }
 
@@ -55,6 +46,24 @@ internal static unsafe partial class Display
                     Misc.MOUSE.Button(e.button.button, _ButtonMask(action), type == SDL_EVENT_MOUSE_BUTTON_DOWN);
                     break;
             }
+        }
+
+        private void _ToggleMouse(SDL_WindowID source)
+        {
+            if (_relative)
+            {
+                _ReleaseMouse();
+                return;
+            }
+
+            _Reload();
+            var owner = _slots.KeyboardOwner;
+            if (owner >= NO_INPUT && Profiles[owner].Keyboard(SDL_Scancode.SDL_SCANCODE_F7) != ControlId.None) return;
+
+            var result = _CaptureMouse(owner, source);
+            const string status = "[mouse] F7: {0}";
+            Log.Write(string.Format(status, result));
+            MenuStartup.MouseStatus(result);
         }
 
         private Notice _CaptureMouse(int owner, SDL_WindowID source)
@@ -96,6 +105,7 @@ internal static unsafe partial class Display
 
         private void _UpdateMouse(bool captured)
         {
+            if (MenuStartup.TakeMouseToggle() && !captured) _ToggleMouse(SDL_GetWindowID(_window));
             if (!_relative) return;
 
             if (!captured && Misc.MOUSE.Active && !_expand && _Focused && _camera == SDL_GetWindowID(_tv)) return;

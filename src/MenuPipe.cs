@@ -53,6 +53,7 @@ internal sealed class MenuPipe : IDisposable
     }
 
     internal const string PARTNER = "BOOM_CONNECT_PARTNER", LYRIC = "rol", CRYSTAL = "sc";
+    internal const Notice LAUNCHER_TO_GAME_MOUSE_TOGGLE = Notice.MouseCaptured;
     internal static bool LinkSignal(Notice notice) => notice is >= Notice.LinkBack and <= Notice.LinkSplit;
     internal static bool LinkRequest(Notice notice) => notice is >= Notice.LinkLyric and <= Notice.LinkTier3;
     internal const string SETTINGS = "BOOM_SETTINGS_SESSION";
@@ -62,6 +63,21 @@ internal sealed class MenuPipe : IDisposable
     internal static int? ReadRate(Notice notice) =>
         notice is > Notice.Separate and < Notice.MouseCaptured ? (int)notice - RATE_BASE : null;
     internal static string WithRate(string title, int fps) => string.Format(RATE_TITLE, title, fps);
+
+    private const int LAUNCHER_TO_GAME_OPTIONS = RATE_BASE, RATES = 3, STATES = 2;
+    private const int WIDE = RATES, HUB = WIDE * STATES, KNUCKLES = HUB * STATES, LIMIT = KNUCKLES * STATES;
+    internal static Notice Options(LiveOptions options) => (Notice)(LAUNCHER_TO_GAME_OPTIONS +
+        options.Rate / VideoOptions.STANDARD + (options.Wide ? WIDE : MIN_RATE) +
+        (options.FasterHub ? HUB : MIN_RATE) + (options.KnucklesFix ? KNUCKLES : MIN_RATE));
+
+    internal static LiveOptions? ReadOptions(Notice notice)
+    {
+        var value = (int)notice - LAUNCHER_TO_GAME_OPTIONS;
+        if (value is < 0 or >= LIMIT) return null;
+
+        bool Enabled(int offset) => value / offset % STATES != 0;
+        return new(Enabled(WIDE), value % RATES * VideoOptions.STANDARD, Enabled(HUB), Enabled(KNUCKLES));
+    }
 
     internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;
     internal static bool TryLayout(Notice notice, out ScreenMode mode)

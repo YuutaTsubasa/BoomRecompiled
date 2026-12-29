@@ -41,11 +41,10 @@ public static unsafe partial class Runtime
     internal static SplitRoute? Split { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
     internal static HubRun? Hub { get; private set; }
-    public const string FASTER_HUB = "--faster-hub";
-    public const string KNUCKLES_FIX = "--knuckles-jump-fix";
-    private static bool _fixKnuckles;
+    public const string FASTER_HUB = LiveOptions.HUB;
+    public const string KNUCKLES_FIX = LiveOptions.KNUCKLES;
     public static bool KeepKnucklesAttack(uint actor, uint caller) =>
-        _fixKnuckles && Coop?.KeepKnucklesAttack(actor, caller) == true;
+        LiveOptions.Current.KnucklesFix && Coop?.KeepKnucklesAttack(actor, caller) == true;
     internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
@@ -93,8 +92,7 @@ public static unsafe partial class Runtime
         Occlusion = new(symbols);
         Split = new(symbols);
         Coop = new(symbols);
-        _fixKnuckles = GameLaunch.Arguments.Contains(KNUCKLES_FIX);
-        Hub = HubRun.Create(symbols, GameLaunch.Arguments.Contains(FASTER_HUB));
+        Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);
         symbols.ForEach(sym =>
@@ -120,7 +118,6 @@ public static unsafe partial class Runtime
         {
             Completion = null;
             Coop = null;
-            _fixKnuckles = false;
             Hub = null;
             Guest.HubReturn = HubRun.DISABLED;
             Split = null;

@@ -13,7 +13,8 @@ internal static partial class ScreenComposition
         return layers == LOWER ? ScreenLayout.Fit(width, height, BOTTOM.W, BOTTOM.H) : ScreenLayout.Fit(width, height);
     }
 
-    internal static volatile int ViewWidth;
+    internal const int ORIGINAL_WIDTH = 0;
+    internal static volatile int ViewWidth = ORIGINAL_WIDTH;
     internal static bool FillStage => !Linked && ViewWidth >= BOTTOM.W + TOP.W && _scene[0] == WIDE;
     private static bool _Fill(Layer[] layers) => FillStage && layers != LINK && layers != LOWER && layers != EXPANDED;
 

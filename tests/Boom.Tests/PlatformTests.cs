@@ -345,6 +345,7 @@ internal static class PlatformTests
         _Exchange(client, inbox, Notice.ToggleWindow);
         _Exchange(client, inbox, Notice.MouseCaptured);
         _Exchange(client, inbox, Notice.MouseReleased);
+        _Exchange(server, commands, LAUNCHER_TO_GAME_MOUSE_TOGGLE);
         _Exchange(server, commands, Notice.Fullscreen);
         _Exchange(client, inbox, Notice.Separate);
         _Exchange(client, inbox, Notice.Joined);
@@ -357,20 +358,16 @@ internal static class PlatformTests
                 _Exchange(client, inbox, request);
                 Equal(true, TryLayout(request, out var decoded));
                 Equal(current, decoded);
+                var options = new LiveOptions(true, VideoOptions.HIGH, true, false);
+                _Exchange(server, commands, Options(options));
                 _Exchange(server, commands, Layout(current.Next()));
             }));
     }
 
     internal static void SettingsSignals()
     {
-        Equal(false, TryLayout(Notice.Cancel, out _));
-        Equal(false, TryLayout(Notice.Ready, out _));
-        Equal(false, TryLayout(Notice.Activate, out _));
-        Equal(false, TryLayout(Notice.ToggleWindow, out _));
-        Equal(false, TryLayout(Notice.Fullscreen, out _));
-        Equal(false, TryLayout(Notice.Windowed, out _));
-        Equal(false, TryLayout(Notice.Joined, out _));
-        Equal(false, TryLayout(Notice.Separate, out _));
+        Array.ForEach(Enum.GetValues<Notice>(), n =>
+            Equal(n is >= Notice.Single and <= Notice.DualFullscreen, TryLayout(n, out _)));
         Equal(false, TryLayout((Notice)byte.MaxValue, out _));
     }
 

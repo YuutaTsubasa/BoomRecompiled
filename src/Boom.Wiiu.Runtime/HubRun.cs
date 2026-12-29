@@ -21,9 +21,9 @@ internal sealed class HubRun
         _target = target;
     }
 
-    internal static HubRun? Create(IReadOnlyList<RplSymbol> symbols, bool enabled)
+    internal static HubRun? Create(IReadOnlyList<RplSymbol> symbols)
     {
-        if (!enabled || !symbols.Any(s => s.Name == UPDATE && s.Size == UPDATE_SIZE)) return null;
+        if (!symbols.Any(s => s.Name == UPDATE && s.Size == UPDATE_SIZE)) return null;
 
         var move = symbols.FirstOrDefault(s => s.Name == MOVE && s.Size == MOVE_SIZE).Value;
         var apply = symbols.FirstOrDefault(s => s.Name == APPLY && s.Size == APPLY_SIZE).Value;
@@ -32,6 +32,8 @@ internal sealed class HubRun
 
     internal void Adjust(Cpu cpu, uint target, StoryCoop? story)
     {
+        if (!LiveOptions.Current.FasterHub) return;
+
         var actor = cpu.r30;
         var request = cpu.r4;
         if (story?.InHub != true || target != _target || cpu.lr != ReturnAddress ||

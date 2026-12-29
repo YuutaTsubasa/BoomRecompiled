@@ -15,12 +15,10 @@ internal static unsafe partial class Renderer
     private const string X_ROW = "vu{0}[10].x", Y_ROW = "vu{0}[11].x", W_ROW = "vu{0}[13].x";
 
     private static bool _TvViewport(GpuState state) =>
-        _viewWidth != Display.WIDTH && state.VpW == Display.WIDTH && state.VpH == Display.HEIGHT;
+        VideoOptions.Widescreen && _viewWidth != Display.WIDTH && state.VpW == Display.WIDTH && state.VpH == Display.HEIGHT;
 
     private static int _ProjectionBank(string source)
     {
-        if (!VideoOptions.Widescreen) return NO_BANK;
-
         bool Camera(int bank) => source.Contains(string.Format(X_ROW, bank)) && source.Contains(string.Format(Y_ROW, bank))
             && source.Contains(string.Format(W_ROW, bank));
         if (Camera(WORLD_BANK)) return WORLD_BANK;

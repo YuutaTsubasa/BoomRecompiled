@@ -38,8 +38,8 @@ static unsafe void Present()
             if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, null);
             var dual = !OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS();
 #if !GX2
-            if (dual && Vulkan.DualOutput != (VideoOptions.TargetFps > 0))
-                throw new InvalidOperationException("Unexpected 3DS dual Vulkan mode.");
+            if (dual && !Vulkan.DualOutput)
+                throw new InvalidOperationException("Missing 3DS dual Vulkan mode.");
 
             dual = dual && Vulkan.DualOutput;
 #endif
@@ -67,6 +67,16 @@ static unsafe void ExercisePair(SDL_Window* secondary, int width, int height)
     DrawPair(secondary, width, height);
     DrawPair(secondary, height, width);
     if (VideoOptions.TargetFps != VideoOptions.NATIVE) ExercisePacer(width, height, secondary);
+    var original = LiveOptions.Current;
+    int[] rates = [VideoOptions.NATIVE, VideoOptions.STANDARD, VideoOptions.HIGH, VideoOptions.NATIVE, original.Rate];
+    Array.ForEach(rates, rate =>
+    {
+        LiveOptions.Current = original with { Rate = rate };
+        Vulkan.Tick();
+        DrawPair(secondary, width, height);
+        DrawPair(secondary, width, height);
+        Vulkan.Check();
+    });
     Console.WriteLine($"PASS {typeof(Vulkan).FullName} independent Vulkan swapchains");
 }
 
