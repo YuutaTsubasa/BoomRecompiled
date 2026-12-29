@@ -156,11 +156,7 @@ public static partial class Kernel
 
     private static uint _Signal(uint address, int count)
     {
-        var selected = ARBITER_WAITERS.Where(w => w.Address == address && !w.Woken)
-            .OrderBy(w => w.Thread.Priority).ThenBy(w => w.Order)
-            .Take(count < 0 ? int.MaxValue : count).ToList();
-        selected.ForEach(w => w.Woken = true);
-        if (selected.Count > 0) Monitor.PulseAll(SCHED);
+        if (ArbiterWaiter.Signal(ARBITER_WAITERS, address, count)) Monitor.PulseAll(SCHED);
         return OK;
     }
 
@@ -170,23 +166,29 @@ public static partial class Kernel
         if (current >= value) return OK;
 
         if (type is DECREMENT or DECREMENT_TIMED) M.W32(address, (uint)(current - 1));
-        var waiter = new ArbiterWaiter { Address = address, Thread = Current, Order = _arbiterOrder++ };
+        var waiter = new ArbiterWaiter(address, Current, _arbiterOrder++);
         ARBITER_WAITERS.Add(waiter);
-        var timed = type is WAIT_TIMED or DECREMENT_TIMED && timeout >= 0;
-        var deadline = Environment.TickCount64 + (timed ? timeout / NANOS_PER_MS : EMPTY);
-        WAITS[Current.Id] = string.Format(ARBITRATION_TRACE, address, M.R32(address), value, lr);
-        AppCore.Release(Current);
-        EventPump.RunUntil(() =>
+        try
         {
-            var left = timed ? deadline - Environment.TickCount64 : SNAPSHOT_DELAY;
-            if (left <= 0) return true;
+            var timed = type is WAIT_TIMED or DECREMENT_TIMED && timeout >= 0;
+            var deadline = Environment.TickCount64 + (timed ? timeout / NANOS_PER_MS : EMPTY);
+            WAITS[Current.Id] = string.Format(ARBITRATION_TRACE, address, M.R32(address), value, lr);
+            AppCore.Release(Current);
+            EventPump.RunUntil(() =>
+            {
+                var left = timed ? deadline - Environment.TickCount64 : SNAPSHOT_DELAY;
+                if (left <= 0) return true;
 
-            Monitor.Wait(SCHED, (int)Math.Min(left, SNAPSHOT_DELAY));
-            return waiter.Woken || Runtime.Exiting;
-        });
-        ARBITER_WAITERS.Remove(waiter);
-        WAITS.TryRemove(Current.Id, out _);
-        return waiter.Woken ? OK : TIMEOUT;
+                Monitor.Wait(SCHED, (int)Math.Min(left, SNAPSHOT_DELAY));
+                return waiter.Woken || Runtime.Exiting;
+            });
+            return waiter.Woken ? OK : TIMEOUT;
+        }
+        finally
+        {
+            ARBITER_WAITERS.Remove(waiter);
+            WAITS.TryRemove(Current.Id, out _);
+        }
     }
 
     private static void _ConnectToPort(Cpu c)

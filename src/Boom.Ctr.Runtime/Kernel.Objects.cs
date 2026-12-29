@@ -125,11 +125,14 @@ public static class AppCore
 
         lock (LOCK)
         {
-            if (_owner != t) return;
+            if (_owner == t)
+            {
+                _owner = null;
+                t.Reacquire = true;
+            }
+            else if (!QUEUE.Remove(t)) return;
 
-            _owner = null;
-            PreemptPending = false;
-            t.Reacquire = true;
+            _UpdatePreempt();
             Monitor.PulseAll(LOCK);
         }
     }
