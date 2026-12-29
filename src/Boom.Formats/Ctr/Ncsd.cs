@@ -8,12 +8,13 @@ public sealed class Ncsd : IDisposable
     public static int MediaUnit => MEDIA_UNIT;
     private readonly FileStream _file;
 
+    public bool IsArchive { get; }
     public ulong MediaId { get; }
     public (long Offset, long Size)[] Partitions { get; }
 
     public Ncsd(string path)
     {
-        const int bufferSize = 65536, signature = 0x100, idOffset = 0x108;
+        const int main = 0, bufferSize = 65536, signature = 0x100, idOffset = 0x108;
         const uint ncsdMagic = 0x4453434E;
         const int table = 0x120, entryBytes = 8, sizeField = 4, count = 8;
         _file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize);
@@ -21,6 +22,21 @@ public sealed class Ncsd : IDisposable
         {
             var header = new byte[MEDIA_UNIT];
             _file.ReadExactly(header);
+            if (Cia.Matches(header))
+            {
+                var (program, offset, size) = Cia.Read(_file);
+                MediaId = program;
+                IsArchive = true;
+                Partitions = [(offset, size)];
+                var application = OpenPartition(main);
+                if (application.ProgramId != program || application.ContentSize != size)
+                    throw new InvalidDataException("CIA application does not match the title metadata.");
+
+                if (!application.NoCrypto) throw new InvalidDataException(Cia.PROTECTED);
+
+                return;
+            }
+
             if (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(signature)) != ncsdMagic)
                 throw new InvalidDataException("Not an NCSD image.");
 
@@ -38,6 +54,13 @@ public sealed class Ncsd : IDisposable
             _file.Dispose();
             throw;
         }
+    }
+
+    internal Stream VerificationStream()
+    {
+        const int start = 0;
+        var (offset, size) = Partitions[0];
+        return IsArchive ? new SubStream(_file, offset, size) : new SubStream(_file, start, _file.Length);
     }
 
     public Ncch OpenPartition(int index)

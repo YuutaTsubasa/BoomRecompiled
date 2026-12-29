@@ -8,6 +8,7 @@ public sealed class Ncch
     private readonly SubStream _stream;
     private const int HEADER_BYTES = 0x200;
 
+    public long ContentSize { get; }
     public ulong ProgramId { get; }
     public string ProductCode { get; }
     public bool NoCrypto { get; }
@@ -19,7 +20,7 @@ public sealed class Ncch
 
     public Ncch(SubStream stream)
     {
-        const int start = 0, signature = 0x100, program = 0x118, product = 0x150, productLength = 0x10;
+        const int start = 0, signature = 0x100, size = 0x104, program = 0x118, product = 0x150, productLength = 0x10;
         const int exHeaderSize = 0x180, flags = 0x18F;
         const int exeOffset = 0x1A0, exeSize = 0x1A4, romOffset = 0x1B0, romSize = 0x1B4;
         const uint ncchMagic = 0x4843434E, plain = 0x04;
@@ -34,6 +35,7 @@ public sealed class Ncch
         if (Field(signature) != ncchMagic)
             throw new InvalidDataException("Not an NCCH partition.");
 
+        ContentSize = MediaBytes(size);
         ProgramId = BinaryPrimitives.ReadUInt64LittleEndian(header.AsSpan(program));
         ProductCode = Encoding.ASCII.GetString(header, product, productLength).TrimEnd(terminator);
         ExHeaderSize = (int)Field(exHeaderSize);

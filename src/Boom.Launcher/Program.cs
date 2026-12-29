@@ -19,7 +19,7 @@ internal static unsafe partial class Program
     private const string VULKAN_OPTION = "--vulkan-launcher", VULKAN_DRIVER = "vulkan";
     private const int NO_PARENT = 0, SUCCESS = 0;
     private const string WII_FILTER = "Rise of Lyric (WUX, WUA or WiiULauncher.rpx)", CTR_FILTER = "Decrypted 3DS image";
-    private const string WII_PATTERN = "wux;wua;rpx", CTR_PATTERN = "cci;3ds";
+    private const string WII_PATTERN = "wux;wua;rpx", CTR_PATTERN = "cci;3ds;cia";
     private const string EXPORT_FILTER = "Rise of Lyric mobile export (WUX only)", EXPORT_PATTERN = "wux";
     private const string DISC_FILTER = "Wii U disc key (16 bytes)", DISC_PATTERN = "disckey;key;bin";
     private const string COMMON_FILTER = "Wii U common key (16 bytes)", COMMON_PATTERN = "key;bin";

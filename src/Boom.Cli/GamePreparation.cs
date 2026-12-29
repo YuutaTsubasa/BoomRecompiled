@@ -46,14 +46,43 @@ public static class GamePreparation
         }
 
         using var source = File.OpenRead(image);
-        if (source.Length != profile.GetProperty(IMAGE_SIZE).GetInt64())
-            throw new InvalidDataException($"Unexpected image size for {id}. Check the version and image format.");
-
-        _Verify(source, profile, IMAGE_HASH, id);
+        _VerifyImage(id, version, source, profile);
         Console.WriteLine($"Verified {assembly} ({profile.GetProperty(REGION).GetString()}) image.");
         if (id == WII_U) _EmitDisc(source.Name, discKey, commonKey, destination, gen, profile, mobile);
         else _EmitCard(source.Name, destination, gen, profile, assembly);
         return assembly;
+    }
+
+    private static void _VerifyImage(string id, int? version, FileStream source, JsonElement profile)
+    {
+        if (id == WII_U)
+        {
+            if (source.Length != profile.GetProperty(IMAGE_SIZE).GetInt64())
+                throw new InvalidDataException($"Unexpected image size for {id}. Check the version and image format.");
+
+            _Verify(source, profile, IMAGE_HASH, id);
+        }
+        else CardProfile.Get(id, version.GetValueOrDefault()).Verify(source.Name);
+    }
+
+    internal static int VerifyArchive(string game, string path)
+    {
+        const int application = 0, success = 0, failure = 1;
+        try
+        {
+            using var card = new Ncsd(path);
+            if (!card.IsArchive) throw new InvalidDataException("Choose a decrypted CIA.");
+
+            var profile = CardProfile.Identify(game, card.OpenPartition(application), imageSize: null);
+            profile.Verify(card);
+            Console.WriteLine(profile.Name);
+            return success;
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return failure;
+        }
     }
 
     internal static int PrepareVolume(string image, string? destination, int? version = null)

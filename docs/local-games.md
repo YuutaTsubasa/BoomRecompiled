@@ -81,7 +81,7 @@ For a Rise of Lyric WUX, put the matching `.disckey` and `wiiu-common.key` besid
 the image, or pass `-DiscKey` and `-CommonKey` with their file paths.
 Use 16-byte binary files. Keep keys private.
 
-For WUX or 3DS, add `-VerifyOnly` to check just the image size and SHA-256. This reads the
+For WUX or 3DS cards (`.cci` or `.3ds`), add `-VerifyOnly` to check just the image size and SHA-256. This reads the
 whole file, requires no keys and creates no build output. A normal run also
 checks the extracted executable, checks the extended header on 3DS, then
 generates and builds the local project under `__work__/<id>/gen/`. Keep the
@@ -96,6 +96,19 @@ Desktop builds from the current source recognize these decrypted 3DS images.
 | Shattered Crystal | 863,940,608 bytes | 1,073,741,824 bytes |
 | Fire & Ice | 1,738,280,960 bytes | 2,147,483,648 bytes |
 
+For a decrypted `.cia` on desktop, select the file directly in the launcher
+or use the same `-Image` argument with `scripts/build-game.ps1`. The archive
+must contain the complete base application at content index 0. Its NCCH
+must already be decrypted and match one of the verified cards above,
+including its header and RomFS. The launcher reads that application in
+place. It ignores other content such as the manual. `-VerifyOnly` builds
+the CLI and verifies the application SHA-256 before extraction.
+
+Encrypted CIA content, encrypted NCCHs, Japanese releases and unverified
+revisions are unsupported. Changing the filename extension will not change
+the format or region. A CIA and its matching card use the same compiled
+files and saves.
+
 Use **Settings → Change ROM** to switch copies or retry a rejected image.
 The launcher uses separate compiled files for each supported image. The
 two US formats share saves. European saves are stored in a separate
@@ -103,7 +116,7 @@ two US formats share saves. European saves are stored in a separate
 Rise of Lyric still requires a supported US copy.
 
 [config/games.json](../config/games.json) records the game IDs, target
-assembly names, image sizes and SHA-256 fingerprints. WUX and 3DS imports require the exact tested images. Another dump of the same title can differ in padding or
+assembly names, image sizes and SHA-256 fingerprints. WUX and NCSD imports require the exact tested images. Another dump of the same title can differ in padding or
 container layout. If verification fails, check the title, region and format.
 The 3DS images must already be decrypted. The script stops before extraction
 if the image does not match.

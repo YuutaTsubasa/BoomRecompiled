@@ -62,7 +62,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
         if (size == 0 || offset + size > length) throw new InvalidDataException("Incomplete 3DS image.");
 
         var app = card.OpenPartition(MAIN_PARTITION);
-        Version = CardProfile.Identify(game.Id, app, length).Version;
+        Version = CardProfile.Identify(game.Id, app, card.IsArchive ? null : length).Version;
 
         if (app.RomFsSize == 0 || app.RomFsOffset + app.RomFsSize > size)
             throw new InvalidDataException("Incomplete 3DS RomFS.");

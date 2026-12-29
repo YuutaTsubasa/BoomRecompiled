@@ -5,6 +5,7 @@
     "programId": "0004000000127500",
     "executableSha256": "3140d01286d0285b951359dffbeedf79f2aeef3affbe85d6f0ff054d2a3eb240",
     "headerSha256": "5fca6f694f84c0228367ef0b3fec1b462bbe201716489bc443af053322df1d3c",
+    "applicationSha256": "e78dbddf591077d180971ab000c60c50e80332dd8920166d33b78ce9a169478f",
     "entryPoints": [
       "001004A1",
       "00100E8D",
@@ -92,6 +93,7 @@
     "programId": "0004000000161300",
     "executableSha256": "261f6d82c1bf2c559d89264118d8d89375a23fb2fdc8bdce887b791905ec4a8e",
     "headerSha256": "cae2917d2597dbd633955aec08a8b6c28aa29e6ce22bc78fca9f45bc5fb169ae",
+    "applicationSha256": "20daa64c051d7d24f730ef427eebe8932af3ab6b7ca7a18d9107fc1920f74974",
     "entryPoints": [
       "0010053B",
       "00100DC9",
@@ -141,6 +143,7 @@
     "programId": "0004000000127500",
     "executableSha256": "3140d01286d0285b951359dffbeedf79f2aeef3affbe85d6f0ff054d2a3eb240",
     "headerSha256": "4da67757f4c8ffb8c31fa7029ffbd065de253bedd2f9d805c5bdd731915274e6",
+    "applicationSha256": "1d8c74027031bcc979a4e05053f4d68645c487d3ff72375de1a31dc806a02033",
     "entryPoints": [
       "001004A1",
       "00100E8D",
@@ -229,6 +232,7 @@
     "programId": "000400000012C200",
     "executableSha256": "611e764cf2e96d2532a57888dacae23d07f61fb183c485a4e50ef35142505fda",
     "headerSha256": "54e1097607c9b6b52b3c18a7ae35eb41098c9bda1ed6fe75bebb92c3b41caceb",
+    "applicationSha256": "dd00ed6321fdafbfb03a5b6db57acdef8b796565c0d8a42b043262ae93aac8a8",
     "entryPoints": [
       "001004A1",
       "00100E8D",
@@ -317,6 +321,7 @@
     "programId": "0004000000161300",
     "executableSha256": "261f6d82c1bf2c559d89264118d8d89375a23fb2fdc8bdce887b791905ec4a8e",
     "headerSha256": "a4dcddc86988f4cc92a8313f07689baa0804db4305dfef042a28702fa0a2e707",
+    "applicationSha256": "c21eff008286233bf4060d0f808fafc8c2cc99c217080250a73327b7f8d74f71",
     "entryPoints": [
       "0010053B",
       "00100DC9",
@@ -358,6 +363,7 @@
     "programId": "0004000000164700",
     "executableSha256": "bcfcef74f923b3aca8e6f58e50739f7c99b658b7870999a89fecfe8c3e73f7d6",
     "headerSha256": "42116f0b37fbe94a039dbc8e495ab4d06027067f11446b3978f9e951c8c80502",
+    "applicationSha256": "1e9e1e1ecb855a3e21cf1dfee76528c573c580b5e3bc50e1da91f541d7e8f962",
     "entryPoints": [
       "0010053B",
       "00100DC9",

@@ -1,6 +1,6 @@
 using Boom.Cli;
 
-const string info = "info";
+const string info = "info", archive = "verify-cia";
 const string extract = "extract";
 const string romFsList = "romfs-ls";
 const string rpx = "rpx";
@@ -24,6 +24,7 @@ if (args.Length == 0) return Commands.Usage();
 return args[0] switch
 {
     info => Commands.Info(args[input]),
+    archive when args.Length == third => GamePreparation.VerifyArchive(args[input], args[secondary]),
     volume when args.Length == secondary => GamePreparation.PrepareVolume(args[input], null),
     volume when args.Length == fourth => GamePreparation.PrepareVolume(args[input], args[secondary], int.Parse(args[third])),
     extract => Commands.Extract(args[input], args[secondary], args.Contains(romFsFlag)),
