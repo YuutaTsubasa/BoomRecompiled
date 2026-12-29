@@ -144,6 +144,7 @@ Action[] tests =
     LinkExchangeTests.Stacked,
     BackgroundTests.ImprovementMenu,
     SuitTests.MissingAddOn,
+    SuitTests.AddOnDetection,
     PlatformTests.GpuShutdown,
     FormatTests.StreamBoundaries,
     RomFsModTests.RomFsReplacements,

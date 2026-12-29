@@ -5,6 +5,8 @@ using System.Xml.Linq;
 
 namespace Boom.Formats.Wiiu;
 
+public enum AddOnStatus { NotFound, WrongGame, InvalidContent, MissingTicket, InvalidTicket, NoEntries, Loaded }
+
 public sealed class LyricAddOn : WiiUContent
 {
     public const string OPTION = "--luminous-suits";
@@ -13,6 +15,8 @@ public sealed class LyricAddOn : WiiUContent
     public const string VOLUME = "/aoc0005000c10175b00";
     private const string DLC = "dlc", WUA = ".wua", PREFIX = "/0005000c10175b00_v";
     private const string APP = "/code/app.xml", META = "/meta/meta.xml", TICKET = "/code/title.tik";
+    private const string COS = "/code/cos.xml";
+    private const ulong GAME_ID = 0x0005000010175B00, UPDATE_ID = 0x0005000E10175B00;
     private const string CONTENT = "/content/", TITLE_ID = "title_id", TITLE_VERSION = "title_version", GROUP = "group_id";
     private const int START = 0, LIMIT = 1024 * 1024;
     private const char SLASH = '/';
@@ -28,22 +32,42 @@ public sealed class LyricAddOn : WiiUContent
     public override IReadOnlyList<FstFile> Files { get; }
     public bool Includes(ushort entry) => _entries.Contains(entry);
 
-    private LyricAddOn(FolderFiles? folder, WuaArchive? archive)
+    private LyricAddOn(FolderFiles? folder, WuaArchive? archive, out AddOnStatus status)
     {
         _folder = folder;
         _archive = archive;
         var layer = new Dictionary<string, FstFile>(StringComparer.OrdinalIgnoreCase);
-        var files = folder?.List(string.Empty, VOLUMES) ?? _InArchive(archive!);
+        ushort? archiveVersion = null;
+        var files = folder?.List(string.Empty, VOLUMES) ?? _InArchive(archive!, out archiveVersion);
         if (files.Any(file => !layer.TryAdd(file.Path, file))) throw new InvalidDataException(INVALID);
 
+        if (archive != null && layer.Count == START)
+        {
+            Files = [];
+            status = AddOnStatus.NotFound;
+            return;
+        }
+
         _Metadata(_Xml(layer, APP), _Xml(layer, META));
+        if (archiveVersion.HasValue && archiveVersion != Version) throw new InvalidDataException(INVALID);
+
+        if (layer.ContainsKey(COS)) _Xml(layer, COS);
+        Files = layer.Values.Where(file => file.Path.StartsWith(CONTENT, IGNORE))
+            .Select(file => file with { Path = VOLUME + file.Path[(CONTENT.Length - 1)..] }).ToArray();
+        if (!Files.Any(file => file.Size > START)) throw new InvalidDataException(INVALID);
+
+        if (!layer.ContainsKey(TICKET))
+        {
+            status = AddOnStatus.MissingTicket;
+            return;
+        }
+
+        status = AddOnStatus.InvalidTicket;
         var ticket = _Read(layer, TICKET);
         try { _ReadEntries(ticket); }
         finally { Array.Clear(ticket); }
 
-        Files = layer.Values.Where(file => file.Path.StartsWith(CONTENT, IGNORE))
-            .Select(file => file with { Path = VOLUME + file.Path[(CONTENT.Length - 1)..] }).ToArray();
-        if (_entries.Count == START || !Files.Any(file => file.Size > START)) throw new InvalidDataException(INVALID);
+        status = _entries.Count == START ? AddOnStatus.NoEntries : AddOnStatus.Loaded;
     }
 
     public static bool Available(string path)
@@ -52,42 +76,77 @@ public sealed class LyricAddOn : WiiUContent
         return addOn != null;
     }
 
-    public static LyricAddOn? OpenLocal(string path)
+    public static AddOnStatus Inspect(string source)
     {
+        using var addOn = _Open(source, true, null, out var status);
+        return status;
+    }
+
+    public static LyricAddOn? OpenLocal(string path) => OpenLocal(path, out _);
+
+    public static LyricAddOn? OpenLocal(string path, out AddOnStatus status) => _Open(path, false, null, out status);
+
+    public static LyricAddOn? OpenForGame(string path, WiiUContent game, out AddOnStatus status) =>
+        _Open(path, false, game, out status);
+
+    private static LyricAddOn? _Open(string path, bool direct, WiiUContent? game, out AddOnStatus status)
+    {
+        status = AddOnStatus.NotFound;
         FolderFiles? folder = null;
         WuaArchive? archive = null;
         try
         {
-            var source = Path.GetFullPath(path);
-            var root = Directory.Exists(source) ? source : Path.GetDirectoryName(source);
-            if (root == null) return null;
-
-            var dlc = Path.Combine(root, DLC);
+            var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            var dlc = direct ? source : _LocalFolder(source);
             if (Directory.Exists(dlc)) folder = new FolderFiles(dlc);
-            else if (source.EndsWith(WUA, IGNORE)) archive = new WuaArchive(source);
+            else if (source.EndsWith(WUA, IGNORE) && File.Exists(source))
+            {
+                status = AddOnStatus.InvalidContent;
+                archive = new WuaArchive(source);
+            }
             else return null;
 
-            return new LyricAddOn(folder, archive);
+            status = AddOnStatus.InvalidContent;
+            var addOn = new LyricAddOn(folder, archive, out status);
+            if (game != null && status != AddOnStatus.NotFound && !_MatchesGame(game)) status = AddOnStatus.WrongGame;
+            if (status == AddOnStatus.Loaded) return addOn;
+
+            addOn.Dispose();
+            return null;
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException
             or XmlException or OverflowException or ArgumentException)
         {
+            if (status == AddOnStatus.Loaded) status = AddOnStatus.WrongGame;
             folder?.Dispose();
             archive?.Dispose();
             return null;
         }
     }
 
-    private static IEnumerable<FstFile> _InArchive(WuaArchive archive)
+    private static string? _LocalFolder(string source)
     {
-        return archive.Files.Where(file => file.Path.StartsWith(PREFIX, IGNORE)).Select(file =>
+        var root = Directory.Exists(source) ? source : Path.GetDirectoryName(source);
+        return root == null ? null : Path.Combine(root, DLC);
+    }
+
+    private static IEnumerable<FstFile> _InArchive(WuaArchive archive, out ushort? version)
+    {
+        var latest = archive.Files.Where(file => file.Path.StartsWith(PREFIX, IGNORE)).Select(file =>
         {
             int split = file.Path.IndexOf(SLASH, PREFIX.Length);
             if (split < PREFIX.Length || !ushort.TryParse(file.Path.AsSpan(PREFIX.Length, split - PREFIX.Length),
-                NumberStyles.None, CultureInfo.InvariantCulture, out _)) throw new InvalidDataException(INVALID);
+                NumberStyles.None, CultureInfo.InvariantCulture, out var number)) throw new InvalidDataException(INVALID);
 
-            return file with { Path = file.Path[split..] };
-        });
+            return (Version: number, Root: file.Path[..split], File: file with { Path = file.Path[split..] });
+        }).GroupBy(item => item.Version).MaxBy(group => group.Key);
+        version = latest?.Key;
+        if (latest == null) return [];
+
+        var root = latest.First().Root;
+        if (latest.Any(item => !item.Root.Equals(root, StringComparison.Ordinal))) throw new InvalidDataException(INVALID);
+
+        return latest.Select(item => item.File);
     }
 
     private byte[] _Read(Dictionary<string, FstFile> layer, string path)
@@ -100,9 +159,22 @@ public sealed class LyricAddOn : WiiUContent
         return buffer;
     }
 
-    private XElement _Xml(Dictionary<string, FstFile> layer, string name)
+    private XElement _Xml(Dictionary<string, FstFile> layer, string name) => _Parse(_Read(layer, name));
+
+    private static bool _MatchesGame(WiiUContent game)
     {
-        using var input = new MemoryStream(_Read(layer, name));
+        var file = game.Files.FirstOrDefault(item => item.Path.Equals(META, IGNORE));
+        if (file.Size is <= START or > LIMIT) return false;
+
+        var bytes = new byte[(int)file.Size];
+        return game.ReadAt(file, START, bytes) == bytes.Length &&
+            ulong.TryParse(_Parse(bytes).Element(TITLE_ID)?.Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var id) &&
+            id is GAME_ID or UPDATE_ID;
+    }
+
+    private static XElement _Parse(byte[] data)
+    {
+        using var input = new MemoryStream(data);
         using var reader = XmlReader.Create(input, new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = LIMIT

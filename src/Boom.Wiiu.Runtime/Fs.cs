@@ -72,7 +72,7 @@ internal static partial class Fs
                 content = ModContent.Mount(content, library, name => Log.Write(MOD_LOG + name),
                     name => Log.Write(SKIP_LOG + name), GameLaunch.Arguments.Contains(ModContent.LUMINOUS_STYLE));
 
-                if (GameLaunch.Arguments.Contains(LyricAddOn.OPTION)) _addOn = LyricAddOn.OpenLocal(path);
+                _OpenAddOnContent(path, content);
                 _Mount(content);
             }
             catch

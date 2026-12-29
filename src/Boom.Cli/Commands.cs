@@ -22,9 +22,25 @@ internal static partial class Commands
             boom romfs-ls <game.cci>             list RomFS files
             boom wux <game.wux> [discKeyHex]     WUX summary; with a key, check the partition table
             boom dis <code.bin> <addr> [count] [--thumb]
+            boom rol-addon <dlc-folder-or-wua>   check local Rise of Lyric add-on structure
             boom scan <dir>                      instruction statistics over <dir>/code.bin
             """);
         return USAGE_ERROR;
+    }
+
+    public static int AddOn(string path)
+    {
+        var status = LyricAddOn.Inspect(path);
+        Console.WriteLine(status switch
+        {
+            AddOnStatus.NotFound => "No Rise of Lyric add-on found. Select the extracted DLC folder or WUA.",
+            AddOnStatus.InvalidContent => "Invalid or incomplete Rise of Lyric add-on content or metadata.",
+            AddOnStatus.MissingTicket => "Rise of Lyric add-on detected. Missing code/title.tik. Not mounted.",
+            AddOnStatus.InvalidTicket => "Rise of Lyric add-on detected. Cannot read the title ticket.",
+            AddOnStatus.NoEntries => "Rise of Lyric add-on detected. No content entries in the ticket.",
+            _ => "Rise of Lyric add-on structure read. In-game availability not tested."
+        });
+        return status == AddOnStatus.Loaded ? SUCCESS : USAGE_ERROR;
     }
 
     public static int Info(string path)

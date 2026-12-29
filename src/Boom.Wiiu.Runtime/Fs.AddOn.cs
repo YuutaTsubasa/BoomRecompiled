@@ -11,6 +11,15 @@ internal static partial class Fs
     private const int AOC_PATH_SIZE = 25, MAX_REQUESTS = 256;
     private static LyricAddOn? _addOn;
 
+    private static void _OpenAddOnContent(string path, WiiUContent content)
+    {
+        const string message = "[aoc] add-on status: ";
+        _addOn = LyricAddOn.OpenForGame(path, content, out var status);
+        if (status == AddOnStatus.NotFound && !GameLaunch.Arguments.Contains(LyricAddOn.OPTION)) return;
+
+        Log.Write(message + status);
+    }
+
     private static int _ReadContent(FstFile file, long position, Span<byte> buffer)
     {
         CONTENT_LOCK.EnterReadLock();
