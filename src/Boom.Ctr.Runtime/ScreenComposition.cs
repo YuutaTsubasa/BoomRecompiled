@@ -17,6 +17,8 @@ internal static partial class ScreenComposition
             if (Hit) return;
 
             var layer = layers[index];
+            if (index != layers.Length - 1 && _RaceOverlay(layers)) return;
+
             if (!layer.Touch || layer.Style == Style.Subtitle || layer.Style >= Style.CrystalHint) return;
 
             var r = Destination(layer, layers);

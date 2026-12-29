@@ -88,7 +88,8 @@ internal static unsafe partial class LcdRenderer
             && slot.Texture != 0 ? slot.Texture : _top;
         if (_selectedTop == _top)
             fixed (uint* p = top) Gl.TextureSubImage2D(_top, BASE_LEVEL, ORIGIN, ORIGIN, TOP_WIDTH, LCD_HEIGHT, Gl.BGRA, Gl.UNSIGNED_BYTE, p);
-        fixed (uint* p = bottom) Gl.TextureSubImage2D(_bottom, BASE_LEVEL, ORIGIN, ORIGIN, BOTTOM_WIDTH, LCD_HEIGHT, Gl.BGRA, Gl.UNSIGNED_BYTE, p);
+        fixed (uint* p = ScreenComposition.DisplayBottom(bottom))
+            Gl.TextureSubImage2D(_bottom, BASE_LEVEL, ORIGIN, ORIGIN, BOTTOM_WIDTH, LCD_HEIGHT, Gl.BGRA, Gl.UNSIGNED_BYTE, p);
     }
 
     internal static void Draw(int width, int height, ScreenComposition.Layer[] layers, uint target = 0)
