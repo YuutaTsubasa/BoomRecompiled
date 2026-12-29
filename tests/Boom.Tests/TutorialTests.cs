@@ -13,13 +13,14 @@ internal static class TutorialTests
     private static readonly Screens.Rect HEADING = new(126, 32, 60, 18);
     private static readonly Screens.Rect HEADER_ART = new(270, 22, 24, 24), HIGHLIGHT = new(285, 24, 8, 8);
     private static readonly Screens.Rect FIRE_LINE = new(104, 124, 60, 10), FIRE_LAST = new(104, 155, 60, 10);
+    private const int ULTRAWIDE = 1720;
     private const int BADGE_X = 685, PORTRAIT_X = 114, BADGE_LAYERS = 3, BADGE_INDEX = 2;
 
     internal static void ArtworkAndWrapping()
     {
         var top = new uint[TOP_WIDTH * HEIGHT];
         var bottom = new uint[WIDTH * HEIGHT];
-        var saved = (Screens.FireAndIce, Screens.Mode);
+        var saved = (Screens.FireAndIce, Screens.Mode, Screens.ViewWidth);
         var frame = (long)START;
         void Observe() => Screens.Observe(top, bottom, frame++);
         void Paint(Screens.Rect area, uint color) => _Fill(bottom, area, color);
@@ -45,6 +46,11 @@ internal static class TutorialTests
             Equal(BADGE_LAYERS, Screens.Current.Length);
             Equal(compact.Source, Screens.Current[STRIP].Source);
             Equal(Screens.Style.HintArt, Screens.Current[BADGE_INDEX].Style);
+            Screens.ViewWidth = ULTRAWIDE;
+            var badge = Screens.Current[BADGE_INDEX];
+            var strip = Screens.Current[STRIP];
+            Equal(badge.Destination, Screens.Destination(badge, Screens.Current));
+            Equal(strip.Destination, Screens.Destination(strip, Screens.Current));
             Equal(false, Screens.Map(BADGE_X, BUTTON_Y, out _, out _));
             Equal(true, Screens.ToggleHint(BADGE_X, BUTTON_Y));
             Equal(Screens.Style.HintArt, Screens.Current[BADGE_INDEX].Style);
@@ -77,7 +83,7 @@ internal static class TutorialTests
             Array.Clear(top);
             Array.Clear(bottom);
             Observe();
-            (Screens.FireAndIce, Screens.Mode) = saved;
+            (Screens.FireAndIce, Screens.Mode, Screens.ViewWidth) = saved;
         }
     }
 
