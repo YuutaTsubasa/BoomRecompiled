@@ -105,6 +105,7 @@ Action[] tests =
     CtrWideTests.Layout,
     MovieSkipTests.Input,
     MovieSkipTests.Guards,
+    FireStageTests.MapAndTouch,
     CrystalHudTests.Tunnel,
     DisplayTests.LayoutSelection,
     DisplayTests.Letterboxing,

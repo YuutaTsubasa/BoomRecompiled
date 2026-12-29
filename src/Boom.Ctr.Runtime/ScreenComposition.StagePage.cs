@@ -2,15 +2,20 @@ namespace Boom.Ctr;
 
 internal static partial class ScreenComposition
 {
-    private static class CrystalHud
+    private static class StageHud
     {
+        private const int MARGIN = 24;
+        private static readonly int BOTTOM_Y = ScreenLayout.CANVAS_HEIGHT - BOTTOM.H - MARGIN;
+        private static readonly Rect TRACK = new(26, 0, 206, BOTTOM.H);
         internal static readonly Layer[] TUNNEL = [
             WIDE,
-            new(true, new(26, 0, 206, 240), new(24, 456, 206, 240), Style.Card),
+            new(true, TRACK, TRACK with { X = MARGIN, Y = BOTTOM_Y }, Style.Card),
             CRYSTAL[^1]];
-        private const int MARGIN = 24;
-        internal static readonly Layer[] PAGE = [WIDE,
-            new(true, BOTTOM, BOTTOM with { X = ScreenLayout.CANVAS_WIDTH - BOTTOM.W - MARGIN, Y = MARGIN }, Style.Card)];
+        internal static readonly Layer[] CRYSTAL_PAGE = _Page(MARGIN);
+        internal static readonly Layer[] FIRE_PAGE = _Page(BOTTOM_Y);
+
+        private static Layer[] _Page(int y) => [WIDE,
+            new(true, BOTTOM, BOTTOM with { X = ScreenLayout.CANVAS_WIDTH - BOTTOM.W - MARGIN, Y = y }, Style.Card)];
     }
 
     private static readonly Rect TUNNEL_FINISH = new(132, 14, 56, 16);
@@ -24,15 +29,28 @@ internal static partial class ScreenComposition
     private const int WATER_RED = 24, WATER_GREEN_MIN = 70, WATER_GREEN_MAX = 110, WATER_BLUE_MIN = 180, WATER_BLUE_MAX = 224;
     private const int LAND_RED_MIN = 190, LAND_RED_MAX = 220, LAND_GREEN = 210, LAND_BLUE = 235;
 
-    private static Layer[]? _CrystalStagePage(uint[] bottom, bool activeControls)
-    {
-        if (_TunnelTrack(bottom)) return CrystalHud.TUNNEL;
+    private static readonly Rect PAN_ICON = new(8, 8, 40, 40);
+    private static readonly Rect MAP_TOGGLE = new(46, 212, 24, 24), ITEMS_TOGGLE = new(250, 212, 24, 24);
+    private const int PAN_PIXELS = 90, TOGGLE_PIXELS = 32;
 
-        if (Count(bottom, BOTTOM.W, GRID_AREA, _MapFill, COARSE) >= GRID_PIXELS) return CrystalHud.PAGE;
+    private static bool _ToggleColor(uint pixel) => _Blue(pixel) || _White(pixel);
+
+    private static bool _FireMapVisible(uint[] bottom) =>
+        Count(bottom, BOTTOM.W, PAN_ICON, _White) >= PAN_PIXELS &&
+        Count(bottom, BOTTOM.W, MAP_TOGGLE, _ToggleColor) >= TOGGLE_PIXELS &&
+        Count(bottom, BOTTOM.W, ITEMS_TOGGLE, _ToggleColor) >= TOGGLE_PIXELS;
+
+    private static Layer[]? _StagePage(uint[] bottom, bool activeControls)
+    {
+        if (FireAndIce) return _FireMapVisible(bottom) ? StageHud.FIRE_PAGE : null;
+
+        if (_TunnelTrack(bottom)) return StageHud.TUNNEL;
+
+        if (Count(bottom, BOTTOM.W, GRID_AREA, _MapFill, COARSE) >= GRID_PIXELS) return StageHud.CRYSTAL_PAGE;
 
         if (Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE) < SIGN_THRESHOLD) return null;
 
-        return activeControls || Count(bottom, BOTTOM.W, STATS_ROW, _Blue, COARSE) >= STATS_PIXELS ? CrystalHud.PAGE : null;
+        return activeControls || Count(bottom, BOTTOM.W, STATS_ROW, _Blue, COARSE) >= STATS_PIXELS ? StageHud.CRYSTAL_PAGE : null;
     }
 
     private static bool _MapFill(uint p) =>
