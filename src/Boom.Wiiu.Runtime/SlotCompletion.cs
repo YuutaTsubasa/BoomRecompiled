@@ -58,7 +58,7 @@ internal sealed class SlotCompletion
     private const uint ORIGINAL = 0xEC, TAG = 3, HEADER = 8;
     private const uint TRANSFORM = 0x10, TRANSLATION = 8, LOCAL_X = 0x4C, LOCAL_Y = 0x58;
     private const uint OBJECT_SIZE = ORIGINAL + sizeof(uint), FRAME_SIZE = TRANSFORM + TRANSLATION + sizeof(float);
-    private const float SCORE_X = -892f, SCORE_Y = 5088f, CENTER_OFFSET = 760f;
+    private const float SCORE_X = -892f, SCORE_Y = 5088f, CENTER_OFFSET = 760f, OPTICAL_OFFSET = 30f;
     private readonly byte[][] _scores = new byte[LyricProgress.FILE_COUNT][];
 
     internal void Center(Cpu c)
@@ -72,7 +72,7 @@ internal sealed class SlotCompletion
         if (!_Match(M.Span(ptr + HEADER, TEXT_SIZE), FIRST_RECORD)) return;
 
         uint matrix = c.r1 + TRANSFORM, x = matrix + TRANSLATION;
-        M.WF32D(x, M.RF32(x) + CENTER_OFFSET * M.RF32(matrix));
+        M.WF32D(x, M.RF32(x) + (CENTER_OFFSET + OPTICAL_OFFSET) * M.RF32(matrix));
     }
 
     private const int FIRST_RECORD = 0;

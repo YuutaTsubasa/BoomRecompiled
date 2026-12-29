@@ -12,7 +12,7 @@ internal static class SlotTests
     private const uint RETURN = 60, SCORE = 2, FLOAT = 6, STATUS = 24, ACTIVE = 1;
     private const uint ARRAY_RETURN = 180, SLOT_RETURN = 260, DRAW_RETURN = 244;
     private const uint ORIGINAL = 0xEC, LOCAL_X = 0x4C, LOCAL_Y = 0x58, SCALE = 16, X = 24;
-    private const float SCORE_X = -892f, SCORE_Y = 5088f, HALF = .5f, START = 0, CENTER = 380;
+    private const float SCORE_X = -892f, SCORE_Y = 5088f, HALF = .5f, START = 0, CENTER = 395;
     private const string SAVE = "game_01.sav", VALUE = " 100.00", LABEL = " 100.00%", OTHER = " 99.95%";
     private static readonly RplSymbol[] SYMBOLS =
     [
