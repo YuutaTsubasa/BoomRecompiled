@@ -28,6 +28,14 @@ internal static class SuitTests
         const string folder = "launcher", legacy = "rol.luminous-suits";
         var settings = Directory.CreateDirectory(Path.Combine(root, folder));
         File.WriteAllText(Path.Combine(settings.FullName, legacy), bool.TrueString);
-        Equal(false, library.Start(game, files).ArgumentList.Contains(LyricAddOn.OPTION));
+        var original = library.Start(game, files).ArgumentList;
+        Equal(false, original.Contains(LyricAddOn.OPTION));
+        Equal(false, original.Contains(ModContent.LUMINOUS_STYLE));
+        library.SaveLuminousStyle(true);
+        var styled = library.Start(game, files).ArgumentList;
+        Equal(true, styled.Contains(ModContent.LUMINOUS_STYLE));
+        Equal(false, styled.Contains(LyricAddOn.OPTION));
+        library.SaveLuminousStyle(false);
+        Equal(false, library.Start(game, files).ArgumentList.Contains(ModContent.LUMINOUS_STYLE));
     }
 }

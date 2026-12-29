@@ -10,6 +10,7 @@ Action[] tests =
     VolumeTests.Sources,
     ModTests.Packages,
     MaterialTests.Overrides,
+    MaterialTests.LuminousStyle,
     ArmTests.DiscoverMixedModeCalls,
     ArmTests.ConditionalArmBranches,
     ArmTests.ThumbInstructionWidths,

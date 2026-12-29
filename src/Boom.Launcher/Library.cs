@@ -379,6 +379,9 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         Video(game).Append(info.ArgumentList);
         if (game.WiiU)
         {
+            if (LuminousStyle) info.ArgumentList.Add(ModContent.LUMINOUS_STYLE);
+            info.ArgumentList.Add(LyricProgress.OPTION);
+            info.ArgumentList.Add(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricProgress.SETTING)));
             Wiiu.CrystalLink.Append(info.ArgumentList, CrystalTier());
         }
         else

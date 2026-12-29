@@ -52,6 +52,15 @@ internal sealed unsafe partial class Picker
         else _Controls(selected, controller);
     }
 
+    private static string _Score(LyricProgress? progress, bool accurate)
+    {
+        if (progress == null) return EMPTY_FILE;
+
+        var culture = System.Globalization.CultureInfo.InvariantCulture;
+        return accurate ? string.Format(culture, SCORE_FORMAT, progress.AccuratePercentage)
+            : string.Format(culture, SCORE_FORMAT, progress.Percentage);
+    }
+
     private void _DrawTracker(ExtraPages extra, uint accent)
     {
         int slot = ORIGIN;
@@ -63,8 +72,7 @@ internal sealed unsafe partial class Picker
             _Box(FILE_X, y, FILE_W, FILE_H, active ? PAPER : INK, PANEL_ALPHA);
             if (active) _Box(FILE_X, y, SECTION_GAP, FILE_H, accent);
             _Text(center, y + SLOT_LABEL_Y, DATA_SIZE, string.Format(SLOT_LABEL, ++slot), active ? INK : QUIET);
-            _Text(center, y + SCORE_Y, SCORE_SIZE, data == null ? EMPTY_FILE : string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                SCORE_FORMAT, data.Percentage), active ? INK : WHITE, FILE_W, Face.BlackItalic);
+            _Text(center, y + SCORE_Y, SCORE_SIZE, _Score(data, extra.Accurate), active ? INK : WHITE, FILE_W, Face.BlackItalic);
         });
         _Box(TABLE_X, TABLE_Y, TABLE_W, TABLE_H, INK, PANEL_ALPHA);
         if (extra.File is not { } snapshot)

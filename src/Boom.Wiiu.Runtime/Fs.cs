@@ -69,9 +69,9 @@ internal static partial class Fs
             try
             {
                 var mods = Environment.GetEnvironmentVariable(ModLibrary.SETTING);
-                if (!string.IsNullOrEmpty(mods))
-                    content = ModContent.Mount(content, new ModLibrary(mods, LYRIC),
-                        name => Log.Write(MOD_LOG + name), name => Log.Write(SKIP_LOG + name));
+                var library = string.IsNullOrEmpty(mods) ? null : new ModLibrary(mods, LYRIC);
+                content = ModContent.Mount(content, library, name => Log.Write(MOD_LOG + name),
+                    name => Log.Write(SKIP_LOG + name), GameLaunch.Arguments.Contains(ModContent.LUMINOUS_STYLE));
 
                 if (GameLaunch.Arguments.Contains(LyricAddOn.OPTION)) _addOn = LyricAddOn.OpenLocal(path);
                 _Mount(content);

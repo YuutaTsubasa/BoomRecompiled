@@ -71,6 +71,26 @@ internal static class BackgroundTests
                 Equal(false, page.Paused);
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.ShadowScale));
                 Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.LuminousStyle));
+                Equal(false, page.LuminousStyle);
+                Equal(false, page.Accurate);
+                if (Game.All[index].WiiU)
+                {
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.Completion));
+                    page.Move(step, false, false, true);
+                    Equal(true, Open(index).Accurate);
+                    page.Move(step, false, false, true);
+                    Equal(false, Open(index).Accurate);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.LuminousStyle));
+                    page.Move(step, false, false, true);
+                    Equal(true, Open(index).LuminousStyle);
+                    Equal(false, Open(index).Accurate);
+                    page.Move(step, false, false, true);
+                    Equal(false, Open(index).LuminousStyle);
+                    page.SelectRow(first);
+                }
+
                 page.Scroll(int.MaxValue);
                 Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
                 Equal(page.ScrollTop, page.Row);
@@ -79,8 +99,8 @@ internal static class BackgroundTests
                 page.SelectRow(first);
                 page.Move(-step, true, false, false);
                 bool link = OperatingSystem.IsWindows() && Game.All[index].Id is MenuPipe.CRYSTAL or MenuPipe.LYRIC;
-                var lastGraphic = Game.All[index].WiiU ? Improvement.ShadowScale : Improvement.Scale;
-                Equal(link ? Improvement.Link : lastGraphic, page.Item);
+                var lastSetting = Game.All[index].WiiU ? Improvement.LuminousStyle : Improvement.Scale;
+                Equal(link ? Improvement.Link : lastSetting, page.Item);
                 Equal(link || Game.All[index].WiiU, page.CanScroll);
                 Equal(true, page.Actionable);
                 Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);

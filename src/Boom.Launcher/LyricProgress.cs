@@ -6,12 +6,26 @@ namespace Boom.Launcher;
 internal sealed class LyricProgress(float percentage, LyricProgress.Goal[] goals)
 {
     internal float Percentage => percentage;
+    internal decimal AccuratePercentage { get; } = _Calculate(goals);
+
+    private static decimal _Calculate(Goal[] goals)
+    {
+        const decimal highestIncomplete = 99.99m;
+        const int digits = 2;
+        if (goals.All(goal => goal.Remaining == EMPTY)) return PERCENT_SCALE;
+
+        var total = goals.Sum(goal => goal.Weight * (decimal)(goal.Target - goal.Remaining) / goal.Target);
+        return Math.Min(highestIncomplete, Math.Round(total, digits, MidpointRounding.AwayFromZero));
+    }
+
     internal Goal[] Goals => goals;
     internal readonly record struct Goal(string Name, uint Count, uint Target, int Weight)
     {
         internal uint Remaining => Target - Math.Min(Count, Target);
     }
 
+    internal const string OPTION = "--completion-setting";
+    internal const string SETTING = "accurate-completion";
     private const int EMPTY = 0, FULL = 1;
     internal const int FILE_COUNT = 3;
     private const string FILE_NAME = "game_{0:00}.sav";

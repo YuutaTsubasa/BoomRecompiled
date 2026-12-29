@@ -23,6 +23,27 @@ internal sealed class MaterialOverride
         _replacement = replacement;
     }
 
+    internal static Dictionary<string, MaterialOverride> WithLuminousStyle(Dictionary<string, MaterialOverride> materials)
+    {
+        const string path = "objects/characters/1_heroes/{0}/{0}.mtl";
+        var result = new Dictionary<string, MaterialOverride>(materials, materials.Comparer);
+        Array.ForEach(PALETTE, color =>
+        {
+            var patch = new XElement(PATCH, new XAttribute(NAME, color.Body), new XAttribute(EMISSIVE, color.Light),
+                new XAttribute(DIFFUSE, color.Base), new XAttribute(GLOW, color.Glow));
+            result.TryAdd(string.Format(path, color.Hero), new MaterialOverride(patch));
+        });
+        return result;
+    }
+
+    private static readonly (string Hero, string Body, string Light, string Base, string Glow)[] PALETTE =
+    [
+        ("sonic", "SonicBody_M1", "0.02,0.65,1", "0.22,0.78,1", "2.2"),
+        ("tails", "Body_M", "1,0.55,0.04", "1,0.69,0.16", "1.35"),
+        ("knuckles", "KnucklesBody_M", "1,0.18,0.015", "1,0.38,0.15", "1.6"),
+        ("amy", "Amy_Body_M", "1,0.11,0.53", "1,0.35,0.66", "2.5")
+    ];
+
     internal static Dictionary<string, MaterialOverride> Collect(IReadOnlyDictionary<string, string> files)
     {
         const int totalLimit = 16 * MAX_BYTES;

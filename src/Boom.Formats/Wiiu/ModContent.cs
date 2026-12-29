@@ -2,6 +2,7 @@ namespace Boom.Formats.Wiiu;
 
 public sealed class ModContent : WiiUContent
 {
+    public const string LUMINOUS_STYLE = "--luminous-style";
     private const string CONTENT = "/content/";
     private const string FIRST_LOAD = CONTENT + "Sonic_Crytek/first_load.wiiu.stream";
     private const string STREAM = ".wiiu.stream", SEPARATOR = " / ";
@@ -14,15 +15,16 @@ public sealed class ModContent : WiiUContent
     public override int Version => _source.Version;
     public bool ReplacesFirstLoad => _paths.Contains(FIRST_LOAD);
 
-    public static WiiUContent Mount(WiiUContent source, ModLibrary library, Action<string> replaced,
-        Action<string>? skipped = null)
+    public static WiiUContent Mount(WiiUContent source, ModLibrary? library, Action<string> replaced,
+        Action<string>? skipped = null, bool luminousStyle = false)
     {
-        var files = library.Resolve();
-        return files.Count == NONE ? source : new ModContent(source, library.Root, files, replaced, skipped);
+        var files = library?.Resolve() ?? new Dictionary<string, string>();
+        return files.Count == NONE && !luminousStyle ? source :
+            new ModContent(source, library?.Root ?? string.Empty, files, replaced, skipped, luminousStyle);
     }
 
     private ModContent(WiiUContent source, string root, IReadOnlyDictionary<string, string> files,
-        Action<string> replaced, Action<string>? skipped)
+        Action<string> replaced, Action<string>? skipped, bool luminousStyle)
     {
         _source = source;
         _folder = new FolderFiles(root);
@@ -45,16 +47,20 @@ public sealed class ModContent : WiiUContent
             return;
         }
 
-        if (materials.Count == NONE) return;
+        var defaults = luminousStyle ? MaterialOverride.WithLuminousStyle(materials) : materials;
+        if (defaults.Count == NONE) return;
 
         Files.Where(file => file.Path.StartsWith(CONTENT, StringComparison.OrdinalIgnoreCase) &&
             file.Path.EndsWith(STREAM, StringComparison.OrdinalIgnoreCase)).ToList().ForEach(file =>
         {
+            var active = _paths.Contains(file.Path) ? materials : defaults;
+            if (active.Count == NONE) return;
+
             _streams.Add(file.Path, new Lazy<MaterialStream>(() =>
             {
                 var overlay = new MaterialStream(file, _Read);
                 var matched = new List<string>();
-                try { overlay.Scan(materials, matched.Add); }
+                try { overlay.Scan(active, matched.Add); }
                 catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or OverflowException
                     or System.Xml.XmlException or ArgumentException)
                 {

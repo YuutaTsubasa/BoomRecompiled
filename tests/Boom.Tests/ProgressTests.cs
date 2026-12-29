@@ -17,6 +17,11 @@ internal static class ProgressTests
     private const int START = 0, HEADER_LENGTH = 92;
     private const float SCORE = .75f, DISPLAY = 75f;
 
+    private static readonly (uint Rings, decimal Percent)[] RING_CASES =
+    [
+        (0, 90m), (17363, 96.95m), (24883, 99.95m), (24999, 99.99m), (25000, 100m), (EXTRA, 100m)
+    ];
+
     private static readonly (int Offset, uint Value)[] FIELDS = [(4, SIZE), (8, 12), (12, TAG), (16, 40), (56, TAG), (60, 16), (76, TAG),
         (80, STRIDE), (84, SIZE - HEADER_LENGTH), (SIZE - sizeof(uint), TAG)];
 
@@ -78,7 +83,14 @@ internal static class ProgressTests
         Equal(LEFT, parsed.Goals[RINGS_INDEX].Remaining);
         Equal(GLYPH_TARGET, parsed.Goals[GLYPH_INDEX].Count);
         Equal(true, parsed.Goals.Where(goal => goal.Remaining > START).Single() == parsed.Goals[RINGS_INDEX]);
-        Word(rings + VALUE, EXTRA);
+        Array.ForEach(RING_CASES, sample =>
+        {
+            Word(rings + VALUE, sample.Rings);
+            var progress = LyricProgress.Parse(data)!;
+            Equal(sample.Percent, progress.AccuratePercentage);
+            Equal(DISPLAY, progress.Percentage);
+        });
+        SlotTests.Display(data);
         Equal((uint)START, LyricProgress.Parse(data)!.Goals[RINGS_INDEX].Remaining);
         Equal(null, LyricProgress.Parse(data[..HEADER]));
         BinaryPrimitives.WriteSingleBigEndian(data.AsSpan(PERCENT), float.NaN);
