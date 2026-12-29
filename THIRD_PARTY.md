@@ -9,6 +9,9 @@ these Settings improvements. Thanks to
 [@arielxhxrdfg](https://github.com/arielxhxrdfg) for documenting visual
 and companion issues in *Rise of Lyric* with screenshots.
 
+- [SharpCompress](https://github.com/adamhathcock/sharpcompress) 0.50.12, MIT,
+  reads 7z title music mods in the desktop launcher.
+
 - [ZstdSharp.Port](https://github.com/oleg-st/ZstdSharp) 0.9.1, MIT, decompresses
   Zstandard blocks. The managed WUA reader implements the
   [ZArchive format](https://github.com/Exzap/ZArchive).
@@ -74,7 +77,9 @@ are distributed with the launcher.
 
 ## Included notices
 
-### MIT notice for ppy.SDL3-CS and ZstdSharp.Port
+### MIT notice for ppy.SDL3-CS, ZstdSharp.Port and SharpCompress
+
+Copyright (c) 2025 Adam Hathcock
 
 Copyright (c) 2021 Oleg Stepanischev
 

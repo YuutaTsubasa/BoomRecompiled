@@ -132,7 +132,7 @@ internal sealed unsafe partial class Picker
     {
         const int title = 166, size = 24, description = 214, hint = 252, tip = 333;
         const string empty = "No mods installed", add = "Choose Install mod to get started.";
-        const string formats = "Supported files", zip = "Mod ZIP", stream = "Mod ZIP or first_load.wiiu.stream";
+        const string formats = "Supported files", zip = "Mod ZIP", stream = "Mod ZIP, first_load stream or music 7z";
         const string manual = "Or copy a mod into the folder, then refresh.";
         const string safety = "New mods start disabled.";
         _Text(MOD_X, MOD_Y, size, empty, WHITE, ROW_WIDTH, Face.ExtraBold, true);

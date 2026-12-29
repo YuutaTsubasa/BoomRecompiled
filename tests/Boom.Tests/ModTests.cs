@@ -1,5 +1,7 @@
 using System.IO.Compression;
 using Boom.Formats;
+using Boom.Launcher;
+using SharpCompress.Writers.SevenZip;
 using static Boom.Tests.Check;
 
 namespace Boom.Tests;
@@ -51,6 +53,56 @@ internal static class ModTests
             Equal(NONE, mods.Resolve().Count);
         }
         finally { temp.Delete(true); }
+    }
+
+    internal static void TitleMusic()
+    {
+        const string archive = "audio.7z", cue = "Music/music.acb", bank = "Music/music.awb";
+        const string header = "@UTF test", waves = "AFS2 test", sounds = "content/Sonic_Crytek/Sounds/";
+        const string badPath = "../Music/music.acb", duplicate = "Music/MUSIC.ACB";
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(temp.FullName, archive);
+            var mods = new ModLibrary(Path.Combine(temp.FullName, LYRIC), LYRIC);
+            File.WriteAllText(path, DATA);
+            _Reject(mods, path);
+            _Music(path, (cue, header));
+            _Reject(mods, path);
+            _Music(path, (badPath, header), (bank, waves));
+            _Reject(mods, path);
+            _Music(path, (cue, header), (duplicate, waves));
+            _Reject(mods, path);
+            _Music(path, (cue, header), (bank, waves), (CODE, DATA));
+            _Reject(mods, path);
+            _Music(path, (cue, header), (bank, DATA));
+            _Reject(mods, path);
+            Equal(NONE, mods.List().Count);
+            _Music(path, (cue, header), (bank, waves));
+            _Reject(new ModLibrary(Path.Combine(temp.FullName, CRYSTAL), CRYSTAL), path);
+            var id = LyricMusicMod.Install(mods, path);
+            _Reject(mods, path);
+            Equal(NONE, mods.Resolve().Count);
+            mods.Toggle(id);
+            var files = mods.MusicFiles();
+            Equal(header, File.ReadAllText(files.Cue!));
+            Equal(waves, File.ReadAllText(files.Bank!));
+            Equal(files.Bank, mods.Resolve()[sounds + ModLibrary.MUSIC_BANK]);
+            mods.Toggle(id);
+            Equal(NONE, mods.Resolve().Count);
+        }
+        finally { temp.Delete(true); }
+    }
+
+    private static void _Music(string path, params (string Name, string Text)[] files)
+    {
+        using var output = File.Create(path);
+        using var writer = SevenZipWriter.OpenWriter(output, new SevenZipWriterOptions());
+        Array.ForEach(files, file =>
+        {
+            using var data = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(file.Text));
+            writer.Write(file.Name, data, null);
+        });
     }
 
     private static void _MatchingNames(string directory)
@@ -118,7 +170,7 @@ internal static class ModTests
     private static void _Reject(ModLibrary mods, string zip)
     {
         var rejected = false;
-        try { mods.Install(zip); }
+        try { LyricMusicMod.Install(mods, zip); }
         catch (InvalidDataException) { rejected = true; }
 
         Equal(true, rejected);

@@ -1,3 +1,4 @@
+using Boom.Formats;
 using Boom.Titles.Assets;
 
 namespace Boom.Titles;
@@ -23,9 +24,9 @@ public sealed class TitleTheme
         return new TitleTheme(new FsbBank(disc.Assets.Single(a => a.Path == HANDHELD_MUSIC_BANK)).Decode(track));
     }
 
-    internal static PcmClip Lyric(ITitleSource files, Func<ReadOnlyMemory<byte>, short[]> decode)
+    internal static PcmClip Lyric(ITitleSource files, Func<ReadOnlyMemory<byte>, short[]> decode, ModLibrary? mods)
     {
-        using var disc = GameDisc.Open(files);
+        using var disc = GameDisc.Open(files, mods);
         var bank = disc.Find(WII_MUSIC_BANK);
         return new CueSheet(bank).Decode(disc, bank.Path, TITLE_CUE, decode);
     }

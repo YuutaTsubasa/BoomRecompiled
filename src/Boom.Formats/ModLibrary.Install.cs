@@ -11,6 +11,10 @@ public sealed partial class ModLibrary
     private const string BAD_ZIP = "Use mod.json and a matching content or romfs folder.";
     private const string ALREADY = "This mod is already installed with the same files.";
     private const string FALLBACK = "First Load", SEPARATOR = " - ";
+    public const string MUSIC_CUE = "music.acb", MUSIC_BANK = "music.awb";
+    private const string TITLE_MUSIC = "Title Music";
+    private static readonly byte[] CUE_MAGIC = "@UTF"u8.ToArray(), BANK_MAGIC = "AFS2"u8.ToArray();
+    private const string SOUNDS = CONTENT + "/" + CRYTEK + "/Sounds/";
     private const int MAX_ID = 80, MAX_PARTS = MAX_DEPTH + 2, BUFFER = 81920, END = -1;
     private const long MAX_EXPANDED = 4L * 1024 * 1024 * 1024;
 
@@ -19,11 +23,7 @@ public sealed partial class ModLibrary
         var archive = file.EndsWith(ZIP, IGNORE_CASE);
         if (!archive && !_FirstLoad(Path.GetFileName(file))) throw new InvalidDataException(UNSUPPORTED);
 
-        Directory.CreateDirectory(Root);
-        _Check(Root);
-        var stage = Path.Combine(Root, STAGING + Path.GetRandomFileName());
-        Directory.CreateDirectory(stage);
-        try
+        return _Install(stage =>
         {
             if (archive) _Unpack(file, stage);
             else
@@ -31,7 +31,38 @@ public sealed partial class ModLibrary
                 using var source = File.OpenRead(file);
                 _InstallStream(stage, source, source.Length, FALLBACK);
             }
+        });
+    }
 
+    public (string? Cue, string? Bank) MusicFiles()
+    {
+        var files = Resolve();
+        return (files.GetValueOrDefault(SOUNDS + MUSIC_CUE), files.GetValueOrDefault(SOUNDS + MUSIC_BANK));
+    }
+
+    public string InstallMusic(string name, byte[] cue, byte[] bank)
+    {
+        if (gameId != LYRIC || !cue.AsSpan().StartsWith(CUE_MAGIC) || !bank.AsSpan().StartsWith(BANK_MAGIC))
+            throw new InvalidDataException("Expected Rise of Lyric music.acb and music.awb.");
+
+        return _Install(stage =>
+        {
+            _WriteManifest(stage, TITLE_MUSIC + SEPARATOR + name);
+            var sounds = Directory.CreateDirectory(Path.Combine(stage, SOUNDS));
+            File.WriteAllBytes(Path.Combine(sounds.FullName, MUSIC_CUE), cue);
+            File.WriteAllBytes(Path.Combine(sounds.FullName, MUSIC_BANK), bank);
+        });
+    }
+
+    private string _Install(Action<string> write)
+    {
+        Directory.CreateDirectory(Root);
+        _Check(Root);
+        var stage = Path.Combine(Root, STAGING + Path.GetRandomFileName());
+        Directory.CreateDirectory(stage);
+        try
+        {
+            write(stage);
             var pack = _Read(new DirectoryInfo(stage), false);
             var installed = _Scan(false);
             var id = _InstallId(pack, installed);
@@ -88,6 +119,12 @@ public sealed partial class ModLibrary
     {
         if (size <= NONE || size > MAX_EXPANDED) throw new InvalidDataException(UNSUPPORTED);
 
+        _WriteManifest(stage, name);
+        _Write(source, Path.Combine(stage, CONTENT, CRYTEK, FIRST_LOAD), size);
+    }
+
+    private static void _WriteManifest(string stage, string name)
+    {
         using (var manifest = File.Create(Path.Combine(stage, MANIFEST)))
         using (var writer = new Utf8JsonWriter(manifest))
         {
@@ -96,8 +133,6 @@ public sealed partial class ModLibrary
             writer.WriteString(NAME, name);
             writer.WriteEndObject();
         }
-
-        _Write(source, Path.Combine(stage, CONTENT, CRYTEK, FIRST_LOAD), size);
     }
 
     private static void _Write(Stream source, string path, long size)
