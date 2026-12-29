@@ -215,6 +215,7 @@ internal static partial class ScreenComposition
     private static readonly Rect TITLE_RED = new(35, 104, 330, 55);
     private static readonly Rect TIMER = new(180, 0, 40, 17);
     private static readonly Rect RING = new(5, 2, 35, 35);
+    private static readonly Rect CRYSTAL_RING_EDGE = new(41, 8, 8, 24);
     private static readonly Rect FIRE_LEFT = new(7, 3, 26, 26);
     private static readonly Rect FIRE_RIGHT = new(287, 3, 26, 26);
     private static readonly Rect CRYSTAL_RIGHT = new(246, 180, 74, 60);
@@ -275,6 +276,8 @@ internal static partial class ScreenComposition
     private static void _ObserveGameplay(uint[] top, uint[] bottom, long frame, bool playing)
     {
         bool stage = _StageVisible(top);
+        if (stage && !playing && _StagePromptVisible(bottom)) _lastLevel = frame;
+
         int sign = playing ? EMPTY : Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE);
         bool controls = _ControlsVisible(bottom);
         if (stage && (playing || (controls && sign < SIGN_THRESHOLD))) _lastLevel = frame;
@@ -309,7 +312,10 @@ internal static partial class ScreenComposition
     private static bool _StageVisible(uint[] top)
     {
         var timer = Count(top, TOP.W, TIMER, _White);
-        return timer is >= TIMER_MIN and < TIMER_MAX && Count(top, TOP.W, RING, _Gold) > RING_MIN;
+        if (timer is < TIMER_MIN or >= TIMER_MAX) return false;
+
+        return Count(top, TOP.W, RING, _Gold) > RING_MIN ||
+               !FireAndIce && Widen && Count(top, TOP.W, CRYSTAL_RING_EDGE, _Gold) > RING_MIN;
     }
 
     private static bool _ControlsVisible(uint[] bottom) =>
@@ -317,26 +323,6 @@ internal static partial class ScreenComposition
             ? Count(bottom, BOTTOM.W, FIRE_LEFT, _Blue) > FIRE_BUTTON_MIN && Count(bottom, BOTTOM.W, FIRE_RIGHT, _Blue) > FIRE_BUTTON_MIN
             : Count(bottom, BOTTOM.W, CRYSTAL_RIGHT, _Blue) > CRYSTAL_RIGHT_MIN &&
               Count(bottom, BOTTOM.W, CRYSTAL_LEFT, _Blue) > CRYSTAL_LEFT_MIN;
-
-    private static Layer[] _Stage(uint[] bottom, bool controls)
-    {
-        if (!FireAndIce && !controls && _SlingshotVisible(bottom)) return SLINGSHOT;
-
-        if (!FireAndIce && Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN &&
-            Count(bottom, BOTTOM.W, BUBBLE, static p =>
-                _Red(p) > BUBBLE_RED && _Green(p) > BUBBLE_GREEN && _BlueChannel(p) > BUBBLE_BLUE &&
-                _Red(p) > _BlueChannel(p) + BUBBLE_WARMTH, COARSE) > BUBBLE_PIXELS)
-            return _Hint(bottom);
-
-        if (!controls)
-        {
-            bool text = FireAndIce && Count(bottom, BOTTOM.W, HINT_TEXT, _White) >= TEXT_PIXELS &&
-                Count(bottom, BOTTOM.W, HINT_PANEL, static p => !HasAny(p, DARK_MASK), COARSE) > PANEL_PIXELS;
-            return text ? _Hint(bottom) : STAGE_ONLY;
-        }
-
-        return _Portraits(bottom);
-    }
 
     private static Layer[] _Portraits(uint[] bottom)
     {

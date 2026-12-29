@@ -27,6 +27,28 @@ internal static partial class ScreenComposition
     private const int INK_RED = 24, HEADING_TINT = 104, PAPER_SAMPLES = 25, INK_SAMPLES = 4, THIRD_LINE_SPACE = 32, FULL_TEXT_SPACE = 76;
     private const float BAR_SLOPE = .123f;
 
+    private static Layer[] _Stage(uint[] bottom, bool controls)
+    {
+        if (!FireAndIce && !controls && _SlingshotVisible(bottom)) return SLINGSHOT;
+
+        if (!FireAndIce && _CrystalHintVisible(bottom)) return _Hint(bottom);
+
+        if (controls) return _Portraits(bottom);
+
+        bool text = FireAndIce && Count(bottom, BOTTOM.W, HINT_TEXT, _White) >= TEXT_PIXELS &&
+            Count(bottom, BOTTOM.W, HINT_PANEL, static p => !BitHelper.HasAny(p, DARK_MASK), COARSE) > PANEL_PIXELS;
+        return text ? _Hint(bottom) : STAGE_ONLY;
+    }
+
+    private static bool _StagePromptVisible(uint[] bottom) =>
+        !FireAndIce && (_CrystalHintVisible(bottom) || _SlingshotVisible(bottom));
+
+    private static bool _CrystalHintVisible(uint[] bottom) =>
+        Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN &&
+        Count(bottom, BOTTOM.W, BUBBLE, static p =>
+            _Red(p) > BUBBLE_RED && _Green(p) > BUBBLE_GREEN && _BlueChannel(p) > BUBBLE_BLUE &&
+            _Red(p) > _BlueChannel(p) + BUBBLE_WARMTH, COARSE) > BUBBLE_PIXELS;
+
     private static bool _HeadingPixel(uint p) => _Gold(p) && (FireAndIce || _Red(p) > _BlueChannel(p) + HEADING_TINT);
 
     private static int _HintSpace(uint[] bottom)
