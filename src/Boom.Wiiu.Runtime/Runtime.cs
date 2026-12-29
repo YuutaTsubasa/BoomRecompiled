@@ -40,6 +40,7 @@ public static unsafe partial class Runtime
     internal static LevelOcclusion? Occlusion { get; private set; }
     internal static SplitRoute? Split { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
+    internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
     public static uint SdaBase, Sda2Base;
@@ -80,6 +81,9 @@ public static unsafe partial class Runtime
         _BindImports(Image.Imports.Values);
 
         var symbols = Image.Rpl.Symbols().ToList();
+        Completion = SlotCompletion.Create(symbols, GameLaunch.Arguments);
+        Guest.ScoreDraw = Completion?.DrawReturn ?? SlotCompletion.UNKNOWN;
+        Guest.SlotElement = Completion?.Element ?? SlotCompletion.UNKNOWN;
         Occlusion = new(symbols);
         Split = new(symbols);
         Coop = new(symbols);
@@ -103,7 +107,7 @@ public static unsafe partial class Runtime
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
         try { return Threads.RunMain(Image.Rpl.Entry); }
-        finally { Coop = null; Split = null; Occlusion = null; RoadNormalCopy = RoadNormal.UNKNOWN; Fs.CloseContent(); }
+        finally { Completion = null; Coop = null; Split = null; Occlusion = null; RoadNormalCopy = RoadNormal.UNKNOWN; Fs.CloseContent(); }
     }
 
     private static (int Start, int End) _Range(string value)
