@@ -111,6 +111,7 @@ Action[] tests =
     DisplayTests.CrystalShopTransition,
     DisplayTests.CrystalComic,
     DisplayTests.StageHints,
+    TutorialTests.ArtworkAndWrapping,
     CrystalStageTests.ResumePrompts,
     CrystalStageTests.RingFlash,
     DisplayTests.SlingshotStick,

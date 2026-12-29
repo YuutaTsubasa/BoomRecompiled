@@ -4,7 +4,7 @@ namespace Boom.Ctr;
 internal static partial class ScreenComposition
 {
     internal readonly record struct Rect(int X, int Y, int W, int H);
-    internal enum Style { Plain, Backdrop, Card, Round, Subtitle, Pointer, Tile, CrystalHint, FireHint, CrystalOpen, FireOpen }
+    internal enum Style { Plain, Backdrop, Card, Round, Subtitle, Pointer, Tile, CrystalHint, FireHint, CrystalOpen, FireOpen, HintArt }
     internal readonly record struct Layer(bool Touch, Rect Source, Rect Destination, Style Style = Style.Plain);
 
     private struct TouchMapper(float x, float y, Layer[] layers) : IPixelVisitor
