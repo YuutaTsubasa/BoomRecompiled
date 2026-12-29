@@ -19,6 +19,8 @@ internal sealed partial class BotRaceService : Service, IDisposable
     private const string CLOSED = "[FI] Local Bot Racing pipe closed.";
     private const int ONCE = 0, SUCCESS = 0, NONE = 0, BODY = 1, MESSAGE = 0, DATA = 2;
     private const int MAX_QUEUED = 128, BROADCAST = 0xFFFF;
+    private const uint LINK_LEVEL = Runtime.SHARED_PAGE + 0x66;
+    private const byte FULL_SIGNAL = 3;
     private const uint BUSY = 0xC86113F0;
 
     private readonly object _gate = new();
@@ -105,6 +107,7 @@ internal sealed partial class BotRaceService : Service, IDisposable
         _changed = (byte)BitHelper.Combine(_changed, BitHelper.Xor(_mask, mask));
         _self = self;
         _mask = mask;
+        M.W8(LINK_LEVEL, mask == BOTH ? FULL_SIGNAL : (byte)NONE);
         _changes.Signal();
         Monitor.PulseAll(_gate);
     }

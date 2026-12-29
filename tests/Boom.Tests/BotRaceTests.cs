@@ -10,6 +10,7 @@ internal static class BotRaceTests
 {
     private const int WAIT_MS = 5000, FIRST = 0;
 
+    private const uint LINK_LEVEL = Runtime.SHARED_PAGE + 0x66, FULL_SIGNAL = 3;
     private const uint IPC = 0x09500000, PAGE = 0x1000, NETWORK = IPC + 0x200, BUFFER = IPC + 0x400;
     private const uint ENTRIES = 8, MASK = 46, SLOT = IPC + 0x100, SIZE = IPC + 8, SOURCE = IPC + 12, RESULT = IPC + 4;
     private const uint INIT = 0x1B0302, CREATE = 0x1D0044, SEARCH = 0xF0404, CONNECT = 0x1E0084;
@@ -42,6 +43,7 @@ internal static class BotRaceTests
     {
         M.Initialize();
         M.Map(IPC, PAGE);
+        M.Map(Runtime.SHARED_PAGE, PAGE);
         var id = Guid.NewGuid();
         using var solo = new BotRaceService(null);
         _Call(solo, INIT);
@@ -55,6 +57,7 @@ internal static class BotRaceTests
         _Call(host, CREATE, EMPTY, EMPTY, NETWORK);
         _Call(host, BIND, BINDING, CAPACITY, CHANNEL, PEER);
         _Join(guest);
+        Equal(FULL_SIGNAL, M.R8(LINK_LEVEL));
         _Exchange(host, guest, BotLobby.HOST);
         _Exchange(guest, host, BotLobby.CLIENT);
         _Call(guest, LEAVE);
@@ -63,6 +66,7 @@ internal static class BotRaceTests
             _Call(host, STATUS);
             return M.R8(SIZE + MASK) == BotLobby.SOLO;
         }, WAIT_MS));
+        Equal(EMPTY, M.R8(LINK_LEVEL));
         _Join(guest);
         _Exchange(guest, host, BotLobby.CLIENT);
     }
