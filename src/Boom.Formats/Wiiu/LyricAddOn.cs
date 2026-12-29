@@ -10,6 +10,7 @@ public enum AddOnStatus { NotFound, WrongGame, InvalidContent, MissingTicket, In
 public sealed class LyricAddOn : WiiUContent
 {
     public const string OPTION = "--luminous-suits";
+    public const string FOLDER_SETTING = "BOOM_LYRIC_DLC", TICKET_SETTING = "BOOM_LYRIC_DLC_TICKET";
     public const ulong TITLE = 0x0005000C10175B00;
     public const string MOUNT = "/vol/aoc0005000c10175b00";
     public const string VOLUME = "/aoc0005000c10175b00";
@@ -32,7 +33,7 @@ public sealed class LyricAddOn : WiiUContent
     public override IReadOnlyList<FstFile> Files { get; }
     public bool Includes(ushort entry) => _entries.Contains(entry);
 
-    private LyricAddOn(FolderFiles? folder, WuaArchive? archive, out AddOnStatus status)
+    private LyricAddOn(FolderFiles? folder, WuaArchive? archive, string? ticketPath, out AddOnStatus status)
     {
         _folder = folder;
         _archive = archive;
@@ -48,7 +49,16 @@ public sealed class LyricAddOn : WiiUContent
             return;
         }
 
-        _Metadata(_Xml(layer, APP), _Xml(layer, META));
+        var app = _Xml(layer, APP);
+        var meta = _Xml(layer, META);
+        if (!_Matches(app) || !_Matches(meta))
+        {
+            Files = [];
+            status = AddOnStatus.WrongGame;
+            return;
+        }
+
+        _Metadata(app, meta);
         if (archiveVersion.HasValue && archiveVersion != Version) throw new InvalidDataException(INVALID);
 
         if (layer.ContainsKey(COS)) _Xml(layer, COS);
@@ -56,14 +66,15 @@ public sealed class LyricAddOn : WiiUContent
             .Select(file => file with { Path = VOLUME + file.Path[(CONTENT.Length - 1)..] }).ToArray();
         if (!Files.Any(file => file.Size > START)) throw new InvalidDataException(INVALID);
 
-        if (!layer.ContainsKey(TICKET))
+        var included = layer.ContainsKey(TICKET);
+        if (!included && string.IsNullOrEmpty(ticketPath))
         {
             status = AddOnStatus.MissingTicket;
             return;
         }
 
         status = AddOnStatus.InvalidTicket;
-        var ticket = _Read(layer, TICKET);
+        var ticket = included ? _Read(layer, TICKET) : _ReadTicket(ticketPath!);
         try { _ReadEntries(ticket); }
         finally { Array.Clear(ticket); }
 
@@ -76,9 +87,19 @@ public sealed class LyricAddOn : WiiUContent
         return addOn != null;
     }
 
-    public static AddOnStatus Inspect(string source)
+    private static byte[] _ReadTicket(string path)
     {
-        using var addOn = _Open(source, true, null, out var status);
+        using var stream = File.OpenRead(path);
+        if (stream.Length is <= START or > LIMIT) throw new InvalidDataException(INVALID);
+
+        var bytes = new byte[stream.Length];
+        stream.ReadExactly(bytes);
+        return bytes;
+    }
+
+    public static AddOnStatus Inspect(string source, string? ticketPath = null)
+    {
+        using var addOn = _Open(source, true, null, out var status, ticketPath);
         return status;
     }
 
@@ -86,10 +107,11 @@ public sealed class LyricAddOn : WiiUContent
 
     public static LyricAddOn? OpenLocal(string path, out AddOnStatus status) => _Open(path, false, null, out status);
 
-    public static LyricAddOn? OpenForGame(string path, WiiUContent game, out AddOnStatus status) =>
-        _Open(path, false, game, out status);
+    public static LyricAddOn? OpenForGame(string path, WiiUContent game, out AddOnStatus status,
+        string? folder = null, string? ticketPath = null) =>
+        string.IsNullOrEmpty(folder) ? _Open(path, false, game, out status) : _Open(folder, true, game, out status, ticketPath);
 
-    private static LyricAddOn? _Open(string path, bool direct, WiiUContent? game, out AddOnStatus status)
+    private static LyricAddOn? _Open(string path, bool direct, WiiUContent? game, out AddOnStatus status, string? ticketPath = null)
     {
         status = AddOnStatus.NotFound;
         FolderFiles? folder = null;
@@ -107,7 +129,7 @@ public sealed class LyricAddOn : WiiUContent
             else return null;
 
             status = AddOnStatus.InvalidContent;
-            var addOn = new LyricAddOn(folder, archive, out status);
+            var addOn = new LyricAddOn(folder, archive, ticketPath, out status);
             if (game != null && status != AddOnStatus.NotFound && !_MatchesGame(game)) status = AddOnStatus.WrongGame;
             if (status == AddOnStatus.Loaded) return addOn;
 
@@ -187,8 +209,7 @@ public sealed class LyricAddOn : WiiUContent
 
     private void _Metadata(XElement app, XElement meta)
     {
-        if (!_Matches(app) || !_Matches(meta) ||
-            !ushort.TryParse(app.Element(TITLE_VERSION)?.Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var version) ||
+        if (!ushort.TryParse(app.Element(TITLE_VERSION)?.Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var version) ||
             !ushort.TryParse(meta.Element(TITLE_VERSION)?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var declared) ||
             declared != version || !uint.TryParse(app.Element(GROUP)?.Value, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var group))
             throw new InvalidDataException(INVALID);

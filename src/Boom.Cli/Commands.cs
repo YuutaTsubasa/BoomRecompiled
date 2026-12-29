@@ -34,6 +34,7 @@ internal static partial class Commands
         Console.WriteLine(status switch
         {
             AddOnStatus.NotFound => "No Rise of Lyric add-on found. Select the extracted DLC folder or WUA.",
+            AddOnStatus.WrongGame => "Wrong title or region. Choose the US Rise of Lyric DLC, not the game or update.",
             AddOnStatus.InvalidContent => "Invalid or incomplete Rise of Lyric add-on content or metadata.",
             AddOnStatus.MissingTicket => "Rise of Lyric add-on detected. Missing code/title.tik. Not mounted.",
             AddOnStatus.InvalidTicket => "Rise of Lyric add-on detected. Cannot read the title ticket.",

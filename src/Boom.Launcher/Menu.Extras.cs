@@ -1,9 +1,42 @@
+using Boom.Formats.Wiiu;
+
 namespace Boom.Launcher;
 
 internal static unsafe partial class Program
 {
     private sealed partial class Menu
     {
+        private void _ManageContent()
+        {
+            _SyncExtras();
+            _SyncMods();
+            if (_action == MenuAction.AddOn && view.Extras is { } extra) _SelectAddOn(extra);
+            if (_action != MenuAction.Mod || view.Mods is not { } mods) return;
+
+            _ManageMod(mods);
+        }
+
+        private void _SelectAddOn(ExtraPages page)
+        {
+            const string label = "Matching US DLC ticket (title.tik)", pattern = "tik";
+            const string error = "Could not open the DLC picker.";
+            if (page.AddOn)
+            {
+                page.SetAddOn(null, null);
+                return;
+            }
+
+            try
+            {
+                var folder = _Choose(window, string.Empty, string.Empty, string.Empty, directory: true);
+                if (folder == null || page.SetAddOn(folder, null) != AddOnStatus.MissingTicket) return;
+
+                var ticket = _Choose(window, label, pattern, folder);
+                if (ticket != null) page.SetAddOn(folder, ticket);
+            }
+            catch (InvalidOperationException) { _message = error; }
+        }
+
         private void _SyncExtras()
         {
             if (view.Page != Page.Extras || MobileHost.Active || view.Extras?.GameIndex == _selected) return;

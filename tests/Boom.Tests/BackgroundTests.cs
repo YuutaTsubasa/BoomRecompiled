@@ -72,14 +72,14 @@ internal static class BackgroundTests
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.ShadowScale));
                 Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
-                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.LuminousStyle));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.AddOn));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));
                 Equal(false, page.KnucklesFix);
                 Equal(RunSpeed.Off, page.FasterHub);
                 Equal(RunSpeed.Off, page.FasterStage);
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.StageRun));
-                Equal(false, page.LuminousStyle);
+                Equal(false, page.AddOn);
                 Equal(false, page.Accurate);
                 if (Game.All[index].WiiU)
                 {
@@ -88,17 +88,11 @@ internal static class BackgroundTests
                     Equal(true, Open(index).Accurate);
                     page.Move(step, false, false, true);
                     Equal(false, Open(index).Accurate);
-                    page.SelectRow(Array.IndexOf(page.Items, Improvement.LuminousStyle));
-                    page.Move(step, false, false, true);
-                    Equal(true, Open(index).LuminousStyle);
-                    Equal(false, Open(index).Accurate);
-                    page.Move(step, false, false, true);
-                    Equal(false, Open(index).LuminousStyle);
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.HubRun));
                     page.Move(step, false, false, true);
                     Equal(RunSpeed.X125, Open(index).FasterHub);
                     Equal(false, Open(index).Accurate);
-                    Equal(false, Open(index).LuminousStyle);
+                    Equal(false, Open(index).AddOn);
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.StageRun));
                     RunSpeed[] cycle = [RunSpeed.X125, RunSpeed.X150, RunSpeed.X175, RunSpeed.X200, RunSpeed.Off];
                     Array.ForEach(cycle, speed =>

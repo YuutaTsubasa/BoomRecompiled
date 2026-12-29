@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
@@ -34,7 +35,6 @@ internal sealed partial class Library
 
     private void _AppendLyricOptions(ICollection<string> args, int version)
     {
-        if (LuminousStyle) args.Add(ModContent.LUMINOUS_STYLE);
         void AppendSpeed(string option, RunSpeed speed)
         {
             if (speed == RunSpeed.Off) return;
@@ -51,9 +51,29 @@ internal sealed partial class Library
         Wiiu.CrystalLink.Append(args, CrystalTier());
     }
 
-    private const string STYLE_SETTING = "rol.luminous-style";
-    internal bool LuminousStyle => bool.TryParse(_ReadSetting(STYLE_SETTING), out var enabled) && enabled;
-    internal void SaveLuminousStyle(bool value) => _SaveSetting(STYLE_SETTING, value.ToString());
+    private const string DLC_SETTING = "rol.dlc";
+    internal (string? Folder, string? Ticket) AddOn
+    {
+        get
+        {
+            if (_ReadSetting(DLC_SETTING) is not { } json) return default;
+
+            try
+            {
+                return JsonSerializer.Deserialize<string?[]>(json) is [string folder, var ticket] ? (folder, ticket) : default;
+            }
+            catch (JsonException) { return default; }
+        }
+    }
+    internal void SaveAddOn(string? folder, string? ticket) =>
+        _SaveSetting(DLC_SETTING, JsonSerializer.Serialize(new[] { folder, ticket }));
+
+    private void _ConfigureAddOn(IDictionary<string, string?> environment)
+    {
+        var (folder, ticket) = AddOn;
+        environment[LyricAddOn.FOLDER_SETTING] = folder;
+        environment[LyricAddOn.TICKET_SETTING] = ticket;
+    }
 
     internal bool AccurateCompletion => bool.TryParse(_ReadSetting(LyricProgress.SETTING), out var enabled) && enabled;
     internal void SaveAccurateCompletion(bool value) => _SaveSetting(LyricProgress.SETTING, value.ToString());
