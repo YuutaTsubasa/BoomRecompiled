@@ -183,6 +183,16 @@ internal static class VideoTests
         Equal(RunSpeed.X125, RunSpeeds.Read([LiveOptions.HUB, LiveOptions.KNUCKLES], LiveOptions.HUB));
         reopened.SaveFasterHub(RunSpeed.X150);
         reopened.SaveFasterStage(RunSpeed.X175);
+        if (game.WiiU)
+        {
+            var locked = library.Start(game, files).ArgumentList.ToArray();
+            Equal(RunSpeed.Off, RunSpeeds.Read(locked, LiveOptions.HUB));
+            Equal(RunSpeed.Off, RunSpeeds.Read(locked, LiveOptions.STAGE));
+            var folder = Directory.CreateDirectory(library.SaveFolder(game, files.Version));
+            const string slot = "game_02.sav";
+            File.WriteAllBytes(Path.Combine(folder.FullName, slot), ProgressTests.Sample());
+        }
+
         var args = library.Start(game, files).ArgumentList.ToArray();
         Equal(game.WiiU ? RunSpeed.X150 : RunSpeed.Off, RunSpeeds.Read(args, LiveOptions.HUB));
         Equal(game.WiiU ? RunSpeed.X175 : RunSpeed.Off, RunSpeeds.Read(args, LiveOptions.STAGE));

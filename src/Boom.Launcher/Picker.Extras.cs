@@ -46,7 +46,7 @@ internal sealed unsafe partial class Picker
         });
         _ExtrasHeading(selected, files);
         if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
-        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(accent);
+        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(extra, accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
         else if (extra.Current == ExtraSection.Improvement) _DrawImprovements(extra, accent, scale);
         else _Controls(selected, controller);
