@@ -88,6 +88,7 @@ Action[] tests =
     CoopLayoutTests.Preferences,
     CoopLayoutTests.Requests,
     StoryCoopTests.StoryPlayers,
+    StoryCoopTests.HubMovement,
     VideoTests.Cadence,
     VideoTests.Geometry,
     VideoTests.Subtitles,

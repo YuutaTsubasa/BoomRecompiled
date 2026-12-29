@@ -17,10 +17,12 @@ internal sealed class StoryCoop
     private readonly bool _supported;
     private readonly Lock _gate = new();
     private volatile bool _active;
+    private volatile bool _hub;
     private bool _story;
     private int _changes;
 
     internal bool Active => _active;
+    internal bool InHub => _hub;
 
     internal StoryCoop(IReadOnlyList<RplSymbol> symbols)
     {
@@ -38,15 +40,21 @@ internal sealed class StoryCoop
 
         lock (_gate)
         {
-            _story = path.StartsWith(STAGE, comparison) || path.StartsWith(HUB, comparison);
+            _hub = path.StartsWith(HUB, comparison);
+            _story = path.StartsWith(STAGE, comparison) || _hub;
             _changes = NONE;
             if (!_story) _active = false;
         }
     }
 
-    private static int? _PlayerControlled(uint slot)
+    internal static bool HumanHero(uint actor) =>
+        (actor == M.R32(ROSTER) || actor == M.R32(TAILS) || actor == M.R32(KNUCKLES) || actor == M.R32(AMY)) &&
+        _Human(actor) == SOLO;
+
+    private static int? _PlayerControlled(uint slot) => _Human(M.R32(slot));
+
+    private static int? _Human(uint actor)
     {
-        var actor = M.R32(slot);
         if (actor < Runtime.DEFAULT_HEAP_START || actor >= Runtime.DEFAULT_HEAP_END - HUMAN ||
             actor % WORD != NONE) return null;
 

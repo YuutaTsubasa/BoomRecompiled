@@ -9,6 +9,8 @@ internal sealed unsafe partial class Picker
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
     private const string STYLE_LABEL = "Luminous Style";
+    private const string HUB_LABEL = "Faster Hub Movement";
+    private const string HUB_HINT = "Raise your running speed limit by 25% in hubs. Applies next launch.";
     private const string STYLE_HINT = "Fan-made glow for all four heroes. Applies next launch. Custom materials take priority.";
     private const string COMPLETION_HINT = "Show two decimals in File Select and Completion Tracker. Reach every goal for 100.00%.";
     private const string LINK_SCOPE = "LC + SC";
@@ -44,7 +46,7 @@ internal sealed unsafe partial class Picker
 
     private static string _Group(Improvement item) => item switch
     {
-        Improvement.Completion or Improvement.LuminousStyle => GAMEPLAY_GROUP,
+        Improvement.Completion or Improvement.HubRun or Improvement.LuminousStyle => GAMEPLAY_GROUP,
         Improvement.Link => LINK_GROUP,
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
         _ => GRAPHICS_GROUP
@@ -53,6 +55,7 @@ internal sealed unsafe partial class Picker
     private string _ImprovementHint(Improvement item) => item switch
     {
         Improvement.LuminousStyle => STYLE_HINT,
+        Improvement.HubRun => HUB_HINT,
         Improvement.Completion => COMPLETION_HINT,
         Improvement.Link => LINK_HINT,
         Improvement.Mute => MUTE_HINT,
@@ -125,6 +128,7 @@ internal sealed unsafe partial class Picker
             var (label, value) = item switch
             {
                 Improvement.LuminousStyle => (STYLE_LABEL, _ToggleState(page.LuminousStyle)),
+                Improvement.HubRun => (HUB_LABEL, _ToggleState(page.FasterHub)),
                 Improvement.Completion => (COMPLETION_LABEL, _ToggleState(page.Accurate)),
                 Improvement.Link => (LINK_MODE, page.Quick ? QUICK : LIVE),
                 Improvement.Mute => (MUTE_BACKGROUND, _ToggleState(page.Muted)),
