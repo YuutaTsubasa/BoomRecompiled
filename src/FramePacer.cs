@@ -68,8 +68,8 @@ internal sealed class FramePacer(int fps)
         Reset();
     }
 
-    private long _last, _interval;
-    private double _next;
+    private long _last;
+    private double _next, _phaseStart, _duration;
     private bool _first = true, _pending;
 
     internal void Reset()
@@ -80,16 +80,30 @@ internal sealed class FramePacer(int fps)
 
     internal void Push(long now)
     {
-        _interval = now - _last;
-        if (_first || _interval <= 0 || _interval > Stopwatch.Frequency / GAP_LIMIT)
+        var interval = now - _last;
+        if (_first || interval <= 0 || interval > Stopwatch.Frequency / GAP_LIMIT)
         {
-            _interval = FIRST_FRAME;
+            interval = FIRST_FRAME;
             _next = now;
         }
 
+        (_phaseStart, _duration) = _Timing(now, interval);
         _last = now;
         _first = false;
         _pending = true;
+    }
+
+    private (double Start, double Duration) _Timing(long now, long interval)
+    {
+        if (_period <= 0 || interval <= _period) return (now, interval);
+
+        var duration = Math.Round(interval / _period) * _period;
+        var tolerance = _period * TOLERANCE;
+        if (Math.Abs(interval - duration) >= tolerance) return (now, interval);
+
+        var lead = _next - now;
+        var start = lead > START_PHASE && lead < _period - tolerance ? _next : now;
+        return (start, duration);
     }
 
     internal bool Due(long now, out float fraction)
@@ -100,14 +114,12 @@ internal sealed class FramePacer(int fps)
         var skipped = Math.Floor((now + ROUND - _next) / _period);
         var deadline = _next + skipped * _period;
         _next = deadline + _period;
-        if (_interval > _period)
+        if (_duration > _period)
         {
-            var steps = Math.Round(_interval / _period);
-            var duration = Math.Abs(_interval - steps * _period) < _period * TOLERANCE ? steps * _period : _interval;
-            var elapsed = Math.Max(START_PHASE, deadline - _last);
+            var elapsed = Math.Max(START_PHASE, deadline - _phaseStart);
             var rounded = Math.Round(elapsed / _period) * _period;
             if (Math.Abs(rounded - elapsed) < _period * TOLERANCE) elapsed = rounded;
-            fraction = (float)Math.Clamp((elapsed + _period) / duration, START_PHASE, COMPLETE);
+            fraction = (float)Math.Clamp((elapsed + _period) / _duration, START_PHASE, COMPLETE);
         }
 
         _pending = fraction < COMPLETE;

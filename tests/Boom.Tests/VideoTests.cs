@@ -246,6 +246,57 @@ internal static class VideoTests
         Switch(VideoOptions.STANDARD);
     }
 
+    private const int SOURCE_FPS = 30, FIRST = 0, NEXT = 1, WARMUP_FRAMES = 2, INPUT_COUNT = 8;
+    private const float FULL_FRAME = 1;
+    private const double EARLY_DRIFT = .1;
+
+    internal static void InterpolationSlots() =>
+        Array.ForEach(new[] { VideoOptions.STANDARD, VideoOptions.HIGH }, _CheckSlots);
+
+    private static void _CheckSlots(int fps)
+    {
+        var clock = new FramePacer(fps);
+        var slots = fps / SOURCE_FPS;
+        var period = (double)Stopwatch.Frequency / fps;
+        long At(double slot) => (long)Math.Round(slot * period);
+        clock.Push(FIRST);
+        Equal(true, clock.Due(FIRST, out var first));
+        Equal(FULL_FRAME, first);
+        clock.Push(At(slots));
+        Equal(true, clock.Due(At(slots), out var firstStep));
+        Equal(FULL_FRAME / slots, firstStep);
+        Equal(true, clock.Due(At(slots * WARMUP_FRAMES - NEXT), out var end));
+        Equal(FULL_FRAME, end);
+        Array.ForEach(Enumerable.Range(FIRST, INPUT_COUNT).ToArray(), input =>
+        {
+            var start = slots * (input + WARMUP_FRAMES);
+            var early = At(start - (input + NEXT) * EARLY_DRIFT);
+            clock.Push(early);
+            Equal(false, clock.Due(early, out _));
+            Array.ForEach(Enumerable.Range(FIRST, slots).ToArray(), slot =>
+            {
+                var tick = At(start + slot);
+                Equal(true, clock.Due(tick, out var phase));
+                Equal((slot + NEXT) / (float)slots, phase);
+                Equal(false, clock.Due(tick, out _));
+            });
+        });
+
+        var last = slots * (INPUT_COUNT + WARMUP_FRAMES);
+        clock.Push(At(last - INPUT_COUNT * EARLY_DRIFT));
+        Equal(true, clock.Due(At(last + slots - NEXT), out var tail));
+        Equal(FULL_FRAME, tail);
+
+        var next = last + slots;
+        var finalSlot = next + slots - NEXT;
+        var earlyByAlmostOneSlot = At(next - (INPUT_COUNT + NEXT) * EARLY_DRIFT);
+        clock.Push(earlyByAlmostOneSlot);
+        Equal(false, clock.Due(earlyByAlmostOneSlot, out _));
+        Equal(true, clock.Due(At(finalSlot - NEXT), out var catchUp));
+        Equal(FULL_FRAME, catchUp);
+        Equal(false, clock.Due(At(finalSlot), out _));
+    }
+
     internal static void Cadence()
     {
         const int source = 30, second = 1, firstFrame = 0;
