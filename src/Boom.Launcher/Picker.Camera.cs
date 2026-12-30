@@ -11,7 +11,7 @@ internal sealed unsafe partial class Picker
     private const string TRACK = "Slide", LIFT = "Height", DOLLY = "Distance", TURN = "Yaw", TILT = "Pitch";
     private const string LENS = "FOV offset", HIDE = "Hide";
     private const string METRES = "0.00 m", ANGLES = "0' deg'";
-    private const int CAMERA_TAB_Y = 511, CAMERA_TAB_H = 42, CAMERA_TAB_W = 248, CAMERA_TAB_X = PHOTO_RIGHT - CAMERA_TAB_W;
+    private const int CAMERA_TAB_Y = 22, CAMERA_TAB_H = 42, CAMERA_TAB_W = 244, CAMERA_TAB_X = PHOTO_RIGHT - CAMERA_TAB_W;
     private const int CAMERA_TIMEOUT = 3000;
     private static readonly (string Name, CameraMove Minus, CameraMove Plus)[] AXES =
     [
@@ -45,6 +45,9 @@ internal sealed unsafe partial class Picker
 
     internal void UpdatePhoto(GameSession session)
     {
+        if (_deadline != ORIGIN) _ReceiveCamera(session);
+        if (_deadline != ORIGIN) return;
+
         if (_moving == CameraMove.None && TakingPhoto && _freeCamera && _cameraPage)
         {
             _motion = _flight.Read();
@@ -53,13 +56,12 @@ internal sealed unsafe partial class Picker
 
         if (_moving == CameraMove.None) return;
 
-        if (_deadline == ORIGIN)
-        {
-            if (!session.MoveCamera(_moving, _motion)) _CameraFailed();
-            else _deadline = SDL_GetTicks() + CAMERA_TIMEOUT;
-            return;
-        }
+        if (!session.MoveCamera(_moving, _motion)) _CameraFailed();
+        else _deadline = SDL_GetTicks() + CAMERA_TIMEOUT;
+    }
 
+    private void _ReceiveCamera(GameSession session)
+    {
         var reply = session.TakePreview();
         if (reply == null && SDL_GetTicks() < _deadline) return;
 
@@ -80,6 +82,7 @@ internal sealed unsafe partial class Picker
     private void _CameraFailed()
     {
         _moving = CameraMove.None;
+        _deadline = ORIGIN;
         _freeCamera = _cameraPage = false;
         _photoNotice = MOVE_FAILED;
         _noticeEnd = SDL_GetTicks() + PHOTO_STATUS;
@@ -115,19 +118,6 @@ internal sealed unsafe partial class Picker
 
     private bool _CameraButtonHit(float x, float y) => _freeCamera && x is >= CAMERA_TAB_X and < PHOTO_RIGHT &&
         y is >= CAMERA_TAB_Y and < CAMERA_TAB_Y + CAMERA_TAB_H;
-
-    private void _CameraPageButton(bool controller)
-    {
-        if (!_freeCamera) return;
-
-        const int inset = 8, keyWidth = 82, labelWidth = CAMERA_TAB_W - keyWidth - inset * 3;
-        var keys = _KeyLabel(controller, ControlId.Previous) + PAIR_SEPARATOR + _KeyLabel(controller, ControlId.Next);
-        _Box(CAMERA_TAB_X, CAMERA_TAB_Y, CAMERA_TAB_W, CAMERA_TAB_H, INK, PHOTO_ALPHA);
-        _Text(CAMERA_TAB_X + inset + keyWidth / HALVES, CAMERA_TAB_Y + inset, PHOTO_NORMAL, keys, PAPER,
-            keyWidth, Face.ExtraBold);
-        _PhotoHeading(PHOTO_RIGHT - inset - labelWidth / HALVES, CAMERA_TAB_Y + (CAMERA_TAB_H - PHOTO_NORMAL) / HALVES,
-            PHOTO_NORMAL, _cameraPage ? EDIT_PHOTO : FREE_CAMERA, PAPER, labelWidth, Face.ExtraBold);
-    }
 
     private void _CameraTools()
     {

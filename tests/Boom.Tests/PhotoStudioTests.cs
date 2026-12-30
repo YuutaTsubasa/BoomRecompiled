@@ -17,6 +17,7 @@ internal static class PhotoStudioTests
         var preview = MenuPreview.Television(pad => pad ? null : TV, true, [SCENE])!;
         var studio = new PhotoStudio(preview.Photo!);
         Equal(SCENE, studio.Render(PIXEL, PIXEL)[FIRST]);
+        Equal(true, ReferenceEquals(preview.Photo!.Clean, studio.Preview(PIXEL, PIXEL)));
         studio.Select(PREVIOUS);
         Equal(PhotoTool.Grid, studio.Tool);
         studio.Adjust(NEXT);
@@ -75,7 +76,7 @@ internal static class PhotoStudioTests
         flight.Look(DRAG, -DRAG);
         flight.Wheel(NEXT);
         var tap = flight.Read();
-        Equal(NEXT, tap.Y);
+        Equal(CameraDelta.MAX_TRAVEL, tap.Y);
         Equal(true, tap.Yaw > CENTER && tap.Pitch > CENTER);
         Equal(PREVIOUS, tap.Lens);
         Equal(default(CameraDelta), flight.Read());
@@ -84,10 +85,17 @@ internal static class PhotoStudioTests
         flight.Axis(default, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, full);
         var held = flight.Read();
         Equal(held, flight.Read());
-        Equal(NEXT, held.Z);
+        Equal(CameraDelta.MAX_TRAVEL, held.Z);
         var turned = new CameraPose(CENTER, CENTER, FIRST, rightAngle, FIRST, FIRST, HiddenHero.None).Apply(CameraMove.Fly, held);
-        Equal(true, Math.Abs(turned.X - EDGE) < tolerance && Math.Abs(turned.Y) < tolerance);
+        Equal(true, Math.Abs(turned.X - (float)CameraDelta.MAX_TRAVEL / CameraDelta.UNITS_PER_STEP) < tolerance && Math.Abs(turned.Y) < tolerance);
         Equal(true, turned.Yaw > rightAngle);
+        const int gentle = 11000;
+        flight.Axis(default, SDL_GAMEPAD_AXIS_LEFTY, -gentle);
+        var fine = flight.Read();
+        Equal(true, fine.Y > FIRST && fine.Y < held.Y);
+        flight.Axis(default, SDL_GAMEPAD_AXIS_LEFTY, FIRST);
+        Equal(FIRST, flight.Read().Y);
+        Equal(held, CameraDelta.Decode(held.Encode()));
         flight.Clear();
         Equal(default(CameraDelta), flight.Read());
         Throws<IOException>(() => CameraDelta.Decode([]));

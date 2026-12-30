@@ -8,7 +8,7 @@ internal static unsafe partial class Program
 {
     private sealed partial class RunningGame(Menu menu, SDL_Window* window, GameSession session, Picker view, int selected)
     {
-        private const int NOT_CANCELLED = -1, WAIT_MS = 12, SHUTDOWN_TIMEOUT_MS = 3000;
+        private const int NOT_CANCELLED = -1, WAIT_MS = 12, PHOTO_WAIT_MS = 4, SHUTDOWN_TIMEOUT_MS = 3000;
         private const int STARTUP_TIMEOUT_MS = 45000;
         private const string SUCCESS_MESSAGE = "", TIMEOUT_MESSAGE = "Game startup timed out. Check play.log.";
         private const int LOADING_DELAY_MS = 100, GRAPHICS_FAILURE = 4;
@@ -33,7 +33,7 @@ internal static unsafe partial class Program
         public bool Finished()
         {
             var process = session.Process;
-            if (process.WaitForExit(WAIT_MS))
+            if (process.WaitForExit(view.TakingPhoto ? PHOTO_WAIT_MS : WAIT_MS))
             {
                 Result = _ExitMessage();
                 if (Result == SUCCESS_MESSAGE && _linkError != null) Result = _linkError;
@@ -89,8 +89,7 @@ internal static unsafe partial class Program
                 _FlushInput();
             }
 
-            view.UpdatePhoto(session);
-            var action = menu.SettingsFrame();
+            var action = menu.SettingsFrame(session);
             if (action == MenuAction.None) return;
 
             var layout = menu.EndSettings();

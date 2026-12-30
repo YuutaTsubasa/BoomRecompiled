@@ -48,18 +48,18 @@ internal static class PhotoCamera
     private const uint SYSTEM_VIEW = 584, TIMER_FLAG = 552, FOV = 48, WORD = 4, ROW = 16, LAST = 32, OFFSET = 12;
     private const uint FLAG_BYTES = sizeof(byte), PRIMARY = 0, GAME_CLOCK = 0, STOP = 1, RUN = 0, NONE = 0;
     private const int VIEW_SIZE = 560, GETTER_SIZE = 16, RENDER_SIZE = 1060, TIMER_SIZE = 188;
-    private const int INITIAL = 0, SETTLE = 3;
+    private const int INITIAL = 0, FLIGHT_RENDERS = 1, SETTLE = 3;
     private const float MIN_FOV = .1f, MAX_FOV = 3, UNIT = 1, EPSILON = .025f;
     private static bool _supported;
     private static volatile uint _timer;
     private static volatile bool _ready, _enabled;
-    private static volatile int _renders;
+    private static volatile int _renders, _requiredRenders;
     private static uint _held;
     private static CameraPose _pose;
     private static Basis? _origin;
 
     internal static bool Available => _supported && _ready && _ValidTimer(_timer) && Runtime.Coop is { SoloScene: true };
-    internal static bool Settled => !_enabled || _renders >= SETTLE;
+    internal static bool Settled => !_enabled || _renders >= _requiredRenders;
 
     internal static void Configure(IReadOnlyList<RplSymbol> symbols)
     {
@@ -94,6 +94,7 @@ internal static class PhotoCamera
         if (!Available || (_held == NONE && M.R8(_timer + TIMER_FLAG) != RUN)) return false;
 
         _pose = _pose.Apply(move, delta);
+        _requiredRenders = move == CameraMove.Fly ? FLIGHT_RENDERS : SETTLE;
         _renders = INITIAL;
         _enabled = true;
         return true;

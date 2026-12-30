@@ -38,7 +38,7 @@ internal static unsafe partial class Program
             view.AskSingle();
         }
 
-        public MenuAction SettingsFrame()
+        public MenuAction SettingsFrame(GameSession session)
         {
             _action = MenuAction.None;
             EventPump.RunUntil(_EventsDrained);
@@ -46,6 +46,7 @@ internal static unsafe partial class Program
 
             if (view.Page == Page.Games) return MenuAction.Resume;
 
+            view.UpdatePhoto(session);
             _Draw();
             return MenuAction.None;
         }

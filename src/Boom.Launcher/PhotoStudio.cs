@@ -82,6 +82,11 @@ internal sealed class PhotoStudio(PhotoFrame initial)
         Edits = Edits with { PanX = _Shift(Edits.PanX, -x * scale), PanY = _Shift(Edits.PanY, -y * scale) };
     }
 
+    private uint[] _Source => Hud ? _frame.Pixels : _frame.Clean ?? _frame.Pixels;
+    internal uint[] Preview(int width, int height) =>
+        Edits == new PhotoEdits() && width == _frame.Width && height == Height && Width == width
+            ? _Source : Render(width, height);
+
     internal uint[] Render(int width, int height) =>
-        PhotoImage.Render(Hud ? _frame.Pixels : _frame.Clean ?? _frame.Pixels, _frame.Width, Height, Edits, width, height, Width);
+        PhotoImage.Render(_Source, _frame.Width, Height, Edits, width, height, Width);
 }

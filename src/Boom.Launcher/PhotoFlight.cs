@@ -6,7 +6,7 @@ namespace Boom.Launcher;
 
 internal sealed class PhotoFlight
 {
-    private const int IDLE = 0, STEP = 1, DEAD_ZONE = 9200, FULL = 24800, TURN = 5, FINE = 2;
+    private const int IDLE = 0, STEP = 1, DEAD_ZONE = 9200, FULL = 30000, TURN = 3;
     private const int DRAG_LIMIT = 60, LENS_LIMIT = 6;
     private const float PIXELS_PER_DEGREE = 5;
     private readonly HashSet<SDL_Scancode> _held = [], _pressed = [];
@@ -56,21 +56,26 @@ internal sealed class PhotoFlight
     internal void Wheel(float delta) => _lens = Math.Clamp(_lens - Math.Sign(delta), -LENS_LIMIT, LENS_LIMIT);
 
     private int _Key(SDL_Scancode key) => _held.Contains(key) || _pressed.Contains(key) ? STEP : IDLE;
-    private int _Axis(SDL_GamepadAxis axis) => Math.Sign(_axes.GetValueOrDefault(axis));
-    private int _Turn(SDL_GamepadAxis axis)
+    private int _Axis(SDL_GamepadAxis axis, int limit = CameraDelta.MAX_TRAVEL)
     {
         var value = _axes.GetValueOrDefault(axis);
-        return Math.Sign(value) * (Math.Abs(value) >= FULL ? TURN : FINE);
+        if (value == IDLE) return IDLE;
+
+        var travel = Math.Clamp(Math.Abs(value) - DEAD_ZONE, IDLE, FULL - DEAD_ZONE);
+        return Math.Sign(value) * (STEP + travel * (limit - STEP) / (FULL - DEAD_ZONE));
     }
+
+    private static int _Travel(int keyboard, int controller) =>
+        keyboard == IDLE ? controller : keyboard * CameraDelta.MAX_TRAVEL;
 
     internal CameraDelta Read()
     {
-        var right = _Key(SDL_SCANCODE_D) - _Key(SDL_SCANCODE_A) + _Axis(SDL_GAMEPAD_AXIS_LEFTX);
-        var forward = _Key(SDL_SCANCODE_W) - _Key(SDL_SCANCODE_S) - _Axis(SDL_GAMEPAD_AXIS_LEFTY);
-        var up = _Key(SDL_SCANCODE_SPACE) - Math.Max(_Key(SDL_SCANCODE_LCTRL), _Key(SDL_SCANCODE_RCTRL)) +
-            _Axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) - _Axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
-        var change = new CameraDelta(right, forward, up, (int)_yaw + _Turn(SDL_GAMEPAD_AXIS_RIGHTX),
-            (int)_pitch - _Turn(SDL_GAMEPAD_AXIS_RIGHTY), _lens);
+        var right = _Travel(_Key(SDL_SCANCODE_D) - _Key(SDL_SCANCODE_A), _Axis(SDL_GAMEPAD_AXIS_LEFTX));
+        var forward = _Travel(_Key(SDL_SCANCODE_W) - _Key(SDL_SCANCODE_S), -_Axis(SDL_GAMEPAD_AXIS_LEFTY));
+        var up = _Travel(_Key(SDL_SCANCODE_SPACE) - Math.Max(_Key(SDL_SCANCODE_LCTRL), _Key(SDL_SCANCODE_RCTRL)),
+            _Axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) - _Axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+        var change = new CameraDelta(right, forward, up, (int)_yaw + _Axis(SDL_GAMEPAD_AXIS_RIGHTX, TURN),
+            (int)_pitch - _Axis(SDL_GAMEPAD_AXIS_RIGHTY, TURN), _lens);
         _pressed.Clear();
         _yaw -= (int)_yaw;
         _pitch -= (int)_pitch;

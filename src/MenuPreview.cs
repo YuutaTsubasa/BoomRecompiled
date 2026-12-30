@@ -10,7 +10,7 @@ internal enum HiddenHero { None, Sonic, Tails, Knuckles, Amy, Team }
 internal readonly record struct CameraDelta(int X, int Y, int Z, int Yaw, int Pitch, int Lens)
 {
     private const int RIGHT = 0, FORWARD = 1, HEIGHT = 2, TURN = 3, TILT = 4, ZOOM = 5, LIMIT = 90;
-    internal const int SIZE = 6;
+    internal const int SIZE = 6, UNITS_PER_STEP = 16, MAX_TRAVEL = UNITS_PER_STEP / 2;
     private static byte _Pack(int value) => (byte)(Math.Clamp(value, -LIMIT, LIMIT) + LIMIT);
     internal byte[] Encode() => [_Pack(X), _Pack(Y), _Pack(Z), _Pack(Yaw), _Pack(Pitch), _Pack(Lens)];
 
@@ -23,7 +23,7 @@ internal readonly record struct CameraDelta(int X, int Y, int Z, int Yaw, int Pi
     }
 }
 
-internal readonly record struct CameraPose(float X, float Y, int Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden)
+internal readonly record struct CameraPose(float X, float Y, float Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden)
 {
     private const int STEP = 1, RANGE = 24, TURN = 180, TILT = 80, LENS = 6;
     internal const float DISTANCE = .25f;
@@ -32,14 +32,15 @@ internal readonly record struct CameraPose(float X, float Y, int Z, int Yaw, int
     private CameraPose _Fly(CameraDelta delta)
     {
         var (sin, cos) = MathF.SinCos(float.DegreesToRadians(Yaw));
+        const float unit = 1f / CameraDelta.UNITS_PER_STEP;
         var yaw = Yaw + delta.Yaw;
         if (yaw > TURN) yaw -= TURN + TURN;
         if (yaw < -TURN) yaw += TURN + TURN;
         return this with
         {
-            X = Math.Clamp(X + delta.X * cos + delta.Y * sin, -RANGE, RANGE),
-            Y = Math.Clamp(Y + delta.Y * cos - delta.X * sin, -RANGE, RANGE),
-            Z = Math.Clamp(Z + delta.Z, -RANGE, RANGE),
+            X = Math.Clamp(X + (delta.X * cos + delta.Y * sin) * unit, -RANGE, RANGE),
+            Y = Math.Clamp(Y + (delta.Y * cos - delta.X * sin) * unit, -RANGE, RANGE),
+            Z = Math.Clamp(Z + delta.Z * unit, -RANGE, RANGE),
             Yaw = yaw,
             Pitch = Math.Clamp(Pitch + delta.Pitch, -TILT, TILT),
             Lens = Math.Clamp(Lens + delta.Lens, -LENS, LENS)

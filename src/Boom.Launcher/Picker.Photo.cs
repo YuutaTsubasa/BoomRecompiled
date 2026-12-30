@@ -11,14 +11,10 @@ internal sealed unsafe partial class Picker
     private const string PHOTO_ZOOM = "Zoom", PHOTO_X = "Pan X", PHOTO_Y = "Pan Y", PHOTO_ROLL = "Roll";
     private const string PHOTO_EV = "Exposure", PHOTO_FILTER = "Filter", PHOTO_HUD = "HUD", PHOTO_GRID = "Grid";
     private const string PHOTO_TIP = "Zoom in to pan", PHOTO_NO_HUD = "No separate HUD detected";
-    private const string DIRECT_KEYS = "WASD or drag to move the camera", DIRECT_PAD = "Use the sticks to move the camera";
-    private const string CAMERA_KEYS = "WASD   Move      Drag   Look      Space / Ctrl   Height      Wheel   FOV";
-    private const string CAMERA_PAD = "Left stick   Move      Right stick   Look      Triggers   Height";
-    private const string PHOTO_KEYS = "Left / Right   Select     Up / Down   Adjust", PHOTO_PAD = "D-pad   Select / Adjust";
     private const string PHOTO_SAVE = "Save PNG", PHOTO_RESET = "Reset", PHOTO_HIDE = "Hide UI", PHOTO_BACK = "Back";
-    private const int PHOTO_LEFT = 32, PHOTO_RIGHT = WIDTH - PHOTO_LEFT, PHOTO_TOP = 568, PHOTO_BOTTOM = 636;
-    private const int PHOTO_STEP = 152, PHOTO_GAP = 3, PHOTO_MID = PHOTO_STEP / HALVES, PHOTO_FOOT = 673;
-    private const int PHOTO_SIZE = 18, PHOTO_NORMAL = 21, PHOTO_LARGE = 25, PHOTO_TOOL_LIMIT = PHOTO_STEP - 16;
+    private const int PHOTO_LEFT = 32, PHOTO_RIGHT = WIDTH - PHOTO_LEFT, PHOTO_TOP = 610, PHOTO_BOTTOM = 664;
+    private const int PHOTO_STEP = 152, PHOTO_GAP = 3, PHOTO_MID = PHOTO_STEP / HALVES, PHOTO_FOOT = 691;
+    private const int PHOTO_SIZE = 16, PHOTO_NORMAL = 18, PHOTO_LARGE = 21, PHOTO_TOOL_LIMIT = PHOTO_STEP - 16;
     private const int PHOTO_STATUS = 2400, PHOTO_ALPHA = 219, PHOTO_STRIPE = 4;
     private const int PHOTO_RESET_X = 511, PHOTO_HIDE_X = 692, PHOTO_SAVE_X = 891, PHOTO_BACK_X = 1108;
     private const float PHOTO_KEY_SCALE = .86f;
@@ -95,7 +91,7 @@ internal sealed unsafe partial class Picker
 
         var width = Math.Clamp((int)MathF.Round(studio.Width * (float)HEIGHT / studio.Height), STEP, studio.Width);
         var height = Math.Min(HEIGHT, studio.Height);
-        var pixels = studio.Render(width, height);
+        var pixels = studio.Preview(width, height);
         if (_photoTexture != null && (_photoTexture->w != width || _photoTexture->h != height))
         {
             SDL_DestroyTexture(_photoTexture);
@@ -136,49 +132,28 @@ internal sealed unsafe partial class Picker
 
     private void _PhotoStatus(string message)
     {
-        const int w = 348, h = 46, x = (WIDTH - w) / HALVES, top = 32, text = 40;
+        const int w = 348, h = 40, x = (WIDTH - w) / HALVES, top = CAMERA_TAB_Y + CAMERA_TAB_H + 8, text = top + 8;
         _Box(x, top, w, h, INK, PHOTO_ALPHA);
         _Text(WIDTH / HALVES, text, PHOTO_NORMAL, message, PAPER, w, Face.ExtraBold);
     }
 
     private void _PhotoTools(PhotoStudio studio, bool controller)
     {
-        const int titleWidth = 242, titleHeight = 48, titleY = 30, titleText = titleY + (titleHeight - PHOTO_LARGE) / HALVES, cameraX = 64, titleX = 179;
-        const int fade = 490;
-        var shift = studio.Hud ? WIDTH - titleWidth - PHOTO_LEFT * HALVES : ORIGIN;
-        _Plate(PHOTO_LEFT + shift, titleY, titleWidth, titleHeight, INK, INK, -ADVANCE, opacity: PHOTO_ALPHA);
-        _CameraIcon(cameraX + shift, titleY + titleHeight / HALVES, LYRIC_COLOR);
-        _PhotoHeading(titleX + shift, titleText, PHOTO_LARGE, PHOTO_TITLE, WHITE, titleWidth - cameraX, Face.BlackItalic);
+        const int fade = PHOTO_TOP - 22;
+        _PhotoHeader(controller);
         _Plate(ORIGIN, fade, WIDTH, HEIGHT - fade, INK, INK, opacity: BLACK, bottomAlpha: OPAQUE);
-        _CameraPageButton(controller);
         if (_cameraPage) _CameraTools();
         else Array.ForEach(PhotoStudio.TOOLS, tool =>
             _PhotoTool((int)tool, PHOTO_STEP, tool == studio.Tool, PHOTO_LABELS[(int)tool], studio.Value(tool)));
-        if (_freeCamera) _FlightHint(controller);
 
         if (_moving is not (CameraMove.None or CameraMove.Fly)) _PhotoStatus(MOVING);
         else if (!_cameraPage && SDL_GetTicks() >= _noticeEnd) _PhotoTip(studio);
         _PhotoFooter(controller);
     }
 
-    private void _FlightHint(bool controller)
-    {
-        const int hintWidth = 798, hintInset = 10;
-        var hint = (_cameraPage, controller) switch
-        {
-            (true, true) => CAMERA_PAD,
-            (true, false) => CAMERA_KEYS,
-            (false, true) => DIRECT_PAD,
-            (false, false) => DIRECT_KEYS
-        };
-        _Box(PHOTO_LEFT, CAMERA_TAB_Y, Math.Min(hintWidth, _TextWidth(hint, Face.ExtraBold) * PHOTO_SIZE / _metrics.Em)
-            + hintInset * HALVES, CAMERA_TAB_H, INK, PHOTO_ALPHA);
-        _Text(PHOTO_LEFT + hintInset, CAMERA_TAB_Y + hintInset, PHOTO_SIZE, hint, WHITE, hintWidth, Face.ExtraBold, true);
-    }
-
     private void _PhotoTool(int index, float width, bool active, string name, string value)
     {
-        const int labelY = PHOTO_TOP + 5, valueY = PHOTO_TOP + 28;
+        const int labelY = PHOTO_TOP + 6, valueY = PHOTO_TOP + 23;
         var x = PHOTO_LEFT + width * index;
         var center = x + width / HALVES;
         _Box(x, PHOTO_TOP, width - PHOTO_GAP, PHOTO_BOTTOM - PHOTO_TOP, active ? PAPER : INK, (byte)(active ? OPAQUE : PHOTO_ALPHA));
@@ -197,7 +172,7 @@ internal sealed unsafe partial class Picker
 
     private void _PhotoFooter(bool controller)
     {
-        const int y = PHOTO_FOOT - 14, gap = 10, limit = 108, guide = 384;
+        const int y = PHOTO_FOOT - 12, gap = 10, limit = 108;
         const string reset = "R", hide = "Tab";
         void Action(int x, string key, string label, bool primary = false)
         {
@@ -205,7 +180,7 @@ internal sealed unsafe partial class Picker
             _Text(right + gap, y, PHOTO_NORMAL, label, WHITE, limit, Face.ExtraBold, true);
         }
 
-        _Text(PHOTO_LEFT, y, PHOTO_NORMAL, controller ? PHOTO_PAD : PHOTO_KEYS, WHITE, guide, Face.ExtraBold, true);
+        _PhotoNavigation(controller);
         Action(PHOTO_RESET_X, controller ? Prompts.Label(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_NORTH) : reset, PHOTO_RESET);
         Action(PHOTO_HIDE_X, controller ? Prompts.Label(SDL_GamepadButton.SDL_GAMEPAD_BUTTON_WEST) : hide, PHOTO_HIDE);
         Action(PHOTO_SAVE_X, _KeyLabel(controller, ControlId.Confirm), PHOTO_SAVE, true);
