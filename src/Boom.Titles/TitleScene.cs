@@ -19,6 +19,7 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
     private const int ATLAS_WIDTH = 660;
     private const string SECONDARY_ATLAS = "i5", LAYOUT_RESOURCE = "LyricTitleLayout.json";
     private const string WORLD_MAP = "/Levels/WorldMap/Frontend/All_Combined.asan.cooked";
+    private const string BOOT_IMAGE = "/meta/bootTvTex.tga";
     private const int FIRST_FRAME = 0, BYTES_PER_PIXEL = 4;
     private const double SECONDS = 1.0, MAX_BACKLOG = .25;
     private const int WORKER_TIMEOUT = 30;
@@ -38,54 +39,61 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
     public ITitleSource Files => files;
     private bool ArtworkOnly { get; init; }
     public static TitleScene ForArtwork(ITitleSource files) => new(files) { ArtworkOnly = true };
-    public bool Ready => ArtworkOnly ? _title != null : _background != null;
+    public bool Ready => _title != null;
     public bool Still => _wiiU && startWorker == null;
-    public TitleTheme? Music => Ready ? _movie?.Music : null;
+    public TitleTheme? Music => _background == null ? null : _movie?.Music;
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = new();
     private HandheldTitleScene? _scene;
     private MovieStreams? _movie;
     private SurfaceMap? _frame, _logo, _secondPage;
     private SDL_Texture* _background, _title, _page;
-    private Task? _next;
+    private Task? _next, _lyricArt;
     private double _due;
     public string? Error { get; private set; }
 
+    private void _DecodeLyricArt()
+    {
+        using var disc = GameDisc.Open(files);
+        _iconImage = disc.ReadIcon();
+        (_logo, _secondPage) = TitleArtwork.Lyric(disc);
+        if (!Still || ArtworkOnly) return;
+
+        _frame = TitleArtwork.BootImage(disc.Find(BOOT_IMAGE));
+    }
+
+    private bool _PrepareLyricArt(SDL_Renderer* renderer, bool wait)
+    {
+        _lyricArt ??= Task.Run(_DecodeLyricArt);
+        _next ??= Still ? _lyricArt : Task.Run(() => _Decode(FIRST_FRAME));
+        if (!wait && !_lyricArt.IsCompleted) return false;
+
+        _lyricArt.GetAwaiter().GetResult();
+        _lyricArt = null;
+        _PrepareArtwork(renderer);
+        return !ArtworkOnly;
+    }
+
     private void _Decode(double time)
     {
-        if (_scene == null && _movie == null)
+        if (_wiiU)
+        {
+            _stop.CancelAfter(TimeSpan.FromSeconds(WORKER_TIMEOUT));
+            if (_movie == null) _movie = new(startWorker!(files), _stop.Token);
+            else _movie.Frame();
+            _stop.CancelAfter(Timeout.Infinite);
+            return;
+        }
+
+        if (_scene == null)
         {
             using var disc = GameDisc.Open(files);
             _iconImage = disc.ReadIcon();
-            if (_wiiU)
-            {
-                (_logo, _secondPage) = TitleArtwork.Lyric(disc);
-                if (ArtworkOnly) return;
-
-                if (startWorker == null)
-                {
-                    const string image = "/meta/bootTvTex.tga";
-                    _frame = TitleArtwork.BootImage(disc.Find(image));
-                    return;
-                }
-
-                _stop.CancelAfter(TimeSpan.FromSeconds(WORKER_TIMEOUT));
-                _movie = new(startWorker(files), _stop.Token);
-            }
-            else _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP));
+            _scene = new(disc, disc.Assets.Any(a => a.Path == WORLD_MAP));
         }
 
-        if (_scene != null)
-        {
-            _frame = _scene.Frame(time, time * CAMERA_SPEED);
-            _logo = _scene.Logo.At(time);
-        }
-        else
-        {
-            _stop.CancelAfter(TimeSpan.FromSeconds(WORKER_TIMEOUT));
-            _movie!.Frame();
-            _stop.CancelAfter(Timeout.Infinite);
-        }
+        _frame = _scene.Frame(time, time * CAMERA_SPEED);
+        _logo = _scene.Logo.At(time);
     }
 
     public void Update(SDL_Renderer* renderer, bool wait)
@@ -94,6 +102,8 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
 
         try
         {
+            if (_wiiU && !Ready && !_PrepareLyricArt(renderer, wait)) return;
+
             _next ??= Task.Run(() => _Decode(FIRST_FRAME));
             if (!wait && (!_next.IsCompleted || _clock.Elapsed.TotalSeconds < _due)) return;
 
@@ -101,7 +111,6 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
             _next = null;
             frame.GetAwaiter().GetResult();
             _PrepareTextures(renderer);
-            if (ArtworkOnly) return;
 
             if (_movie != null) MovieTexture.Update(_background, _movie);
             else
@@ -113,11 +122,7 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
 
             if (Still) return;
 
-            var now = _clock.Elapsed.TotalSeconds;
-            _due = _movie != null ? Math.Max(now - MAX_BACKLOG, _due + _movie.FrameSeconds)
-                : Math.Max(now, _due + SECONDS / HANDHELD_FPS);
-            var time = _due;
-            _next = Task.Run(() => _Decode(time));
+            _QueueFrame();
         }
         catch (Exception ex)
         {
@@ -127,23 +132,41 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
         }
     }
 
+    private void _QueueFrame()
+    {
+        var now = _clock.Elapsed.TotalSeconds;
+        if (_movie == null) _due = Math.Max(now, _due + SECONDS / HANDHELD_FPS);
+        else if (_clock.IsRunning) _due = Math.Max(now - MAX_BACKLOG, _due + _movie.FrameSeconds);
+
+        var time = _due;
+        _next = Task.Run(() => _Decode(time));
+    }
+
+    private void _PrepareArtwork(SDL_Renderer* renderer)
+    {
+        _title = FilteredLayer.Create(renderer, _logo!);
+        _PrepareBadges(renderer);
+        if (_secondPage == null) return;
+
+        _page = FilteredLayer.Create(renderer, _secondPage);
+    }
+
     private void _PrepareTextures(SDL_Renderer* renderer)
     {
-        if (!_clock.IsRunning)
+        if (_background == null)
         {
-            _title = FilteredLayer.Create(renderer, _logo!);
-            _PrepareBadges(renderer);
-            if (_secondPage != null) _page = FilteredLayer.Create(renderer, _secondPage);
-            if (ArtworkOnly) return;
+            if (!Ready) _PrepareArtwork(renderer);
 
             _background = _movie != null ? MovieTexture.Create(renderer, _movie)
                 : SDL_CreateTexture(renderer, SDL_PixelFormat.SDL_PIXELFORMAT_ABGR8888,
                     SDL_TextureAccess.SDL_TEXTUREACCESS_STREAMING, _frame!.Width, _frame.Height);
             if (_background == null) throw new IOException(SDL_GetError());
 
-            _clock.Start();
+            if (_movie != null) return;
         }
         else if (_scene?.Logo.Animation != null) FilteredLayer.Update(_title, _logo!);
+
+        _clock.Start();
     }
 
     public bool Draw(SDL_Renderer* renderer, SDL_FRect panel, bool scenery, float expansion, bool crystal)
@@ -215,12 +238,12 @@ public sealed unsafe partial class TitleScene(ITitleSource files, Func<ITitleSou
 
         _disposed = true;
         _stop.Cancel();
-        try { _next?.GetAwaiter().GetResult(); }
+        try { Task.WhenAll(_lyricArt ?? Task.CompletedTask, _next ?? Task.CompletedTask).GetAwaiter().GetResult(); }
         catch (OperationCanceledException) { }
         catch (IOException) when (_stop.IsCancellationRequested) { }
         catch (Exception ex) { Console.Error.WriteLine(ex.Message); }
 
-        _next = null;
+        _lyricArt = _next = null;
         _movie?.Dispose();
         _stop.Dispose();
         _movie = null;

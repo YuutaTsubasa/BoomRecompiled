@@ -271,14 +271,21 @@ internal static class TitleTests
         using var stream = new MemoryStream();
         short[] samples = [left, right, silent, silent, short.MinValue, short.MaxValue];
         var clip = new PcmClip(SAMPLE_RATE, STEREO, samples, loopStart, loopEnd);
-        LyricStream.WriteHeader(stream, LYRIC_WIDTH, LYRIC_HEIGHT, rateNumerator, rateDenominator, clip);
-        stream.WriteByte(videoWithAudio);
+        var first = new byte[LyricStream.FrameBytes(LYRIC_WIDTH, LYRIC_HEIGHT)];
+        Array.Fill(first, videoOnly);
+        LyricStream.WriteHeader(stream, LYRIC_WIDTH, LYRIC_HEIGHT, rateNumerator, rateDenominator, first);
         stream.Position = STREAM_START;
         var header = LyricStream.ReadHeader(stream);
+        Equal(stream.Length, stream.Position);
+        Equal(true, first.SequenceEqual(header.First));
         Equal(LYRIC_WIDTH, header.Width);
         Equal(LYRIC_HEIGHT, header.Height);
         Equal((double)rateDenominator / rateNumerator, header.FrameSeconds);
-        var music = header.Music!.Value;
+        var audioStart = stream.Position;
+        LyricStream.WriteMusic(stream, clip);
+        stream.WriteByte(videoWithAudio);
+        stream.Position = audioStart;
+        var music = LyricStream.ReadMusic(stream)!.Value;
         Equal(SAMPLE_RATE, music.Rate);
         Equal(STEREO, music.Channels);
         Equal(loopStart, music.LoopStart);
@@ -287,10 +294,12 @@ internal static class TitleTests
         Equal((int)videoWithAudio, stream.ReadByte());
 
         stream.Position = STREAM_START;
-        LyricStream.WriteHeader(stream, LYRIC_WIDTH, LYRIC_HEIGHT, LYRIC_FPS, INTEGER_RATE_DENOMINATOR, null);
+        LyricStream.WriteHeader(stream, LYRIC_WIDTH, LYRIC_HEIGHT, LYRIC_FPS, INTEGER_RATE_DENOMINATOR, first);
+        LyricStream.WriteMusic(stream, null);
         stream.WriteByte(videoOnly);
         stream.Position = STREAM_START;
-        Equal(null, LyricStream.ReadHeader(stream).Music);
+        Equal(true, first.SequenceEqual(LyricStream.ReadHeader(stream).First));
+        Equal(null, LyricStream.ReadMusic(stream));
         Equal((int)videoOnly, stream.ReadByte());
     }
 
@@ -304,11 +313,17 @@ internal static class TitleTests
         {
             using var stream = new MemoryStream();
             var clip = new PcmClip(SAMPLE_RATE, STEREO, [left, right], loopStart, end);
-            LyricStream.WriteHeader(stream, width, LYRIC_HEIGHT, rate, INTEGER_RATE_DENOMINATOR, clip);
+            LyricStream.WriteHeader(stream, width, LYRIC_HEIGHT, rate, INTEGER_RATE_DENOMINATOR,
+                new byte[LyricStream.FrameBytes(width, LYRIC_HEIGHT)]);
+            LyricStream.WriteMusic(stream, clip);
             stream.SetLength(stream.Length - truncate);
             stream.Position = STREAM_START;
             var rejected = false;
-            try { LyricStream.ReadHeader(stream); }
+            try
+            {
+                LyricStream.ReadHeader(stream);
+                LyricStream.ReadMusic(stream);
+            }
             catch (InvalidDataException) { rejected = true; }
             catch (EndOfStreamException) when (truncate != complete) { rejected = true; }
 

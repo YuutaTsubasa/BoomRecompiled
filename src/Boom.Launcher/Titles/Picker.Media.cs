@@ -74,6 +74,8 @@ internal sealed unsafe partial class Picker
             if (Game.All[i].WiiU && MobileHost.Active && Page is Page.Games or Page.Title) return;
 
             _UpdateScene(i, files[i], shot);
+            if (Game.All[i].WiiU && !MobileHost.Active && !shot && Page == Page.Games)
+                _scenes[i]?.UpdateSettings(_r, false, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);
         });
         if (Page is Page.Settings or Page.Controls or Page.Mods or Page.Extras && files[selected] != null)
             _scenes[selected]?.UpdateSettings(_r, shot, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);

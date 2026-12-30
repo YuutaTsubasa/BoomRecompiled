@@ -12,7 +12,8 @@ internal sealed class MovieStreams : IDisposable
     public int ChromaHeight => Height / LyricStream.CHROMA_SCALE;
     public double FrameSeconds { get; }
     public byte[] Pixels { get; }
-    public TitleTheme? Music { get; }
+    private readonly Lazy<TitleTheme?> _music;
+    public TitleTheme? Music => _music.IsValueCreated ? _music.Value : null;
 
     public MovieStreams(ProcessStartInfo start, CancellationToken cancellation)
     {
@@ -21,10 +22,9 @@ internal sealed class MovieStreams : IDisposable
         _registration = cancellation.Register(_Stop);
         try
         {
-            var header = LyricStream.ReadHeader(_worker.StandardOutput.BaseStream);
-            (Width, Height, FrameSeconds) = (header.Width, header.Height, header.FrameSeconds);
-            Music = header.Music is { } music ? new TitleTheme(music) : null;
-            Pixels = new byte[LyricStream.FrameBytes(Width, Height)];
+            var stream = _worker.StandardOutput.BaseStream;
+            (Width, Height, FrameSeconds, Pixels) = LyricStream.ReadHeader(stream);
+            _music = new(() => LyricStream.ReadMusic(stream) is { } music ? new TitleTheme(music) : null);
         }
         catch
         {
@@ -33,7 +33,11 @@ internal sealed class MovieStreams : IDisposable
         }
     }
 
-    public void Frame() => _worker.StandardOutput.BaseStream.ReadExactly(Pixels);
+    public void Frame()
+    {
+        _ = _music.Value;
+        _worker.StandardOutput.BaseStream.ReadExactly(Pixels);
+    }
 
     private void _Stop()
     {
