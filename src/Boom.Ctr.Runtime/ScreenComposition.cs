@@ -4,7 +4,7 @@ namespace Boom.Ctr;
 internal static partial class ScreenComposition
 {
     internal readonly record struct Rect(int X, int Y, int W, int H);
-    internal enum Style { Plain, Backdrop, Card, Round, Subtitle, Pointer, Tile, CrystalHint, FireHint, CrystalOpen, FireOpen, HintArt }
+    internal enum Style { Plain, Backdrop, Card, Round, Subtitle, Pointer, Tile, CrystalHint, FireHint, CrystalOpen, FireOpen, HintArt, PauseArt, PauseMenu, MoveGuide }
     internal readonly record struct Layer(bool Touch, Rect Source, Rect Destination, Style Style = Style.Plain);
 
     private struct TouchMapper(float x, float y, Layer[] layers) : IPixelVisitor
@@ -19,13 +19,13 @@ internal static partial class ScreenComposition
             var layer = layers[index];
             if (index != layers.Length - 1 && _RaceOverlay(layers)) return;
 
-            if (!layer.Touch || layer.Style == Style.Subtitle || layer.Style >= Style.CrystalHint) return;
+            if (!layer.Touch || layer.Style == Style.Subtitle || layer.Style is >= Style.CrystalHint and <= Style.HintArt) return;
 
             var r = Destination(layer, layers);
             float u = (x - r.X) / r.W, v = (y - r.Y) / r.H;
             if (!(u >= 0 && u < UNIT && v >= 0 && v < UNIT)) return;
 
-            if (layer.Style is Style.Round or Style.Card)
+            if (layer.Style is Style.Round or Style.Card or Style.PauseMenu)
             {
                 float radius = layer.Style == Style.Round ? Math.Min(r.W, r.H) * HALF : Math.Min(MAX_RADIUS, r.H * CORNER_RATIO);
                 float dx = Math.Max(EMPTY, radius - Math.Min(u, UNIT - u) * r.W);
@@ -133,6 +133,9 @@ internal static partial class ScreenComposition
     private static readonly Layer[] MENU = [BACKDROP, new(true, BOTTOM, new(224, 48, 832, 624), Style.Card)];
     private static readonly Layer[] ADVENTURE = [BACKDROP, new(false, TOP, new(16, 120, 800, 480), Style.Card),
         new(true, BOTTOM, new(832, 198, 432, 324), Style.Card)];
+    private static readonly Layer[] CRYSTAL_PAUSE = [
+        WIDE with { Style = Style.PauseArt }, new(true, BOTTOM, new(704, 156, 544, 408), Style.PauseMenu)];
+    private static readonly Layer[] CRYSTAL_MOVES = [WIDE with { Style = Style.MoveGuide }, CRYSTAL_PAUSE[^1]];
     private static readonly Layer PANORAMA = new(false, TOP, new(40, 0, 1200, 720));
     private static readonly Layer[] STORY = [BACKDROP, PANORAMA];
     private static readonly Layer[] TRANSITION = [BACKDROP, PANORAMA];

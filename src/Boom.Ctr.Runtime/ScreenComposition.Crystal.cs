@@ -16,9 +16,13 @@ internal static partial class ScreenComposition
     private const int GALLERY_WIPE = 60;
     private static long _lastGallery = NO_SCENE;
 
+    private static readonly Rect PAUSE_HEADER = new(0, 0, 400, 52), PAUSE_BODY = new(0, 108, 400, 120);
+    private const int HEADER_BLUE = 32, HEADER_SAMPLES = 720, BODY_SAMPLES = 1400, BLUE_RATIO = 2;
     private static readonly Rect PAUSE_GLOW = new(185, 105, 20, 12), PAUSE_LEFT = new(12, 10, 44, 24), PAUSE_RIGHT = new(344, 10, 44, 24);
+    private static readonly Rect PAUSE_CENTER = new(180, 90, 40, 56), PAUSE_SHADOW = new(300, 168, 92, 56);
+    private const int PAUSE_RAYS = 56, PAUSE_INK = 240, PAUSE_RED = 40, PAUSE_BLUE = 110;
     private static readonly Rect SPEECH_BORDER = new(16, 188, 368, 8);
-    private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 28, PAUSE_GREEN_LIMIT = 200, BORDER_PIXELS = 90;
+    private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 12, PANEL_BLUES = 28, PAUSE_GREEN_LIMIT = 200, BORDER_PIXELS = 90;
     private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
     private static readonly Rect BURROW_SHARD = new(38, 65, 70, 72);
     private const int BURROW_PIXELS = 32;
@@ -29,18 +33,36 @@ internal static partial class ScreenComposition
     private static Layer[] _CrystalBuilding(uint[] bottom) =>
         Count(bottom, BOTTOM.W, BURROW_SHARD, _Shard, COARSE) >= BURROW_PIXELS ? BURROW : CRYSTAL_MAP;
 
-    private static Layer[]? _CrystalDialogue(uint[] top)
+    private static bool _PauseLayout(Layer[] layers) => layers == CRYSTAL_PAUSE || layers == CRYSTAL_MOVES;
+    private static bool _PauseShadow(uint p) => _Red(p) < PAUSE_RED && _BlueChannel(p) < PAUSE_BLUE;
+
+    private static Layer[]? _CrystalPause(uint[] top)
     {
         int Samples(Rect area, Func<uint, bool> test) => Count(top, TOP.W, area, test, COARSE);
         static bool PauseBlue(uint p) => _Blue(p) && _Green(p) < PAUSE_GREEN_LIMIT;
-        if (Samples(PAUSE_GLOW, _White) >= PAUSE_LIGHTS &&
-            Samples(PAUSE_LEFT, PauseBlue) >= PAUSE_BLUES && Samples(PAUSE_RIGHT, PauseBlue) >= PAUSE_BLUES &&
-            !(Widen && _StageVisible(top)))
-            return ADVENTURE;
+        static bool Navy(uint p) => _BlueChannel(p) > HEADER_BLUE && _BlueChannel(p) > _Red(p) * BLUE_RATIO;
+        if (_PauseLayout(_scene) && !_StageVisible(top))
+        {
+            if (Samples(PAUSE_CENTER, _White) >= PAUSE_RAYS) return CRYSTAL_PAUSE;
 
+            if (Samples(PAUSE_HEADER, Navy) >= HEADER_SAMPLES && Samples(PAUSE_BODY, _PauseShadow) >= BODY_SAMPLES)
+                return CRYSTAL_MOVES;
+        }
+
+        if (Samples(PAUSE_GLOW, _White) < PAUSE_LIGHTS || Widen && _StageVisible(top)) return null;
+
+        var corners = Math.Min(Samples(PAUSE_LEFT, PauseBlue), Samples(PAUSE_RIGHT, PauseBlue));
+        if (corners >= PAUSE_BLUES && Samples(PAUSE_CENTER, _White) >= PAUSE_RAYS &&
+            Samples(PAUSE_SHADOW, _PauseShadow) >= PAUSE_INK) return CRYSTAL_PAUSE;
+
+        return corners >= PANEL_BLUES ? ADVENTURE : null;
+    }
+
+    private static Layer[]? _CrystalDialogue(uint[] top)
+    {
         static bool Pink(uint p) => _Red(p) >= PINK_RED && _Green(p) is >= PINK_MIN and <= PINK_MAX &&
             _BlueChannel(p) is >= PINK_MIN and <= PINK_MAX;
-        return Samples(SPEECH_BORDER, Pink) >= BORDER_PIXELS ? STORY : null;
+        return Count(top, TOP.W, SPEECH_BORDER, Pink, COARSE) >= BORDER_PIXELS ? STORY : null;
     }
 
     private static bool _ObserveCrystal(uint[] top, uint[] bottom, long frame)
@@ -56,12 +78,12 @@ internal static partial class ScreenComposition
         }
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
-        if (single) panel ??= _CrystalDialogue(top);
+        if (single) panel ??= _CrystalPause(top) ?? _CrystalDialogue(top);
         panel ??= _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(top, bottom, frame);
         if (panel is null) return false;
 
         _lastLevel = _lastMenu = NO_SCENE;
-        _lastMap = panel == ADVENTURE ? NO_SCENE : frame;
+        _lastMap = panel == ADVENTURE || _PauseLayout(panel) ? NO_SCENE : frame;
         _scene = panel;
         return true;
     }

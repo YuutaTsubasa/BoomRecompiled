@@ -62,6 +62,7 @@ internal static class LcdShaders
         }
 
         const int crystalHint=7,fireHint=8,fireOpen=10,artStyle=11;
+        const int pauseArt=12,pauseMenu=13,moveGuide=14;
         const float barTop=64.,barLeft=132.,barInset=7.,barSlope=.123;
         const float portraitRadius=60.,portraitY=76.,accentWidth=8.;
         const float dividerOffset=57.,toggleOffset=29.;
@@ -150,15 +151,36 @@ internal static class LcdShaders
                 color=vec4(hintArt(uv),1.);
                 return;
             }
-            if(style>=crystalHint){
+            if(style>=crystalHint && style<artStyle){
                 color=vec4(hintStrip(uv*size),1.);
                 return;
             }
             vec2 span=vec2(sw,sh);
             vec2 pixel=uv*span;
+            const vec3 ink=vec3(.018,.032,.090);
+            if(style==pauseArt){
+                float artWidth=max(height*sw/sh,width*.84);
+                vec2 pos=(uv-vec2(.303,.5))*size/vec2(artWidth,artWidth*sh/sw)+.5;
+                vec3 art=texture(lcd,pos).rgb;
+                float shade=smoothstep(.36,.70,uv.x+.05*(uv.y-.5));
+                float falloff=smoothstep(.30,.76,length((uv-vec2(.30,.48))*vec2(1.3,1.)));
+                color=vec4(mix(art*(1.-.55*falloff),ink,shade),1.);
+                return;
+            }
+            if(style==moveGuide){
+                float guideWidth=min(width*.54,height*sw/sh);
+                vec2 pos=(uv-vec2(.27,.5))*size/vec2(guideWidth,guideWidth*sh/sw)+.5;
+                vec2 backdrop=vec2(uv.x,.56+abs(uv.y-.5)*.86);
+                vec3 metal=texture(lcd,backdrop).rgb;
+                vec3 base=mix(ink,metal,.72*(1.-smoothstep(.35,.86,uv.x)));
+                vec2 fade=smoothstep(vec2(0.),vec2(.018,.035),1.-pos);
+                float visible=fade.x*fade.y*smoothstep(0.,.025,pos.y);
+                color=vec4(mix(base,texture(lcd,clamp(pos,0.,1.)).rgb,visible),1.);
+                return;
+            }
             // Narrow bilinear transitions on enlarged native LCD layers only.
             // Leave the blur, subtitle threshold and high-res 3D snapshot alone.
-            if(rotated==0 && (style==0 || style==2 || style==3 || style==6)){
+            if(rotated==0 && (style==0 || style==2 || style==3 || style==6 || style==pauseMenu)){
                 vec2 f=fract(pixel-.5);
                 vec2 strength=clamp(1.-fwidth(pixel),0.,1.);
                 pixel+=(smoothstep(vec2(0.),vec2(1.),f)-f)*strength;
@@ -171,7 +193,10 @@ internal static class LcdShaders
             #else
             vec3 rgb=texture(lcd,tc).rgb;
             #endif
-            if(style==1){
+            if(style==pauseMenu){
+                vec2 d=abs((uv-.5)*size)-size*.5+16.;
+                if(length(max(d,0.))>16.) discard;
+            }else if(style==1){
                 vec3 blur=vec3(0);
                 for(int y=-2;y<=2;y++)
                 for(int x=-2;x<=2;x++) blur+=texture(lcd,tc+vec2(x,y)*.023).rgb;
