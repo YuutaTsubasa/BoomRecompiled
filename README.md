@@ -201,6 +201,24 @@ Look under `BoomRecompiled/Screenshots` in your local app data folder
 (`%LOCALAPPDATA%` on Windows, typically `~/.local/share` on Linux or
 `~/Library/Application Support` on macOS).
 
+**Rise of Lyric Photo Mode (desktop)**
+
+Press **F8** during play or pick **Photo Mode** in the **F1** menu. If you
+bound F8 to another action, use the menu. Left/right selects a tool and
+up/down adjusts it. Zoom with the wheel and drag to reframe. Adjust roll,
+exposure and color, or toggle the grid. The HUD starts hidden when a clean
+TV frame is available. Otherwise, the HUD control shows N/A.
+
+- **Enter**, **F12** or confirm saves a PNG in the same Screenshots folder.
+  The grid and Photo Mode controls never appear in the file.
+- **Tab** hides the controls, **R** resets the shot and **Esc** returns to
+  the menu. Choose **Resume** to return to play.
+- In supported solo scenes, **Q/E** or the shoulder buttons switch to
+  **Free Camera**. Move in 0.25 m steps up to 6 m per axis, turn, tilt,
+  adjust the field of view or hide a hero or the whole team. The game
+  redraws for each step. Some effects may advance and objects outside
+  the original view may be missing. Reset to recover the original frame.
+
 Open **Settings** to choose **Single Screen**, **Picture in Picture** or
 **Side by Side** for each game. In Single Screen mode, *Rise of Lyric* shows
 the TV view. The 3DS games move touch buttons, maps and hints into the main

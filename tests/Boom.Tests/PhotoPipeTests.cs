@@ -41,6 +41,7 @@ internal static class PhotoPipeTests
             Equal(null, launcher.TakePreview());
             Equal(outgoing.Format, incoming.Format);
             Equal(outgoing.OpenPhoto, incoming.OpenPhoto);
+            Equal(outgoing.CanMove, incoming.CanMove);
             Equal(MAIN_MARKER, incoming.Main[FIRST]);
             Equal(PAD_MARKER, incoming.Pad[^SINGLE]);
             return incoming;
@@ -48,9 +49,10 @@ internal static class PhotoPipeTests
 
         var pixels = Enumerable.Range(FIRST, WIDTH * HEIGHT).Select(i => MAIN_MARKER + (uint)i).ToArray();
         var clean = pixels.Reverse().ToArray();
-        var preview = new MenuPreview(MenuPreview.TV) { Photo = new(WIDTH, HEIGHT, pixels, clean), OpenPhoto = true };
+        var preview = new MenuPreview(MenuPreview.TV) { Photo = new(WIDTH, HEIGHT, pixels, clean, MAX_WIDTH), OpenPhoto = true, CanMove = true };
         var both = RoundTrip(preview).Photo!;
         Equal(WIDTH, both.Width);
+        Equal(MAX_WIDTH, both.ViewWidth);
         Equal(HEIGHT, both.Height);
         Equal(true, pixels.SequenceEqual(both.Pixels));
         Equal(true, clean.SequenceEqual(both.Clean!));

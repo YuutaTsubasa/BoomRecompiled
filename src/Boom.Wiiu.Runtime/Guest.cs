@@ -54,7 +54,7 @@ public static unsafe class Guest
         var i = Array.BinarySearch(_addresses, target);
         if (i >= 0)
         {
-            _entries[i](c);
+            if (!PhotoCamera.Intercept(c, target, i)) _entries[i](c);
             return;
         }
 

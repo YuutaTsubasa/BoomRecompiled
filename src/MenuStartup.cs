@@ -14,9 +14,7 @@ internal static unsafe class MenuStartup
     private const int TOP_WINDOW = 0, ORIGIN = 0, NO_HANDLE = 0, POLL_ONLY = 0;
     private const int ATTACH_ERROR = 5, STARTUP_TIMEOUT = 6, LOST_LAUNCHER = 7, PARENT_CHECK_MS = 500;
     private const string LIVE_SAVE_ROOT = "..";
-    private const string READY_SUFFIX = "-ready";
-    private const string PARKED_SUFFIX = "-parked";
-    private const string TITLE_SUFFIX = "-title";
+    private const string READY_SUFFIX = "-ready", PARKED_SUFFIX = "-parked", TITLE_SUFFIX = "-title";
     private const string ACTIVATION_SUFFIX = "-activate";
     private const string CANCEL_OPTION = "--cancel-event";
     private const string PREVIEW_PATH = "launcher-title.bmp";
@@ -208,6 +206,8 @@ internal static unsafe class MenuStartup
     {
         const int pending = 1;
         if (notice == MenuPipe.LAUNCHER_TO_GAME_MOUSE_TOGGLE) Interlocked.Exchange(ref _mouseToggle, pending);
+        else if (MenuPipe.CameraCommand(notice)) GameOverlay.QueueMove(MenuPipe.Movement(notice));
+        else if (notice == MenuPipe.LAUNCHER_TO_GAME_PHOTO) GameOverlay.QueuePhoto();
         else if (MenuPipe.ReadOptions(notice, _pendingOptions) is { } options) _pendingOptions = options;
         else if (MenuPipe.TryLayout(notice, out _))
         {

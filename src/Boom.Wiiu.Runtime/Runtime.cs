@@ -92,6 +92,7 @@ public static unsafe partial class Runtime
         Occlusion = new(symbols);
         Split = new(symbols);
         Coop = new(symbols);
+        PhotoCamera.Configure(symbols);
         Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);

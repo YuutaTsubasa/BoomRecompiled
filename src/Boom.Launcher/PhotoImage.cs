@@ -85,7 +85,7 @@ internal static class PhotoImage
     }
 
     private const int START = 0, WORKERS = 4, RED_STEP = 65536, GREEN_STEP = 256, BYTES_PER_PIXEL = sizeof(uint);
-    private const float HALF = .5f, GAMMA = 2.2f, STOP = 2;
+    private const float UNIT = 1, HALF = .5f, GAMMA = 2.2f, STOP = 2;
     private const uint OPAQUE = 0xFF000000;
     private const string APP = "BoomRecompiled", DIRECTORY = "Screenshots", NO_FOLDER = "No local data folder.";
     private const string NAME = "{0:yyyy-MM-dd_HH-mm-ss-fff}_{1:N}_Photo.png", PARTIAL = ".tmp";
@@ -102,12 +102,15 @@ internal static class PhotoImage
         ArgumentOutOfRangeException.ThrowIfNotEqual((long)width * height, pixels.LongLength, nameof(pixels));
     }
 
-    internal static uint[] Render(uint[] source, int width, int height, PhotoEdits edits, int outputWidth, int outputHeight)
+    internal static uint[] Render(uint[] source, int width, int height, PhotoEdits edits, int outputWidth, int outputHeight, int viewWidth = 0)
     {
         _Validate(source, width, height);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputWidth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(outputHeight);
-        var crop = Crop.Frame(new(width, height), new(outputWidth, outputHeight), edits);
+        if (viewWidth <= 0) viewWidth = width;
+        var crop = Crop.Frame(new(viewWidth, height), new(outputWidth, outputHeight), edits);
+        var ratio = new Vector2((float)width / viewWidth, UNIT);
+        crop = new((crop.Origin + HALF_PIXEL) * ratio - HALF_PIXEL, crop.Column * ratio, crop.Row * ratio);
         var grade = Grade.From(edits);
         var output = GC.AllocateUninitializedArray<uint>(checked(outputWidth * outputHeight));
         Parallel.For(START, outputHeight, OPTIONS, y =>

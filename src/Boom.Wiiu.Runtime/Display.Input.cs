@@ -250,11 +250,14 @@ internal static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, LocalPlayers players)
     {
+        if (GameOverlay.TakePhotoRequest())
+            GameOverlay.RequestPhoto(players.MapFor(default).Keyboard(SDL_Scancode.SDL_SCANCODE_F8));
         bool captured = GameOverlay.Capture(window, players.Pads, _mode, _Snapshot, static mode =>
         {
             _mode = mode;
             _expand = false;
         }, players.Profiles, _coopLayout.Active);
+        _PhotoInput();
         players.PollExtras(captured);
         if (captured)
         {

@@ -22,6 +22,7 @@ internal sealed class StoryCoop
     private int _changes;
 
     internal bool Active => _active;
+    internal bool SoloScene => _supported && !_active && _area != Area.Other;
     internal RunSpeed Speed => _area switch
     {
         Area.Hub => LiveOptions.Current.FasterHub,
@@ -53,6 +54,27 @@ internal sealed class StoryCoop
             _changes = NONE;
             if (_area == Area.Other) _active = false;
         }
+    }
+
+    internal static bool HiddenInPhoto(uint entity, Launcher.HiddenHero hidden)
+    {
+        const uint id = 8;
+        bool Matches(uint slot)
+        {
+            var actor = M.R32(slot);
+            return actor >= Runtime.DEFAULT_HEAP_START && actor < Runtime.DEFAULT_HEAP_END - id &&
+                M.IsMapped(actor + id, WORD) && M.R32(actor + id) == entity;
+        }
+
+        return hidden switch
+        {
+            Launcher.HiddenHero.Sonic => Matches(ROSTER),
+            Launcher.HiddenHero.Tails => Matches(TAILS),
+            Launcher.HiddenHero.Knuckles => Matches(KNUCKLES),
+            Launcher.HiddenHero.Amy => Matches(AMY),
+            Launcher.HiddenHero.Team => Matches(ROSTER) || Matches(TAILS) || Matches(KNUCKLES) || Matches(AMY),
+            _ => false
+        };
     }
 
     internal static bool HumanHero(uint actor) =>

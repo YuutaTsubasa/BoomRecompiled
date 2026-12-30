@@ -89,6 +89,7 @@ internal static unsafe partial class Program
                 _FlushInput();
             }
 
+            view.UpdatePhoto(session);
             var action = menu.SettingsFrame();
             if (action == MenuAction.None) return;
 
@@ -228,10 +229,10 @@ internal static unsafe partial class Program
         private void _Shortcut(SDL_Scancode key)
         {
             if (key == SDL_Scancode.SDL_SCANCODE_F11) _ToggleWindow();
-            if (key != SDL_Scancode.SDL_SCANCODE_F7 || !_playing || !OperatingSystem.IsWindows() ||
-                !Game.All[selected].WiiU) return;
+            if (!_playing || !OperatingSystem.IsWindows() || !Game.All[selected].WiiU) return;
 
-            session.ToggleMouse();
+            if (key == SDL_Scancode.SDL_SCANCODE_F7) session.ToggleMouse();
+            else if (key == SDL_Scancode.SDL_SCANCODE_F8) session.TakePhoto();
         }
 
         private string? _ExitMessage()

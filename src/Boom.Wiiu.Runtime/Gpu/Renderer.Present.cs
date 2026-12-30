@@ -145,6 +145,8 @@ internal static unsafe partial class Renderer
         if (HasAny(target, ENABLED))
         {
             var scale = RenderQuality.CURRENT.Television;
+            if (src.Address != _tvAddress) _cleanFrame = null;
+            _tvAddress = src.Address;
             _tv ??= Surfaces.Standalone(Display.WIDTH * scale, Display.HEIGHT * scale, Gl.RGBA8);
             _Blit(src, t.Slice, _tv, EMPTY);
         }
@@ -234,15 +236,21 @@ internal static unsafe partial class Renderer
         _projected = false;
         _subtitles = default;
         Stats.PresentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - tp;
+        _CaptureDisplay();
+    }
+
+    private static void _CaptureDisplay()
+    {
         Display.FrameShown(drc =>
         {
             var s = drc ? _drc : _tv;
             if (s is null) return null;
 
-            var px = new uint[s.Width * s.Height];
-            fixed (uint* p = px) Gl.GetTextureImage(s.Tex, EMPTY, Gl.BGRA, Gl.UNSIGNED_BYTE, px.Length * WORD_BYTES, p);
-            return (px, (int)s.Width, (int)s.Height);
-        });
+            return (_ReadPixels(s), s.RenderWidth, s.RenderHeight);
+        }, _collectPhoto, _cleanFrame);
+        _collectPhoto = Display.PhotoRequested;
+        _cleanFrame = null;
+        _worldSeen = false;
     }
 
     private static void _PresentGl()

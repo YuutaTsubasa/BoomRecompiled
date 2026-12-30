@@ -99,6 +99,18 @@ v0.1.0 下載包只支援 Windows。
 截圖存放在本機應用程式資料夾下的 `BoomRecompiled/Screenshots`。Windows 在
 `%LOCALAPPDATA%`，Linux 通常在 `~/.local/share`，macOS 通常在 `~/Library/Application Support`。
 
+**《Rise of Lyric》拍照模式（桌面版）**
+
+遊戲中按 **F8**，或從 **F1** 選單開啟 **Photo Mode**。若 F8 已綁定其他操作，請從選單進入。
+左右選擇工具、上下調整數值，也可以用滾輪縮放後拖曳構圖。可調整傾斜角度、曝光和濾鏡，或開啟構圖格線。
+能取得乾淨的電視畫面時，預設會隱藏 HUD，否則 HUD 選項會顯示 N/A。
+
+- 按 **Enter**、**F12** 或確認鍵將 PNG 存到上述 Screenshots 資料夾。照片不會包含格線或拍照工具。
+- 按 **Tab** 隱藏工具、**R** 重設，按 **Esc** 返回選單後選 **Resume** 繼續遊戲。
+- 支援的單人場景可按 **Q/E** 或手把肩鍵切到 **Free Camera**。每次移動 0.25 公尺，每軸最多 6 公尺，
+  可轉向、俯仰、調整視角，或隱藏單一角色或全隊。移鏡時會重新繪製場景，部分特效可能繼續播放，
+  原視野外的物件也可能未載入。重設即可回到最初的畫面。
+
 在 **Settings** 可分別為三款遊戲選擇單螢幕（Single Screen）、子母畫面（Picture in Picture）或左右並排（Side by Side）。
 
 單螢幕模式下，Rise of Lyric 預設顯示電視畫面。兩款 3DS 遊戲會依場景整合觸控按鈕、地圖與提示，渲染倍率可選 1～4 倍，預設 3 倍。

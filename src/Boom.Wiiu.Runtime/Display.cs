@@ -148,21 +148,31 @@ internal static unsafe partial class Display
 
     private static TaskCompletionSource<Launcher.MenuPreview?>? _snapshot;
 
+    internal static bool PhotoRequested => GameOverlay.Photos && Volatile.Read(ref _snapshot) != null && PhotoCamera.Settled;
+
     private static Launcher.MenuPreview? _Snapshot()
     {
-        const int timeoutMs = 120;
+        const int timeoutMs = 120, photoMs = 600;
         var request = new TaskCompletionSource<Launcher.MenuPreview?>(TaskCreationOptions.RunContinuationsAsynchronously);
         Interlocked.Exchange(ref _snapshot, request);
-        if (request.Task.Wait(timeoutMs)) return request.Task.Result;
+        if (request.Task.Wait(GameOverlay.Photos ? photoMs : timeoutMs)) return request.Task.Result;
 
         Interlocked.CompareExchange(ref _snapshot, null, request);
         return null;
     }
 
-    public static void FrameShown(Func<bool, (uint[] Pixels, int W, int H)?> read)
+    private static void _SendPreview(Func<bool, (uint[] Pixels, int W, int H)?> read, bool photo, uint[]? clean)
     {
-        if (Volatile.Read(ref _snapshot) != null && Interlocked.Exchange(ref _snapshot, null) is { } request)
-            request.SetResult(Launcher.MenuPreview.Television(read));
+        if (Volatile.Read(ref _snapshot) == null || Interlocked.Exchange(ref _snapshot, null) is not { } request) return;
+
+        var preview = Launcher.MenuPreview.Television(read, photo, clean, Renderer.PhotoWidth);
+        if (preview?.Photo != null) preview.CanMove = PhotoCamera.Available;
+        request.SetResult(preview);
+    }
+
+    public static void FrameShown(Func<bool, (uint[] Pixels, int W, int H)?> read, bool photo, uint[]? clean)
+    {
+        if (photo || !GameOverlay.Photos) _SendPreview(read, photo, clean);
 
         var n = Interlocked.Increment(ref _frames);
         if (TEAL_SCAN_FROM > 0 && n >= TEAL_SCAN_FROM && read(false) is { } scan)

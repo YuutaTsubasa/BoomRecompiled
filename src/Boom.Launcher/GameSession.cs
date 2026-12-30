@@ -31,6 +31,8 @@ internal sealed class GameSession : IDisposable
     }
 
     internal int TakeRate() => Interlocked.Exchange(ref _fps, NO_SAMPLE);
+    internal bool MoveCamera(CameraMove move) => _pipe.Send(MenuPipe.Camera(move));
+    internal void TakePhoto() => _pipe.Send(MenuPipe.LAUNCHER_TO_GAME_PHOTO);
     internal void ToggleMouse() => _pipe.Send(MenuPipe.LAUNCHER_TO_GAME_MOUSE_TOGGLE);
     internal bool Separate => _separate;
     private const int NO_TOGGLES = 0, TOGGLE_PAIR = 2;
@@ -81,6 +83,7 @@ internal sealed class GameSession : IDisposable
             _pipe = MenuPipe.Listen(name, _Receive);
             info.Environment[MenuPipe.SETTINGS] = name;
             info.Environment[MenuPreview.SETTING] = MenuPreview.VERSION;
+            info.Environment[MenuPreview.PHOTO_SETTING] = MenuPreview.VERSION;
             if (!MenuPipe.UseForLauncher) info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);

@@ -137,6 +137,7 @@ internal sealed unsafe partial class Picker
             {
                 MenuAction.Aspect or MenuAction.Interpolation or MenuAction.Scale or MenuAction.TvScale or MenuAction.ShadowScale
                     => _GraphicsValue(action, scale),
+                MenuAction.Photo => (PHOTO_LABEL, string.Empty),
                 MenuAction.Advanced => (ADVANCED_LABEL, string.Empty),
                 MenuAction.WindowMode => (WINDOW_LABEL, _WindowMode),
                 MenuAction.Layout => (_LayoutLabel(selected), mode.Label()),
@@ -183,6 +184,8 @@ internal sealed unsafe partial class Picker
     private const string WIDE_NOTE = "Expand the 3D view on supported stages.";
     private string _SettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
+        if (action == MenuAction.Photo) return PHOTO_HINT;
+
         if (action == MenuAction.Advanced) return ADVANCED_HINT;
 
         if (action == MenuAction.Export)
@@ -238,7 +241,7 @@ internal sealed unsafe partial class Picker
         }
         else _Plate(x, y, ROW_WIDTH, _RowHeight, INK, INK, -ROW_LEAN, opacity: ROW_ALPHA);
         if (action == MenuAction.Swap) _Keycap(x+VALUE_X, content+ARROW_MID, value, _Accent(selected));
-        else if (action is not (MenuAction.Bind or MenuAction.Advanced))
+        else if (action is not (MenuAction.Bind or MenuAction.Advanced or MenuAction.Photo))
         {
             _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
             _Text(x+VALUE_X, content+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
@@ -247,7 +250,7 @@ internal sealed unsafe partial class Picker
         _RowIcon(action, x+ICON_X, content+ICON_Y, on ? INK : QUIET);
         var limit = action switch
         {
-            MenuAction.Advanced => NEXT_ARROW_X - LABEL_X - PADDING,
+            MenuAction.Advanced or MenuAction.Photo => NEXT_ARROW_X - LABEL_X - PADDING,
             MenuAction.Layout => PREV_ARROW_X - LABEL_X - PADDING,
             _ => LABEL_LIMIT
         };

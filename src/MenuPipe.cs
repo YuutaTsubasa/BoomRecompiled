@@ -54,6 +54,13 @@ internal sealed class MenuPipe : IDisposable
     }
 
     internal const string PARTNER = "BOOM_CONNECT_PARTNER", LYRIC = "rol", CRYSTAL = "sc";
+    private const int CAMERA_BASE = 128;
+    internal static Notice Camera(CameraMove move) => (Notice)(CAMERA_BASE + (int)move);
+    internal static bool CameraCommand(Notice notice) =>
+        (int)notice is > CAMERA_BASE and <= CAMERA_BASE + (int)CameraMove.Reset;
+    internal static CameraMove Movement(Notice notice) => (CameraMove)((int)notice - CAMERA_BASE);
+
+    internal const Notice LAUNCHER_TO_GAME_PHOTO = Notice.MouseReleased;
     internal const Notice LAUNCHER_TO_GAME_MOUSE_TOGGLE = Notice.MouseCaptured;
     internal static bool LinkSignal(Notice notice) => notice is >= Notice.LinkBack and <= Notice.LinkSplit;
     internal static bool LinkRequest(Notice notice) => notice is >= Notice.LinkLyric and <= Notice.LinkTier3;
@@ -126,8 +133,10 @@ internal sealed class MenuPipe : IDisposable
     private readonly object _writeLock = new();
     private bool _cancelPending;
     private const Notice GAME_TO_LAUNCHER_PREVIEW = Notice.Activate;
-    private const byte PHOTO_TV = 3, NO_FLAGS = 0, OPEN_PHOTO = 1, CLEAN_FRAME = 2, MAX_FLAGS = OPEN_PHOTO + CLEAN_FRAME;
-    private const int HEIGHT_OFFSET = sizeof(ushort), FLAGS_OFFSET = HEIGHT_OFFSET + sizeof(ushort);
+    private const byte PHOTO_TV = 3, NO_FLAGS = 0, OPEN_PHOTO = 1, CLEAN_FRAME = 2, MOVE_CAMERA = 4;
+    private const byte BOTH = OPEN_PHOTO + CLEAN_FRAME, MAX_FLAGS = BOTH + MOVE_CAMERA;
+    private const int HEIGHT_OFFSET = sizeof(ushort), VIEW_OFFSET = HEIGHT_OFFSET + sizeof(ushort);
+    private const int FLAGS_OFFSET = VIEW_OFFSET + sizeof(ushort);
     private const int HEADER_BYTES = FLAGS_OFFSET + sizeof(byte), PIXEL_BYTES = sizeof(uint), CHUNK_BYTES = 65536;
     private const string BAD_PHOTO = "Invalid photo preview.";
     private readonly byte[] _chunk = new byte[CHUNK_BYTES];
@@ -159,16 +168,19 @@ internal sealed class MenuPipe : IDisposable
         await _pipe.ReadExactlyAsync(header, token).ConfigureAwait(false);
         var width = BinaryPrimitives.ReadUInt16LittleEndian(header);
         var height = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HEIGHT_OFFSET));
+        var viewWidth = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(VIEW_OFFSET));
         var flags = header[FLAGS_OFFSET];
         if (!PhotoFrame.Valid(width, height) || flags > MAX_FLAGS) throw new IOException(BAD_PHOTO);
 
         var pixels = new uint[width * height];
         await _ReadPixels(pixels, token).ConfigureAwait(false);
-        var clean = BitHelper.HasAny(flags, CLEAN_FRAME) ? new uint[pixels.Length] : null;
+        preview.CanMove = flags >= MOVE_CAMERA;
+        if (preview.CanMove) flags -= MOVE_CAMERA;
+        var clean = flags is CLEAN_FRAME or BOTH ? new uint[pixels.Length] : null;
         if (clean != null) await _ReadPixels(clean, token).ConfigureAwait(false);
 
-        preview.Photo = new(width, height, pixels, clean);
-        preview.OpenPhoto = BitHelper.HasAny(flags, OPEN_PHOTO);
+        preview.Photo = new(width, height, pixels, clean, viewWidth);
+        preview.OpenPhoto = flags is OPEN_PHOTO or BOTH;
         return preview;
     }
 
@@ -268,9 +280,11 @@ internal sealed class MenuPipe : IDisposable
         Span<byte> header = stackalloc byte[HEADER_BYTES];
         BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)photo.Width);
         BinaryPrimitives.WriteUInt16LittleEndian(header[HEIGHT_OFFSET..], (ushort)photo.Height);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[VIEW_OFFSET..], (ushort)photo.ViewWidth);
         header[FLAGS_OFFSET] = preview.OpenPhoto ? OPEN_PHOTO : NO_FLAGS;
-        if (photo.Clean != null) BitHelper.Set(ref header[FLAGS_OFFSET], CLEAN_FRAME);
+        if (photo.Clean != null) header[FLAGS_OFFSET] += CLEAN_FRAME;
 
+        if (preview.CanMove) header[FLAGS_OFFSET] += MOVE_CAMERA;
         _pipe.Write(header);
         _WritePixels(photo.Pixels);
         if (photo.Clean == null) return;
