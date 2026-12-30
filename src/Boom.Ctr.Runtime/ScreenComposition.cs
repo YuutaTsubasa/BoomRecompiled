@@ -277,7 +277,7 @@ internal static partial class ScreenComposition
     private static void _ObserveGameplay(uint[] top, uint[] bottom, long frame, bool playing)
     {
         var stage = _StageVisible(top);
-        if (!FireAndIce && (_ObserveTunnel(bottom, stage, frame) || _ObserveSubmarine(top, bottom))) return;
+        if (!FireAndIce && (_ObserveTunnel(top, bottom, stage, frame) || _ObserveSubmarine(top, bottom))) return;
 
         if (stage && !playing && _StagePromptVisible(bottom)) _lastLevel = frame;
 

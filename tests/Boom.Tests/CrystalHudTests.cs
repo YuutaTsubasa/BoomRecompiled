@@ -15,6 +15,8 @@ internal static class CrystalHudTests
     private static readonly Screens.Rect HEADER = new(0, 0, 320, 40);
     private static readonly Screens.Rect ROW = new(4, 52, 308, 36);
 
+    private const int WIPE_START = 16, WIPE_END = 94, AFTER_RETRY = 140;
+
     internal static void Tunnel()
     {
         const int topWidth = 400, bottomWidth = 320, height = 240;
@@ -57,9 +59,15 @@ internal static class CrystalHudTests
         Equal(trackY, (int)y);
         Array.Clear(bottom);
         Array.Clear(top);
-        const int pause = 16;
-        frame += pause;
+        Paint(FINISH, white);
+        Screens.Observe(top, bottom, frame + WIPE_START);
+        Equal(tunnel, Screens.Current);
+        Array.Clear(bottom);
+        Screens.Observe(top, bottom, frame + WIPE_END);
+        Equal(true, Screens.HighResolution);
+        frame += AFTER_RETRY;
         Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.Widen);
         Array.Fill(top, white, clock, clockWidth);
         Array.Fill(top, gold, rings, ringWidth);
         Paint(START, white);
@@ -77,7 +85,7 @@ internal static class CrystalHudTests
         Equal(false, Screens.Current == tunnel);
         Array.Clear(top);
         Array.Clear(bottom);
-        Screens.Observe(top, bottom, frame + pause);
+        Screens.Observe(top, bottom, frame + AFTER_RETRY);
         Screens.FireAndIce = false;
     }
 

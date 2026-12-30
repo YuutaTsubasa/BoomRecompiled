@@ -27,6 +27,8 @@ internal static partial class ScreenComposition
     private static readonly Rect TUNNEL_RIGHT_RAIL = new(192, 116, 20, 42);
     private const int FAINT_FINISH_PIXELS = 10, TUNNEL_RAIL_PIXELS = 12;
     private const int FINISH_PIXELS = 30, START_PIXELS = 110, CENTER_PIXELS = 10;
+    private const int RETRY_FRAMES = 120, WIPE_SAMPLE_STEP = 8, WIPE_FRACTION = 4;
+    private const uint RGB_MASK = 0xffffff;
 
     private static readonly Rect GRID_AREA = new(64, 40, 192, 144);
     private static readonly Rect STATS_ROW = new(0, 46, 320, 64);
@@ -61,9 +63,20 @@ internal static partial class ScreenComposition
         _Red(p) < WATER_RED && _Green(p) is >= WATER_GREEN_MIN and <= WATER_GREEN_MAX && _BlueChannel(p) is >= WATER_BLUE_MIN and <= WATER_BLUE_MAX ||
         _Red(p) is >= LAND_RED_MIN and <= LAND_RED_MAX && _Green(p) > LAND_GREEN && _BlueChannel(p) > LAND_BLUE;
 
-    private static bool _ObserveTunnel(uint[] bottom, bool stage, long frame)
+    private static bool _TunnelWipe(uint[] pixels, Rect screen)
     {
-        if ((!stage && _scene != StageHud.TUNNEL) || !_TunnelTrack(bottom)) return false;
+        var samples = _Samples(screen.W, WIPE_SAMPLE_STEP) * _Samples(screen.H, WIPE_SAMPLE_STEP);
+        return Count(pixels, screen.W, screen, static p => !BitHelper.HasAny(p, RGB_MASK), WIPE_SAMPLE_STEP) >= samples / WIPE_FRACTION;
+    }
+
+    private static bool _ObserveTunnel(uint[] top, uint[] bottom, bool stage, long frame)
+    {
+        var inTunnel = _scene == StageHud.TUNNEL;
+        if (!stage && !inTunnel) return false;
+
+        if (!_TunnelTrack(bottom))
+            return inTunnel && !stage && frame - _lastLevel is >= EMPTY and <= RETRY_FRAMES &&
+                _TunnelWipe(top, TOP) && _TunnelWipe(bottom, BOTTOM);
 
         _lastLevel = frame;
         _scene = StageHud.TUNNEL;
