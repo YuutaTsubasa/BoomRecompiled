@@ -19,5 +19,29 @@ internal static class CrystalDialogueTests
         Array.Fill(top, WHITE, WIDTH * GLOW_ROW, WIDTH * GLOW_HEIGHT);
         Screens.Observe(top, bottom, frame++);
         Equal(grid, Screens.Current);
+        _CrystalBurrow(top, bottom, ref frame);
+    }
+
+    private static void _CrystalBurrow(uint[] top, uint[] bottom, ref long frame)
+    {
+        const int first = 0, signHeight = 46, start = 85, rows = 28, column = 58, size = 26;
+        const int centerX = 1064, centerY = 160, previousY = 528;
+        const ushort middleX = 160, middleY = 120;
+        const uint wood = 0xa34a16, shard = 0xfc28ee;
+        Array.Clear(top);
+        Array.Clear(bottom);
+        Array.Fill(bottom, wood, first, LOWER * signHeight);
+        Screens.Observe(top, bottom, frame++);
+        var map = Screens.Current;
+        Equal(true, Screens.Map(centerX, previousY, out _, out _));
+        Array.ForEach(Enumerable.Range(start, rows).ToArray(), row =>
+            Array.Fill(bottom, shard, row * LOWER + column, size));
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Map(centerX, centerY, out var x, out var y));
+        Equal((middleX, middleY), (x, y));
+        Equal(false, Screens.Map(centerX, previousY, out _, out _));
+        Array.Clear(bottom, start * LOWER, rows * LOWER);
+        Screens.Observe(top, bottom, frame++);
+        Equal(map, Screens.Current);
     }
 }
