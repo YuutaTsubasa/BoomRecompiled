@@ -20,6 +20,7 @@ internal sealed unsafe partial class Picker
         (DOLLY, CameraMove.Backward, CameraMove.Forward),
         (TURN, CameraMove.TurnLeft, CameraMove.TurnRight),
         (TILT, CameraMove.Down, CameraMove.Up),
+        (PHOTO_ROLL, CameraMove.RollLeft, CameraMove.RollRight),
         (LENS, CameraMove.Narrow, CameraMove.Widen),
         (HIDE, CameraMove.HidePrevious, CameraMove.HideNext)
     ];
@@ -125,7 +126,7 @@ internal sealed unsafe partial class Picker
         string Length(float steps) => (steps * CameraPose.DISTANCE).ToString(METRES);
         string Angle(int degrees) => degrees.ToString(ANGLES);
         string[] values = [Length(position.X), Length(position.Z), Length(position.Y), Angle(position.Yaw), Angle(position.Pitch),
-            Angle(position.Lens * CameraPose.DEGREES), position.Hidden.ToString()];
+            Angle(position.Roll), Angle(position.Lens * CameraPose.DEGREES), position.Hidden.ToString()];
         Enumerable.Range(ORIGIN, AXES.Length).ToList().ForEach(index =>
             _PhotoTool(index, _CameraWidth, index == _axis, AXES[index].Name, values[index]));
     }

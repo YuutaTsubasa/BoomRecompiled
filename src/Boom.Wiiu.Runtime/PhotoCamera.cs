@@ -6,35 +6,26 @@ namespace Boom.Wiiu;
 
 internal static class PhotoCamera
 {
-    private readonly record struct Basis(Vector3 Right, Vector3 Forward, Vector3 Up, Vector3 Position)
+    private static PhotoView _ReadView(uint address)
     {
-        private static bool _Unit(Vector3 v) => Math.Abs(v.LengthSquared() - UNIT) < EPSILON;
-        internal bool Valid => _Unit(Right) && _Unit(Forward) && _Unit(Up) && float.IsFinite(Position.LengthSquared());
+        Vector3 Column(uint offset) => new((float)M.RF32(address + offset), (float)M.RF32(address + ROW + offset),
+            (float)M.RF32(address + LAST + offset));
+        return new(Column(NONE), Column(WORD), Column(WORD + WORD), Column(OFFSET));
+    }
 
-        internal static Basis Read(uint address)
+    private static void _WriteView(uint address, PhotoView view)
+    {
+        void Column(uint offset, Vector3 value)
         {
-            Vector3 Column(uint offset) => new((float)M.RF32(address + offset), (float)M.RF32(address + ROW + offset),
-                (float)M.RF32(address + LAST + offset));
-            return new(Column(NONE), Column(WORD), Column(WORD + WORD), Column(OFFSET));
+            M.WF32(address + offset, value.X);
+            M.WF32(address + ROW + offset, value.Y);
+            M.WF32(address + LAST + offset, value.Z);
         }
 
-        internal void Apply(uint address, CameraPose pose)
-        {
-            void Column(uint offset, Vector3 value)
-            {
-                M.WF32(address + offset, value.X);
-                M.WF32(address + ROW + offset, value.Y);
-                M.WF32(address + LAST + offset, value.Z);
-            }
-
-            var yaw = Quaternion.CreateFromAxisAngle(Up, float.DegreesToRadians(-pose.Yaw));
-            var pitch = Quaternion.CreateFromAxisAngle(Right, float.DegreesToRadians(pose.Pitch));
-            var rotation = yaw * pitch;
-            Column(NONE, Vector3.Transform(Right, rotation));
-            Column(WORD, Vector3.Transform(Forward, rotation));
-            Column(WORD + WORD, Vector3.Transform(Up, rotation));
-            Column(OFFSET, Position + (Right * pose.X + Forward * pose.Y + Up * pose.Z) * CameraPose.DISTANCE);
-        }
+        Column(NONE, view.Right);
+        Column(WORD, view.Forward);
+        Column(WORD + WORD, view.Up);
+        Column(OFFSET, view.Position);
     }
 
     private const string PROXY_NAME = "Render__12CRenderProxyFRC11SRendParams";
@@ -49,14 +40,14 @@ internal static class PhotoCamera
     private const uint FLAG_BYTES = sizeof(byte), PRIMARY = 0, GAME_CLOCK = 0, STOP = 1, RUN = 0, NONE = 0;
     private const int VIEW_SIZE = 560, GETTER_SIZE = 16, RENDER_SIZE = 1060, TIMER_SIZE = 188;
     private const int INITIAL = 0, FLIGHT_RENDERS = 1, SETTLE = 3;
-    private const float MIN_FOV = .1f, MAX_FOV = 3, UNIT = 1, EPSILON = .025f;
+    private const float MIN_FOV = .1f, MAX_FOV = 3;
     private static bool _supported;
     private static volatile uint _timer;
     private static volatile bool _ready, _enabled;
     private static volatile int _renders, _requiredRenders;
     private static uint _held;
     private static CameraPose _pose;
-    private static Basis? _origin;
+    private static PhotoView? _origin;
 
     internal static bool Available => _supported && _ready && _ValidTimer(_timer) && Runtime.Coop is { SoloScene: true };
     internal static bool Settled => !_enabled || _renders >= _requiredRenders;
@@ -159,13 +150,13 @@ internal static class PhotoCamera
         _ready = M.IsMapped(address, VIEW_SIZE) && M.RF32(address + FOV) is > MIN_FOV and < MAX_FOV;
         if (!_enabled || !_ready || _held == NONE || !Available) return false;
 
-        var basis = _origin ??= Basis.Read(address);
+        var basis = _origin ??= _ReadView(address);
         if (!basis.Valid) return false;
 
         var saved = M.Span(address, VIEW_SIZE).ToArray();
         try
         {
-            basis.Apply(address, _pose);
+            _WriteView(address, basis.Move(_pose));
             if (_pose.Lens != INITIAL)
             {
                 var offset = float.DegreesToRadians(_pose.Lens * CameraPose.DEGREES);

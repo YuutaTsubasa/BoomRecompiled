@@ -2,7 +2,7 @@ namespace Boom.Launcher;
 
 internal enum CameraMove : byte
 {
-    None, Left, Right, Lower, Raise, Backward, Forward, TurnLeft, TurnRight, Down, Up, Narrow, Widen, HideNext, HidePrevious, Fly, Reset
+    None, Left, Right, Lower, Raise, Backward, Forward, TurnLeft, TurnRight, Down, Up, Narrow, Widen, HideNext, HidePrevious, Fly, RollLeft, RollRight, Reset
 }
 
 internal enum HiddenHero { None, Sonic, Tails, Knuckles, Amy, Team }
@@ -23,7 +23,7 @@ internal readonly record struct CameraDelta(int X, int Y, int Z, int Yaw, int Pi
     }
 }
 
-internal readonly record struct CameraPose(float X, float Y, float Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden)
+internal readonly record struct CameraPose(float X, float Y, float Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden, int Roll = 0)
 {
     private const int STEP = 1, TURN = 180, TILT = 80, LENS = 6;
     internal const float DISTANCE = .25f, MAX_METRES = 30;
@@ -61,6 +61,8 @@ internal readonly record struct CameraPose(float X, float Y, float Z, int Yaw, i
         CameraMove.TurnRight => this with { Yaw = Math.Min(TURN, Yaw + DEGREES) },
         CameraMove.Down => this with { Pitch = Math.Max(-TILT, Pitch - DEGREES) },
         CameraMove.Up => this with { Pitch = Math.Min(TILT, Pitch + DEGREES) },
+        CameraMove.RollLeft => this with { Roll = Math.Max(-TURN, Roll - STEP) },
+        CameraMove.RollRight => this with { Roll = Math.Min(TURN, Roll + STEP) },
         CameraMove.Narrow => this with { Lens = Math.Max(-LENS, Lens - STEP) },
         CameraMove.Widen => this with { Lens = Math.Min(LENS, Lens + STEP) },
         CameraMove.HideNext => this with { Hidden = Hidden == HiddenHero.Team ? HiddenHero.None : Hidden + STEP },

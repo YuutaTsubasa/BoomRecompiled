@@ -72,6 +72,7 @@ Action[] tests =
     PhotoImageTests.Run,
     PhotoPipeTests.Run,
     PhotoStudioTests.Run,
+    PhotoViewTests.Run,
     HandheldGamepadTests.FocusAndReconnect,
     PromptTests.PhysicalButtons,
     KpadTests.ExtraPads,

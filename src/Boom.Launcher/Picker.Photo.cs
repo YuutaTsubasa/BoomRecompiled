@@ -8,7 +8,7 @@ internal sealed unsafe partial class Picker
 {
     private const string PHOTO_LABEL = "Photo Mode", PHOTO_HINT = "Frame a shot and save a PNG. Shortcut during play: F8.";
     private const string PHOTO_TITLE = "PHOTO MODE", PHOTO_SAVED = "PNG saved to Screenshots", PHOTO_FAILED = "Could not save PNG";
-    private const string PHOTO_ZOOM = "Zoom", PHOTO_X = "Pan X", PHOTO_Y = "Pan Y", PHOTO_ROLL = "Roll";
+    private const string PHOTO_ZOOM = "Zoom", PHOTO_X = "Pan X", PHOTO_Y = "Pan Y", PHOTO_ROLL = "Roll", PHOTO_CROP_ROLL = "2D Roll";
     private const string PHOTO_EV = "Exposure", PHOTO_FILTER = "Filter", PHOTO_HUD = "HUD", PHOTO_GRID = "Grid";
     private const string PHOTO_TIP = "Zoom in to pan", PHOTO_NO_HUD = "No separate HUD detected";
     private const string PHOTO_SAVE = "Save PNG", PHOTO_RESET = "Reset", PHOTO_HIDE = "Hide UI", PHOTO_BACK = "Back";
@@ -19,7 +19,7 @@ internal sealed unsafe partial class Picker
     private const int PHOTO_RESET_X = 511, PHOTO_HIDE_X = 692, PHOTO_SAVE_X = 891, PHOTO_BACK_X = 1108;
     private const float PHOTO_KEY_SCALE = .86f;
     private static readonly string[] PHOTO_LABELS =
-        [PHOTO_ZOOM, PHOTO_X, PHOTO_Y, PHOTO_ROLL, PHOTO_EV, PHOTO_FILTER, PHOTO_HUD, PHOTO_GRID];
+        [PHOTO_ZOOM, PHOTO_X, PHOTO_Y, PHOTO_CROP_ROLL, PHOTO_EV, PHOTO_FILTER, PHOTO_HUD, PHOTO_GRID];
 
     private TitleScene.LyricHeadings? _photoHeadings;
     private PhotoFrame? _photoFrame;

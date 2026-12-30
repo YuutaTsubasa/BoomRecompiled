@@ -218,7 +218,10 @@ TV frame is available. Otherwise, the HUD control shows N/A.
   Drag to look around, use Space/Ctrl for height and scroll for field of view.
   On a controller, look with the right stick and change height with the triggers.
   Direct movement uses steps up to 0.125 m. Push the stick gently for finer
-  control. The adjustment row uses 0.25 m steps, with a 30 m limit per axis. Choose **Hide**
+  control. The adjustment row uses 0.25 m steps, with a 30 m limit per axis.
+  Turning keeps the horizon level. Move along the ground plane and adjust height
+  separately. **Roll** in Free Camera banks the 3D view in one-degree steps.
+  **2D Roll** in Photo Tools rotates and crops the finished frame. Choose **Hide**
   to remove a hero or the whole team from the shot. The game
   redraws for each step. Some effects may advance and objects outside
   the original view may be missing. Reset to recover the original frame.
