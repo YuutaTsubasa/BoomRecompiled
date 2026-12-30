@@ -38,6 +38,7 @@ internal static unsafe partial class Renderer
         if (prog is null) { Stats.Skipped++; return; }
 
         _Phase(PROGRAM_PHASE);
+        if (_collectPhoto) _BeforeInterface(s, prog);
         var scale = _BindTargets(s, prog.Ps.ColorOutputs);
         if (doublePixels != (scale > RenderQuality.NATIVE))
         {

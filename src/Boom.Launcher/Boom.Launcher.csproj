@@ -24,6 +24,7 @@
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
     <Compile Include="..\BackgroundPlayback.cs" />
+    <Compile Include="..\PixelTraversal.cs" />
     <Compile Include="..\MouseProfile.cs" />
     <Compile Include="..\PlayerSlots.cs" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />

@@ -43,6 +43,7 @@
     <Compile Include="../../src/GameMenu.cs" Link="GameMenu.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StepFile.cs" Link="StepFile.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/TitleAdvance.cs" Link="TitleAdvance.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/PhotoView.cs" Link="PhotoView.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelOcclusion.cs" Link="LevelOcclusion.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LairVisibility.cs" Link="LairVisibility.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SlotCompletion.cs" Link="SlotCompletion.cs" />
@@ -75,6 +76,9 @@
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/Boom.Launcher/LinkExchange.cs" Link="LinkExchange.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
+    <Compile Include="../../src/Boom.Launcher/PhotoImage.cs" Link="PhotoImage.cs" />
+    <Compile Include="../../src/Boom.Launcher/PhotoFlight.cs" Link="PhotoFlight.cs" />
+    <Compile Include="../../src/Boom.Launcher/PhotoStudio.cs" Link="PhotoStudio.cs" />
     <Compile Include="../../src/MenuPreview.cs" Link="MenuPreview.cs" />
     <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
     <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />

@@ -16,6 +16,9 @@ internal sealed unsafe partial class Picker
         if (preview == null || Game.All[selected].WiiU != (preview.Format == MenuPreview.TV)) return;
 
         _previewIndex = selected;
+        _photoFrame = preview.Photo;
+        _freeCamera = preview.CanMove;
+        if (preview.OpenPhoto && !ConfirmSingle && _CanPhoto(selected)) _OpenPhoto();
         _pausedMain = _SnapshotTexture(preview.Main, preview.MainWidth);
         _pausedPad = _SnapshotTexture(preview.Pad, preview.PadWidth);
     }
@@ -83,6 +86,10 @@ internal sealed unsafe partial class Picker
 
     private void _ReleasePreview()
     {
+        if (_photoFrame != null && Page == Page.Settings) _row = FIRST_ROW;
+        _ClosePhoto();
+        _photoFrame = null;
+        _EndCamera();
         if (_pausedMain != null) SDL_DestroyTexture(_pausedMain);
         if (_pausedPad != null) SDL_DestroyTexture(_pausedPad);
         _pausedMain = _pausedPad = null;

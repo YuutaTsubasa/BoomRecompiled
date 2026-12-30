@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced, AddOn }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced, AddOn, Photo }
 
 internal sealed unsafe partial class Picker
 {
@@ -99,6 +99,8 @@ internal sealed unsafe partial class Picker
     private MenuAction[] _Rows(int selected)
     {
         var rows = _GameRows(selected);
+        if (_CanPhoto(selected)) return [.. rows[..^STEP], MenuAction.Photo, MenuAction.Bind];
+
         return _CanExport ? [.. rows, MenuAction.Export] : rows;
     }
 
@@ -109,7 +111,7 @@ internal sealed unsafe partial class Picker
         return Dual ? HANDHELD_DUAL : HANDHELD_WINDOW;
     }
 
-    private int _RowCount(int selected) => _GameRows(selected).Length + (_CanExport ? STEP : ORIGIN);
+    private int _RowCount(int selected) => _GameRows(selected).Length + (_CanExport || _CanPhoto(selected) ? STEP : ORIGIN);
     private static int _Wrap(int value, int delta, int count) => (value + delta + count) % count;
 
     public MenuAction Navigate(SDL_Scancode key, ref int selected, out int delta)
@@ -208,6 +210,12 @@ internal sealed unsafe partial class Picker
         if (!confirm && !horizontal) return MenuAction.None;
 
         var action = _Rows(selected)[_row];
+        if (action == MenuAction.Photo)
+        {
+            if (confirm) _OpenPhoto();
+            return MenuAction.None;
+        }
+
         if (action == MenuAction.Advanced)
         {
             if (!confirm) return MenuAction.None;
@@ -332,7 +340,7 @@ internal sealed unsafe partial class Picker
         return _ClickAction(x);
     }
 
-    private bool _Adjustable(int selected) => Extras != null || Page == Page.Settings && _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind);
+    private bool _Adjustable(int selected) => Extras != null || Page == Page.Settings && _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind or MenuAction.Photo);
 
     private SDL_Scancode _ClickAction(float x)
     {
@@ -371,7 +379,7 @@ internal sealed unsafe partial class Picker
         {
             _row = row;
             var action = _Rows(selected)[row];
-            if (action is MenuAction.Bind or MenuAction.Advanced) return SDL_SCANCODE_RETURN;
+            if (action is MenuAction.Bind or MenuAction.Advanced or MenuAction.Photo) return SDL_SCANCODE_RETURN;
 
             if (action == MenuAction.Export && x - _RowLeft(row, y) is < PREVIOUS_LEFT or >= PREVIOUS_RIGHT and < EXPORT_EDGE)
                 return SDL_SCANCODE_RETURN;

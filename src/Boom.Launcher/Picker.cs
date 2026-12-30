@@ -78,6 +78,8 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Dispose()
     {
         _PauseMedia(true);
+        _ReleasePreview();
+        _photoHeadings?.Dispose();
         Array.ForEach(Game.Indices, i =>
         {
             if (_art[i] != null) SDL_DestroyTexture(_art[i]);
@@ -281,6 +283,13 @@ internal sealed unsafe partial class Picker : IDisposable
         ScreenMode mode = ScreenMode.Single, int scale = DEFAULT_SCALE, GameRenderer renderer = GameRenderer.Default)
     {
         _activeGame = selected;
+        if (_studio is { } studio)
+        {
+            _PreparePhotoHeadings(files[selected], shot != null);
+            _DrawPhoto(studio, controller, shot);
+            return;
+        }
+
         _UpdateMedia(files, selected, shot != null);
         _Resize();
         if (OperatingSystem.IsIOS())

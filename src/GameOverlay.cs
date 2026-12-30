@@ -12,8 +12,17 @@ internal static unsafe class GameOverlay
     private static readonly SettingsShortcut SHORTCUT = new();
     private const ulong NO_TIMESTAMP = 0;
     private static readonly BackgroundPlayback PLAYBACK = new(MenuStartup.PauseGame);
-    internal static bool Muted => PLAYBACK.Muted;
-    private static bool _draining, _requested;
+    internal static bool Muted => _open || PLAYBACK.Muted;
+    private static int _cameraMove;
+    internal static bool InSettings => _open;
+    internal static void QueueMove(CameraMove move) => Interlocked.Exchange(ref _cameraMove, (int)move);
+    internal static CameraMove TakeMove() => (CameraMove)Interlocked.Exchange(ref _cameraMove, (int)CameraMove.None);
+    private static int _photoPending;
+    internal static bool TakePhotoRequest() => Interlocked.Exchange(ref _photoPending, IDLE_PHOTO) != IDLE_PHOTO;
+    private const int IDLE_PHOTO = 0, PENDING_PHOTO = 1;
+    internal static void QueuePhoto() => Interlocked.Exchange(ref _photoPending, PENDING_PHOTO);
+    private static bool _draining, _requested, _photo;
+    internal static bool Photos { get; private set; }
     private static bool Available => MenuStartup.Settings != null;
     private static bool _open, _confirmSingle;
 
@@ -34,6 +43,7 @@ internal static unsafe class GameOverlay
 
     internal static void Configure(bool tv)
     {
+        Photos = tv && Environment.GetEnvironmentVariable(MenuPreview.PHOTO_SETTING) == MenuPreview.VERSION;
         _controls = ControlMap.Gameplay(tv);
         Reload();
     }
@@ -87,7 +97,7 @@ internal static unsafe class GameOverlay
 
         var action = (SDL_EventType)e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat
             ? map.Keyboard(e.key.scancode) : map.Controller(button);
-        if ((SDL_EventType)e.type == SDL_EVENT_KEY_DOWN) GameScreenshot.Request(e.key, action);
+        if ((SDL_EventType)e.type == SDL_EVENT_KEY_DOWN) _CaptureKey(e.key, action);
         return action switch
         {
             ControlId.Expand => SDL_SCANCODE_F2,
@@ -95,6 +105,21 @@ internal static unsafe class GameOverlay
             ControlId.Swap => SDL_SCANCODE_F4,
             _ => SDL_SCANCODE_UNKNOWN
         };
+    }
+
+    private static void _CaptureKey(SDL_KeyboardEvent key, ControlId action)
+    {
+        GameScreenshot.Request(key, action);
+        if (key.repeat || key.scancode != SDL_SCANCODE_F8) return;
+
+        RequestPhoto(action);
+    }
+
+    internal static void RequestPhoto(ControlId action)
+    {
+        if (!Photos || !Available || LiveLink.Active || _open || _draining || _requested || action != ControlId.None) return;
+
+        _requested = _photo = true;
     }
 
     internal static bool Stick(SDL_Gamepad* pad, bool left) =>
@@ -143,6 +168,14 @@ internal static unsafe class GameOverlay
         return _Capture(window, pads, current, snapshot, apply, profiles, coop);
     }
 
+    private static MenuPreview? _Preview(Func<MenuPreview?> snapshot)
+    {
+        var preview = Environment.GetEnvironmentVariable(MenuPreview.SETTING) == MenuPreview.VERSION ? snapshot() : null;
+        if (preview?.Photo != null) preview.OpenPhoto = _photo && !_confirmSingle;
+        _photo = false;
+        return preview;
+    }
+
     private static bool _Capture(SDL_Window* window, List<nint> pads, ScreenMode current,
         Func<MenuPreview?> snapshot, Action<ScreenMode> apply, ControlMap[]? profiles, bool coop)
     {
@@ -150,7 +183,7 @@ internal static unsafe class GameOverlay
         {
             _requested = false;
             SHORTCUT.Reset();
-            var preview = Environment.GetEnvironmentVariable(MenuPreview.SETTING) == MenuPreview.VERSION ? snapshot() : null;
+            var preview = _Preview(snapshot);
             PLAYBACK.Update(primary: false, secondary: false, overlay: true, now: NO_TIMESTAMP);
             var request = new MenuPipe.Request(current, coop, coop && _confirmSingle);
             _confirmSingle = false;

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 
@@ -53,6 +54,14 @@ internal sealed class MenuPipe : IDisposable
     }
 
     internal const string PARTNER = "BOOM_CONNECT_PARTNER", LYRIC = "rol", CRYSTAL = "sc";
+    internal CameraDelta Flight { get; private set; }
+    private const int CAMERA_BASE = 128;
+    internal static Notice Camera(CameraMove move) => (Notice)(CAMERA_BASE + (int)move);
+    internal static bool CameraCommand(Notice notice) =>
+        (int)notice is > CAMERA_BASE and <= CAMERA_BASE + (int)CameraMove.Reset;
+    internal static CameraMove Movement(Notice notice) => (CameraMove)((int)notice - CAMERA_BASE);
+
+    internal const Notice LAUNCHER_TO_GAME_PHOTO = Notice.MouseReleased;
     internal const Notice LAUNCHER_TO_GAME_MOUSE_TOGGLE = Notice.MouseCaptured;
     internal static bool LinkSignal(Notice notice) => notice is >= Notice.LinkBack and <= Notice.LinkSplit;
     internal static bool LinkRequest(Notice notice) => notice is >= Notice.LinkLyric and <= Notice.LinkTier3;
@@ -125,15 +134,55 @@ internal sealed class MenuPipe : IDisposable
     private readonly object _writeLock = new();
     private bool _cancelPending;
     private const Notice GAME_TO_LAUNCHER_PREVIEW = Notice.Activate;
-    private const int PIXEL_BYTES = sizeof(uint);
+    private const byte PHOTO_TV = 3, NO_FLAGS = 0, OPEN_PHOTO = 1, CLEAN_FRAME = 2, MOVE_CAMERA = 4;
+    private const byte BOTH = OPEN_PHOTO + CLEAN_FRAME, MAX_FLAGS = BOTH + MOVE_CAMERA;
+    private const int HEIGHT_OFFSET = sizeof(ushort), VIEW_OFFSET = HEIGHT_OFFSET + sizeof(ushort);
+    private const int FLAGS_OFFSET = VIEW_OFFSET + sizeof(ushort);
+    private const int HEADER_BYTES = FLAGS_OFFSET + sizeof(byte), PIXEL_BYTES = sizeof(uint), CHUNK_BYTES = 65536;
+    private const string BAD_PHOTO = "Invalid photo preview.";
+    private readonly byte[] _chunk = new byte[CHUNK_BYTES];
     private MenuPreview? _preview;
     internal MenuPreview? TakePreview() => Interlocked.Exchange(ref _preview, null);
 
     private async Task _ReadPixels(uint[] pixels, CancellationToken token)
     {
-        var bytes = new byte[pixels.Length * PIXEL_BYTES];
-        await _pipe.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
-        MemoryMarshal.Cast<byte, uint>(bytes).CopyTo(pixels);
+        const int first = 0;
+        var length = checked(pixels.Length * PIXEL_BYTES);
+        await Enumerable.InfiniteSequence(first, CHUNK_BYTES).ToAsyncEnumerable().FirstAsync(async (offset, cancellation) =>
+        {
+            var count = Math.Min(length - offset, CHUNK_BYTES);
+            var chunk = _chunk.AsMemory(first, count);
+            await _pipe.ReadExactlyAsync(chunk, cancellation).ConfigureAwait(false);
+            chunk.Span.CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan())[offset..]);
+            return offset + count == length;
+        }, token).ConfigureAwait(false);
+    }
+
+    private async Task<MenuPreview> _ReadPreview(byte format, CancellationToken token)
+    {
+        var preview = new MenuPreview(format == PHOTO_TV ? MenuPreview.TV : format);
+        await _ReadPixels(preview.Main, token).ConfigureAwait(false);
+        await _ReadPixels(preview.Pad, token).ConfigureAwait(false);
+        if (format != PHOTO_TV) return preview;
+
+        var header = new byte[HEADER_BYTES];
+        await _pipe.ReadExactlyAsync(header, token).ConfigureAwait(false);
+        var width = BinaryPrimitives.ReadUInt16LittleEndian(header);
+        var height = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HEIGHT_OFFSET));
+        var viewWidth = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(VIEW_OFFSET));
+        var flags = header[FLAGS_OFFSET];
+        if (!PhotoFrame.Valid(width, height) || flags > MAX_FLAGS) throw new IOException(BAD_PHOTO);
+
+        var pixels = new uint[width * height];
+        await _ReadPixels(pixels, token).ConfigureAwait(false);
+        preview.CanMove = flags >= MOVE_CAMERA;
+        if (preview.CanMove) flags -= MOVE_CAMERA;
+        var clean = flags is CLEAN_FRAME or BOTH ? new uint[pixels.Length] : null;
+        if (clean != null) await _ReadPixels(clean, token).ConfigureAwait(false);
+
+        preview.Photo = new(width, height, pixels, clean, viewWidth);
+        preview.OpenPhoto = flags is OPEN_PHOTO or BOTH;
+        return preview;
     }
 
     private MenuPipe(PipeStream pipe, Action<Notice> receive)
@@ -186,15 +235,7 @@ internal sealed class MenuPipe : IDisposable
                 var notice = (Notice)buffer[SIGNAL_INDEX];
                 if (notice == Notice.Cancel) return true;
 
-                if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
-                {
-                    await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
-                    var preview = new MenuPreview(buffer[SIGNAL_INDEX]);
-                    await _ReadPixels(preview.Main, token).ConfigureAwait(false);
-                    await _ReadPixels(preview.Pad, token).ConfigureAwait(false);
-                    Interlocked.Exchange(ref _preview, preview);
-                }
-                else receive(notice);
+                if (await _ReadPayload(notice, buffer, token).ConfigureAwait(false)) receive(notice);
                 return false;
             }, _stop.Token).ConfigureAwait(false);
         }
@@ -207,17 +248,74 @@ internal sealed class MenuPipe : IDisposable
         }
     }
 
+    private async Task<bool> _ReadPayload(Notice notice, byte[] buffer, CancellationToken token)
+    {
+        if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
+        {
+            await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
+            var preview = await _ReadPreview(buffer[SIGNAL_INDEX], token).ConfigureAwait(false);
+            Interlocked.Exchange(ref _preview, preview);
+            return false;
+        }
+
+        if (notice == Camera(CameraMove.Fly) && _pipe is NamedPipeClientStream)
+        {
+            var packet = new byte[CameraDelta.SIZE];
+            await _pipe.ReadExactlyAsync(packet, token).ConfigureAwait(false);
+            Flight = CameraDelta.Decode(packet);
+        }
+
+        return true;
+    }
+
+    private void _WritePixels(uint[] pixels)
+    {
+        const int first = 0, chunk = CHUNK_BYTES / PIXEL_BYTES;
+        Enumerable.InfiniteSequence(first, chunk).First(offset =>
+        {
+            var count = Math.Min(pixels.Length - offset, chunk);
+            _pipe.Write(MemoryMarshal.AsBytes(pixels.AsSpan(offset, count)));
+            return offset + count == pixels.Length;
+        });
+    }
+
     private void _WritePreview(MenuPreview? preview)
     {
         if (preview == null) return;
 
+        var photo = preview.Photo;
+        if (photo != null && preview.Format != MenuPreview.TV) throw new IOException(BAD_PHOTO);
+
         _pipe.WriteByte((byte)GAME_TO_LAUNCHER_PREVIEW);
-        _pipe.WriteByte(preview.Format);
-        _pipe.Write(MemoryMarshal.AsBytes(preview.Main.AsSpan()));
-        _pipe.Write(MemoryMarshal.AsBytes(preview.Pad.AsSpan()));
+        _pipe.WriteByte(photo == null ? preview.Format : PHOTO_TV);
+        _WritePixels(preview.Main);
+        _WritePixels(preview.Pad);
+        if (photo == null) return;
+
+        Span<byte> header = stackalloc byte[HEADER_BYTES];
+        BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)photo.Width);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[HEIGHT_OFFSET..], (ushort)photo.Height);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[VIEW_OFFSET..], (ushort)photo.ViewWidth);
+        header[FLAGS_OFFSET] = preview.OpenPhoto ? OPEN_PHOTO : NO_FLAGS;
+        if (photo.Clean != null) header[FLAGS_OFFSET] += CLEAN_FRAME;
+
+        if (preview.CanMove) header[FLAGS_OFFSET] += MOVE_CAMERA;
+        _pipe.Write(header);
+        _WritePixels(photo.Pixels);
+        if (photo.Clean == null) return;
+
+        _WritePixels(photo.Clean);
     }
 
-    public bool Send(Notice notice, MenuPreview? preview = null)
+    private void _WriteNotice(Notice notice, CameraDelta flight)
+    {
+        _pipe.WriteByte((byte)notice);
+        if (notice != Camera(CameraMove.Fly) || _pipe is not NamedPipeServerStream) return;
+
+        _pipe.Write(flight.Encode());
+    }
+
+    public bool Send(Notice notice, MenuPreview? preview = null, CameraDelta flight = default)
     {
         try
         {
@@ -226,7 +324,7 @@ internal sealed class MenuPipe : IDisposable
                 if (_connection.IsCompletedSuccessfully)
                 {
                     _WritePreview(preview);
-                    _pipe.WriteByte((byte)notice);
+                    _WriteNotice(notice, flight);
                 }
                 else if (notice == Notice.Cancel) _cancelPending = true;
                 else return false;

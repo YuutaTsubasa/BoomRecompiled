@@ -110,6 +110,7 @@ internal sealed unsafe partial class Picker
     private void _RowIcon(MenuAction kind, float x, float y, uint color)
     {
         if (kind is MenuAction.Layout or MenuAction.MainDisplay or MenuAction.TouchDisplay) _Monitor(x, y, color, MONITOR_SCALE);
+        else if (kind == MenuAction.Photo) _CameraIcon(x, y, color);
         else if (kind == MenuAction.Advanced)
         {
             const int half = 13, inset = 5, rise = 6, size = 7, weight = 2;
