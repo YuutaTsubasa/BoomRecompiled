@@ -58,6 +58,16 @@ internal static class ControlTests
             void Key(SDL_Scancode code) => editor.Handle(code, SDL_GAMEPAD_BUTTON_INVALID, library);
             void Pad(SDL_GamepadButton button) => editor.Handle(SDL_SCANCODE_UNKNOWN, button, library);
             void Choose(ControlId action, bool pad = false) => editor.Select(Array.IndexOf(editor.Map.Actions, action), pad);
+            Key(SDL_SCANCODE_G);
+            Equal(true, editor.GuideOpen);
+            Key(SDL_SCANCODE_R);
+            Key(SDL_SCANCODE_RETURN);
+            Equal(false, editor.GuideOpen);
+            Equal(false, editor.Capturing);
+            Pad(SDL_GAMEPAD_BUTTON_BACK);
+            Equal(true, editor.GuideOpen);
+            Key(SDL_SCANCODE_ESCAPE);
+            Equal(false, editor.GuideOpen);
             Choose(ControlId.MoveUp);
             Key(SDL_SCANCODE_F11);
             Equal(true, editor.Capturing);

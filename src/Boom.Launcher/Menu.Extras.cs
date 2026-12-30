@@ -46,7 +46,7 @@ internal static unsafe partial class Program
             var files = _files[index];
             var folder = files == null ? null : library.SaveFolder(game, files.Version);
             var backups = view.InGame || files == null ? null : library.Backups(game, files.Version);
-            var section = view.Extras?.Current ?? (view.FromSettings ? ExtraSection.Improvement : (ExtraSection?)null);
+            var section = view.Extras?.Current;
             void Reset()
             {
                 preloads.Reset(index);
@@ -55,7 +55,7 @@ internal static unsafe partial class Program
                 view.NeedsBuild[index] = !library.HasBuild(game, files.Version);
             }
 
-            view.Extras = new ExtraPages(index, folder, backups, Reset, library, files?.Version ?? Formats.Wiiu.WiiUContent.BASE_VERSION);
+            view.Extras = new ExtraPages(index, folder, backups, Reset, library, files?.Version ?? Formats.Wiiu.WiiUContent.BASE_VERSION, view.FromSettings);
             if (section == null) return;
 
             int tab = Array.IndexOf(view.Extras.Sections, section.Value);

@@ -59,7 +59,8 @@ internal sealed unsafe partial class Picker
         if (Extras is { } extra)
         {
             Prompt(NAV_KEY, _KeyLabel(controller, GAMEPAD_ARROWS, ARROW_KEYS), NAVIGATE_LABEL);
-            Prompt(CHANGE_KEY, ADJUST_KEYS, SECTION_LABEL);
+            if (extra.Adjustable)
+                Prompt(CHANGE_KEY, ADJUST_KEYS, extra.Current == ExtraSection.Improvement ? ADJUST_LABEL : SECTION_LABEL);
             if (!InGame) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
             if (extra.Actionable) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ExtraAction(extra), true);
             Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());

@@ -5,7 +5,7 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    private const string IMPROVEMENT_LABEL = "Improvement", TOGGLE_LABEL = "Toggle", CYCLE_VALUE = "Change";
+    private const string TOGGLE_LABEL = "Toggle", CYCLE_VALUE = "Change";
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
     private const string DLC_LABEL = "Luminous Suits DLC", AUTO_DLC = "Auto", LINKED_DLC = "Linked";
@@ -25,6 +25,7 @@ internal sealed unsafe partial class Picker
     private const string GLOBAL_SCOPE = "ALL GAMES", TITLE_SCOPE = "THIS GAME";
     private const int LIST_TOP = 218, LIST_BOTTOM = 575, GROUP_STEP = 34, OPTION_STEP = 50, OPTION_H = 44;
     private const int LIST_WIDTH = 915, LIST_INSET = 21, LIST_LABEL_W = 590, LIST_VALUE_W = 240;
+    private const int VALUE_ARROW = 104;
     private const int LIST_VALUE_X = 1076, SCOPE_X = 1132, RANGE_X = 1150, RANGE_Y = 181, RANGE_W = 164;
     private const int ITEM_PAD = 9, GROUP_PAD = 6, GROUP_SIZE = 16, GROUP_W = 260;
     private const int TRACK_W = 7, TRACK_X = GUIDE_X + GUIDE_WIDTH - TRACK_W, TRACK_H = LIST_BOTTOM - LIST_TOP;
@@ -138,6 +139,9 @@ internal sealed unsafe partial class Picker
         if (row < ORIGIN) return SDL_SCANCODE_UNKNOWN;
 
         page.SelectRow(row);
+        if (page.Adjustable && x >= LIST_VALUE_X - LIST_VALUE_W / HALVES && x < LIST_VALUE_X)
+            return SDL_SCANCODE_LEFT;
+
         return SDL_SCANCODE_RETURN;
     }
 
@@ -182,7 +186,7 @@ internal sealed unsafe partial class Picker
             }
 
             var (label, value) = _ImprovementValue(page, item, scale);
-            _ImprovementRow(y, label, value, accent, page.Row == index);
+            _ImprovementRow(y, label, value, accent, page.Row == index, item != Improvement.AddOn);
         });
         _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, page.Message ?? _ImprovementHint(page),
             page.Message == null ? QUIET : accent, GUIDE_WIDTH, alignLeft: true);
@@ -217,7 +221,7 @@ internal sealed unsafe partial class Picker
         _Text(LOCK_TITLE, y + LOCK_INSET, GROUP_SIZE, string.Format(LOCK_REQUIRED, reward.Title), color, LOCK_TITLE_WIDTH, Face.SemiBold, true);
     }
 
-    private void _ImprovementRow(int y, string label, string value, uint accent, bool active)
+    private void _ImprovementRow(int y, string label, string value, uint accent, bool active, bool adjustable)
     {
         var ink = active ? INK : WHITE;
         _Box(GUIDE_X, y, LIST_WIDTH, OPTION_H, active ? PAPER : INK, PANEL_ALPHA);
@@ -225,5 +229,9 @@ internal sealed unsafe partial class Picker
         _Text(GUIDE_X + LIST_INSET, y + ITEM_PAD, HISTORY_SIZE, label, ink,
             LIST_LABEL_W, Face.ExtraBold, true);
         _Text(LIST_VALUE_X, y + ITEM_PAD, HISTORY_SIZE, value, ink, LIST_VALUE_W, Face.ExtraBold);
+        if (!active || !adjustable) return;
+
+        _Chevron(LIST_VALUE_X - VALUE_ARROW, y + LOCK_MID, -ADVANCE, ink);
+        _Chevron(LIST_VALUE_X + VALUE_ARROW, y + LOCK_MID, ADVANCE, ink);
     }
 }

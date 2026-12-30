@@ -56,8 +56,7 @@ internal static class BackgroundTests
             Equal(true, library.RecordAwards([LyricProgress.Parse(ProgressTests.Sample())]));
             ExtraPages Open(int index)
             {
-                var page = new ExtraPages(index, null, null, null, library);
-                page.Select(Array.IndexOf(page.Sections, ExtraSection.Improvement));
+                var page = new ExtraPages(index, null, null, null, library, advanced: true);
                 return page;
             }
 

@@ -29,7 +29,7 @@ internal static unsafe partial class Program
                 }
             }
 
-            if (!editor.Capturing && !editor.MouseOpen && (key == SDL_Scancode.SDL_SCANCODE_P ||
+            if (!editor.Capturing && !editor.GuideOpen && !editor.MouseOpen && (key == SDL_Scancode.SDL_SCANCODE_P ||
                 button == SDL_GamepadButton.SDL_GAMEPAD_BUTTON_LEFT_STICK))
             {
                 editor.CycleStyle(view.Prompts, library);

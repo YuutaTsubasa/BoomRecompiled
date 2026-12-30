@@ -120,7 +120,7 @@ once per second, for example `[60 FPS]`. It includes interpolated frames
 submitted for display and excludes the separate touch screen. The monitor
 may show fewer frames. Older Vulkan modules count presentation attempts.
 
-Choose these options in **Settings** for each game. Changes made from the
+On desktop, use **Settings → Advanced Options → Graphics** for each game. On mobile, use **Settings**. Changes made from the
 in-game menu take effect when you select **Resume**.
 
 - **Aspect Ratio → 16:9** keeps the existing composition. **Widescreen**
@@ -143,7 +143,7 @@ in-game menu take effect when you select **Resume**.
 
 ### Rise of Lyric graphics quality
 
-Desktop players can adjust two independent options in **Settings**. Both
+Desktop players can adjust two independent options in **Settings → Advanced Options → Graphics**. Both
 default to **1× Native**. Restart the game to apply a change.
 
 - **TV Resolution** at **2× Native** renders the main 1280 × 720 view at
@@ -235,7 +235,7 @@ Save your progress in the game first. On 3DS, a solo R3 toggles zoom on release.
 
 ## Local Nintendo 3DS Connect
 
-Import both games and choose a connection mode in **Extras → Improvement → Local Link** on Windows. The same preference applies to both games. No second device or network is needed.
+Import both games and choose a connection mode in **Settings → Advanced Options → Local Link** on Windows. The same preference applies to both games. No second device or network is needed.
 
 **Live** (Windows default when both games are ready) opens the other game alongside the one you are playing. Start from either menu, then use the same steps in the other game.
 
@@ -250,18 +250,21 @@ In Quick mode the launcher reads the selected slot when starting *Rise of Lyric*
 
 ## Desktop Extras
 
-Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act. The **Control Guide** still lists your bindings.
+Open **Extras** from the launcher or the in-game menu. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act.
 
 - **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
 - **Extras → Achievements** tracks two local *Rise of Lyric* rewards. Finish the story in any slot to unlock **Faster Hub Movement**. Complete every goal in the Completion Tracker in one slot to unlock **Faster Stage Movement**. A rounded 100% alone does not count. Existing saves count, and rewards stay unlocked across new games. **Clear** resets achievements after confirmation and leaves saves and backups untouched. Any qualifying saves immediately unlock their rewards again. The 3DS achievement pages are still under construction.
 - **Save Backups** keeps up to five distinct snapshots per game and save location, taken before and after play. Return to Games to restore one. The confirmation defaults to Cancel. Restoring replaces **all slots** in that save location and backs up current saves first. US and European 3DS saves have separate histories.
-- In *Rise of Lyric*, open **Extras → Improvement → Gameplay** to set **Faster Hub Movement** and **Faster Stage Movement** separately. Press Confirm to cycle through **OFF**, **1.25×**, **1.5×**, **1.75×** and **2×**. Select **Resume** to apply both settings. Both default to OFF. Locked rows show the required achievement. Saved speeds only apply after unlocking the corresponding reward. The multipliers affect player-controlled running and sprinting. AI teammates, vertical speed and scripted chase movement stay unchanged. Higher speed can carry you farther when jumping or cause you to overshoot a turn.
-- **Extras → Improvement → Gameplay → Knuckles Jump Fix** is off by default for the base version of *Rise of Lyric*. Enable it to resume Knuckles’ rising air attack after a pause, preventing repeated jumps before landing. Select **Resume** to apply changes during play. If the desktop launcher shows **Prepare** after you enable the fix, select it once to update the local build.
-- In **Extras → Improvement → Gameplay → Luminous Suits DLC**, select your extracted US DLC folder containing `code`, `content` and `meta`. If prompted, choose the matching `title.tik` from your own DLC dump. The launcher saves only local paths. Relaunch, select a save, then set **Alternate Outfits** to **On** below **Nintendo 3DS Connect**. **Unlink** restores automatic detection of the game’s `dlc` folder or WUA. This replaces the fan-made glow setting.
-- **Extras → Improvement → Gameplay → Accurate Completion** is optional for *Rise of Lyric*. File Select and Completion Tracker show two decimal places based on the seven saved goals, without the original bonus. Incomplete files stop at 99.99% even when rounding would show 100.00%. This leaves saves and unlocks unchanged. Turn it off to restore the original display.
-- **Improvement** groups options in a scrolling list. Open it directly with **Settings → Advanced Options**. Back returns to that row when you use this shortcut. Use Up and Down, the mouse wheel, or the scroll bar. Press Confirm or click a row to change its value.
+
+## Advanced Options
+
+- In *Rise of Lyric*, open **Settings → Advanced Options → Gameplay** to set **Faster Hub Movement** and **Faster Stage Movement** separately. Press Confirm to cycle through **OFF**, **1.25×**, **1.5×**, **1.75×** and **2×**. Select **Resume** to apply both settings. Both default to OFF. Locked rows show the required achievement. Saved speeds only apply after unlocking the corresponding reward. The multipliers affect player-controlled running and sprinting. AI teammates, vertical speed and scripted chase movement stay unchanged. Higher speed can carry you farther when jumping or cause you to overshoot a turn.
+- **Settings → Advanced Options → Gameplay → Knuckles Jump Fix** is off by default for the base version of *Rise of Lyric*. Enable it to resume Knuckles’ rising air attack after a pause, preventing repeated jumps before landing. Select **Resume** to apply changes during play. If the desktop launcher shows **Prepare** after you enable the fix, select it once to update the local build.
+- In **Settings → Advanced Options → Gameplay → Luminous Suits DLC**, select your extracted US DLC folder containing `code`, `content` and `meta`. If prompted, choose the matching `title.tik` from your own DLC dump. The launcher saves only local paths. Relaunch, select a save, then set **Alternate Outfits** to **On** below **Nintendo 3DS Connect**. **Unlink** restores automatic detection of the game’s `dlc` folder or WUA. This replaces the fan-made glow setting.
+- **Settings → Advanced Options → Gameplay → Accurate Completion** is optional for *Rise of Lyric*. File Select and Completion Tracker show two decimal places based on the seven saved goals, without the original bonus. Incomplete files stop at 99.99% even when rounding would show 100.00%. This leaves saves and unlocks unchanged. Turn it off to restore the original display.
+- In **Settings → Advanced Options**, scroll with Up and Down, the mouse wheel or the scroll bar. Use Left and Right to adjust a value, or press Confirm to cycle forward. Back returns to the Advanced Options row.
   - **Background** can mute or pause gameplay when neither game window has focus. Both options are off by default and apply to all three games.
-  - **Graphics** shares the current game's aspect ratio, interpolation and resolution options with **Settings**, including shadow resolution for *Rise of Lyric*.
+  - **Graphics** groups aspect ratio, interpolation and resolution for each game, including shadow resolution for *Rise of Lyric*.
 
 ## Controls
 
@@ -270,9 +273,9 @@ press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
 PlayStation. Auto follows the last controller used. Unknown models use
 Nintendo labels. Keyboard input restores keyboard hints.
 
-Open **Extras → Control Guide** with a controller, including from the in-game pause menu,
-to see which physical buttons match the game’s original controls. The guide
-uses your current bindings. Original prompts baked into game artwork stay
+In **Controls**, select a game profile to edit its bindings. Press **G** or the controller’s
+**View / Share** button to open **Control Guide** and compare the current player’s bindings
+with the original controls. Back returns to the same row. Prompts built into game artwork stay
 unchanged.
 
 On desktop, open the **Controls** tab next to **Settings**
@@ -366,7 +369,7 @@ you assign it elsewhere. Each game has its own profile.
 
 Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow
 keys to move, **Enter** to confirm and **Esc** to go back.
-**X / Tab** opens Settings. **LB / RB** or **Q / E** switches tabs.
+**X / Tab** opens Settings. **LB / RB** or **Q / E** cycles through menu tabs. To leave, use Back or select **Games / Resume** directly.
 
 | In game | 3DS keyboard | Wii U keyboard |
 | --- | --- | --- |

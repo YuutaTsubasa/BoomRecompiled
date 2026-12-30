@@ -20,7 +20,7 @@ internal sealed unsafe partial class Picker
                 _Preview(selected, mode, files[selected] != null, controller);
             }
             else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
-            else if (Extras is { } extra) _DrawExtras(extra, selected, files[selected], controller, scale);
+            else if (Extras is { } extra) _DrawExtras(extra, selected, files[selected], scale);
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }
@@ -44,7 +44,7 @@ internal sealed unsafe partial class Picker
     {
         Array.ForEach(_tabs, tab =>
         {
-            bool on = tab.Page == Page;
+            bool on = tab.Page == _activeTab;
             _Text(tab.Center, TAB_Y, TAB_SIZE, tab.Label, on ? WHITE : QUIET, face: Face.BlackItalic);
             if (on) _Brush(tab.Center - tab.Width / HALVES, HEADER_UNDERLINE_Y, tab.Width, UNDERLINE_HEIGHT, _Accent(selected));
         });
@@ -109,7 +109,7 @@ internal sealed unsafe partial class Picker
     private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
     private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
     private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
-    private const string ADVANCED_LABEL = "Advanced Options", ADVANCED_HINT = "Open Improvement in Extras for background and graphics options.";
+    private const string ADVANCED_LABEL = "Advanced Options", ADVANCED_HINT = "Adjust graphics, background behavior and game features.";
     private const string TV_SCALE = "TV Resolution", SHADOW_SCALE = "Shadow Maps";
     private const string ORIGINAL_SCALE = "1× Native", HIGH_SCALE = "2× Native";
     private const string TV_NOTE = "Higher TV resolution uses more GPU memory.";

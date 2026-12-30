@@ -6,7 +6,7 @@ namespace Boom.Launcher;
 internal sealed unsafe partial class Picker
 {
     internal ExtraPages? Extras { get; set; }
-    private const string SECTION_LABEL = "Section", TRACKER = "Completion Tracker", GUIDE = "Control Guide";
+    private const string SECTION_LABEL = "Section", TRACKER = "Completion Tracker";
     private const string SLOT_LABEL = "File {0}", EMPTY_FILE = "--", SCORE_FORMAT = "{0:0.00}%";
     private const string NO_PROGRESS = "No readable save for this file.";
     private const string GOAL_FORMAT = "{0:N0} / {1:N0}", WEIGHT_FORMAT = "{0}%", REMAINING = "{0:N0} left";
@@ -27,15 +27,31 @@ internal sealed unsafe partial class Picker
         ExtraSection.Progress => TRACKER,
         ExtraSection.Achievements => ACHIEVEMENTS_LABEL,
         ExtraSection.Backups => BACKUPS_LABEL,
-        ExtraSection.Improvement => IMPROVEMENT_LABEL,
-        _ => GUIDE
+        _ => ADVANCED_LABEL
     };
 
-    private void _DrawExtras(ExtraPages extra, int selected, GameFiles? files, bool controller, int scale)
+    private void _DrawExtras(ExtraPages extra, int selected, GameFiles? files, int scale)
     {
         var accent = _Accent(selected);
-        int cell = GUIDE_WIDTH / extra.Sections.Length;
-        int tab = ORIGIN;
+        if (extra.Current == ExtraSection.Improvement)
+        {
+            _Chevron(GUIDE_X + LIST_INSET, SECTION_Y + SECTION_H / HALVES, -ADVANCE, accent);
+            _Text(GUIDE_X + SECTION_H, SECTION_Y + SECTION_PAD, SECTION_SIZE, ADVANCED_LABEL,
+                accent, GUIDE_WIDTH - SECTION_H, Face.ExtraBold, true);
+        }
+        else _SectionTabs(extra, accent);
+
+        _ExtrasHeading(selected, files);
+        if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
+        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(extra, accent);
+        else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
+        else _DrawImprovements(extra, accent, scale);
+    }
+
+    private void _SectionTabs(ExtraPages extra, uint accent)
+    {
+        var cell = GUIDE_WIDTH / extra.Sections.Length;
+        var tab = ORIGIN;
         Array.ForEach(extra.Sections, section =>
         {
             int x = GUIDE_X + tab++ * cell;
@@ -44,12 +60,6 @@ internal sealed unsafe partial class Picker
             _Text(x + (cell - SECTION_GAP) / HALVES, SECTION_Y + SECTION_PAD, SECTION_SIZE,
                 _SectionLabel(section), active ? INK : WHITE, cell - TABLE_PAD, Face.ExtraBold);
         });
-        _ExtrasHeading(selected, files);
-        if (extra.Current == ExtraSection.Progress) _DrawTracker(extra, accent);
-        else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(extra, accent);
-        else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
-        else if (extra.Current == ExtraSection.Improvement) _DrawImprovements(extra, accent, scale);
-        else _Controls(selected, controller);
     }
 
     private static string _Score(LyricProgress? progress, bool accurate)
@@ -104,10 +114,13 @@ internal sealed unsafe partial class Picker
 
     private static SDL_Scancode _ClickExtra(ExtraPages extra, float x, float y)
     {
-        int cell = GUIDE_WIDTH / extra.Sections.Length;
-        if (y >= SECTION_Y && y < SECTION_Y + SECTION_H && x < GUIDE_X + cell * extra.Sections.Length)
+        var header = y >= SECTION_Y && y < SECTION_Y + SECTION_H;
+        if (extra.Current == ExtraSection.Improvement)
+            return header && x < GUIDE_X + GROUP_W ? SDL_SCANCODE_ESCAPE : _ClickImprovement(extra, x, y);
+
+        var cell = GUIDE_WIDTH / extra.Sections.Length;
+        if (header && x < GUIDE_X + cell * extra.Sections.Length)
             extra.Select((int)(x - GUIDE_X) / cell);
-        else if (extra.Current == ExtraSection.Improvement) return _ClickImprovement(extra, x, y);
         else if (extra.Current == ExtraSection.Backups && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
             return _ClickHistory(extra, x, y);
 

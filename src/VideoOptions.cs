@@ -57,7 +57,7 @@ internal static class RunSpeeds
     private static readonly string[] VALUES = [OFF, "1.25", "1.5", "1.75", "2"];
     internal static string Value(this RunSpeed speed) => VALUES[(int)speed];
     internal static string Label(this RunSpeed speed) => speed == RunSpeed.Off ? OFF : speed.Value() + SUFFIX;
-    internal static RunSpeed Next(this RunSpeed speed) => (RunSpeed)(((int)speed + 1) % COUNT);
+    internal static RunSpeed Next(this RunSpeed speed, int delta) => (RunSpeed)(((int)speed + delta + COUNT) % COUNT);
     internal static double Multiplier(this RunSpeed speed)
     {
         const double normal = 1, step = .25;

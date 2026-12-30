@@ -8,6 +8,18 @@ internal static class ImprovementTests
     private const int CONFIRM = 1, NO_RESET = 0, RESET_ONCE = 1;
     private const string SETTINGS = "launcher", BLOCKED_WRITE = "rol.faster-hub.tmp";
 
+    internal static void ShoulderNavigation()
+    {
+        const int next = 1, previous = -next;
+        Equal(Page.Settings, MenuTabs.Cycle(Page.Games, next, false, false));
+        Equal(Page.Extras, MenuTabs.Cycle(Page.Settings, previous, false, true));
+        Equal(Page.Settings, MenuTabs.Cycle(Page.Extras, next, false, true));
+        Equal(Page.Controls, MenuTabs.Cycle(Page.Extras, previous, false, true));
+        Equal(Page.Mods, MenuTabs.Cycle(Page.Extras, previous, false, false));
+        Equal(Page.Extras, MenuTabs.Cycle(Page.Settings, next, true, false));
+        Equal(Page.Settings, MenuTabs.Cycle(Page.Extras, next, true, false));
+    }
+
     internal static void ChangeNotifications()
     {
         var root = Directory.CreateTempSubdirectory();
@@ -18,8 +30,7 @@ internal static class ImprovementTests
             var resets = NO_RESET;
             ExtraPages Open()
             {
-                var page = new ExtraPages(index, null, null, () => resets++, library);
-                page.Select(Array.IndexOf(page.Sections, ExtraSection.Improvement));
+                var page = new ExtraPages(index, null, null, () => resets++, library, advanced: true);
                 return page;
             }
 
@@ -32,10 +43,30 @@ internal static class ImprovementTests
             }
 
             var locked = Open();
+            locked.SelectRow(Array.IndexOf(locked.Items, Improvement.HubRun));
+            locked.Move(-CONFIRM, false, true, false);
+            Equal(false, locked.Adjustable);
+            Equal(RunSpeed.Off, locked.Values.FasterHub);
+            Equal(ExtraSection.Improvement, locked.Current);
             Change(locked, Improvement.HubRun, NO_RESET);
             Change(locked, Improvement.StageRun, NO_RESET);
             Equal(true, library.RecordAwards([LyricProgress.Parse(ProgressTests.Sample())]));
             var unlocked = Open();
+            unlocked.SelectRow(Array.IndexOf(unlocked.Items, Improvement.HubRun));
+            unlocked.Move(-CONFIRM, false, true, false);
+            Equal(RunSpeed.X200, Open().Values.FasterHub);
+            unlocked.Move(CONFIRM, false, true, false);
+            Equal(RunSpeed.Off, Open().Values.FasterHub);
+            Equal(Improvement.HubRun, unlocked.Item);
+            unlocked.SelectRow(Array.IndexOf(unlocked.Items, Improvement.Mute));
+            unlocked.Move(-CONFIRM, false, true, false);
+            Equal(true, Open().Values.Muted);
+            unlocked.Move(CONFIRM, false, true, false);
+            Equal(false, Open().Values.Muted);
+            unlocked.SelectRow(Array.IndexOf(unlocked.Items, Improvement.AddOn));
+            Equal(false, unlocked.Adjustable);
+            unlocked.Move(CONFIRM, false, true, false);
+            Equal(Improvement.AddOn, unlocked.Item);
             Change(unlocked, Improvement.HubRun, RESET_ONCE);
             Change(unlocked, Improvement.StageRun, RESET_ONCE);
             Change(unlocked, Improvement.Completion, RESET_ONCE);

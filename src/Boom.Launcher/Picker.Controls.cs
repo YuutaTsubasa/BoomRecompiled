@@ -11,7 +11,11 @@ internal sealed unsafe partial class Picker
     private readonly ControlMap[] _profiles = Game.All.Select(game => ControlMap.Gameplay(game.WiiU)).ToArray();
     private LocalControls? _local;
     private LocalControls? _currentLocal => _activeGame == LYRIC_INDEX ? _local : null;
-    private ControlMap GameControls => _currentLocal is { } local ? local[local.Slots.KeyboardPlayer] : _profiles[_activeGame];
+    private ControlMap GameControls => Editor is { GuideOpen: true } guide
+        ? guide.Map
+        : _currentLocal is { } local
+            ? local[local.Slots.KeyboardPlayer]
+            : _profiles[_activeGame];
     private int _activeGame;
     internal ControlEditor? Editor { get; private set; }
     private const int BIND_TOP = 144, BIND_ROW = 36, KEY_LEFT = 574, PAD_LEFT = 839, BIND_WIDTH = 265;
@@ -21,6 +25,8 @@ internal sealed unsafe partial class Picker
     private const int EDIT_HEIGHT = 46, ROW_GAP = 2, CELL_CENTER = (BIND_ROW - ROW_GAP) / HALVES;
     private const int BIND_SIZE = 18, BIND_INSET = 6;
     private const float BIND_SCALE = .82f;
+    private const int GUIDE_KEY_X = 285, GUIDE_HIT_LEFT = 232, GUIDE_HIT_RIGHT = 430;
+    private const string GUIDE_LABEL = "Guide", GUIDE_KEY = "G";
     private const int COMMAND_Y = 600, COMMAND_WIDTH = 188;
     private const string CAPTURE = "Press...", UNBOUND = "-";
 
@@ -56,6 +62,15 @@ internal sealed unsafe partial class Picker
 
         if (y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y, selected);
 
+        if (editor.GuideOpen) return SDL_SCANCODE_ESCAPE;
+
+        if (editor.CanShowGuide && y >= FOOTER && x is >= GUIDE_HIT_LEFT and < GUIDE_HIT_RIGHT) return SDL_SCANCODE_G;
+
+        return _BindingClick(editor, x, y);
+    }
+
+    private static SDL_Scancode _BindingClick(ControlEditor editor, float x, float y)
+    {
         if (x < GRID_LEFT || x >= GRID_RIGHT) return SDL_SCANCODE_UNKNOWN;
 
         if (editor.ShowPlayers && y is >= PLAYER_TOP and < PLAYER_TOP + PLAYER_HEIGHT) return _PlayerClick(x);
@@ -138,6 +153,12 @@ internal sealed unsafe partial class Picker
         var accent = _Accent(selected);
         _Tabs(selected, controller);
         _Text(profileX, profileY, profileSize, editor.Title, accent, profileWidth, Face.BlackItalic);
+        if (editor.GuideOpen)
+        {
+            _DrawGuide(selected, controller, accent);
+            return;
+        }
+
         _Text(profileX, numberY, numberSize, string.Format(format, editor.Page + STEP, editor.PageCount), QUIET);
         if (editor.ShowPlayers) _DrawPlayers(editor, controller, accent);
         var top = _BindingTop(editor) - BIND_ROW;
@@ -145,6 +166,16 @@ internal sealed unsafe partial class Picker
         if (editor.MouseOpen) _MousePage(editor, top, accent);
         else _BindingPage(editor, controller, top, accent);
         _EditorCommands(editor, controller, accent);
+    }
+
+    private void _DrawGuide(int selected, bool controller, uint accent)
+    {
+        const int titleY = 144, guideTop = 210, backOffset = 88;
+        _Text(CENTER_X, titleY, SUBTITLE_SIZE, CONTROLS_HEADING, accent, GUIDE_WIDTH, Face.BlackItalic);
+        _Viewport(_layout.Left + CENTER_X - GUIDE_X - GUIDE_WIDTH / HALVES, _layout.Top + guideTop - GUIDE_Y);
+        _Controls(selected, controller);
+        _Viewport(_layout.Left, _layout.Top);
+        _Hint(CENTER_X - backOffset, controller ? Prompts.Label(MenuControls.DefaultBack) : ESCAPE_KEY, BACK_LABEL, accent);
     }
 
     private void _BindingPage(ControlEditor editor, bool controller, int top, uint accent)
@@ -187,6 +218,8 @@ internal sealed unsafe partial class Picker
         }
 
         const int moveX = 508, changeX = 700;
+        if (editor.CanShowGuide)
+            _Hint(GUIDE_KEY_X, controller ? Prompts.Label(SDL_GAMEPAD_BUTTON_BACK) : GUIDE_KEY, GUIDE_LABEL, accent);
         _Hint(moveX, controller ? GAMEPAD_ARROWS : ARROW_KEYS, MOVE_LABEL, accent);
         _Hint(changeX, controller ? Prompts.Label(MenuControls.DefaultConfirm) : ENTER_KEY, change, accent);
     }

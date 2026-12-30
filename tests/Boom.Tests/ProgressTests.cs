@@ -36,7 +36,7 @@ internal static class ProgressTests
             {
                 var pages = new ExtraPages(index, null, null, null, library);
                 var initial = pages.Current;
-                Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Guide, initial);
+                Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Backups, initial);
                 pages.Move(-next, false, true, false);
                 Equal(ExtraSection.Achievements, pages.Current);
                 Equal(false, pages.Actionable);
@@ -123,7 +123,7 @@ internal static class ProgressTests
             var index = Array.FindIndex(Game.All, game => game.WiiU);
             ExtraPages Open(ExtraSection section)
             {
-                var page = new ExtraPages(index, folder, null, null, new Library(folder));
+                var page = new ExtraPages(index, folder, null, null, new Library(folder), advanced: section == ExtraSection.Improvement);
                 page.Select(Array.IndexOf(page.Sections, section));
                 return page;
             }

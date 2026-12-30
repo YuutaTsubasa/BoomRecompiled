@@ -2,7 +2,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
+internal enum ExtraSection { Progress, Backups, Improvement, Achievements }
 
 internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
 
@@ -55,13 +55,15 @@ internal sealed class ExtraPages
     internal ImprovementValues Values { get; private set; }
     internal LyricAwards Awards { get; private set; }
     internal bool CanClear => Current == ExtraSection.Achievements && Awards != LyricAwards.None;
-    internal bool Actionable => CanRestore || CanClear || Current == ExtraSection.Improvement && !Locked(Item);
+    internal bool Actionable => CanRestore || CanClear ||
+        Current == ExtraSection.Improvement && !Locked(Item);
+    internal bool Adjustable => Current != ExtraSection.Improvement || !Locked(Item) && Item != Improvement.AddOn;
     internal bool Locked(Improvement item) => MovementReward.For(item)?.Locked(Awards) == true;
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
     internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library,
-        int version = WiiUContent.BASE_VERSION)
+        int version = WiiUContent.BASE_VERSION, bool advanced = false)
     {
         GameIndex = gameIndex;
         _library = library;
@@ -74,9 +76,12 @@ internal sealed class ExtraPages
         Values = new(Accurate: game.WiiU && library.AccurateCompletion, KnucklesFix: original && library.KnucklesFix);
         Items = _Items(game, original);
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
-        Sections = game.WiiU
-            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
-            : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
+        Sections = (advanced, game.WiiU) switch
+        {
+            (true, _) => [ExtraSection.Improvement],
+            (_, true) => [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Achievements],
+            _ => [ExtraSection.Backups, ExtraSection.Achievements]
+        };
         _Read();
         _Reset();
     }
@@ -155,13 +160,13 @@ internal sealed class ExtraPages
         return status;
     }
 
-    private void _Toggle()
+    private void _Change(int delta)
     {
-        if (Locked(Item)) return;
+        if (!Adjustable) return;
 
         try
         {
-            var changed = Values.Apply(Item, _library);
+            var changed = Values.Apply(Item, _library, delta);
             Message = null;
             if (changed == Values) return;
 
@@ -231,9 +236,9 @@ internal sealed class ExtraPages
             ExtraSection.Improvement => Items.Length,
             _ => FIRST
         };
-        if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
+        if (Current == ExtraSection.Improvement && (horizontal || confirm)) _Change(delta);
+        else if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
         else if (vertical && length > FIRST) SelectRow((Row + delta + length) % length);
-        else if (confirm && Current == ExtraSection.Improvement) _Toggle();
         else if (confirm && (CanRestore || CanClear))
         {
             Accept = false;

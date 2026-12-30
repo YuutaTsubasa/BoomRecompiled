@@ -3,7 +3,6 @@ using static SDL.SDL_Scancode;
 
 namespace Boom.Launcher;
 
-internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
 internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced, AddOn }
 
 internal sealed unsafe partial class Picker
@@ -21,16 +20,18 @@ internal sealed unsafe partial class Picker
     private const int SIDE_TOP = 212, SIDE_STEP = 88;
     private const int PREVIEW_X = 810, PREVIEW_Y = 183;
     private readonly HeaderTab[] _menuTabs, _pauseTabs;
+    private Page _activeTab => FromSettings ? Page.Settings : Page;
     private HeaderTab[] _tabs => InGame ? _pauseTabs : _menuTabs;
 
     private HeaderTab[] _LayoutTabs(bool playing)
     {
         const int desktopWidth = 775, pauseWidth = 736, mobileWidth = 552;
-        (Page[] pages, int span) = (MobileHost.Active, playing) switch
+        var pages = MenuTabs.For(MobileHost.Active, playing);
+        var span = (MobileHost.Active, playing) switch
         {
-            (true, _) => (new[] { Page.Games, Page.Settings, Page.Extras }, mobileWidth),
-            (_, true) => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Extras }, pauseWidth),
-            _ => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Mods, Page.Extras }, desktopWidth)
+            (true, _) => mobileWidth,
+            (_, true) => pauseWidth,
+            _ => desktopWidth
         };
         string Label(Page page) => page switch
         {
@@ -65,23 +66,23 @@ internal sealed unsafe partial class Picker
         _row = FIRST_ROW;
     }
 
-    private static MenuAction[] _WithAdvanced(MenuAction[] rows) => MobileHost.Active
-        ? rows
-        : [.. rows[..^STEP], MenuAction.Advanced, MenuAction.Bind];
+    private static readonly MenuAction[] TV_OPTIONS = _SettingsRows(handheld: false);
+    private static readonly MenuAction[] HANDHELD_OPTIONS = _SettingsRows(handheld: true);
 
-    private static readonly MenuAction[] TV_OPTIONS = _WithAdvanced(_TvOptions());
-    private static MenuAction[] _TvOptions()
+    private static MenuAction[] _SettingsRows(bool handheld)
     {
-        List<MenuAction> rows = [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation];
-        if (!MobileHost.Active) rows.AddRange([MenuAction.TvScale, MenuAction.ShadowScale]);
-        if (Library.RendererSetting) rows.Add(MenuAction.Renderer);
-        rows.Add(MenuAction.Bind);
-        return rows.ToArray();
-    }
+        List<MenuAction> rows = [MenuAction.Layout];
+        if (MobileHost.Active)
+        {
+            rows.AddRange([MenuAction.Aspect, MenuAction.Interpolation]);
+            if (handheld) rows.Add(MenuAction.Scale);
+        }
 
-    private static readonly MenuAction[] HANDHELD_OPTIONS = _WithAdvanced(Library.RendererSetting
-        ? [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Renderer, MenuAction.Bind]
-        : [MenuAction.Layout, MenuAction.Aspect, MenuAction.Interpolation, MenuAction.Scale, MenuAction.Bind]);
+        if (Library.RendererSetting) rows.Add(MenuAction.Renderer);
+        if (!MobileHost.Active) rows.Add(MenuAction.Advanced);
+        rows.Add(MenuAction.Bind);
+        return [.. rows];
+    }
 
     private static MenuAction[] _DualRows(MenuAction[] rows) =>
         [MenuAction.Layout, MenuAction.MainDisplay, MenuAction.TouchDisplay, MenuAction.Swap, .. rows[STEP..]];
@@ -150,21 +151,23 @@ internal sealed unsafe partial class Picker
     private MenuAction _NavigateMenu(SDL_Scancode key, ref int selected, int delta, bool confirm)
     {
         bool vertical = _Vertical(key), horizontal = _Horizontal(key);
-        if (Extras is { } extra && (vertical || horizontal || confirm))
+        return Extras is { } extra && (vertical || horizontal || confirm)
+            ? _NavigateExtra(extra, delta, confirm, vertical, horizontal)
+            : _NavigateTab(key, ref selected, delta, confirm, vertical, horizontal);
+    }
+
+    private static MenuAction _NavigateExtra(ExtraPages extra, int delta, bool confirm, bool vertical, bool horizontal)
+    {
+        if (!vertical && extra.Current == ExtraSection.Improvement)
         {
-            if (confirm && extra.Current == ExtraSection.Improvement)
-            {
-                if (extra.Item == Improvement.AddOn) return MenuAction.AddOn;
+            if (extra.Item == Improvement.AddOn) return confirm ? MenuAction.AddOn : MenuAction.None;
 
-                var action = _GraphicsAction(extra.Item);
-                if (action != MenuAction.None) return action;
-            }
-
-            extra.Move(delta, vertical, horizontal, confirm);
-            return MenuAction.None;
+            var action = _GraphicsAction(extra.Item);
+            if (action != MenuAction.None) return action;
         }
 
-        return _NavigateTab(key, ref selected, delta, confirm, vertical, horizontal);
+        extra.Move(delta, vertical, horizontal, confirm);
+        return MenuAction.None;
     }
 
     private MenuAction _NavigateTab(SDL_Scancode key, ref int selected, int delta, bool confirm, bool vertical, bool horizontal)
@@ -172,8 +175,7 @@ internal sealed unsafe partial class Picker
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
         else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E)
         {
-            int index = Array.FindIndex(_tabs, tab => tab.Page == Page);
-            Open(_tabs[_Wrap(index, delta, _tabs.Length)].Page, selected);
+            Open(MenuTabs.Cycle(_activeTab, delta, MobileHost.Active, InGame), selected);
         }
         else if (Mods is { } mods && key != SDL_SCANCODE_C) return _NavigateMods(mods, delta, vertical, horizontal, confirm);
         else if (key == SDL_SCANCODE_C || !InGame && Page != Page.Settings && (vertical || horizontal))
@@ -332,7 +334,8 @@ internal sealed unsafe partial class Picker
         return _ClickAction(x);
     }
 
-    private bool _Adjustable(int selected) => Extras != null || Page == Page.Settings && _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind);
+    private bool _Adjustable(int selected) => Extras?.Adjustable ??
+        (Page == Page.Settings && _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind));
 
     private SDL_Scancode _ClickAction(float x)
     {

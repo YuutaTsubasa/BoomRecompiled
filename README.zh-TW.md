@@ -59,7 +59,7 @@ v0.1.0 下載包只支援 Windows。
 
 遊戲中，桌面版視窗標題每秒更新一次主遊戲畫面的輸出幀率，例如 `[60 FPS]`。數字包含送出的補幀，不計獨立觸控畫面。螢幕實際顯示的幀數可能較少。舊版 Vulkan 模組只能計算嘗試送出的次數。
 
-在 **Settings** 裡可以為每款遊戲分別設定。遊戲中修改這兩項設定後，選擇 **Resume** 就會套用。
+桌面版在 **Settings → Advanced Options → Graphics** 裡可以為每款遊戲分別設定。行動版請開啟 **Settings**。遊戲中修改這兩項設定後，選擇 **Resume** 就會套用。
 
 - **Aspect Ratio → 16:9** 保留原本的畫面配置。選 **Widescreen** 後，支援的關卡會依視窗比例調整 3D 視野。上下兩排 HUD 各自靠左、置中或靠右。建議搭配 Single Screen。選單、影片和獨立觸控畫面保留原比例，Rise of Lyric 左右並排時也保留原配置。原遊戲可能不繪製視野外的物件，因此加寬後邊緣可能出現物件突然冒出的情形。Render Scale 可另外調整。
 - **Interpolation → Native** 保留原生幀率。選 **60 FPS** 或 **120 FPS** 後，GPU 會估算前後兩幀的移動並產生中間畫面。遊戲速度和音訊時序維持原樣。補幀會增加約一個來源影格以內的顯示延遲，快速移動或 UI 邊緣可能出現殘影。重視操作反應時可選 Native。
@@ -67,7 +67,7 @@ v0.1.0 下載包只支援 Windows。
 
 ### Rise of Lyric 畫質
 
-桌面版在 **Settings** 裡有兩項獨立設定，預設都為 **1× Native**，重新啟動遊戲後生效。
+桌面版在 **Settings → Advanced Options → Graphics** 裡有兩項獨立設定，預設都為 **1× Native**，重新啟動遊戲後生效。
 
 - **TV Resolution** 選擇 **2× Native**，會將主畫面的渲染解析度從 1280 × 720 提升至 2560 × 1440。GamePad 維持原始解析度。
 - **Shadow Maps** 選擇 **2× Native**，會將支援的 256 × 256 陰影貼圖提升至 512 × 512。若只想改善陰影邊緣，可以單獨開啟這項。
@@ -123,7 +123,7 @@ v0.1.0 下載包只支援 Windows。
 
 ## 本機 Nintendo 3DS Connect 連動
 
-匯入兩款遊戲後，Windows 版可在 **Extras → Improvement → Local Link** 切換連動模式，兩款共用設定。全程不需另一台裝置或網路。
+匯入兩款遊戲後，Windows 版可在 **Settings → Advanced Options → Local Link** 切換連動模式，兩款共用設定。全程不需另一台裝置或網路。
 
 **Live 即時連動**（Windows 上兩款遊戲都準備好時預設啟用）可從任一款的連動選單開始。另一款會自動在同一個視窗中開啟，請在那邊也選擇存檔並開始連線。
 
@@ -138,18 +138,21 @@ v0.1.0 下載包只支援 Windows。
 
 ## 桌面版 EXTRAS
 
-從 Launcher 或遊戲中的自製設定選單開啟 **EXTRAS**。左右切換功能，上下選取項目，按確認執行。原本的按鍵對照仍在 **Control Guide**。
+從啟動器或遊戲中的自製設定選單開啟 **Extras**。左右切換功能，上下選取項目，按確認執行。
 
 - **Completion Tracker** 顯示《Rise of Lyric》各欄位上次存檔時的完成度及七項目標。累計金環以跨關卡收集 25,000 枚為目標，主線以進度節點計算。
 - **Extras → Achievements** 會記錄《Rise of Lyric》的兩項本機成就。任一格存檔完成主線即可解鎖城鎮加速。在同一格存檔達成 Completion Tracker 的全部目標，就能解鎖關卡加速。僅靠四捨五入顯示 100% 不算達標。舊存檔也會計入，開新檔仍保留獎勵。選 **Clear** 並確認後，只會清除成就，存檔與備份都會保留。若仍有達標的存檔，對應成就會立刻重新解鎖。兩款 3DS 遊戲的成就頁仍在施工中。
 - **Save Backups** 在開始和結束遊戲時備份，每個遊戲存檔目錄保留最多五份不同的快照。請先回到三遊戲選單再還原，確認視窗預設選「取消」。還原前會先備份目前的存檔，接著替換**所有存檔欄位**。3DS 美版與歐版各自保留備份。
-- 《Rise of Lyric》可在 **Extras → Improvement → Gameplay** 分別調整 **Faster Hub Movement**（城鎮）和 **Faster Stage Movement**（一般關卡）。按確認鍵依序切換 **OFF、1.25×、1.5×、1.75×、2×**，選 **Resume** 後生效。兩項預設關閉，灰色選項會列出所需成就。先前儲存的倍率會在對應成就解鎖後生效。倍率只影響玩家角色的水平跑步與衝刺，AI 隊友、垂直速度及自動追逐動作維持原速。高速時轉彎較容易跑過頭，助跑起跳也可能跳得更遠。
-- 《Rise of Lyric》未更新版可在 **Extras → Improvement → Gameplay → Knuckles Jump Fix** 修正無限跳。開啟後，Knuckles 在空中攻擊上升時暫停，恢復遊戲會接續原本的動作，無法藉此反覆升高。預設關閉，遊戲中切換後選擇 **Resume** 即可套用。若開啟後桌面版顯示 **Prepare**，請選一次以更新本機建置。
-- 《Rise of Lyric》在 **Extras → Improvement → Gameplay → Luminous Suits DLC** 選擇自己的美版 DLC 展開資料夾（內含 `code`、`content`、`meta`）。若跳出選檔視窗，請選同一份 DLC 的 `title.tik`。啟動器只記住本機路徑。重新進入遊戲、選擇存檔後，在 **Nintendo 3DS Connect** 下方將 **Alternate Outfits** 切為 **On**。選 **Unlink** 會恢復自動偵測遊戲的 `dlc` 資料夾或 WUA。此功能取代原先的自製發光配色。
-- 《Rise of Lyric》可在 **Extras → Improvement → Gameplay → Accurate Completion** 開啟精確完成度，預設關閉。選檔畫面和完成度追蹤會依上次存檔的七項目標計算到小數點後兩位，扣除原版額外加成。未全數達成時最高顯示 99.99%，不會改動存檔或解鎖條件。
-- **Improvement** 以分組清單顯示選項。也可以從 **Settings → Advanced Options** 直接進入，按返回會回到原本的設定列。用上下方向鍵、滑鼠滾輪或右側捲軸瀏覽，按確認或點選項目可變更數值。
+
+## 進階選項
+
+- 《Rise of Lyric》可在 **Settings → Advanced Options → Gameplay** 分別調整 **Faster Hub Movement**（城鎮）和 **Faster Stage Movement**（一般關卡）。按確認鍵依序切換 **OFF、1.25×、1.5×、1.75×、2×**，選 **Resume** 後生效。兩項預設關閉，灰色選項會列出所需成就。先前儲存的倍率會在對應成就解鎖後生效。倍率只影響玩家角色的水平跑步與衝刺，AI 隊友、垂直速度及自動追逐動作維持原速。高速時轉彎較容易跑過頭，助跑起跳也可能跳得更遠。
+- 《Rise of Lyric》未更新版可在 **Settings → Advanced Options → Gameplay → Knuckles Jump Fix** 修正無限跳。開啟後，Knuckles 在空中攻擊上升時暫停，恢復遊戲會接續原本的動作，無法藉此反覆升高。預設關閉，遊戲中切換後選擇 **Resume** 即可套用。若開啟後桌面版顯示 **Prepare**，請選一次以更新本機建置。
+- 《Rise of Lyric》在 **Settings → Advanced Options → Gameplay → Luminous Suits DLC** 選擇自己的美版 DLC 展開資料夾（內含 `code`、`content`、`meta`）。若跳出選檔視窗，請選同一份 DLC 的 `title.tik`。啟動器只記住本機路徑。重新進入遊戲、選擇存檔後，在 **Nintendo 3DS Connect** 下方將 **Alternate Outfits** 切為 **On**。選 **Unlink** 會恢復自動偵測遊戲的 `dlc` 資料夾或 WUA。此功能取代原先的自製發光配色。
+- 《Rise of Lyric》可在 **Settings → Advanced Options → Gameplay → Accurate Completion** 開啟精確完成度，預設關閉。選檔畫面和完成度追蹤會依上次存檔的七項目標計算到小數點後兩位，扣除原版額外加成。未全數達成時最高顯示 99.99%，不會改動存檔或解鎖條件。
+- 在 **Settings → Advanced Options** 以方向鍵上下、滑鼠滾輪或右側捲軸瀏覽各組選項。左右調整數值，按確認可切換至下一個值。按返回會回到原本的設定列。
   - **Background** 可在遊戲視窗失去焦點時靜音或暫停。兩項預設都關閉，三款遊戲共用。雙視窗模式下，只要其中一個視窗有焦點就算前景。
-  - **Graphics** 與 **Settings** 共用目前遊戲的畫面比例、補幀、解析度設定。《Rise of Lyric》也能調整陰影解析度。
+  - **Graphics** 可調整目前遊戲的畫面比例、補幀與解析度。《Rise of Lyric》也能調整陰影解析度。
 
 ## 操作方式
 
@@ -157,8 +160,8 @@ v0.1.0 下載包只支援 Windows。
 即可切換自動、Nintendo、Xbox 和 PlayStation 標示。自動模式會跟隨最後使用的手把，
 無法辨識的型號沿用 Nintendo 標示。使用鍵盤時會切回鍵盤提示。
 
-用手把在啟動器或遊戲內暫停選單開啟 **Extras → Control Guide**，可查看目前手把按鍵和遊戲按鍵
-的對照。改鍵後對照表會跟著更新。原作圖像內的提示仍保留原樣。
+在 **Controls** 選好遊戲的按鍵設定後，按 **G** 或手把的 **View / Share** 開啟 **Control Guide**，
+可對照目前玩家的按鍵和遊戲原始操作。返回時會保留選取位置。原作圖像內的提示仍保留原樣。
 
 桌面版選好遊戲後，開啟 **Settings** 和 **Extras** 之間的 **Controls** 分頁，也可以在啟動器或暫停選單按 **F6**。三款遊戲與啟動器各自保存設定，鍵盤與手把可以分開調整。
 
@@ -182,7 +185,7 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 
 ### 預設操作
 
-啟動器支援手把、鍵盤及滑鼠。用方向鍵移動，**Enter** 確認，**Esc** 返回，**X / Tab** 開啟設定，**LB / RB** 或 **Q / E** 切換分頁。
+啟動器支援手把、鍵盤及滑鼠。用方向鍵移動，**Enter** 確認，**Esc** 返回，**X / Tab** 開啟設定，**LB / RB** 或 **Q / E** 循環切換選單分頁。要離開時請按返回或直接選 **Games / Resume**。
 
 | 遊戲內操作 | 3DS 鍵盤 | Wii U 鍵盤 |
 | --- | --- | --- |
