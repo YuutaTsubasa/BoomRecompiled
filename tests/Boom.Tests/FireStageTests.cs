@@ -8,6 +8,11 @@ internal static class FireStageTests
     private const int TOP_WIDTH = 400, WIDTH = 320, HEIGHT = 240, MARGIN = 24, WIDE_WIDTH = 1720;
     private const int START_FRAME = 520, TIMEOUT = 16, MAP_LAYERS = 2;
     private const int DRAG_X = 210, DRAG_Y = 126, RETURN_X = 27, RETURN_Y = 204;
+    private const int HALVES = 2;
+    private const int CENTER_X = ScreenLayout.CANVAS_WIDTH / HALVES, CENTER_Y = ScreenLayout.CANVAS_HEIGHT / HALVES;
+    private static readonly Screens.Rect FRAME_LEFT = new(40, 76, 8, 60), FRAME_RIGHT = new(272, 76, 8, 60);
+    private static readonly Screens.Rect FIRE_EDGE = new(306, 76, 8, 52), HEADING = new(120, 34, 62, 12);
+    private static readonly Screens.Rect MESSAGE = new(98, 92, 126, 10), BRIGHT = new(8, 8, 40, 40);
     private const uint GOLD = 0xffb000, WHITE = 0xffffff, BLUE = 0x0055ff, BLACK = 0;
     private static readonly Screens.Rect TOUCH_SCREEN = new(0, 0, WIDTH, HEIGHT);
     private static readonly Screens.Rect RING = new(8, 8, 16, 12), TIMER = new(188, 4, 12, 8);
@@ -49,7 +54,31 @@ internal static class FireStageTests
             Equal(false, Screens.Current == page);
 
             Screens.Mode = ScreenMode.Single;
-            _Paint(bottom, PAN, BLACK);
+            Screens.ViewWidth = ScreenLayout.CANVAS_WIDTH;
+            _Paint(bottom, BRIGHT, WHITE);
+            Screens.Observe(top, bottom, frame++);
+            Equal(false, Screens.Current == page);
+
+            Array.Clear(bottom);
+            _Paint(bottom, HEADING, GOLD);
+            _Paint(bottom, MESSAGE, WHITE);
+            _Paint(bottom, FIRE_EDGE, GOLD);
+            Screens.Observe(top, bottom, frame++);
+            Equal(Screens.Style.FireHint, Screens.Current[^1].Style);
+            _Paint(bottom, FRAME_LEFT, GOLD);
+            Screens.Observe(top, bottom, frame++);
+            Equal(Screens.Style.FireHint, Screens.Current[^1].Style);
+            _Paint(bottom, FRAME_RIGHT, GOLD);
+            Screens.Observe(top, bottom, frame++);
+            Equal(TOUCH_SCREEN, Screens.Current[^1].Source);
+            Equal(true, Screens.Map(CENTER_X, CENTER_Y, out var x, out var y));
+            Equal(WIDTH / HALVES, (int)x);
+            Equal(HEIGHT / HALVES, (int)y);
+            _Paint(bottom, FRAME_RIGHT, BLACK);
+            Screens.Observe(top, bottom, frame++);
+            Equal(Screens.Style.FireHint, Screens.Current[^1].Style);
+
+            Array.Clear(bottom);
             _Paint(bottom, LEFT, BLUE);
             _Paint(bottom, RIGHT, BLUE);
             Screens.Observe(top, bottom, frame++);
