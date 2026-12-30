@@ -18,7 +18,7 @@ internal static partial class ScreenComposition
 
     private static readonly Rect PAUSE_GLOW = new(185, 105, 20, 12), PAUSE_LEFT = new(12, 10, 44, 24), PAUSE_RIGHT = new(344, 10, 44, 24);
     private static readonly Rect SPEECH_BORDER = new(16, 188, 368, 8);
-    private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 28, BORDER_PIXELS = 90;
+    private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 28, PAUSE_GREEN_LIMIT = 200, BORDER_PIXELS = 90;
     private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
     private static readonly Rect BURROW_SHARD = new(38, 65, 70, 72);
     private const int BURROW_PIXELS = 32;
@@ -32,8 +32,9 @@ internal static partial class ScreenComposition
     private static Layer[]? _CrystalDialogue(uint[] top)
     {
         int Samples(Rect area, Func<uint, bool> test) => Count(top, TOP.W, area, test, COARSE);
+        static bool PauseBlue(uint p) => _Blue(p) && _Green(p) < PAUSE_GREEN_LIMIT;
         if (Samples(PAUSE_GLOW, _White) >= PAUSE_LIGHTS &&
-            Samples(PAUSE_LEFT, _Blue) >= PAUSE_BLUES && Samples(PAUSE_RIGHT, _Blue) >= PAUSE_BLUES &&
+            Samples(PAUSE_LEFT, PauseBlue) >= PAUSE_BLUES && Samples(PAUSE_RIGHT, PauseBlue) >= PAUSE_BLUES &&
             !(Widen && _StageVisible(top)))
             return ADVENTURE;
 
