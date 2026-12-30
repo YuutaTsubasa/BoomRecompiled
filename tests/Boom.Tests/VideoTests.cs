@@ -1,4 +1,5 @@
 using Boom.Launcher;
+using Boom.Wiiu;
 using System.Diagnostics;
 using static Boom.Tests.Check;
 
@@ -38,6 +39,25 @@ internal static class VideoTests
         const float start = 0, unit = 1;
         Equal(new WideView(margin, start, unit, standard, height), WideView.Fit(width, height, false));
         Equal(new WideView(start, start, unit, width, height), WideView.Fit(width, height, true));
+    }
+
+    internal static void LyricShadowProjection()
+    {
+        const int standard = 1280, wide = 1920, square = 720, doubled = 2560;
+        const int left = 0, center = 640, width = 800, height = 830;
+        const int cropStart = 293, cropEnd = 987, scaledStart = 586, scaledEnd = 1974;
+        const float unit = 1, midpoint = 0, inset = .4375f;
+        var narrow = WideView.Fit(width, height, true).Width;
+        Equal(unit, TvLayout.CameraScale(narrow));
+        Equal((cropStart, cropEnd), TvLayout.SourceRange(narrow, standard));
+        Equal((scaledStart, scaledEnd), TvLayout.SourceRange(narrow, doubled));
+        Equal((left, standard), TvLayout.SourceRange(standard, standard));
+        Equal((left, doubled), TvLayout.SourceRange(wide, doubled));
+        Equal((float)standard / wide, TvLayout.CameraScale(wide));
+        Equal(inset, TvLayout.HudOffset(left, left, square));
+        Equal(midpoint, TvLayout.HudOffset(center, left, square));
+        Equal(-inset, TvLayout.HudOffset(standard, left, square));
+        Equal((float)(standard - wide) / wide, TvLayout.HudOffset(left, left, wide));
     }
 
     internal static void QualityPreferences()

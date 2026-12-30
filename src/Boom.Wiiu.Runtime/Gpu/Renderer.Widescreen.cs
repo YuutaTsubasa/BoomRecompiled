@@ -2,7 +2,7 @@ namespace Boom.Wiiu.Gpu;
 
 internal static unsafe partial class Renderer
 {
-    private const float IDENTITY = 1, HALF = .5f, DOUBLE = 2;
+    private const float IDENTITY = 1, HALF = .5f;
     private const int HUD_BANK = 1, TRANSLATE_X = 3, TRANSLATE_Y = 7, ROW_W = 15, MATRIX_BYTES = 64;
     private const int SCREEN_QUAD = 4, SINGLE_BANK = 1;
     private static float _viewWidth = Display.WIDTH;
@@ -28,7 +28,7 @@ internal static unsafe partial class Renderer
 
     private static void _WidenCamera(float* uniforms)
     {
-        var scale = Display.WIDTH / _viewWidth;
+        var scale = TvLayout.CameraScale(_viewWidth);
         uniforms[CAMERA_X] *= scale;
         uniforms[CAMERA_Y] *= scale;
         uniforms[CAMERA_Z] *= scale;
@@ -62,7 +62,7 @@ internal static unsafe partial class Renderer
     {
         if (!_TvViewport(state)) return (IDENTITY, EMPTY);
 
-        var scale = Display.WIDTH / _viewWidth;
+        var scale = TvLayout.CameraScale(_viewWidth);
         if (range.Count > SCREEN_QUAD && (state.DepthTest || vs.UniformBanks.Length > SINGLE_BANK))
         {
             _projected = true;
@@ -80,8 +80,6 @@ internal static unsafe partial class Renderer
 
         if (_Subtitle(state, range)) return (scale, EMPTY);
 
-        var anchor = WideView.Anchor(x, y, _viewWidth, Display.HEIGHT);
-        var offset = (anchor.X - x) * DOUBLE / _viewWidth + scale - IDENTITY;
-        return (scale, offset);
+        return (scale, TvLayout.HudOffset(x, y, _viewWidth));
     }
 }

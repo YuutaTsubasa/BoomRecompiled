@@ -8,6 +8,24 @@ internal static class TvLayout
     private const int NO_INPUT = 0, HALF_HEIGHT = 360;
     private const int HALF_WIDTH = 640, SIDE_Y = 180, INSET_HEIGHT = 225, INSET_WIDTH = 400;
     private const int INSET_Y = 471, INSET_X = 856;
+    private const int FULL = 1, BOTH_EDGES = 2;
+
+    internal static float CameraScale(float width) => WIDTH / Math.Max(WIDTH, width);
+
+    internal static float HudOffset(float x, float y, float width)
+    {
+        var anchor = WideView.Anchor(x, y, width, HEIGHT);
+        return ((anchor.X - x) * BOTH_EDGES + WIDTH - width) / Math.Max(WIDTH, width);
+    }
+
+    internal static (int Left, int Right) SourceRange(float width, int sourceWidth)
+    {
+        if (width >= WIDTH) return (NO_INPUT, sourceWidth);
+
+        var visible = Math.Max(FULL, (int)MathF.Round(sourceWidth * width / WIDTH));
+        var left = (sourceWidth - visible) / BOTH_EDGES;
+        return (left, left + visible);
+    }
 
     internal static (SDL_Rect Tv, SDL_Rect Pad) Screens(ScreenMode mode, bool expanded)
     {
