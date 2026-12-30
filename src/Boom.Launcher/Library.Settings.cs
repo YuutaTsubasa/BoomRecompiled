@@ -20,10 +20,9 @@ internal sealed partial class Library
         _SaveSetting(game, VIDEO_SETTING, string.Join(SEPARATOR, args));
     }
 
-    private const string PROMPT_SETTING = "prompts";
-    internal PromptStyle Prompts => Enum.TryParse<PromptStyle>(_ReadSetting(PROMPT_SETTING), out var style)
+    internal PromptStyle Prompts => Enum.TryParse<PromptStyle>(_ReadSetting(ButtonPrompts.SETTING), out var style)
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
-    internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
+    internal void SavePrompts(PromptStyle value) => _SaveSetting(ButtonPrompts.SETTING, value.ToString());
 
     private const string AWARDS_SETTING = "rol.achievements";
 

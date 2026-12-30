@@ -9,6 +9,7 @@ public static unsafe partial class Pica
     {
         public uint Gl;
         public byte[] Snapshot = [];
+        public FaceButtonAtlas? Buttons;
         public long Checked = PRIOR_FRAME;
     }
     private const int PRIOR_FRAME = -1, VRAM_END = 0x18600000, HEAP_END = 0x30000000, VRAM_SIZE = 0x600000;

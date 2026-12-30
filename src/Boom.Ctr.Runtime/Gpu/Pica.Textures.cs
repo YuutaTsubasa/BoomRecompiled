@@ -1,4 +1,5 @@
 using static BitHelper;
+using System.Runtime.InteropServices;
 using Boom.Wiiu.Gpu;
 
 namespace Boom.Ctr.Gpu;
@@ -88,10 +89,12 @@ public static unsafe partial class Pica
         if (M.Region(va).Size == 0) return _emptyTex;
 
         var src = M.Span(va, size);
-        if (src.SequenceEqual(tex.Snapshot)) return tex.Gl;
+        var buttons = FaceButtonAtlas.Current;
+        var unchanged = src.SequenceEqual(tex.Snapshot);
+        if (unchanged && (tex.Buttons == null || tex.Buttons == buttons)) return tex.Gl;
 
         var first = tex.Snapshot.Length == 0;
-        tex.Snapshot = src.ToArray();
+        if (!unchanged) tex.Snapshot = src.ToArray();
         if (_decode.Length < w * h * RGBA_BYTES) _decode = new byte[w * h * RGBA_BYTES];
         PicaTexture.Decode(tex.Snapshot, format, w, h, _decode);
         if (TEX_LOG && first && _texDumps++ < MAX_TEX_DUMPS)
@@ -103,8 +106,23 @@ public static unsafe partial class Pica
             File.WriteAllBytes(string.Format(TEXTURE_DUMP, pa, w, h, format), [.. System.Text.Encoding.ASCII.GetBytes(string.Format(RGB_HEADER, w, h)), .. ppm]);
         }
 
+        _ApplyPrompts(tex, buttons, unchanged, format, w, h);
         fixed (byte* p = _decode) Gl.TextureSubImage2D(tex.Gl, BASE_LEVEL, ORIGIN, ORIGIN, w, h, Gl.RGBA, Gl.UNSIGNED_BYTE, p);
         return tex.Gl;
+    }
+
+    private static void _ApplyPrompts(Texture tex, FaceButtonAtlas buttons, bool unchanged, uint format, int w, int h)
+    {
+        if (!unchanged)
+        {
+            tex.Buttons = FaceButtonAtlas.Candidate(format, w, h)
+                && FaceButtonAtlas.Known(_Hash(MemoryMarshal.Cast<byte, uint>(_decode).Slice(FIRST, w * h))) ? buttons : null;
+        }
+
+        if (tex.Buttons == null) return;
+
+        tex.Buttons = buttons;
+        buttons.Apply(MemoryMarshal.Cast<byte, uint>(_decode));
     }
 
     private static uint _Sampler(uint param, uint border)

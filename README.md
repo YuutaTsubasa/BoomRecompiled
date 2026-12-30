@@ -265,6 +265,12 @@ Open **Extras** from the launcher or its in-game settings. Use Left and Right to
 
 ## Controls
 
+In *Shattered Crystal* and *Fire & Ice*, Xbox prompts also relabel the original
+A/B/X/Y icons in supported menus and tutorials. With default bindings, a game B
+prompt becomes Xbox A (bottom). The original game menus still use their game
+bindings, so Select normally shows Xbox B. Non-face bindings, modified textures
+and other game artwork keep their original icons.
+
 In desktop **Controls** (F6), select **Prompts** with the mouse,
 press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
 PlayStation. Auto follows the last controller used. Unknown models use

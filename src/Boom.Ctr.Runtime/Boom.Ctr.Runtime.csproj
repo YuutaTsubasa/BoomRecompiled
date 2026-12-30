@@ -20,6 +20,7 @@
     <Compile Include="..\BackgroundPlayback.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
+    <Compile Include="..\Boom.Launcher\ButtonPrompts.cs" />
     <Compile Include="..\MouseProfile.cs" />
     <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\GameScreenshot.cs" />

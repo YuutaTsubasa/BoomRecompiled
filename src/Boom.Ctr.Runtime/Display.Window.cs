@@ -1,5 +1,6 @@
 using static BitHelper;
 using SDL;
+using Boom.Launcher;
 using static SDL.SDL3;
 
 namespace Boom.Ctr;
@@ -124,9 +125,12 @@ public static unsafe partial class Display
         EventWaitHandle? cancel)
     {
         using var pads = new HandheldGamepads();
+        var prompts = new ButtonPrompts();
+        var revision = int.MinValue;
+        var style = PromptStyle.Auto;
         var mouseDown = false;
         var deadline = SDL_GetTicks() + TIMEOUT_MS;
-        bool Drained() => _Poll(pads, waiting, ref mouseDown);
+        bool Drained() => _Poll(pads, prompts, waiting, ref mouseDown);
         Func<bool> drained = Drained;
         EventPump.RunUntil(() =>
         {
@@ -143,6 +147,7 @@ public static unsafe partial class Display
             var foreground = MenuStartup.LauncherForeground;
             pads.Update(waiting, headless, foreground);
             EventPump.RunUntil(drained);
+            _RefreshPrompts(prompts, ref revision, ref style);
             if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads.Handles, foreground, ref mouseDown);
 
             Thread.Sleep(INPUT_DELAY_MS);
@@ -199,7 +204,22 @@ public static unsafe partial class Display
         exited.Wait();
     }
 
-    private static bool _Poll(HandheldGamepads pads, bool waiting, ref bool mouseDown)
+    private static void _RefreshPrompts(ButtonPrompts prompts, ref int revision, ref PromptStyle style)
+    {
+        var changed = revision != GameOverlay.Revision;
+        if (!changed && style == prompts.Style) return;
+
+        if (changed)
+        {
+            revision = GameOverlay.Revision;
+            prompts.Choice = FaceButtonAtlas.LoadChoice(Environment.GetEnvironmentVariable(ControlMap.SETTING));
+        }
+
+        style = prompts.Style;
+        FaceButtonAtlas.Current = FaceButtonAtlas.Resolve(style, GameOverlay.Controls);
+    }
+
+    private static bool _Poll(HandheldGamepads pads, ButtonPrompts prompts, bool waiting, ref bool mouseDown)
     {
         SDL_Event e;
         if (!SDL_PollEvent(&e)) return true;
@@ -228,8 +248,12 @@ public static unsafe partial class Display
                 break;
             case SDL_EventType.SDL_EVENT_WINDOW_CLOSE_REQUESTED:
             case SDL_EventType.SDL_EVENT_QUIT: Runtime.Exit(EXIT_NORMAL); break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED: pads.Add(e.gdevice.which); break;
-            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED: pads.Remove(e.gdevice.which); break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_ADDED:
+                pads.Add(e.gdevice.which);
+                prompts.Connect(e.gdevice.which, SDL_GetGamepadTypeForID(e.gdevice.which));
+                break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_BUTTON_DOWN: prompts.Activate(e.gbutton.which); break;
+            case SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED: pads.Remove(e.gdevice.which); prompts.Disconnect(e.gdevice.which); break;
             case SDL_EventType.SDL_EVENT_MOUSE_BUTTON_DOWN when !waiting && e.button.button == SDL_BUTTON_LEFT:
                 if (TouchWindow.Owns(e.button.windowID))
                 {

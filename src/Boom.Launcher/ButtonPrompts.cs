@@ -8,6 +8,7 @@ internal enum PromptStyle { Auto, Nintendo, Xbox, PlayStation }
 
 internal sealed class ButtonPrompts
 {
+    internal const string SETTING = "prompts";
     internal PromptStyle Choice { get; set; }
     private readonly Dictionary<SDL_JoystickID, SDL_GamepadType> _connected = new();
     private SDL_JoystickID _active;

@@ -12,6 +12,7 @@
     <Compile Include="../../src/Boom.Ctr.Runtime/BotWire.cs" Link="BotWire.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotLobby.cs" Link="BotLobby.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/LcdShaders.cs" Link="LcdShaders.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/FaceButtonAtlas.cs" Link="FaceButtonAtlas.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/HandheldGamepads.cs" Link="HandheldGamepads.cs" />
     <Compile Include="../vulkan/LcdHistory.cs" Link="LcdHistory.cs" />
     <Compile Include="../vulkan/LcdTransfer.cs" Link="LcdTransfer.cs" />
