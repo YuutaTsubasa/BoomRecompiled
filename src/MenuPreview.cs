@@ -25,8 +25,9 @@ internal readonly record struct CameraDelta(int X, int Y, int Z, int Yaw, int Pi
 
 internal readonly record struct CameraPose(float X, float Y, float Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden)
 {
-    private const int STEP = 1, RANGE = 24, TURN = 180, TILT = 80, LENS = 6;
-    internal const float DISTANCE = .25f;
+    private const int STEP = 1, TURN = 180, TILT = 80, LENS = 6;
+    internal const float DISTANCE = .25f, MAX_METRES = 30;
+    private const float RANGE = MAX_METRES / DISTANCE;
     internal const int DEGREES = 5;
 
     private CameraPose _Fly(CameraDelta delta)

@@ -9,6 +9,9 @@ internal static class PhotoStudioTests
 {
     private const uint SCENE = 0xFF162635, HUD = 0xFF243444;
     private const int FIRST = 0, PIXEL = 1, PREVIOUS = -1, NEXT = 1, LIMIT = 50;
+    private const float TRAVEL_METRES = 30;
+    private const int ROW_STEPS = (int)(TRAVEL_METRES / CameraPose.DISTANCE);
+    private const int FLIGHT_STEPS = ROW_STEPS * CameraDelta.UNITS_PER_STEP / CameraDelta.MAX_TRAVEL;
     private const float CENTER = 0, EDGE = 1, DRAG = 10;
     private static readonly (uint[], int, int) TV = ([HUD], PIXEL, PIXEL);
 
@@ -61,9 +64,24 @@ internal static class PhotoStudioTests
         Equal(HiddenHero.Sonic, pose.Apply(CameraMove.HideNext).Hidden);
         Equal(pose, pose.Apply(CameraMove.HidePrevious).Apply(CameraMove.HideNext));
         Equal(pose, pose.Apply(CameraMove.HideNext).Apply(CameraMove.Reset));
-        var limit = Enumerable.Range(FIRST, LIMIT).Aggregate(pose, (current, _) => current.Apply(CameraMove.Left));
+        var limit = Enumerable.Range(FIRST, ROW_STEPS).Aggregate(pose, (current, _) => current.Apply(CameraMove.Left));
+        Equal(-TRAVEL_METRES, limit.X * CameraPose.DISTANCE);
         Equal(limit, limit.Apply(CameraMove.Left));
         Equal(pose, limit.Apply(CameraMove.Reset));
+        _TravelLimit(CameraDelta.MAX_TRAVEL, TRAVEL_METRES);
+        _TravelLimit(-CameraDelta.MAX_TRAVEL, -TRAVEL_METRES);
+    }
+
+    private static void _TravelLimit(int step, float metres)
+    {
+        var input = new CameraDelta(step, step, step, FIRST, FIRST, FIRST);
+        var limit = Enumerable.Range(FIRST, FLIGHT_STEPS).Aggregate(new CameraPose(),
+            (current, _) => current.Apply(CameraMove.Fly, input));
+        Equal(metres, limit.X * CameraPose.DISTANCE);
+        Equal(metres, limit.Y * CameraPose.DISTANCE);
+        Equal(metres, limit.Z * CameraPose.DISTANCE);
+        Equal(limit, limit.Apply(CameraMove.Fly, input));
+        Equal(new CameraPose(), limit.Apply(CameraMove.Reset));
     }
 
     private static void _Flight()
