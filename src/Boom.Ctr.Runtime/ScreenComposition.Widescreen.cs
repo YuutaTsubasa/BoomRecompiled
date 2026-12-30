@@ -6,7 +6,7 @@ internal static partial class ScreenComposition
     {
         if (layers == LINK) return ScreenLayout.Fit(width, height, TOP.W, TOP.H + BOTTOM.H);
 
-        if (_Fill(layers)) return ScreenLayout.Fit(width, height, ViewWidth, ScreenLayout.CANVAS_HEIGHT);
+        if (_WidePause(layers) || _Fill(layers)) return ScreenLayout.Fit(width, height, ViewWidth, ScreenLayout.CANVAS_HEIGHT);
 
         if (layers == UPPER) return ScreenLayout.Fit(width, height, TOP.W, TOP.H);
 
@@ -23,8 +23,18 @@ internal static partial class ScreenComposition
     internal static float Projection => TOP.W * (float)ScreenLayout.CANVAS_HEIGHT / TOP.H /
         (FillStage ? StageWidth(ViewWidth, Mode) : ScreenLayout.CANVAS_WIDTH);
 
+    private static bool _WidePause(Layer[] layers) => _PauseLayout(layers) && ViewWidth > ScreenLayout.CANVAS_WIDTH;
+
     internal static Rect Destination(Layer layer, Layer[] layers)
     {
+        if (_WidePause(layers))
+        {
+            const float rightAnchor = .75f;
+            var extra = ViewWidth - ScreenLayout.CANVAS_WIDTH;
+            return layer.Touch ? layer.Destination with { X = layer.Destination.X + (int)(rightAnchor * extra) }
+                : layer.Destination with { W = ViewWidth };
+        }
+
         if (!_Fill(layers)) return layer.Destination;
 
         var width = ViewWidth;

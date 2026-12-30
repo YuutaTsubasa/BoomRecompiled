@@ -27,6 +27,7 @@ internal static class CrystalDialogueTests
         Array.Fill(top, WHITE, WIDTH * GLOW_ROW, WIDTH * GLOW_HEIGHT);
         Screens.Observe(top, bottom, frame++);
         Equal(grid, Screens.Current);
+        _Pause(top, bottom, ref frame);
         Array.Fill(top, LOADING_CYAN);
         Screens.Observe(top, bottom, frame++);
         var loading = Screens.Current;
@@ -35,6 +36,52 @@ internal static class CrystalDialogueTests
         Screens.Observe(top, bottom, frame++);
         Equal(loading, Screens.Current);
         _CrystalBurrow(top, bottom, ref frame);
+    }
+
+    private static void _Pause(uint[] top, uint[] bottom, ref long frame)
+    {
+        const int stage = 1280, wide = 1720, menuCenter = 976, wideCenter = 1306, middle = 360;
+        const int first = 0, glow = 90, rays = 56, shadow = 168, guide = 52, artwork = 300, corner = 704, edge = 156;
+        const ushort touchX = 160, touchY = 120;
+        const uint navy = 0x102355;
+        var original = Screens.ViewWidth;
+        try
+        {
+            Screens.ViewWidth = stage;
+            Array.Fill(top, WHITE, WIDTH * glow, WIDTH * rays);
+            Array.Clear(top, WIDTH * shadow, WIDTH * (HEIGHT - shadow));
+            Screens.Observe(top, bottom, frame++);
+            var pause = Screens.Current;
+            Equal(Screens.Style.PauseArt, pause.First().Style);
+            Equal(Screens.Style.PauseMenu, pause.Last().Style);
+            Equal(false, Screens.Map(artwork, middle, out _, out _));
+            Equal(false, Screens.Map(corner, edge, out _, out _));
+            Equal(true, Screens.Map(menuCenter, middle, out var x, out var y));
+            Equal((touchX, touchY), (x, y));
+
+            Array.Fill(top, WHITE);
+            Screens.Observe(top, bottom, frame++);
+            Equal(pause, Screens.Current);
+            Screens.ViewWidth = wide;
+            Equal(true, Screens.Map(wideCenter, middle, out x, out y));
+            Equal((touchX, touchY), (x, y));
+            Array.Clear(top);
+            Array.Fill(top, navy, first, WIDTH * guide);
+            Screens.Observe(top, bottom, frame++);
+            Equal(Screens.Style.MoveGuide, Screens.Current.First().Style);
+            Equal(pause.Last(), Screens.Current.Last());
+            Screens.Expand = true;
+            Equal(Screens.Style.Plain, Screens.Current.Last().Style);
+            Screens.Expand = false;
+            Screens.Mode = ScreenMode.SideBySide;
+            Equal(Screens.Style.Plain, Screens.Current.Last().Style);
+        }
+        finally
+        {
+            Screens.Expand = false;
+            Screens.Mode = ScreenMode.Single;
+            Screens.ViewWidth = original;
+        }
     }
 
     private static void _CrystalBurrow(uint[] top, uint[] bottom, ref long frame)
