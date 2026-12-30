@@ -21,6 +21,10 @@ internal static class WuaTests
 
     private const int BLOCK = 65536, GROUP = 16, FOOTER = 144, START = 0, HEADER_SIZE = 6;
     private const string CODE = "/base/code/a", EMPTY = "/empty";
+    private const int VERSION_FROM_END = 8, LENGTH_FROM_END = 16;
+    private const string FOOTER_ERROR = "footer", VERSION_ERROR = "version", LENGTH_ERROR = "size";
+    private const string SECTION_ERROR = "section", OFFSET_ERROR = "block table", NAME_ERROR = "name";
+    private const string TREE_ERROR = "directory", RANGE_ERROR = "file range", DATA_ERROR = "compressed block";
     private const char SEPARATOR = '/';
 
     internal static void Archive()
@@ -75,28 +79,31 @@ internal static class WuaTests
         var footer = source.Length - FOOTER;
         int Start(int section) => checked((int)ReadInt64BigEndian(source.AsSpan(footer + section)));
         var tree = Start(treeField);
-        void Reject(Action<byte[]> change)
+        void Reject(string detail, Action<byte[]> change)
         {
             var data = source.ToArray();
             change(data);
             File.WriteAllBytes(path, data);
-            var rejected = false;
+            var message = string.Empty;
             try
             {
                 using var archive = new WuaArchive(path);
                 archive.ReadAt(archive.Files.Single(f => f.Path == CODE), START, new byte[probe]);
             }
-            catch (InvalidDataException) { rejected = true; }
+            catch (InvalidDataException error) { message = error.Message; }
 
-            Equal(true, rejected);
+            Equal(true, message.Contains(detail, StringComparison.OrdinalIgnoreCase), message);
         }
 
-        Reject(data => data[^1]++);
-        Reject(data => data[Start(records)]++);
-        Reject(data => data[Start(names) + 1] = (byte)SEPARATOR);
-        Reject(data => WriteInt32BigEndian(data.AsSpan(tree + firstChild), root));
-        Reject(data => data[tree + emptyFile * nodeBytes + sizeHigh] = byte.MaxValue);
-        Reject(data => data[START]++);
+        Reject(FOOTER_ERROR, data => data[^1]++);
+        Reject(VERSION_ERROR, data => data[^VERSION_FROM_END]++);
+        Reject(LENGTH_ERROR, data => data[^LENGTH_FROM_END]++);
+        Reject(SECTION_ERROR, data => data[footer + records] = byte.MaxValue);
+        Reject(OFFSET_ERROR, data => data[Start(records)]++);
+        Reject(NAME_ERROR, data => data[Start(names) + 1] = (byte)SEPARATOR);
+        Reject(TREE_ERROR, data => WriteInt32BigEndian(data.AsSpan(tree + firstChild), root));
+        Reject(RANGE_ERROR, data => data[tree + emptyFile * nodeBytes + sizeHigh] = byte.MaxValue);
+        Reject(DATA_ERROR, data => data[START]++);
     }
 
     internal static void Write(string path, params (string Path, byte[] Data)[] entries)
