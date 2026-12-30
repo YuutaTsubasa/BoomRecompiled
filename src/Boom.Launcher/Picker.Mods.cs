@@ -15,6 +15,13 @@ internal sealed unsafe partial class Picker
     private const string MOD_FOLDER = "Open mods folder", MOD_REFRESH = "Refresh list";
     private const string VIEW_CONFLICTS = "View conflicts";
     private const string MOD_PRIORITY = "If files conflict, the highest enabled mod wins.";
+    private const string MOD_EMPTY = "No mods installed", MOD_ADD = "Choose Install mod to get started.";
+    private const string MOD_FORMATS = "Supported files", MOD_ZIP = "Mod ZIP", MOD_ARCHIVES = MOD_ZIP + " or music 7z";
+    private const string MODEL_PACK = "SynergyTools .wiiu.stream", FIRST_LOAD_PACK = "first_load.wiiu.stream";
+    private const string MOD_MANUAL = "Or use Open mods folder, copy a mod folder and refresh.";
+    private const string MOD_SAFETY = "New mods start disabled.";
+    private const int FORMATS_TOP = 166, FORMATS_SIZE = 24, ARCHIVES_TOP = 214, FORMAT_STEP = 34, SAFETY_TOP = 333;
+    private const int MODEL_TOP = ARCHIVES_TOP + FORMAT_STEP, FIRST_LOAD_TOP = MODEL_TOP + FORMAT_STEP;
     private const string MOD_ON = "ON", MOD_OFF = "OFF", MOD_ERROR = "ERROR";
     private const int MOD_X = 291, MOD_Y = 308, MOD_STEP = 49, MOD_HEIGHT = 43;
     private const int COMMAND_LEFT = 835, COMMAND_STEP = 35, COMMAND_HEIGHT = 31, COMMAND_TOP = 285;
@@ -130,17 +137,16 @@ internal sealed unsafe partial class Picker
 
     private void _NoMods(bool wii, uint accent)
     {
-        const int title = 166, size = 24, description = 214, hint = 252, tip = 333;
-        const string empty = "No mods installed", add = "Choose Install mod to get started.";
-        const string formats = "Supported files", zip = "Mod ZIP", stream = "Mod ZIP, first_load stream or music 7z";
-        const string manual = "Or copy a mod into the folder, then refresh.";
-        const string safety = "New mods start disabled.";
-        _Text(MOD_X, MOD_Y, size, empty, WHITE, ROW_WIDTH, Face.ExtraBold, true);
-        _Text(MOD_X, MOD_Y + MOD_STEP, NAME_SIZE, add, QUIET, ROW_WIDTH, alignLeft: true);
-        _Text(COMMAND_LEFT, title, size, formats, accent, RULE_LENGTH, Face.ExtraBold, true);
-        _Text(COMMAND_LEFT, description, NAME_SIZE, wii ? stream : zip, WHITE, RULE_LENGTH, alignLeft: true);
-        _Text(COMMAND_LEFT, hint, NOTE_SIZE, manual, QUIET, RULE_LENGTH, alignLeft: true);
-        _Text(COMMAND_LEFT, tip, NOTE_SIZE, safety, QUIET, RULE_LENGTH, alignLeft: true);
+        _Text(MOD_X, MOD_Y, FORMATS_SIZE, MOD_EMPTY, WHITE, ROW_WIDTH, Face.ExtraBold, true);
+        _Text(MOD_X, MOD_Y + MOD_STEP, NAME_SIZE, MOD_ADD, QUIET, ROW_WIDTH, alignLeft: true);
+        _Text(MOD_X, MOD_Y + MOD_STEP + FORMAT_STEP, NOTE_SIZE, MOD_MANUAL, QUIET, ROW_WIDTH, alignLeft: true);
+        _Text(COMMAND_LEFT, FORMATS_TOP, FORMATS_SIZE, MOD_FORMATS, accent, RULE_LENGTH, Face.ExtraBold, true);
+        _Text(COMMAND_LEFT, ARCHIVES_TOP, NAME_SIZE, wii ? MOD_ARCHIVES : MOD_ZIP, WHITE, RULE_LENGTH, alignLeft: true);
+        _Text(COMMAND_LEFT, SAFETY_TOP, NOTE_SIZE, MOD_SAFETY, QUIET, RULE_LENGTH, alignLeft: true);
+        if (!wii) return;
+
+        _Text(COMMAND_LEFT, MODEL_TOP, NAME_SIZE, MODEL_PACK, WHITE, RULE_LENGTH, alignLeft: true);
+        _Text(COMMAND_LEFT, FIRST_LOAD_TOP, NAME_SIZE, FIRST_LOAD_PACK, WHITE, RULE_LENGTH, alignLeft: true);
     }
 
     private void _ModDetails(ModEntry entry, uint accent)
