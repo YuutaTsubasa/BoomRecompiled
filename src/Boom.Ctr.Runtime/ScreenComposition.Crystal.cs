@@ -20,6 +20,14 @@ internal static partial class ScreenComposition
     private static readonly Rect SPEECH_BORDER = new(16, 188, 368, 8);
     private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 28, BORDER_PIXELS = 90;
     private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
+    private static readonly Rect BURROW_SHARD = new(38, 65, 70, 72);
+    private const int BURROW_PIXELS = 32;
+
+    private static bool _Shard(uint pixel) =>
+        _Red(pixel) > SHARD_RED && _BlueChannel(pixel) > SHARD_BLUE && _Green(pixel) < SHARD_GREEN;
+
+    private static Layer[] _CrystalBuilding(uint[] bottom) =>
+        Count(bottom, BOTTOM.W, BURROW_SHARD, _Shard, COARSE) >= BURROW_PIXELS ? BURROW : CRYSTAL_MAP;
 
     private static Layer[]? _CrystalDialogue(uint[] top)
     {

@@ -137,6 +137,7 @@ internal static partial class ScreenComposition
     private static readonly Layer[] TRANSITION = [BACKDROP, PANORAMA];
     private static readonly Layer[] CRYSTAL_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(808, 360, 448, 336))];
     private static readonly Layer[] TOY_SHOP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(416, 360, 448, 336))];
+    private static readonly Layer[] BURROW = [BACKDROP, PANORAMA, new(true, BOTTOM, new(872, 16, 384, 288))];
     private static readonly Layer[] FIRE_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(24, 360, 448, 336))];
     private static readonly Layer[] ISLANDS = [
         BACKDROP, new(true, BOTTOM, new(24, 18, 912, 684)),
@@ -236,8 +237,7 @@ internal static partial class ScreenComposition
         return Count(top, TOP.W, cog, static p =>
                    _Red(p) < COG_RED && _BlueChannel(p) > COG_BLUE && _Green(p) > COG_GREEN) >= COG_COLOR_PIXELS &&
                Count(top, TOP.W, cog, static p => Mask(p, WHITE_MASK) == WHITE_MASK) >= COG_WHITE_PIXELS &&
-               Count(top, TOP.W, SHARD, static p =>
-                   _Red(p) > SHARD_RED && _BlueChannel(p) > SHARD_BLUE && _Green(p) < SHARD_GREEN) >= SHARD_PIXELS;
+               Count(top, TOP.W, SHARD, _Shard) >= SHARD_PIXELS;
     }
 
     private static bool _Gold(uint p) => _Red(p) > GOLD_RED && _Green(p) > GOLD_GREEN && _BlueChannel(p) < GOLD_BLUE;
@@ -364,7 +364,7 @@ internal static partial class ScreenComposition
             return ISLANDS;
 
         if (sign >= SIGN_THRESHOLD)
-            return FireAndIce ? FIRE_MAP : CRYSTAL_MAP;
+            return FireAndIce ? FIRE_MAP : _CrystalBuilding(bottom);
 
         if (Samples(bottom, BOTTOM.W, BOTTOM, Cloud) < CLOUD_MIN || (FireAndIce && controls))
             return TRANSITION;
