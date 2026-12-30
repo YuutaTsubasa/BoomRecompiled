@@ -54,7 +54,7 @@ public static unsafe partial class Pica
         if (SKIP_VS != 0 && _lastVsKey == SKIP_VS) return;
 
         Gl.UseProgram(program);
-        _UploadUniforms();
+        _UploadUniforms(vertexCount);
         _BindTextures();
         _ApplyState(width, height);
 

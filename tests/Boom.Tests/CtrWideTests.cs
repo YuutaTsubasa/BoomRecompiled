@@ -5,6 +5,27 @@ namespace Boom.Tests;
 
 internal static class CtrWideTests
 {
+    internal static void CaptionAnchors()
+    {
+        const int stride = 4, glyph = 6, letters = 5, sprite = 4;
+        const float origin = 0, unit = 1, edge = .75f, margin = .96f, background = 1.28f;
+        float[] matrix = [origin, unit, origin, origin, unit, origin, origin, origin, origin, origin, unit, origin, origin, origin, origin, unit];
+        bool Centered(float left, float right, int count)
+        {
+            var positions = Enumerable.Range(0, count)
+                .SelectMany(index => new[] { index == 0 ? left : right, origin, origin, unit }).ToArray();
+            return Screens.CenteredCaption(matrix, positions, stride, count);
+        }
+
+        const float initial = .10f, inside = .30f, crossing = .36f, peak = .40f;
+        float[] sizes = [initial, inside, crossing, peak, inside];
+        Array.ForEach(sizes, size => Equal(true, Centered(-size, size, letters * glyph)));
+        Equal(false, Centered(edge, margin, glyph));
+        Equal(false, Centered(-margin, -edge, glyph));
+        Equal(false, Centered(-background, background, letters * glyph));
+        Equal(false, Centered(-edge, edge, sprite));
+    }
+
     internal static void Layout()
     {
         const int width = 1680, height = 720, normal = 1280, lower = 320, top = 400, lcdHeight = 240;
