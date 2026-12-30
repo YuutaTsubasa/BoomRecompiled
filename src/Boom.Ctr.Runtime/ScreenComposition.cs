@@ -271,9 +271,9 @@ internal static partial class ScreenComposition
 
     private static void _ObserveGameplay(uint[] top, uint[] bottom, long frame, bool playing)
     {
-        if (!FireAndIce && _ObserveSubmarine(top)) return;
+        var stage = _StageVisible(top);
+        if (!FireAndIce && (_ObserveTunnel(bottom, stage, frame) || _ObserveSubmarine(top))) return;
 
-        bool stage = _StageVisible(top);
         if (stage && !playing && _StagePromptVisible(bottom)) _lastLevel = frame;
 
         int sign = playing ? EMPTY : Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE);
