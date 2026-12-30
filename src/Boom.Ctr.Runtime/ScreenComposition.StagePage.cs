@@ -21,6 +21,9 @@ internal static partial class ScreenComposition
     private static readonly Rect TUNNEL_FINISH = new(132, 14, 56, 16);
     private static readonly Rect TUNNEL_START = new(98, 210, 124, 16);
     private static readonly Rect TUNNEL_CENTER = new(140, 65, 40, 90);
+    private static readonly Rect TUNNEL_LEFT_RAIL = new(108, 116, 20, 42);
+    private static readonly Rect TUNNEL_RIGHT_RAIL = new(192, 116, 20, 42);
+    private const int FAINT_FINISH_PIXELS = 10, TUNNEL_RAIL_PIXELS = 12;
     private const int FINISH_PIXELS = 30, START_PIXELS = 110, CENTER_PIXELS = 10;
 
     private static readonly Rect GRID_AREA = new(64, 40, 192, 144);
@@ -44,8 +47,6 @@ internal static partial class ScreenComposition
     {
         if (FireAndIce) return _FireMapVisible(bottom) ? StageHud.FIRE_PAGE : null;
 
-        if (_TunnelTrack(bottom)) return StageHud.TUNNEL;
-
         if (Count(bottom, BOTTOM.W, GRID_AREA, _MapFill, COARSE) >= GRID_PIXELS) return StageHud.CRYSTAL_PAGE;
 
         if (Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE) < SIGN_THRESHOLD) return null;
@@ -57,8 +58,23 @@ internal static partial class ScreenComposition
         _Red(p) < WATER_RED && _Green(p) is >= WATER_GREEN_MIN and <= WATER_GREEN_MAX && _BlueChannel(p) is >= WATER_BLUE_MIN and <= WATER_BLUE_MAX ||
         _Red(p) is >= LAND_RED_MIN and <= LAND_RED_MAX && _Green(p) > LAND_GREEN && _BlueChannel(p) > LAND_BLUE;
 
-    private static bool _TunnelTrack(uint[] bottom) =>
-        Count(bottom, BOTTOM.W, TUNNEL_FINISH, _White) >= FINISH_PIXELS &&
-        Count(bottom, BOTTOM.W, TUNNEL_START, _White) >= START_PIXELS &&
-        Count(bottom, BOTTOM.W, TUNNEL_CENTER, _White) < CENTER_PIXELS;
+    private static bool _ObserveTunnel(uint[] bottom, bool stage, long frame)
+    {
+        if ((!stage && _scene != StageHud.TUNNEL) || !_TunnelTrack(bottom)) return false;
+
+        _lastLevel = frame;
+        _scene = StageHud.TUNNEL;
+        return true;
+    }
+
+    private static bool _TunnelTrack(uint[] bottom)
+    {
+        var finish = Count(bottom, BOTTOM.W, TUNNEL_FINISH, _White);
+        if (finish < FAINT_FINISH_PIXELS || Count(bottom, BOTTOM.W, TUNNEL_START, _White) < START_PIXELS ||
+            Count(bottom, BOTTOM.W, TUNNEL_CENTER, _White) >= CENTER_PIXELS) return false;
+
+        return finish >= FINISH_PIXELS ||
+            Count(bottom, BOTTOM.W, TUNNEL_LEFT_RAIL, _White) >= TUNNEL_RAIL_PIXELS &&
+            Count(bottom, BOTTOM.W, TUNNEL_RIGHT_RAIL, _White) >= TUNNEL_RAIL_PIXELS;
+    }
 }

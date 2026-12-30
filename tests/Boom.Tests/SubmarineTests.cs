@@ -15,6 +15,14 @@ internal static class SubmarineTests
     private static readonly Screens.Rect RIGHT = new(385, 16, 3, 14);
     private static readonly Screens.Rect BASE = new(370, 30, 14, 3);
 
+    private static readonly Screens.Rect RING = new(8, 8, 16, 12);
+    private static readonly Screens.Rect START = new(102, 212, 116, 10);
+    private static readonly Screens.Rect FAINT_FINISH = new(150, 18, 20, 4);
+    private static readonly Screens.Rect LEFT_RAIL = new(117, 126, 4, 22);
+    private static readonly Screens.Rect RIGHT_RAIL = new(200, 126, 4, 22);
+    private const uint GOLD = 0xffb000;
+    private const int TRACK_WIDTH = 206;
+
     internal static void TouchMap()
     {
         const int start = 4000, afterLinger = 60;
@@ -49,6 +57,26 @@ internal static class SubmarineTests
             Equal(true, Screens.Map(touchX, touchY, out var x, out var y));
             Equal((middleX, middleY), (x, y));
 
+            _Paint(top, RING, GOLD);
+            _Paint(bottom, START);
+            _Paint(bottom, FAINT_FINISH);
+            _Paint(bottom, LEFT_RAIL);
+            Screens.Observe(top, bottom, frame++);
+            Equal(MAP, Screens.Current.Single(layer => layer.Touch).Destination);
+
+            _Paint(bottom, RIGHT_RAIL);
+            Screens.Observe(top, bottom, frame++);
+            Equal(true, Screens.Widen);
+            Equal(true, Screens.Current.Any(layer => layer.Touch && layer.Source.W == TRACK_WIDTH));
+            _Paint(top, RING, DARK);
+            frame += afterLinger;
+            Screens.Observe(top, bottom, frame++);
+            Equal(true, Screens.Widen);
+
+            Array.Fill(bottom, DARK);
+            Screens.Observe(top, bottom, frame++);
+            Equal(MAP, Screens.Current.Single(layer => layer.Touch).Destination);
+
             Screens.FireAndIce = true;
             Screens.Observe(top, bottom, frame++);
             Equal(false, Screens.Current.Any(layer => layer.Touch));
@@ -64,6 +92,6 @@ internal static class SubmarineTests
         }
     }
 
-    private static void _Paint(uint[] top, Screens.Rect rect) =>
-        Array.ForEach(Enumerable.Range(rect.Y, rect.H).ToArray(), row => Array.Fill(top, WHITE, row * WIDTH + rect.X, rect.W));
+    private static void _Paint(uint[] pixels, Screens.Rect rect, uint color = WHITE) =>
+        Array.ForEach(Enumerable.Range(rect.Y, rect.H).ToArray(), row => Array.Fill(pixels, color, row * (pixels.Length / HEIGHT) + rect.X, rect.W));
 }
