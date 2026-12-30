@@ -35,7 +35,6 @@ internal sealed unsafe partial class Picker
         };
         string Label(Page page) => page switch
         {
-            Page.Games => playing ? RESUME : GAMES_TAB,
             Page.Settings => SETTINGS_TAB,
             Page.Controls => CONTROLS_TAB,
             Page.Mods => MODS_TAB,
@@ -287,6 +286,12 @@ internal sealed unsafe partial class Picker
     {
         if (Page == Page.Title)
             return y >= FOOTER && x < BACK_EDGE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_RETURN;
+
+        if (Page != Page.Games && x < CLIP_WIDTH && y < STRIP_OFFSET + STRIP_HEIGHT)
+        {
+            Open(Page.Games);
+            return SDL_SCANCODE_UNKNOWN;
+        }
 
         if (Page != Page.Games && y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y, selected);
 

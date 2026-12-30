@@ -11,7 +11,11 @@ internal static class ImprovementTests
     internal static void ShoulderNavigation()
     {
         const int next = 1, previous = -next;
+        Equal(true, MenuTabs.For(false, false).SequenceEqual([Page.Settings, Page.Controls, Page.Mods, Page.Extras]));
+        Equal(true, MenuTabs.For(false, true).SequenceEqual([Page.Settings, Page.Controls, Page.Extras]));
+        Equal(true, MenuTabs.For(true, false).SequenceEqual([Page.Settings, Page.Extras]));
         Equal(Page.Settings, MenuTabs.Cycle(Page.Games, next, false, false));
+        Equal(Page.Extras, MenuTabs.Cycle(Page.Games, previous, false, false));
         Equal(Page.Extras, MenuTabs.Cycle(Page.Settings, previous, false, true));
         Equal(Page.Settings, MenuTabs.Cycle(Page.Extras, next, false, true));
         Equal(Page.Controls, MenuTabs.Cycle(Page.Extras, previous, false, true));

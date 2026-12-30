@@ -209,7 +209,8 @@ internal sealed unsafe partial class Picker
             var key = controller ? Prompts.Label(command.Pad ?? MenuControls.DefaultBack) : command.Key;
             _Box(x, COMMAND_Y, COMMAND_WIDTH - gap, EDIT_HEIGHT, WHITE, alpha);
             _Keycap(x + inset, COMMAND_Y + EDIT_HEIGHT / HALVES, key, scale: BIND_SCALE);
-            _Text(x + captionX, COMMAND_Y + gap, size, command.Name, WHITE, captionWidth, Face.ExtraBold, true);
+            var caption = command.Code == SDL_SCANCODE_ESCAPE ? _BackCaption() : command.Name;
+            _Text(x + captionX, COMMAND_Y + gap, size, caption, WHITE, captionWidth, Face.ExtraBold, true);
         });
         if (editor.Status.Length > 0)
         {
@@ -267,7 +268,7 @@ internal sealed unsafe partial class Picker
         (SDL_SCANCODE_PAGEUP, "PgUp", ControlMap.LT, "Previous"),
         (SDL_SCANCODE_PAGEDOWN, "PgDn", ControlMap.RT, "Next"),
         (SDL_SCANCODE_R, "R", SDL_GAMEPAD_BUTTON_WEST, "Reset"),
-        (SDL_SCANCODE_ESCAPE, ESCAPE_KEY, null, "Back")
+        (SDL_SCANCODE_ESCAPE, ESCAPE_KEY, null, BACK_LABEL)
     ];
     private static readonly int[] COMMANDS = Enumerable.Range(ORIGIN, EDIT_COMMANDS.Length).ToArray();
 }

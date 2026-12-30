@@ -38,7 +38,7 @@ internal static unsafe partial class Program
 
             if (!editor.Handle(key, button, library)) return;
 
-            view.Open(Page.Settings);
+            view.Open(Page.Games);
         }
 
         private SDL_Scancode _Pointer(SDL_Event e, SDL_EventType type)

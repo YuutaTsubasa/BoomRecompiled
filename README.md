@@ -346,7 +346,7 @@ automatic defaults, reset the Launcher profile. Gameplay bindings stay separate.
    button (Cross on PlayStation, right face button otherwise). Press the new key, button or trigger. If another action uses it,
    press it again to confirm the swap or replacement.
 3. Press **F6** or click to cancel capture. Press **R** twice to reset just the
-   current profile. **Esc** returns to Settings.
+   current profile. **Esc** closes the guide or mouse settings first. From the bindings list it exits Controls.
 
 The editor keeps its own fixed navigation. **F1**, **F6**, **F11** and the
 **L3 + R3** pause shortcut stay reserved. In-game changes take effect when you
@@ -369,7 +369,7 @@ you assign it elsewhere. Each game has its own profile.
 
 Use a gamepad, keyboard or mouse. In the launcher, use the D-pad or arrow
 keys to move, **Enter** to confirm and **Esc** to go back.
-**X / Tab** opens Settings. **LB / RB** or **Q / E** cycles through menu tabs. To leave, use Back or select **Games / Resume** directly.
+**X / Tab** opens Settings. **LB / RB** or **Q / E** cycles through menu tabs. Use **Back to Games** in the launcher or **Resume** during play. You can also click the upper-left logo. In a submenu, Back returns one level.
 
 | In game | 3DS keyboard | Wii U keyboard |
 | --- | --- | --- |
