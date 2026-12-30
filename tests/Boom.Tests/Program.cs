@@ -96,6 +96,7 @@ Action[] tests =
     StoryCoopTests.HubMovement,
     StoryCoopTests.KnucklesAttack,
     VideoTests.Cadence,
+    VideoTests.InterpolationSlots,
     VideoTests.LiveSettings,
     VideoTests.RateChanges,
     VideoTests.Geometry,
