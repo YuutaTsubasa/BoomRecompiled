@@ -142,13 +142,23 @@ public static unsafe partial class Pica
             : MathF.Abs(depth / divisor + HUD_DEPTH) < HUD_EPSILON;
     }
 
-    private static void _UploadUniforms()
+    private static float _HudShift(int vertexCount)
+    {
+        if (!ScreenComposition.FillStage || !_HudProjection()) return ZERO_BIAS;
+
+        var shift = ScreenComposition.HudOffset;
+        if (shift == ZERO_BIAS || FLOAT_UNIFORMS[W * VEC_SIZE + Z] != ZERO_BIAS) return shift;
+
+        return ScreenComposition.CenteredCaption(FLOAT_UNIFORMS, _vertexData, VERTEX_STRIDE, vertexCount)
+            ? ZERO_BIAS : shift;
+    }
+
+    private static void _UploadUniforms(int vertexCount)
     {
         FLOAT_UNIFORMS.CopyTo(VS_DATA, FIRST);
         var upper = ScreenComposition.Widen && _F24(VIEWPORT_X) == SCREEN_HALF_WIDTH && _F24(VIEWPORT_Y) == SCREEN_HALF_HEIGHT;
         VS_DATA[ASPECT_OFFSET * VEC_SIZE] = upper ? ScreenComposition.Projection : DEFAULT_ASPECT;
-        VS_DATA[ASPECT_OFFSET * VEC_SIZE + Y] = upper && ScreenComposition.FillStage && _HudProjection()
-            ? ScreenComposition.HudOffset : ZERO_BIAS;
+        VS_DATA[ASPECT_OFFSET * VEC_SIZE + Y] = upper ? _HudShift(vertexCount) : ZERO_BIAS;
         _UploadIntegers(X);
         _UploadIntegers(Y);
         _UploadIntegers(Z);

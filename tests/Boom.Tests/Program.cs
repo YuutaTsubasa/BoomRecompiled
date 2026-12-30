@@ -103,6 +103,7 @@ Action[] tests =
     VideoTests.Subtitles,
     VideoTests.IndexBounds,
     VideoTests.FrameTitle,
+    CtrWideTests.CaptionAnchors,
     CtrWideTests.Layout,
     MovieSkipTests.Input,
     MovieSkipTests.Guards,
