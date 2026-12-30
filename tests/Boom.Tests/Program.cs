@@ -103,6 +103,7 @@ Action[] tests =
     VideoTests.LiveSettings,
     VideoTests.RateChanges,
     VideoTests.Geometry,
+    VideoTests.LyricShadowProjection,
     VideoTests.Subtitles,
     VideoTests.IndexBounds,
     VideoTests.FrameTitle,

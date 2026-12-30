@@ -185,11 +185,13 @@ internal static unsafe partial class Renderer
 
         var black = stackalloc float[WORD_BYTES] { EMPTY, EMPTY, EMPTY, ENABLED };
         Gl.ClearNamedFramebufferfv(EMPTY, Gl.COLOR, EMPTY, black);
+        var renderedWidth = _viewWidth;
         var (x, y, scale, wide) = _FitTv(ww, wh, tv, ref pad);
         var windowHeight = wh;
         void Blit(SDL_Rect r, int sourceW, int sourceH, bool fill = false)
         {
-            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, EMPTY, EMPTY, sourceW, sourceH,
+            var (left, right) = fill ? TvLayout.SourceRange(renderedWidth, sourceW) : (EMPTY, sourceW);
+            Gl.BlitNamedFramebuffer(_readFbo, EMPTY, left, EMPTY, right, sourceH,
                 (int)(x + r.x * scale), windowHeight - (int)(y + r.y * scale),
                 fill ? ww : (int)(x + (r.x + r.w) * scale), fill ? EMPTY : windowHeight - (int)(y + (r.y + r.h) * scale),
                 Gl.COLOR_BUFFER_BIT, Gl.LINEAR);
