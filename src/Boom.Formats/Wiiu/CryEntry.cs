@@ -140,14 +140,16 @@ public sealed class CryCursor(ReadOnlyMemory<byte> data)
         return value;
     }
 
-    public string Text()
+    internal ReadOnlyMemory<byte> Terminated(int limit)
     {
-        var length = data.Span[Position..].IndexOf((byte)TERMINATOR);
-        if (length < MIN_OFFSET)
-            throw new InvalidDataException("Unterminated CryEngine string");
+        var available = Math.Min(data.Length - Position, limit);
+        var length = data.Span.Slice(Position, available).IndexOf((byte)TERMINATOR);
+        if (length < MIN_OFFSET) throw new InvalidDataException("Unterminated CryEngine string");
 
-        var value = Encoding.UTF8.GetString(Take(length).Span);
+        var bytes = Take(length);
         Take(BYTE_SIZE);
-        return value;
+        return bytes;
     }
+
+    public string Text() => Encoding.UTF8.GetString(Terminated(data.Length).Span);
 }

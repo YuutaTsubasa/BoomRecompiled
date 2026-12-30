@@ -7,7 +7,9 @@ internal static unsafe partial class Program
 {
     private sealed partial class Menu
     {
-        private const string MOD_FILE = "Mod package", MOD_ARCHIVE = "zip", MOD_WII = "zip;stream;7z";
+        private const string MOD_ZIP_LABEL = "Mod package", MOD_ZIP_PATTERN = "zip";
+        private const string MOD_WII_LABEL = "Rise of Lyric mods (ZIP, .wiiu.stream or music 7z)";
+        private const string MOD_WII_PATTERN = "zip;stream;7z";
         private const string MOD_ERROR = "Could not access mods. Check the folder and file permissions.";
         private const string FOLDER_ERROR = "The mods folder could not be opened.";
         private const int HIGHER = -1, LOWER = 1;
@@ -63,7 +65,9 @@ internal static unsafe partial class Program
             switch (browser.Command)
             {
                 case ModCommand.Install:
-                    var path = _Choose(window, MOD_FILE, game.WiiU ? MOD_WII : MOD_ARCHIVE, string.Empty);
+                    var path = game.WiiU
+                        ? _Choose(window, MOD_WII_LABEL, MOD_WII_PATTERN, string.Empty)
+                        : _Choose(window, MOD_ZIP_LABEL, MOD_ZIP_PATTERN, string.Empty);
 #if BOOM_DESKTOP
                     if (path != null && game.WiiU) return LyricMusicMod.Install(storage, path);
 #endif

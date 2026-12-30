@@ -38,4 +38,17 @@ internal static class BitHelper
     }
 
     internal static uint Replace(uint value, uint field, uint mask) => (value & ~mask) | (field & mask);
+
+    private const uint STREAM_SEED = 0xACABADB2, CRC_POLYNOMIAL = 0xEDB88320;
+    private const int BYTE_VALUES = 256, NEXT_BIT = 1;
+    private const uint LOW_BIT = 1, NO_FEEDBACK = 0;
+    private static readonly uint[] STREAM_CRC = Enumerable.Range(0, BYTE_VALUES)
+        .Select(value => Enumerable.Range(0, BYTE_BITS).Aggregate((uint)value, _CrcBit)).ToArray();
+
+    private static uint _CrcBit(uint state, int _) =>
+        (state >> NEXT_BIT) ^ (HasFlag(state, LOW_BIT) ? CRC_POLYNOMIAL : NO_FEEDBACK);
+
+    internal static uint StreamChecksum(byte[] data) =>
+        ~data.Aggregate(~STREAM_SEED,
+            (crc, value) => STREAM_CRC[(byte)(crc ^ value)] ^ (crc >> BYTE_BITS));
 }

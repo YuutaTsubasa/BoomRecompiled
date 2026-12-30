@@ -7,7 +7,7 @@ namespace Boom.Formats;
 public sealed partial class ModLibrary
 {
     private const string ZIP = ".zip", FIRST_LOAD = "first_load.wiiu.stream", CRYTEK = "Sonic_Crytek";
-    private const string UNSUPPORTED = "Choose a mod ZIP or Rise of Lyric's first_load.wiiu.stream.";
+    private const string UNSUPPORTED = "Choose a mod ZIP or a supported Rise of Lyric .wiiu.stream file.";
     private const string BAD_ZIP = "Use mod.json and a matching content or romfs folder.";
     private const string ALREADY = "This mod is already installed with the same files.";
     private const string FALLBACK = "First Load", SEPARATOR = " - ";
@@ -21,7 +21,7 @@ public sealed partial class ModLibrary
     public string Install(string file)
     {
         var archive = file.EndsWith(ZIP, IGNORE_CASE);
-        if (!archive && !_FirstLoad(Path.GetFileName(file))) throw new InvalidDataException(UNSUPPORTED);
+        if (!archive && !_LyricStream(file)) throw new InvalidDataException(UNSUPPORTED);
 
         return _Install(stage =>
         {
@@ -29,7 +29,7 @@ public sealed partial class ModLibrary
             else
             {
                 using var source = File.OpenRead(file);
-                _InstallStream(stage, source, source.Length, FALLBACK);
+                _InstallStream(stage, source, source.Length, Path.GetFileName(file), FALLBACK);
             }
         });
     }
@@ -113,11 +113,17 @@ public sealed partial class ModLibrary
         return id;
     }
 
-    private bool _FirstLoad(string name) => gameId == LYRIC && PATHS.Equals(name, FIRST_LOAD);
+    private bool _LyricStream(string name) => gameId == LYRIC && name.EndsWith(STREAM_SUFFIX, IGNORE_CASE);
 
-    private static void _InstallStream(string stage, Stream source, long size, string name)
+    private static void _InstallStream(string stage, Stream source, long size, string file, string name)
     {
         if (size <= NONE || size > MAX_EXPANDED) throw new InvalidDataException(UNSUPPORTED);
+
+        if (!PATHS.Equals(file, FIRST_LOAD))
+        {
+            _InstallModel(stage, source, size, file[..^STREAM_SUFFIX.Length]);
+            return;
+        }
 
         _WriteManifest(stage, name);
         _Write(source, Path.Combine(stage, CONTENT, CRYTEK, FIRST_LOAD), size);
@@ -173,10 +179,10 @@ public sealed partial class ModLibrary
             total += entry.Length;
         });
 
-        if (files.Length == SINGLE && _FirstLoad(files[FIRST].Name))
+        if (files.Length == SINGLE && _LyricStream(files[FIRST].Name))
         {
             using var stream = files[FIRST].Open();
-            _InstallStream(stage, stream, files[FIRST].Length, FALLBACK + SEPARATOR + Path.GetFileNameWithoutExtension(file));
+            _InstallStream(stage, stream, files[FIRST].Length, files[FIRST].Name, FALLBACK + SEPARATOR + Path.GetFileNameWithoutExtension(file));
             return;
         }
 
