@@ -390,5 +390,6 @@ internal static class DisplayTests
         Paint(TABLET_LIGHT, light);
         Observe();
         Equal(menu, Screens.Current[^1].Destination.W);
+        CrystalDialogueTests.Verify(top, ref frame, story, grid);
     }
 }

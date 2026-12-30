@@ -15,6 +15,23 @@ internal static partial class ScreenComposition
     private const int GALLERY_WIPE = 60;
     private static long _lastGallery = NO_SCENE;
 
+    private static readonly Rect PAUSE_GLOW = new(185, 105, 20, 12), PAUSE_LEFT = new(12, 10, 44, 24), PAUSE_RIGHT = new(344, 10, 44, 24);
+    private static readonly Rect SPEECH_BORDER = new(16, 188, 368, 8);
+    private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 28, BORDER_PIXELS = 90;
+    private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
+
+    private static Layer[]? _CrystalDialogue(uint[] top)
+    {
+        int Samples(Rect area, Func<uint, bool> test) => Count(top, TOP.W, area, test, COARSE);
+        if (Samples(PAUSE_GLOW, _White) >= PAUSE_LIGHTS &&
+            Samples(PAUSE_LEFT, _Blue) >= PAUSE_BLUES && Samples(PAUSE_RIGHT, _Blue) >= PAUSE_BLUES)
+            return ADVENTURE;
+
+        static bool Pink(uint p) => _Red(p) >= PINK_RED && _Green(p) is >= PINK_MIN and <= PINK_MAX &&
+            _BlueChannel(p) is >= PINK_MIN and <= PINK_MAX;
+        return Samples(SPEECH_BORDER, Pink) >= BORDER_PIXELS ? TRANSITION : null;
+    }
+
     private static bool _ObserveCrystal(uint[] top, uint[] bottom, long frame)
     {
         bool single = Mode == ScreenMode.Single && !Linked;
@@ -28,6 +45,7 @@ internal static partial class ScreenComposition
         }
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
+        if (single) panel ??= _CrystalDialogue(top);
         panel ??= _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(bottom, frame);
         if (panel is null) return false;
 
