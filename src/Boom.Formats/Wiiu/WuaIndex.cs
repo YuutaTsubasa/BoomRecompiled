@@ -11,7 +11,7 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
 
         internal byte[] Read(Stream input, int limit, int stride)
         {
-            if (Size <= 0 || Size > limit || Size % stride != 0) throw new InvalidDataException(INVALID);
+            if (Size <= 0 || Size > limit || Size % stride != 0) throw new InvalidDataException(BAD_SECTION);
 
             var buffer = new byte[(int)Size];
             input.Position = Start;
@@ -29,7 +29,14 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
     private const int MIB = 1024 * 1024, MAX_RECORDS = 5 * MIB, MAX_TREE = 4 * MIB, MAX_NAMES = 16 * MIB;
     private const int MAX_PATH = 4096, MAX_PATHS = 32 * MIB, MAX_DEPTH = 128, CP1252 = 1252;
     private const uint FILE_FLAG = 0x80000000;
-    private const string INVALID = "Invalid or unsupported WUA archive.";
+    private const string BAD_FOOTER = "WUA footer missing. Check the file or re-export.";
+    private const string BAD_VERSION = "Unsupported WUA version. Re-export with Cemu.";
+    private const string BAD_LENGTH = "WUA size mismatch. Check the file copy.";
+    private const string BAD_SECTION = "Invalid WUA section. Re-export the archive.";
+    private const string BAD_OFFSETS = "Invalid WUA block table. Re-export the archive.";
+    private const string BAD_TREE = "Invalid WUA directory. Re-export the archive.";
+    private const string BAD_RANGE = "Invalid WUA file range. Check the file copy.";
+    private const string BAD_NAME = "Invalid or duplicate WUA name. Check the export.";
     private const string PATH_SEPARATOR = "/", DOT = ".", PARENT = "..", INVALID_CHARS = "/\\:";
     private static readonly Encoding NAME_ENCODING = CodePagesEncodingProvider.Instance.GetEncoding(CP1252)!;
     private readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
@@ -43,14 +50,16 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
     internal static (long[], IReadOnlyList<FstFile>) Load(Stream input)
     {
         var end = input.Length - FOOTER_BYTES;
-        if (end <= 0) throw new InvalidDataException(INVALID);
+        if (end <= 0) throw new InvalidDataException(BAD_FOOTER);
 
         Span<byte> footer = stackalloc byte[FOOTER_BYTES];
         input.Position = end;
         input.ReadExactly(footer);
-        if (ReadInt32BigEndian(footer[MAGIC..]) != WUA_MAGIC || ReadInt32BigEndian(footer[VERSION..]) != WUA_VERSION ||
-            ReadInt64BigEndian(footer[TOTAL..]) != input.Length)
-            throw new InvalidDataException(INVALID);
+        if (ReadInt32BigEndian(footer[MAGIC..]) != WUA_MAGIC) throw new InvalidDataException(BAD_FOOTER);
+
+        if (ReadInt32BigEndian(footer[VERSION..]) != WUA_VERSION) throw new InvalidDataException(BAD_VERSION);
+
+        if (ReadInt64BigEndian(footer[TOTAL..]) != input.Length) throw new InvalidDataException(BAD_LENGTH);
 
         var data = _Section(footer, DATA, START, end);
         var records = _Section(footer, RECORDS, data.End, end);
@@ -62,7 +71,7 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
         var index = new WuaIndex(names.Read(input, MAX_NAMES, NAME_STRIDE), nodes.Read(input, MAX_TREE, NODE_BYTES),
             Capacity(offsets));
         index._Visit(ROOT, string.Empty, ROOT);
-        if (index._seen.Contains(false)) throw new InvalidDataException(INVALID);
+        if (index._seen.Contains(false)) throw new InvalidDataException(BAD_TREE);
 
         return (offsets, index._files.AsReadOnly());
     }
@@ -73,7 +82,7 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
         var start = ReadInt64BigEndian(pair);
         var size = ReadInt64BigEndian(pair[OFFSET_BYTES..]);
         if (size < 0 || start < 0 || start > end - size || size > 0 && start < previousEnd)
-            throw new InvalidDataException(INVALID);
+            throw new InvalidDataException(BAD_SECTION);
 
         return new Section(size == 0 ? previousEnd : start, size);
     }
@@ -88,18 +97,18 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
             var row = block / BLOCKS * RECORD_BYTES;
             var index = block % BLOCKS;
             if (index == START && (next >= data.End || ReadInt64BigEndian(table.AsSpan(row)) != next - data.Start))
-                throw new InvalidDataException(INVALID);
+                throw new InvalidDataException(BAD_OFFSETS);
 
             if (next == data.End) return next;
 
             var field = row + OFFSET_BYTES + index * LENGTH_BYTES;
             var size = ReadUInt16BigEndian(table.AsSpan(field)) + 1;
-            if (size > data.End - next) throw new InvalidDataException(INVALID);
+            if (size > data.End - next) throw new InvalidDataException(BAD_OFFSETS);
 
             offsets[used++] = next;
             return next + size;
         });
-        if (end != data.End) throw new InvalidDataException(INVALID);
+        if (end != data.End) throw new InvalidDataException(BAD_OFFSETS);
 
         offsets[used++] = end;
         return used == offsets.Length ? offsets : offsets[..used];
@@ -110,12 +119,12 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
         const int startOrOffset = 4, countOrSize = 8, sizeHigh = 12, offsetHigh = 14;
         const long highUnit = 0x100000000L;
         const int section = 0, flags = 0;
-        if (_seen[index] || depth > MAX_DEPTH) throw new InvalidDataException(INVALID);
+        if (_seen[index] || depth > MAX_DEPTH) throw new InvalidDataException(BAD_TREE);
 
         _seen[index] = true;
         var node = nodes.AsSpan(index * NODE_BYTES, NODE_BYTES);
         var field = ReadUInt32BigEndian(node);
-        if (index == ROOT && field != int.MaxValue) throw new InvalidDataException(INVALID);
+        if (index == ROOT && field != int.MaxValue) throw new InvalidDataException(BAD_TREE);
 
         var path = index == ROOT ? parent : _Path(parent, (int)BitHelper.Without(field, FILE_FLAG));
         var first = ReadUInt32BigEndian(node[startOrOffset..]);
@@ -124,13 +133,13 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
         {
             var offset = ReadUInt16BigEndian(node[offsetHigh..]) * highUnit + first;
             var size = ReadUInt16BigEndian(node[sizeHigh..]) * highUnit + second;
-            if (offset > capacity - size) throw new InvalidDataException(INVALID);
+            if (offset > capacity - size) throw new InvalidDataException(BAD_RANGE);
 
             _files.Add(new FstFile(path, offset, size, section, flags));
             return;
         }
 
-        if ((long)first + second > _seen.Length || second > _remainingChildren) throw new InvalidDataException(INVALID);
+        if ((long)first + second > _seen.Length || second > _remainingChildren) throw new InvalidDataException(BAD_TREE);
 
         _remainingChildren -= (int)second;
         Enumerable.Range((int)first, (int)second).ToList().ForEach(child => _Visit(child, path, depth + 1));
@@ -139,28 +148,28 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
     private string _Path(string parent, int offset)
     {
         const int extended = 128;
-        if (offset >= names.Length) throw new InvalidDataException(INVALID);
+        if (offset >= names.Length) throw new InvalidDataException(BAD_NAME);
 
         var prefix = names[offset++];
         var length = prefix % extended;
         if (prefix >= extended)
         {
-            if (offset >= names.Length) throw new InvalidDataException(INVALID);
+            if (offset >= names.Length) throw new InvalidDataException(BAD_NAME);
 
             length += names[offset++] * extended;
         }
 
         var pathLength = parent.Length + PATH_SEPARATOR.Length + length;
         if (length == 0 || offset > names.Length - length || pathLength > MAX_PATH || pathLength > _remaining)
-            throw new InvalidDataException(INVALID);
+            throw new InvalidDataException(BAD_NAME);
 
         _remaining -= pathLength;
         var name = NAME_ENCODING.GetString(names, offset, length);
         if (name is DOT or PARENT || name.Any(char.IsControl) || name.AsSpan().ContainsAny(INVALID_CHARS))
-            throw new InvalidDataException(INVALID);
+            throw new InvalidDataException(BAD_NAME);
 
         var path = parent + PATH_SEPARATOR + name;
-        if (!_paths.Add(path)) throw new InvalidDataException(INVALID);
+        if (!_paths.Add(path)) throw new InvalidDataException(BAD_NAME);
 
         return path;
     }
