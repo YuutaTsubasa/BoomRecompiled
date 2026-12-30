@@ -49,7 +49,7 @@ internal static partial class ScreenComposition
                 return CRYSTAL_MOVES;
         }
 
-        if (Samples(PAUSE_GLOW, _White) < PAUSE_LIGHTS || Widen && _StageVisible(top)) return null;
+        if (_scene == SLINGSHOT_FLIGHT || Samples(PAUSE_GLOW, _White) < PAUSE_LIGHTS || Widen && _StageVisible(top)) return null;
 
         var corners = Math.Min(Samples(PAUSE_LEFT, PauseBlue), Samples(PAUSE_RIGHT, PauseBlue));
         if (corners >= PAUSE_BLUES && Samples(PAUSE_CENTER, _White) >= PAUSE_RAYS &&

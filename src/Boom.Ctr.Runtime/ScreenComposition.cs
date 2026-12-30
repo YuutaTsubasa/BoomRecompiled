@@ -153,6 +153,7 @@ internal static partial class ScreenComposition
     private static readonly Layer[] LOADING = [BACKDROP, new(true, BOTTOM, new(200, 30, 880, 660))];
     private static readonly Layer[] STAGE_ONLY = [WIDE];
     private static readonly Layer[] SLINGSHOT = [WIDE, new(true, BOTTOM, new(808, 360, 448, 336), Style.Card)];
+    private static readonly Layer[] SLINGSHOT_FLIGHT = [WIDE];
     private static readonly Rect HINT_STRIP = new(24, 528, 622, 168);
     private static readonly Layer HINT_DETAIL = new(true, BOTTOM, new(184, 234, 448, 336));
     private static readonly Layer[] HINT_FALLBACK = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240))];
@@ -352,6 +353,8 @@ internal static partial class ScreenComposition
 
     private static Layer[] _MapOrLoading(uint[] top, uint[] bottom, int sign, bool controls)
     {
+        if (_MapSlingshot(bottom, controls) is { } launch) return launch;
+
         static int Samples(uint[] pixels, int stride, Rect r, Func<uint, bool> test) => Count(pixels, stride, r, test, COARSE);
         static bool Dark(uint p) => !HasAny(p, WHITE_MASK);
         static bool Cloud(uint p) => Mask(p, WHITE_MASK) == WHITE_MASK;
