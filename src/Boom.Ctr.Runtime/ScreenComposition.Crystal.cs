@@ -10,7 +10,8 @@ internal static partial class ScreenComposition
     private static readonly Rect PAGE_LEFT = new(0, 180, 60, 60), PAGE_RIGHT = new(260, 180, 60, 60);
     private static readonly Rect PAGE_BACK = new(186, 180, 60, 60), GRID = new(0, 0, 320, 164);
 
-    private const int PAGE_PIXELS = 75, GRID_BLUE = 120, RAIL_RED = 155, RAIL_DARK = 45, RAIL_PIXELS = 100;
+    private static readonly Rect PAGE_GAP = new(62, 176, 58, 62);
+    private const int PAGE_PIXELS = 75, GAP_BLUE = 20, GRID_BLUE = 120, RAIL_RED = 155, RAIL_DARK = 45, RAIL_PIXELS = 100;
 
     private const int GALLERY_WIPE = 60;
     private static long _lastGallery = NO_SCENE;
@@ -48,8 +49,7 @@ internal static partial class ScreenComposition
     {
         bool Button(Rect area) => Count(bottom, BOTTOM.W, area, _Blue, COARSE) >= PAGE_PIXELS;
         if (Button(PAGE_BACK) && Button(PAGE_LEFT) && Button(PAGE_RIGHT) &&
-            Count(bottom, BOTTOM.W, GRID, _Blue, COARSE) < GRID_BLUE &&
-            Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE) < SIGN_THRESHOLD)
+            Count(bottom, BOTTOM.W, PAGE_GAP, _Blue, COARSE) < GAP_BLUE)
         {
             _lastGallery = frame;
             return ADVENTURE;
