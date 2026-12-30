@@ -23,6 +23,8 @@ internal static partial class ScreenComposition
     private static readonly Rect FIRE_HEADING = new(56, 28, 208, 34), CRYSTAL_HEADING = new(102, 10, 204, 52);
     private static readonly Rect CRYSTAL_ART = new(252, 4, 60, 60);
     private static readonly Rect ART_CENTER = new(260, 17, 40, 36);
+    private static readonly Rect DIALOG_LEFT = new(32, 76, 26, 60), DIALOG_RIGHT = new(262, 76, 26, 60);
+    private const int DIALOG_GOLD = 34;
     private static readonly Rect FIRE_EXTRA = new(84, 114, 204, 23);
     private const int ART_INK = 72, ART_TINT = 22, ART_PIXELS = 48, ART_MIN_LIGHT = 16;
     private const int BADGE_SIZE = 72, BADGE_X = 550, BADGE_GAP = 8;
@@ -42,10 +44,18 @@ internal static partial class ScreenComposition
 
         if (controls) return _Portraits(bottom);
 
-        var text = FireAndIce && Count(bottom, BOTTOM.W, HINT_TEXT, _White) >= TEXT_PIXELS &&
-            Count(bottom, BOTTOM.W, HINT_PANEL, static p => !BitHelper.HasAny(p, DARK_MASK), COARSE) > PANEL_PIXELS;
-        return text ? _Hint(bottom) : STAGE_ONLY;
+        if (!FireAndIce || !_FireTextVisible(bottom)) return STAGE_ONLY;
+
+        return _FireDialogVisible(bottom) ? StageHud.FIRE_DIALOG : _Hint(bottom);
     }
+
+    private static bool _FireTextVisible(uint[] bottom) =>
+        Count(bottom, BOTTOM.W, HINT_TEXT, _White) >= TEXT_PIXELS &&
+        Count(bottom, BOTTOM.W, HINT_PANEL, static p => !BitHelper.HasAny(p, DARK_MASK), COARSE) > PANEL_PIXELS;
+
+    private static bool _FireDialogVisible(uint[] bottom) =>
+        Count(bottom, BOTTOM.W, DIALOG_LEFT, _Gold) >= DIALOG_GOLD &&
+        Count(bottom, BOTTOM.W, DIALOG_RIGHT, _Gold) >= DIALOG_GOLD;
 
     private static bool _StagePromptVisible(uint[] bottom) =>
         !FireAndIce && (_CrystalHintVisible(bottom) || _SlingshotVisible(bottom));

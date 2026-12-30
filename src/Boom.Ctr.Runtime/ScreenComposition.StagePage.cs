@@ -13,6 +13,8 @@ internal static partial class ScreenComposition
             CRYSTAL[^1]];
         internal static readonly Layer[] CRYSTAL_PAGE = _Page(MARGIN);
         internal static readonly Layer[] FIRE_PAGE = _Page(BOTTOM_Y);
+        private static readonly Rect DIALOG = new(320, 120, 640, 480);
+        internal static readonly Layer[] FIRE_DIALOG = [WIDE, new(true, BOTTOM, DIALOG, Style.Card)];
 
         private static Layer[] _Page(int y) => [WIDE,
             new(true, BOTTOM, BOTTOM with { X = ScreenLayout.CANVAS_WIDTH - BOTTOM.W - MARGIN, Y = y }, Style.Card)];
@@ -34,12 +36,13 @@ internal static partial class ScreenComposition
 
     private static readonly Rect PAN_ICON = new(8, 8, 40, 40);
     private static readonly Rect MAP_TOGGLE = new(46, 212, 24, 24), ITEMS_TOGGLE = new(250, 212, 24, 24);
-    private const int PAN_PIXELS = 90, TOGGLE_PIXELS = 32;
+    private const int PAN_PIXELS = 90, PAN_DARK_PIXELS = 80, TOGGLE_PIXELS = 32;
 
     private static bool _ToggleColor(uint pixel) => _Blue(pixel) || _White(pixel);
 
     private static bool _FireMapVisible(uint[] bottom) =>
         Count(bottom, BOTTOM.W, PAN_ICON, _White) >= PAN_PIXELS &&
+        Count(bottom, BOTTOM.W, PAN_ICON, static p => !BitHelper.HasAny(p, DARK_MASK)) >= PAN_DARK_PIXELS &&
         Count(bottom, BOTTOM.W, MAP_TOGGLE, _ToggleColor) >= TOGGLE_PIXELS &&
         Count(bottom, BOTTOM.W, ITEMS_TOGGLE, _ToggleColor) >= TOGGLE_PIXELS;
 
