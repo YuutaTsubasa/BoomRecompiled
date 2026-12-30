@@ -7,9 +7,9 @@ internal static partial class ScreenComposition
     private static readonly Rect WATCH_BASE = new(370, 29, 15, 6);
     private const int WATCH_EDGE_MIN = 24, WATCH_FACE_MAX = 48, EVERY_PIXEL = 1;
 
-    private static bool _ObserveSubmarine(uint[] top)
+    private static bool _ObserveSubmarine(uint[] top, uint[] bottom)
     {
-        if (!_SubmarineVisible(top)) return false;
+        if (!_SubmarineVisible(top) || _StageControls(top, bottom)) return false;
 
         _lastMap = _lastLevel = _lastMenu = NO_SCENE;
         _scene = ADVENTURE;

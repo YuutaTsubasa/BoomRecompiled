@@ -9,6 +9,54 @@ internal static class CrystalStageTests
     private static readonly Screens.Rect HEADING = new(126, 32, 60, 18);
     private static readonly Screens.Rect LEFT = new(0, 14, 40, 16), RIGHT = new(280, 14, 40, 16);
 
+    private static readonly Screens.Rect TIMER = new(180, 0, 40, 2), RING = new(8, 8, 16, 12);
+    private static readonly Screens.Rect[] TREE = [new(373, 7, 8, 6), new(367, 16, 3, 14), new(385, 16, 3, 14), new(370, 30, 14, 3)];
+    private static readonly Screens.Rect GLOW = new(185, 105, 20, 12), SKY = new(0, 10, 400, 24);
+    private static readonly Screens.Rect BADGE = new(34, 83, 252, 50), GEM = new(120, 96, 20, 20);
+    private static readonly Screens.Rect MAP_BUTTON = new(0, 180, 20, 20), ITEMS_BUTTON = new(260, 180, 40, 40);
+
+    internal static void StageLookalikes()
+    {
+        const int width = 400, lower = 320, height = 240, start = 1200;
+        const uint white = 0xffffff, gold = 0xffb000, blue = 0x0055ff, copper = 0xaa5500, cyan = 0x00ffff;
+        var top = new uint[width * height];
+        var bottom = new uint[lower * height];
+        void Paint(uint[] pixels, Screens.Rect r, uint color) =>
+            Array.ForEach(Enumerable.Range(r.Y, r.H).ToArray(), y =>
+                Array.Fill(pixels, color, y * (pixels.Length / height) + r.X, r.W));
+
+        Screens.Mode = ScreenMode.Single;
+        Screens.FireAndIce = false;
+        long frame = start;
+        Screens.Observe(top, bottom, frame++);
+        Paint(top, TIMER, white);
+        Paint(top, RING, gold);
+        Paint(bottom, MAP_BUTTON, blue);
+        Paint(bottom, ITEMS_BUTTON, blue);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Array.ForEach(TREE, r => Paint(top, r, white));
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Array.Clear(top);
+        Paint(top, TIMER, white);
+        Paint(top, RING, gold);
+        Paint(bottom, BADGE, copper);
+        Paint(bottom, GEM, cyan);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Paint(top, SKY, blue);
+        Paint(top, RING, gold);
+        Paint(top, GLOW, white);
+        Array.Clear(bottom);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Paint(top, RING, blue);
+        Screens.Observe(top, bottom, frame);
+        Equal(false, Screens.Widen);
+        Equal(true, Screens.Current.Any(layer => layer.Touch));
+    }
+
     internal static void ResumePrompts()
     {
         const int topWidth = 400, bottomWidth = 320, height = 240, start = 800, pause = 60, banner = 1;
