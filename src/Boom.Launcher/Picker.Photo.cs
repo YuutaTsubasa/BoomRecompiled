@@ -1,3 +1,4 @@
+using Boom.Titles;
 using SDL;
 using static SDL.SDL3;
 
@@ -21,6 +22,7 @@ internal sealed unsafe partial class Picker
     private static readonly string[] PHOTO_LABELS =
         [PHOTO_ZOOM, PHOTO_X, PHOTO_Y, PHOTO_ROLL, PHOTO_EV, PHOTO_FILTER, PHOTO_HUD, PHOTO_GRID];
 
+    private TitleScene.LyricHeadings? _photoHeadings;
     private PhotoFrame? _photoFrame;
     private PhotoStudio? _studio;
     private SDL_Texture* _photoTexture;
@@ -30,6 +32,26 @@ internal sealed unsafe partial class Picker
     internal bool TakingPhoto => _studio != null;
 
     private bool _CanPhoto(int index) => InGame && index == LYRIC_INDEX && _photoFrame != null;
+    private void _PreparePhotoHeadings(GameFiles? files, bool wait)
+    {
+        if (_photoHeadings?.Source != files)
+        {
+            _photoHeadings?.Dispose();
+            _photoHeadings = files == null ? null : new(files,
+                [PHOTO_TITLE, EDIT_PHOTO, FREE_CAMERA, .. PHOTO_LABELS, .. AXES.Select(axis => axis.Name)]);
+        }
+
+        _photoHeadings?.Update(_r, wait);
+    }
+
+    private void _PhotoHeading(float center, float top, float size, string label, uint color, float limit, Face fallback)
+    {
+        var area = new SDL_FRect { x = center - limit / HALVES, y = top, w = limit, h = size };
+        if (_photoHeadings?.Draw(_r, label, area, BitHelper.Red(color), BitHelper.Green(color), (byte)color) == true) return;
+
+        _Text(center, top, size, label, color, limit, fallback);
+    }
+
     private void _OpenPhoto()
     {
         if (_photoFrame == null) return;
@@ -117,12 +139,12 @@ internal sealed unsafe partial class Picker
 
     private void _PhotoTools(PhotoStudio studio, bool controller)
     {
-        const int titleWidth = 242, titleHeight = 48, titleY = 30, titleText = 36, cameraX = 64, titleX = 176;
+        const int titleWidth = 242, titleHeight = 48, titleY = 30, titleText = titleY + (titleHeight - PHOTO_LARGE) / HALVES, cameraX = 64, titleX = 179;
         const int fade = 490;
         var shift = studio.Hud ? WIDTH - titleWidth - PHOTO_LEFT * HALVES : ORIGIN;
         _Plate(PHOTO_LEFT + shift, titleY, titleWidth, titleHeight, INK, INK, -ADVANCE, opacity: PHOTO_ALPHA);
         _CameraIcon(cameraX + shift, titleY + titleHeight / HALVES, LYRIC_COLOR);
-        _Text(titleX + shift, titleText, PHOTO_LARGE, PHOTO_TITLE, WHITE, titleWidth, Face.BlackItalic);
+        _PhotoHeading(titleX + shift, titleText, PHOTO_LARGE, PHOTO_TITLE, WHITE, titleWidth - cameraX, Face.BlackItalic);
         _Plate(ORIGIN, fade, WIDTH, HEIGHT - fade, INK, INK, opacity: BLACK, bottomAlpha: OPAQUE);
         _CameraPageButton(controller);
         if (_cameraPage) _CameraTools();
@@ -140,7 +162,7 @@ internal sealed unsafe partial class Picker
         var center = x + width / HALVES;
         _Box(x, PHOTO_TOP, width - PHOTO_GAP, PHOTO_BOTTOM - PHOTO_TOP, active ? PAPER : INK, (byte)(active ? OPAQUE : PHOTO_ALPHA));
         if (active) _Box(x, PHOTO_TOP, width - PHOTO_GAP, PHOTO_STRIPE, LYRIC_COLOR);
-        _Text(center, labelY, PHOTO_SIZE, name, active ? INK : QUIET, PHOTO_TOOL_LIMIT);
+        _PhotoHeading(center, labelY, PHOTO_SIZE, name, active ? INK : QUIET, PHOTO_TOOL_LIMIT, Face.SemiBold);
         _Text(center, valueY, PHOTO_LARGE, value, active ? INK : WHITE, PHOTO_TOOL_LIMIT, Face.ExtraBold);
     }
 

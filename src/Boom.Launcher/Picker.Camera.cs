@@ -7,7 +7,7 @@ namespace Boom.Launcher;
 internal sealed unsafe partial class Picker
 {
     private const string MOVING = "Moving camera...", MOVE_FAILED = "Camera unavailable in this scene";
-    private const string FREE_CAMERA = "Free Camera", EDIT_PHOTO = "Photo Tools", BUTTONS = "{0} / {1}    {2}";
+    private const string FREE_CAMERA = "Free Camera", EDIT_PHOTO = "Photo Tools";
     private const string TRACK = "Slide", LIFT = "Height", DOLLY = "Distance", TURN = "Yaw", TILT = "Pitch";
     private const string LENS = "FOV offset", HIDE = "Hide";
     private const string METRES = "0.00 m", ANGLES = "0' deg'";
@@ -111,12 +111,13 @@ internal sealed unsafe partial class Picker
     {
         if (!_freeCamera) return;
 
-        const int inset = 8;
-        var label = string.Format(BUTTONS, _KeyLabel(controller, ControlId.Previous), _KeyLabel(controller, ControlId.Next),
-            _cameraPage ? EDIT_PHOTO : FREE_CAMERA);
+        const int inset = 8, keyWidth = 82, labelWidth = CAMERA_TAB_W - keyWidth - inset * 3;
+        var keys = _KeyLabel(controller, ControlId.Previous) + PAIR_SEPARATOR + _KeyLabel(controller, ControlId.Next);
         _Box(CAMERA_TAB_X, CAMERA_TAB_Y, CAMERA_TAB_W, CAMERA_TAB_H, INK, PHOTO_ALPHA);
-        _Text(CAMERA_TAB_X + CAMERA_TAB_W / HALVES, CAMERA_TAB_Y + inset, PHOTO_NORMAL, label, PAPER,
-            CAMERA_TAB_W - inset * HALVES, Face.ExtraBold);
+        _Text(CAMERA_TAB_X + inset + keyWidth / HALVES, CAMERA_TAB_Y + inset, PHOTO_NORMAL, keys, PAPER,
+            keyWidth, Face.ExtraBold);
+        _PhotoHeading(PHOTO_RIGHT - inset - labelWidth / HALVES, CAMERA_TAB_Y + (CAMERA_TAB_H - PHOTO_NORMAL) / HALVES,
+            PHOTO_NORMAL, _cameraPage ? EDIT_PHOTO : FREE_CAMERA, PAPER, labelWidth, Face.ExtraBold);
     }
 
     private void _CameraTools()

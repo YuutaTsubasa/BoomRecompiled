@@ -79,6 +79,7 @@ internal sealed unsafe partial class Picker : IDisposable
     {
         _PauseMedia(true);
         _ReleasePreview();
+        _photoHeadings?.Dispose();
         Array.ForEach(Game.Indices, i =>
         {
             if (_art[i] != null) SDL_DestroyTexture(_art[i]);
@@ -284,6 +285,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _activeGame = selected;
         if (_studio is { } studio)
         {
+            _PreparePhotoHeadings(files[selected], shot != null);
             _DrawPhoto(studio, controller, shot);
             return;
         }
