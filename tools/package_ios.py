@@ -17,7 +17,7 @@ FRAMEWORKS = (
 )
 ASSEMBLIES = """
 Boom.Ctr.Runtime Boom.Formats Boom.Titles Boom.Wiiu.Runtime BoomRecompiled Microsoft.iOS Microsoft.Win32.Primitives SDL3-CS
-ZstdSharp System.Runtime.Intrinsics System.Text.Encoding.CodePages
+ZstdSharp System.Runtime.Intrinsics System.Text.Encoding.CodePages System.Text.Encoding.Extensions
 System.Collections.Concurrent System.Collections.Immutable System.Collections.NonGeneric
 System.Collections.Specialized System.Collections System.ComponentModel.Primitives
 System.ComponentModel.TypeConverter System.ComponentModel System.Console
@@ -29,7 +29,7 @@ System.Net.Security System.Net.Sockets System.Numerics.Vectors
 System.ObjectModel System.Private.CoreLib System.Private.Uri System.Private.Xml.Linq
 System.Private.Xml System.Reflection.Metadata System.Runtime.InteropServices System.Runtime
 System.Security.Cryptography System.Text.Encodings.Web System.Text.Json System.Text.RegularExpressions
-System.Threading.Thread System.Threading System.Threading.Channels System.Xml.Linq System.Xml.ReaderWriter System.Xml.XDocument System
+System.Threading.Thread System.Threading System.Threading.Tasks.Parallel System.Threading.Channels System.Xml.Linq System.Xml.ReaderWriter System.Xml.XDocument System
 """.split()
 FONTS = {"Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"}
 NOTICES = ("dotnet.txt", "dotnet-third-party.txt", "dotnet-ios.txt", "MoltenVK.txt", "glslang.txt")
