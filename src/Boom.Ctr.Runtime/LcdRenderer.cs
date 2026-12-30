@@ -84,7 +84,7 @@ internal static unsafe partial class LcdRenderer
     internal static void Upload(uint[] top, uint[] bottom, uint address)
     {
         var slot = HIGH[address == Runtime.VRAM_BASE ? PRIMARY : ALTERNATE];
-        _selectedTop = ScreenComposition.Widen && !ScreenComposition.Expand && Gpu.Pica.Frame - slot.Frame < SNAPSHOT_LIFETIME
+        _selectedTop = ScreenComposition.HighResolution && !ScreenComposition.Expand && Gpu.Pica.Frame - slot.Frame < SNAPSHOT_LIFETIME
             && slot.Texture != 0 ? slot.Texture : _top;
         if (_selectedTop == _top)
             fixed (uint* p = top) Gl.TextureSubImage2D(_top, BASE_LEVEL, ORIGIN, ORIGIN, TOP_WIDTH, LCD_HEIGHT, Gl.BGRA, Gl.UNSIGNED_BYTE, p);

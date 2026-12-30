@@ -134,7 +134,7 @@ public static unsafe partial class Pica
         var depthAddr = Mask(REGS[DEPTH_ADDRESS], ADDRESS_MASK) * ADDRESS_UNIT;
         if (width == 0 || height <= MIN_HEIGHT) { width = height = EMPTY_SIZE; return uint.MaxValue; }
 
-        int scale = ScreenComposition.Widen && (width, height) is (LCD_HEIGHT, LCD_WIDTH) or (OFFSCREEN_WIDTH, OFFSCREEN_TALL) or (OFFSCREEN_WIDTH, OFFSCREEN_HALF)
+        int scale = ScreenComposition.HighResolution && (width, height) is (LCD_HEIGHT, LCD_WIDTH) or (OFFSCREEN_WIDTH, OFFSCREEN_TALL) or (OFFSCREEN_WIDTH, OFFSCREEN_HALF)
             ? ScreenComposition.RESOLUTION : NATIVE_SCALE;
         var color = colorAddr != 0 ? Surfaces.Get(colorAddr, width, height, Extract(REGS[COLOR_FORMAT], HALF_BITS, TYPE_MASK), false, scale) : null;
         var depthEnabled = depthAddr != 0 && (REGS[DEPTH_READ] != 0 || REGS[DEPTH_WRITE] != 0);

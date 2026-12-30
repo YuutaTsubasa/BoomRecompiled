@@ -134,6 +134,7 @@ internal static partial class ScreenComposition
     private static readonly Layer[] ADVENTURE = [BACKDROP, new(false, TOP, new(16, 120, 800, 480), Style.Card),
         new(true, BOTTOM, new(832, 198, 432, 324), Style.Card)];
     private static readonly Layer PANORAMA = new(false, TOP, new(40, 0, 1200, 720));
+    private static readonly Layer[] STORY = [BACKDROP, PANORAMA];
     private static readonly Layer[] TRANSITION = [BACKDROP, PANORAMA];
     private static readonly Layer[] CRYSTAL_MAP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(808, 360, 448, 336))];
     private static readonly Layer[] TOY_SHOP = [BACKDROP, PANORAMA, new(true, BOTTOM, new(416, 360, 448, 336))];
@@ -191,6 +192,7 @@ internal static partial class ScreenComposition
     internal static void MovieFrame(long frame) => Interlocked.Exchange(ref _lastMovie, frame);
     internal static bool PlayingMovie => _scene == MOVIE;
     internal static bool Widen => !Linked && (Mode == ScreenMode.Single || FillStage) && _scene[0] == WIDE;
+    internal static bool HighResolution => Widen || !Linked && Mode == ScreenMode.Single && _scene == STORY;
     private static int _visible = NO_MASK;
     private static Layer[] _hud = [];
     internal static Layer[] Current => Linked ? LINK : _Current;

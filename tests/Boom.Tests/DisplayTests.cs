@@ -339,6 +339,8 @@ internal static class DisplayTests
         Paint(TABLET_EDGE, brass);
         Observe();
         var story = Screens.Current;
+        Equal(true, Screens.HighResolution);
+        Equal(false, Screens.Widen);
         Equal(left, story[^1].Destination.X);
         Equal(panorama, story[^1].Destination.W);
         Equal(false, story[^1].Touch);
@@ -353,6 +355,7 @@ internal static class DisplayTests
 
         Paint(CABINET_SIDE, red);
         Observe();
+        Equal(false, Screens.HighResolution);
         Equal(true, Screens.Map(shopX, shopY, out var tx, out var ty));
         Equal((middleX, middleY), (tx, ty));
         Equal(false, Screens.Map(oldX, shopY, out _, out _));

@@ -39,7 +39,7 @@ internal static partial class ScreenComposition
 
         static bool Pink(uint p) => _Red(p) >= PINK_RED && _Green(p) is >= PINK_MIN and <= PINK_MAX &&
             _BlueChannel(p) is >= PINK_MIN and <= PINK_MAX;
-        return Samples(SPEECH_BORDER, Pink) >= BORDER_PIXELS ? TRANSITION : null;
+        return Samples(SPEECH_BORDER, Pink) >= BORDER_PIXELS ? STORY : null;
     }
 
     private static bool _ObserveCrystal(uint[] top, uint[] bottom, long frame)
@@ -89,7 +89,7 @@ internal static partial class ScreenComposition
 
         if (_scene == ADVENTURE && frame - _lastGallery is >= EMPTY and <= GALLERY_WIPE) return ADVENTURE;
 
-        return _scene != MENU && _StoryTablet(bottom) && !_StageControls(top, bottom) ? TRANSITION : null;
+        return _scene != MENU && _StoryTablet(bottom) && !_StageControls(top, bottom) ? STORY : null;
     }
 
     private static bool _StageControls(uint[] top, uint[] bottom) => Widen && _StageVisible(top) && _ControlsVisible(bottom);
