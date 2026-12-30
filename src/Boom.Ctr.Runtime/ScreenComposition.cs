@@ -33,8 +33,8 @@ internal static partial class ScreenComposition
                 if (dx * dx + dy * dy > radius * radius) return;
             }
 
-            X = (ushort)(layer.Source.X + u * layer.Source.W);
-            Y = (ushort)(layer.Source.Y + v * layer.Source.H);
+            X = (ushort)(layer.Source.X + (x - r.X) * layer.Source.W / r.W);
+            Y = (ushort)(layer.Source.Y + (y - r.Y) * layer.Source.H / r.H);
             Hit = true;
         }
     }
@@ -278,7 +278,7 @@ internal static partial class ScreenComposition
 
         int sign = playing ? EMPTY : Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE);
         bool controls = _ControlsVisible(bottom);
-        var page = stage && !FireAndIce ? _CrystalStagePage(bottom, playing && controls) : null;
+        var page = stage ? _StagePage(bottom, playing && controls) : null;
         if (stage && (playing || page != null || (controls && sign < SIGN_THRESHOLD))) _lastLevel = frame;
         if (frame - _lastLevel <= STAGE_LINGER)
         {
