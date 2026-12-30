@@ -123,7 +123,8 @@ may show fewer frames. Older Vulkan modules count presentation attempts.
 On desktop, use **Settings → Advanced Options → Graphics** for each game. On mobile, use **Settings**. Changes made from the
 in-game menu take effect when you select **Resume**.
 
-- **Aspect Ratio → 16:9** keeps the existing composition. **Widescreen**
+- **Aspect Ratio** defaults to **Widescreen** for games without saved video settings.
+  Choose **16:9** to keep the original composition. **Widescreen**
   adapts the 3D camera to the window in supported gameplay scenes. The HUD
   follows the left, center and right anchors along the top and bottom.
   Try Single Screen for the largest play area. Movies, menus and the
@@ -336,14 +337,16 @@ without opening settings and closes the enlarged **F2** GamePad view on capture.
 
 ### Editing bindings
 
-PlayStation controllers default to **Cross (×)** to confirm and **Circle (○)**
-to go back in the launcher. Saved button assignments take priority. To restore
+The launcher uses the bottom button to confirm and the right button to go back
+with Xbox (**A / B**) and PlayStation (**× / ○**) prompts. Nintendo prompts use
+the right button to confirm. The default game **B** stays on the bottom button
+(**A** on Xbox). Saved button assignments take priority. To restore
 automatic defaults, reset the Launcher profile. Gameplay bindings stay separate.
 
 1. Press **Tab** or the top face button to switch profiles. Use **PgUp / PgDn**
    or the triggers to turn pages. **Q / E** and the shoulder buttons switch tabs.
 2. Click a binding, or use the arrows or D-pad and press **Enter** or the confirm
-   button (Cross on PlayStation, right face button otherwise). Press the new key, button or trigger. If another action uses it,
+   button (A on Xbox, Cross on PlayStation, right face button on Nintendo). Press the new key, button or trigger. If another action uses it,
    press it again to confirm the swap or replacement.
 3. Press **F6** or click to cancel capture. Press **R** twice to reset just the
    current profile. **Esc** closes the guide or mouse settings first. From the bindings list it exits Controls.

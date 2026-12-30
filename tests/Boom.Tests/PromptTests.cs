@@ -15,7 +15,7 @@ internal static class PromptTests
     {
         const int initialPage = 0, nextPage = 1;
         var prompts = new ButtonPrompts();
-        var menu = ControlMap.Launcher(prompts.PlayStation);
+        var menu = ControlMap.Launcher(prompts.SouthConfirm);
         var game = ControlMap.Gameplay(false);
         const uint first = 1, second = 2;
         var xbox = (SDL_JoystickID)first;
@@ -48,7 +48,12 @@ internal static class PromptTests
             menu.Save(path);
             prompts.Activate(xbox);
             menu.Load(path);
-            Equal(ControlId.Confirm, menu.Controller(SDL_GAMEPAD_BUTTON_EAST));
+            Equal(ControlId.Confirm, menu.Controller(SDL_GAMEPAD_BUTTON_SOUTH));
+            Equal(ControlId.Back, menu.Controller(SDL_GAMEPAD_BUTTON_EAST));
+            Equal(FACE_A, prompts.Label(menu.Pad(ControlId.Confirm)));
+            Equal(FACE_B, prompts.Label(menu.Pad(ControlId.Back)));
+            Equal(ControlId.B, game.Controller(SDL_GAMEPAD_BUTTON_SOUTH));
+            Equal(FACE_A, prompts.Label(game.Pad(ControlId.B)));
             Equal(ControlId.Back, menu.Keyboard(SDL_Scancode.SDL_SCANCODE_BACKSPACE));
             prompts.Disconnect(xbox);
             Equal(ControlId.Confirm, menu.Controller(SDL_GAMEPAD_BUTTON_SOUTH));
@@ -74,13 +79,13 @@ internal static class PromptTests
         const uint first = 1, second = 2;
         var xbox = (SDL_JoystickID)first;
         var ps = (SDL_JoystickID)second;
-        var menu = ControlMap.Launcher();
+        var menu = ControlMap.Launcher(prompts.SouthConfirm);
         var game = ControlMap.Gameplay(true);
 
         Equal(FACE_A, prompts.Label(menu.Pad(ControlId.Confirm)));
         prompts.Connect(xbox, SDL_GAMEPAD_TYPE_XBOXONE);
         prompts.Connect(ps, SDL_GAMEPAD_TYPE_PS5);
-        Equal(FACE_B, prompts.Label(menu.Pad(ControlId.Confirm)));
+        Equal(FACE_A, prompts.Label(menu.Pad(ControlId.Confirm)));
         prompts.Activate(ps);
         Equal(PS_CIRCLE, prompts.Label(game.Pad(ControlId.A)));
         game.Assign(ControlId.A, SDL_GAMEPAD_BUTTON_SOUTH);
@@ -93,8 +98,12 @@ internal static class PromptTests
         Equal(SDL_GAMEPAD_BUTTON_SOUTH, game.Pad(ControlId.A));
         prompts.Choice = PromptStyle.Auto;
         prompts.Disconnect(ps);
-        Equal(FACE_B, prompts.Label(menu.Pad(ControlId.Confirm)));
+        Equal(FACE_A, prompts.Label(menu.Pad(ControlId.Confirm)));
         prompts.Disconnect(xbox);
         Equal(PromptStyle.Nintendo, prompts.Style);
+        Equal(ControlId.Confirm, menu.Controller(SDL_GAMEPAD_BUTTON_EAST));
+        prompts.Choice = PromptStyle.Xbox;
+        Equal(ControlId.Confirm, menu.Controller(SDL_GAMEPAD_BUTTON_SOUTH));
+        Equal(ControlId.Back, menu.Controller(SDL_GAMEPAD_BUTTON_EAST));
     }
 }

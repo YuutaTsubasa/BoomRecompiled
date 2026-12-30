@@ -36,11 +36,11 @@ internal sealed class ControlMap
     private bool _tv => _rows.ContainsKey(RightStick);
     internal Binding this[ControlId id] => _rows[id];
     internal SDL_Scancode Key(ControlId id) => _rows[id].Key;
-    private readonly Func<bool>? _playStation;
+    private readonly Func<bool>? _southConfirm;
     private bool _automatic = true;
     private const string AUTO = "Auto";
-    internal SDL_GamepadButton DefaultConfirm => _playStation?.Invoke() == true ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
-    internal SDL_GamepadButton DefaultBack => _playStation?.Invoke() == true ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH;
+    internal SDL_GamepadButton DefaultConfirm => _southConfirm?.Invoke() == true ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST;
+    internal SDL_GamepadButton DefaultBack => _southConfirm?.Invoke() == true ? SDL_GAMEPAD_BUTTON_EAST : SDL_GAMEPAD_BUTTON_SOUTH;
     internal SDL_GamepadButton Pad(ControlId id) => id switch
     {
         Confirm when _automatic => DefaultConfirm,
@@ -49,9 +49,9 @@ internal sealed class ControlMap
     };
     internal string PadLabel(ControlId id) => PadName(Pad(id));
 
-    private ControlMap(Binding[] defaults, Func<bool>? playStation = null)
+    private ControlMap(Binding[] defaults, Func<bool>? southConfirm = null)
     {
-        _playStation = playStation;
+        _southConfirm = southConfirm;
         _defaults = defaults;
         Actions = defaults.Select(row => row.Id).ToArray();
         _rows = defaults.ToDictionary(row => row.Id);
@@ -92,7 +92,7 @@ internal sealed class ControlMap
         new(Right, LABEL_D_PAD_RIGHT, SDL_SCANCODE_RIGHT, SDL_GAMEPAD_BUTTON_DPAD_RIGHT)
     ];
 
-    internal static ControlMap Launcher(Func<bool>? playStation = null) => new([
+    internal static ControlMap Launcher(Func<bool>? southConfirm = null) => new([
         .. DIRECTIONS,
         new(Confirm, nameof(Confirm), SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_EAST),
         new(Back, nameof(Back), SDL_SCANCODE_ESCAPE, SDL_GAMEPAD_BUTTON_SOUTH),
@@ -109,7 +109,7 @@ internal sealed class ControlMap
         new(AltConfirm, LABEL_CONFIRM_ALT, SDL_SCANCODE_SPACE, SDL_GAMEPAD_BUTTON_START),
         new(AltStart, LABEL_CONFIRM_EXTRA, SDL_SCANCODE_Z),
         new(AltBack, LABEL_BACK_ALT, Pad: SDL_GAMEPAD_BUTTON_BACK)
-    ], playStation);
+    ], southConfirm);
 
     private static Binding[] _Movement(bool tv) => [
         new(MoveUp, LABEL_MOVE_UP, tv ? SDL_SCANCODE_W : SDL_SCANCODE_UP, tv ? SDL_GAMEPAD_BUTTON_INVALID : STICK_UP),

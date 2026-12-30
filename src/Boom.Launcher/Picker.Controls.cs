@@ -141,10 +141,10 @@ internal sealed unsafe partial class Picker
         _Chevron(GRID_RIGHT - DEVICE_INSET, center, ADVANCE, accent);
     }
 
-    private void _DrawEditor(ControlEditor editor, int selected, bool controller)
+    private void _DrawEditor(ControlEditor editor, int selected, GameFiles? files, bool controller)
     {
         const int profileX = 166, profileY = 27, profileSize = 25, profileWidth = 274;
-        const int numberY = 61, numberSize = 18;
+        const int numberY = 61, numberSize = 18, logoTop = 9, logoHeight = 46;
         const byte shade = 238;
         const string format = "Page {0} / {1}";
         SDL_SetRenderViewport(_r, null);
@@ -152,7 +152,9 @@ internal sealed unsafe partial class Picker
         _Viewport(_layout.Left, _layout.Top);
         var accent = _Accent(selected);
         _Tabs(selected, controller);
-        _Text(profileX, profileY, profileSize, editor.Title, accent, profileWidth, Face.BlackItalic);
+        var title = new SDL_FRect { x = profileX - profileWidth / HALVES, y = logoTop, w = profileWidth, h = logoHeight };
+        if (editor.Menu || !_DrawHeadingArt(selected, files, title, centered: true))
+            _Text(profileX, profileY, profileSize, editor.Title, accent, profileWidth, Face.BlackItalic);
         if (editor.GuideOpen)
         {
             _DrawGuide(selected, controller, accent);

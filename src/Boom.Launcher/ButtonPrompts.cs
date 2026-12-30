@@ -46,8 +46,7 @@ internal sealed class ButtonPrompts
         _active = device;
     }
 
-    internal bool PlayStation() => _connected.GetValueOrDefault(_active) == SDL_GAMEPAD_TYPE_UNKNOWN
-        ? Choice == PromptStyle.PlayStation : _deviceStyle == PromptStyle.PlayStation;
+    internal bool SouthConfirm() => Style is PromptStyle.Xbox or PromptStyle.PlayStation;
 
     internal PromptStyle Style => Choice != PromptStyle.Auto ? Choice : _deviceStyle;
     internal PromptStyle Resolve(PromptStyle choice, SDL_GamepadType device) =>

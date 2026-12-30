@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Boom.Titles;
 using SDL;
 using static SDL.SDL3;
 
@@ -41,7 +42,7 @@ internal sealed unsafe partial class Picker : IDisposable
 
     public Picker(SDL_Renderer* renderer)
     {
-        MenuControls = ControlMap.Launcher(Prompts.PlayStation);
+        MenuControls = ControlMap.Launcher(Prompts.SouthConfirm);
         _r = renderer;
         _Resize();
         var dir = Path.Combine(AppContext.BaseDirectory, FONT_DIRECTORY);
@@ -302,7 +303,7 @@ internal sealed unsafe partial class Picker : IDisposable
         {
             if (_TitleReady(selected)) _TitlePrompt(selected, controller);
         }
-        else if (Editor is { } editor) _DrawEditor(editor, selected, controller);
+        else if (Editor is { } editor) _DrawEditor(editor, selected, files[selected], controller);
         else _DrawShell(files, selected, controller, mode, scale, renderer);
         _DrawMessage(message);
 
@@ -362,7 +363,7 @@ internal sealed unsafe partial class Picker : IDisposable
         float step = ARROW_TRAVEL * MathF.Sin(SDL_GetTicks() * ARROW_SPEED);
         _Plate(PROMPT_LEFT, PROMPT_TOP, PROMPT_WIDTH, PROMPT_HEIGHT, INK, INK, -PROMPT_LEAN, ORIGIN, PROMPT_ALPHA);
         _Brush(UNDERLINE_LEFT, UNDERLINE_TOP, UNDERLINE_WIDTH, UNDERLINE_HEIGHT, _Accent(selected));
-        _Text(CENTER_X, PROMPT_TEXT_TOP, PROMPT_SIZE, PRESS_START, WHITE, PROMPT_LIMIT, Face.BlackItalic);
+        _GamePrompt(selected, TitlePrompt.PressStart, ARROW_Y, PROMPT_SIZE, PROMPT_LIMIT);
         _Chevron(LEFT_ARROW+step, ARROW_Y, ADVANCE, _Accent(selected));
         _Chevron(RIGHT_ARROW-step, ARROW_Y, -ADVANCE, _Accent(selected));
         _Hint(BACK_KEY_X, _KeyLabel(controller, ControlId.Back), BACK_LABEL);
@@ -375,7 +376,8 @@ internal sealed unsafe partial class Picker : IDisposable
         _Resize();
         _Panel(selected, ORIGIN, _layout.Width, true, true, EXPANDED);
         _FooterViewport(FADE_HEIGHT, LOADING_FADE_ALPHA);
-        _Text(CENTER_X, LOADING_TOP, LOADING_SIZE, titleLoaded ? OPENING_LABEL : LOADING_LABEL, WHITE, LOADING_LIMIT, Face.BlackItalic);
+        _GamePrompt(selected, titleLoaded ? TitlePrompt.Opening : TitlePrompt.Loading,
+            LOADING_TOP + LOADING_SIZE / HALVES, LOADING_SIZE, LOADING_LIMIT);
         _Box(BAR_LEFT, BAR_TOP, BAR_WIDTH, BAR_HEIGHT, INK);
         var offset = TRAVEL - TRAVEL * MathF.Cos(SDL_GetTicks() * SPEED);
         _Box(BAR_LEFT + offset, BAR_TOP, MARKER_WIDTH, BAR_HEIGHT, _Accent(selected));
