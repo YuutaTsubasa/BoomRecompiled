@@ -17,6 +17,8 @@ internal static class ModelModTests
     private const string BASE = "original", CUSTOM = "longer replacement", SECOND = "alt", ADDED = "new texture";
     private const string TRAVERSAL = "objects/../sample.chr", UNSUPPORTED = "code/demo.rpx", WRONG_MAGIC = "test";
     private const int UP = -1, EMPTY = 0, LAST_BYTE = 1;
+    private const int FIRST_CHECKSUM = 12;
+    private const uint EXTRA_CHECKSUM = 0xec077571;
     private const byte INVALID_TOKEN = 0xff;
     private const short COMMON = -1, ALTERNATE = 1;
     private static readonly Entry ORIGINAL = new(MODEL, BASE), MODIFIED = new(MODEL, CUSTOM, Compressed: true);
@@ -32,7 +34,7 @@ internal static class ModelModTests
             var mods = new ModLibrary(Path.Combine(temp.FullName, GAME), GAME);
             var source = Path.Combine(temp.FullName, PACK);
             File.WriteAllBytes(source, Pack(MODIFIED, PAINT, EXTRA, new(ANIMATION, SECOND)));
-            var id = mods.Install(source);
+            var id = Boom.Launcher.LyricMusicMod.Install(mods, source);
             var level = Pack(ORIGINAL, DEFAULT, ALT, MOTION, OTHER);
             Equal(false, mods.List().Single().Enabled);
             Equal(true, level.SequenceEqual(_Read(mods, level)));
@@ -40,7 +42,9 @@ internal static class ModelModTests
             var active = mods.Resolve();
             Equal(CUSTOM, File.ReadAllText(active[OVERRIDES + NORMAL + MODEL]));
             Equal(ADDED, File.ReadAllText(active[OVERRIDES + SUIT + TEXTURE]));
-            CheckEntries(_Read(mods, level), MODIFIED, PAINT, ALT, EXTRA, new(ANIMATION, SECOND), OTHER);
+            var patched = _Read(mods, level);
+            Equal(EXTRA_CHECKSUM, System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(patched.AsSpan(FIRST_CHECKSUM)));
+            CheckEntries(patched, MODIFIED, PAINT, ALT, EXTRA, new(ANIMATION, SECOND), OTHER);
             var unrelated = Pack(OTHER, ALT);
             Equal(true, unrelated.SequenceEqual(_Read(mods, unrelated)));
             mods.Toggle(id);

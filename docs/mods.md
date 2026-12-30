@@ -11,6 +11,29 @@ The launcher can replace existing game files when a game starts. Your source ima
 
 For *Rise of Lyric*, the [Better Drawing Configuration](https://gamebanana.com/mods/54027) download containing only `first_load.wiiu.stream` works directly. You can also select that file on its own. The launcher maps it to `content/Sonic_Crytek/first_load.wiiu.stream`. These packages have no manifest, so look for **First Load** in the list. The mod is a separate download. Its effects on performance depend on your setup.
 
+### Rise of Lyric model packs (experimental)
+
+On desktop, use **Install mod** to select a [SynergyTools](https://github.com/Soreepeong/SynergyTools) model pack from `mod export`. Choose a standalone `.wiiu.stream` or a ZIP containing just that file. Enable the new entry and start the game. The launcher unpacks the assets into the mods folder and applies them as the game reads levels in `Sonic_Crytek/Levels/`. You can skip the separate `mod import` step. Leave your original game files unchanged.
+
+Reserve the name `first_load.wiiu.stream` for the whole-file replacement above. Full level archives, GLB and VRM files are outside the model importer's scope. The importer checks the package structure and size. Use trusted assets with the correct rig and game version.
+
+For individual replacements, supply a regular `rol` mod with the original binary formats, internal paths and signed skin numbers. A sample layout follows.
+
+```text
+mod.json
+content/
+  StreamOverrides/
+    0/objects/sample/hero.chr
+    0/animations/sample/hero.dba
+    -1/objects/sample/hero.mtl
+    -1/objects/sample/cloth.dds
+```
+
+- Supported assets are character models (`.chr`), geometry (`.cgf`), binary materials (`.mtl`), textures (`.dds`) and animation databases (`.dba`). Use **MaterialOverrides** below for XML edits.
+- Flag `0` is shared. Flags `-1` through `-4` select the regular skins of Sonic, Tails, Amy and Knuckles respectively. Their alternate skins use `1` through `4`.
+- The highest enabled provider wins per path and flag. The loader reads the selected whole level first. A matching binary material takes precedence over an XML edit. A new DDS can be added when a model or geometry from the same mod matches that level. Other missing entries are skipped.
+- Limit each asset to 64 MiB. A model stream, its unpacked assets and the combined active stream overrides each have a 256 MiB limit. Reduce the number of enabled model packs if you exceed it.
+
 ### Rise of Lyric title music
 
 Select the original `.7z` from [Green Hill Remix](https://gamebanana.com/sounds/61126) in **Install mod** and enable **Title Music**. The picker reloads the title music when you change the active replacement. Disable the mod to restore the original. If you edit a mod outside the launcher, choose **Refresh list**.
@@ -23,7 +46,7 @@ Two mods with the same name can coexist if their replacement files differ. For e
 
 Select a mod marked **!** and choose **View conflicts**. Use up/down to browse shared paths and left/right to page through providers, or click the arrows. Press Back to return. The list includes disabled mods so you can check for overlaps before enabling anything.
 
-For each path, **the highest enabled entry wins**. Use **Move up** and **Move down** to change priority. Other files still load from both mods. Two replacements for the same file are never merged. If no provider is enabled, the game keeps its original file. Counts refer to paths declared by packages. A path missing from the game has no effect.
+For each path, **the highest enabled entry wins**. Use **Move up** and **Move down** to change priority. Other files still load from both mods. Two replacements for the same file are never merged. If no provider is enabled, the game keeps its original file. Counts refer to paths declared by packages. Only matching files take effect, with the exception of new textures in model packs.
 
 **Remove** asks for confirmation and moves the package into the game's `.removed` folder. To recover it, move it back out under an unused name and refresh. Each game has its own order and enabled list. Keep the original ZIP if you want to reinstall later.
 
@@ -61,7 +84,7 @@ Put the following in `mod.json` and write `Hello from Sample!` in `greeting.txt`
 
 Only `game` and `name` are required. Zip the folder or its contents. Make a second copy with a different name in its manifest, install both and enable them. Both entries should show one conflict. The fictional path leaves gameplay unchanged.
 
-For an actual mod, mirror the target path under the replacement root and supply a compatible file you have permission to use. On 3DS the target is a file in the game's RomFS. Except for the material overrides below, changing an item inside a packed archive requires a complete replacement archive. The loader has no plug-in API, code patches, save overrides or automatic merging of settings inside files.
+For an actual mod, mirror the target path under the replacement root and supply a compatible file you have permission to use. On 3DS the target is a file in the game's RomFS. Except for model packs, stream overrides and material overrides, changing an item inside a packed archive requires a complete replacement archive. The loader has no plug-in API, code patches, save overrides or automatic merging of settings inside files.
 
 Keep ZIPs to the manifest and matching replacement tree. Use ordinary relative paths with no links or duplicate names, including case-only duplicates. ZIPs are limited to 4 GiB expanded and 16,385 entries including the manifest and directory entries. A mod can have up to 16,384 files and 32 directory levels including the replacement root. Keep game data, keys and installed mods out of source control.
 

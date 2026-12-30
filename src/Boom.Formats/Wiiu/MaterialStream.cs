@@ -1,9 +1,10 @@
 using System.Buffers.Binary;
 using System.Text;
+using static Boom.Formats.Wiiu.StreamOverrides;
 
 namespace Boom.Formats.Wiiu;
 
-internal sealed class MaterialStream(FstFile original, MaterialStream.Read read)
+internal sealed class MaterialStream(FstFile original, MaterialStream.Read read, StreamOverrides? resources = null)
 {
     internal delegate int Read(FstFile file, long position, Span<byte> destination);
     private readonly record struct Change(long Start, long Resume, byte[] Bytes)
@@ -11,12 +12,12 @@ internal sealed class MaterialStream(FstFile original, MaterialStream.Read read)
         internal long End => Start + Bytes.Length;
         internal long Delta => End - Resume;
     }
-    private const int FIRST = 0, NEXT = 1, WORD = sizeof(int), HEADER = 16, VARIANT = 14;
-    private const int MAX_NAME = 1024, WINDOW = 32768, MAX_ENTRIES = 262144;
+    private const int FIRST = 0, NEXT = 1, WORD = sizeof(int), VARIANT = 14;
+    private const int WINDOW = 32768, MAX_ENTRIES = 262144;
     private const int MAX_PAYLOAD = 1024 * 1024, MAX_TOTAL = 32 * MAX_PAYLOAD;
-    private const string INVALID = "Invalid material stream or replacement exceeds the size limit.";
-    private static readonly byte[] MAGIC = "strm"u8.ToArray();
-    private readonly List<Change> _changes = [];
+    private const string INVALID = "Invalid level stream or replacement exceeds the size limit.";
+    private readonly HashSet<Asset> _matched = [];
+    private List<Change> _changes = [];
     private long _difference;
     private int _used;
 
@@ -28,6 +29,11 @@ internal sealed class MaterialStream(FstFile original, MaterialStream.Read read)
         var length = read(original, FIRST, buffer);
         if (!buffer.AsSpan(FIRST, length).StartsWith(MAGIC)) return;
 
+        if (length == MAGIC.Length) return;
+
+        if (length < MAGIC.Length + HEADER) throw new InvalidDataException(INVALID);
+
+        var tag = BinaryPrimitives.ReadUInt16BigEndian(buffer.AsSpan(MAGIC.Length + TAG));
         long start = FIRST, offset = MAGIC.Length;
         bool Done(int index)
         {
@@ -46,6 +52,31 @@ internal sealed class MaterialStream(FstFile original, MaterialStream.Read read)
 
         if (!Enumerable.Range(FIRST, MAX_ENTRIES).Any(Done) && offset != original.Size)
             throw new InvalidDataException(INVALID);
+
+        if (resources == null || _matched.Count == FIRST) return;
+
+        _InsertTextures(resources.Extras(_matched), tag, report);
+    }
+
+    private void _InsertTextures(IEnumerable<Asset> extras, ushort tag, Action<string> report)
+    {
+        var prefix = new List<Change>();
+        long added = FIRST;
+        extras.ToList().ForEach(asset =>
+        {
+            var header = asset.NewHeader(tag);
+            prefix.Add(new Change(MAGIC.Length + added, MAGIC.Length, header));
+            added += header.Length;
+            var bytes = asset.Data.Value.Bytes;
+            prefix.Add(new Change(MAGIC.Length + added, MAGIC.Length, bytes));
+            added += bytes.Length;
+            report(asset.Name);
+        });
+
+        if (added == FIRST) return;
+
+        _changes = [.. prefix, .. _changes.Select(change => change with { Start = change.Start + added })];
+        _difference += added;
     }
 
     private long _Entry(long offset, ReadOnlySpan<byte> bytes, IReadOnlyDictionary<string, MaterialOverride> materials,
@@ -65,6 +96,15 @@ internal sealed class MaterialStream(FstFile original, MaterialStream.Read read)
         if (resume > original.Size) throw new InvalidDataException(INVALID);
 
         var name = Encoding.UTF8.GetString(bytes.Slice(HEADER, end));
+        if (resources?.Find(name, variant) is { } asset)
+        {
+            _Change(offset, offset + header, asset.UpdateHeader(bytes[..header].ToArray()));
+            _Change(offset + header, resume, asset.Data.Value.Bytes);
+            _matched.Add(asset);
+            report(name);
+            return resume;
+        }
+
         if (variant > FIRST || !materials.TryGetValue(name, out var material)) return resume;
 
         if (size > MAX_PAYLOAD) throw new InvalidDataException(INVALID);
@@ -90,6 +130,11 @@ internal sealed class MaterialStream(FstFile original, MaterialStream.Read read)
         BinaryPrimitives.WriteInt32BigEndian(data, FIRST);
         BinaryPrimitives.WriteInt32BigEndian(data.AsSpan(WORD), payload.Length);
         payload.CopyTo(data, header.Length);
+        _Change(offset, resume, data);
+    }
+
+    private void _Change(long offset, long resume, byte[] data)
+    {
         _changes.Add(new Change(offset + _difference, resume, data));
         _difference += data.Length - (resume - offset);
     }

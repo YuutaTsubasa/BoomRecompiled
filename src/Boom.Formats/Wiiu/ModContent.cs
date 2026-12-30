@@ -40,7 +40,12 @@ public sealed class ModContent : WiiUContent
         }).ToArray();
 
         Dictionary<string, MaterialOverride> materials;
-        try { materials = MaterialOverride.Collect(files); }
+        StreamOverrides resources;
+        try
+        {
+            materials = MaterialOverride.Collect(files);
+            resources = new StreamOverrides(files);
+        }
         catch (InvalidDataException ex)
         {
             skipped?.Invoke(ex.Message);
@@ -48,30 +53,33 @@ public sealed class ModContent : WiiUContent
         }
 
         var defaults = luminousStyle ? MaterialOverride.WithLuminousStyle(materials) : materials;
-        if (defaults.Count == NONE) return;
 
         Files.Where(file => file.Path.StartsWith(CONTENT, StringComparison.OrdinalIgnoreCase) &&
             file.Path.EndsWith(STREAM, StringComparison.OrdinalIgnoreCase)).ToList().ForEach(file =>
         {
             var active = _paths.Contains(file.Path) ? materials : defaults;
-            if (active.Count == NONE) return;
+            var models = resources.AppliesTo(file.Path) ? resources : null;
+            if (active.Count == NONE && models == null) return;
 
-            _streams.Add(file.Path, new Lazy<MaterialStream>(() =>
-            {
-                var overlay = new MaterialStream(file, _Read);
-                var matched = new List<string>();
-                try { overlay.Scan(active, matched.Add); }
-                catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or OverflowException
-                    or System.Xml.XmlException or ArgumentException)
-                {
-                    skipped?.Invoke(file.Path);
-                    return new MaterialStream(file, _Read);
-                }
-
-                matched.ForEach(name => replaced(file.Path + SEPARATOR + name));
-                return overlay;
-            }));
+            _streams.Add(file.Path, new Lazy<MaterialStream>(() => _Overlay(file, models, active, replaced, skipped)));
         });
+    }
+
+    private MaterialStream _Overlay(FstFile file, StreamOverrides? models,
+        IReadOnlyDictionary<string, MaterialOverride> active, Action<string> replaced, Action<string>? skipped)
+    {
+        var overlay = new MaterialStream(file, _Read, models);
+        var matched = new List<string>();
+        try { overlay.Scan(active, matched.Add); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or OverflowException
+            or System.Xml.XmlException or ArgumentException)
+        {
+            skipped?.Invoke(file.Path);
+            return new MaterialStream(file, _Read);
+        }
+
+        matched.ForEach(name => replaced(file.Path + SEPARATOR + name));
+        return overlay;
     }
 
     public override FstFile Resolve(FstFile file) => _streams.TryGetValue(file.Path, out var stream) ? stream.Value.File : file;
