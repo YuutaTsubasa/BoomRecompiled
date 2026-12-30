@@ -28,6 +28,8 @@ internal static partial class ScreenComposition
         if (!_Fill(layers)) return layer.Destination;
 
         var width = ViewWidth;
+        if (layer.Style == Style.HintArt) return layer.Destination;
+
         if (layers == SIDE && layer.Touch) return layer.Destination with { X = width - BOTTOM.W };
 
         if (!layer.Touch)

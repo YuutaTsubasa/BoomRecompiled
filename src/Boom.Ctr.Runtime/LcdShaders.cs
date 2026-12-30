@@ -61,31 +61,73 @@ internal static class LcdShaders
             return (greenOnly ? c.g : max(max(c.r,c.g),c.b))>=25.5;
         }
 
+        const int crystalHint=7,fireHint=8,fireOpen=10,artStyle=11;
+        const float barTop=64.,barLeft=132.,barInset=7.,barSlope=.123;
+        const float portraitRadius=60.,portraitY=76.,accentWidth=8.;
+        const float dividerOffset=57.,toggleOffset=29.;
+        const vec2 fireFace=vec2(40.,104.),crystalFace=vec2(52.,63.);
+        const float fireZoom=.74,crystalZoom=.92;
+
         vec3 hintSample(vec2 p){
             return textureLod(lcd,p/vec2(320.,240.),0.).rgb;
         }
 
-        // The layer source bounds the gold heading. The speaker and instructions
-        // move independently in the two games' native touch-screen layouts.
+        bool hintOutline(vec2 pos,float stepX){
+            const float edge=.23;
+            for(float x=pos.x+stepX; x>sx && x<sx+sw; x+=stepX){
+                vec3 c=hintSample(vec2(x,pos.y));
+                if(max(max(c.r,c.g),c.b)<edge) return true;
+            }
+            return false;
+        }
+
+        vec3 hintArt(vec2 p){
+            vec2 pos=vec2(sx,sy)+vec2(sw,sh)*p;
+            vec3 c=hintSample(pos);
+            vec3 background=hintSample(vec2(sx-5.,pos.y));
+            bool paper=c.r>c.g+.10 && c.g>c.b+.045 && c.g<c.b+.17 && c.r<.83;
+            if(length(c-background)<.22 && !hintOutline(pos,-1.)) discard;
+            if(paper && !hintOutline(pos,1.)) discard;
+            return c;
+        }
+
+        bool buttonBlue(vec3 c){
+            return c.b>.46 && c.b>c.r+.12;
+        }
+
+        bool buttonHighlight(vec2 pos){
+            const vec2 edge=vec2(6.,0.);
+            return buttonBlue(hintSample(pos+edge)) || buttonBlue(hintSample(pos-edge)) ||
+                buttonBlue(hintSample(pos+edge.yx)) || buttonBlue(hintSample(pos-edge.yx));
+        }
+
+        vec3 hintInstruction(vec2 pos,bool fire,vec3 paper){
+            vec3 c=hintSample(pos);
+            if(fire) return mix(paper,c,smoothstep(.12,.32,max(max(c.r,c.g),c.b)));
+            if(buttonBlue(c) || (c.b>.9 && buttonHighlight(pos))) return c;
+            return mix(paper,vec3(1.,.98,.93),1.-smoothstep(.08,.54,c.r));
+        }
+
         vec3 hintStrip(vec2 p){
-            bool fire=style==8 || style==10;
+            bool fire=style==fireHint || style==fireOpen;
             vec3 accent=fire ? vec3(1.,.535,.373) : vec3(.46,.88,.81);
             vec3 paper=vec3(.063,.09,.09);
-            float center=(64.+height)*.5;
-            float x=p.x+(p.y-center)*.123;
-            if(p.y<64. || x<132. || x>=615.){
-                vec2 face=p-vec2(74.,76.);
+            float center=(barTop+height)*.5;
+            float right=width-barInset;
+            float x=p.x+(p.y-center)*barSlope;
+            if(p.y<barTop || x<barLeft || x>=right){
+                vec2 face=p-vec2(portraitRadius,portraitY);
                 float d=length(face);
-                if(d>74.) discard;
-                if(d>70.) return paper;
-                if(d>67.) return accent;
-                return hintSample(fire ? vec2(40.,104.)+face*.60 : vec2(52.,63.)+face*.74);
+                if(d>portraitRadius) discard;
+                if(d>portraitRadius-4.) return paper;
+                if(d>portraitRadius-7.) return accent;
+                return hintSample(fire ? fireFace+face*fireZoom : crystalFace+face*crystalZoom);
             }
 
-            if(x<140.) return accent;
-            if(abs(p.y-center)<29. && abs(x-558.)<1.) return vec3(.32,.36,.36);
-            vec2 sign=abs(p-vec2(586.,center));
-            if((sign.x<11. && sign.y<2.) || (style<=8 && sign.x<2. && sign.y<11.)) return vec3(1.);
+            if(x<barLeft+accentWidth) return accent;
+            if(abs(p.y-center)<29. && abs(x-(right-dividerOffset))<1.) return vec3(.32,.36,.36);
+            vec2 sign=abs(p-vec2(right-toggleOffset,center));
+            if((sign.x<11. && sign.y<2.) || (style<=fireHint && sign.x<2. && sign.y<11.)) return vec3(1.);
 
             vec2 title=(p-vec2(207.,center))/min(1.4,104./sw);
             if(abs(title.x)<sw*.5 && abs(title.y)<sh*.5){
@@ -93,19 +135,22 @@ internal static class LcdShaders
                 return mix(paper,accent,smoothstep(.41,.77,c.r-c.b));
             }
 
-            float scale=1.32;
-            float halfText=22.+(height-168.)*.5/scale;
+            const float scale=1.32,shortHeight=168.,halfBody=22.;
+            float halfText=halfBody+(height-shortHeight)*.5/scale;
             vec2 body=(p-vec2(411.,center))/scale;
             if(abs(body.x)>(fire ? 105. : 103.) || abs(body.y)>halfText) return paper;
-            vec3 c=hintSample(body+(fire ? vec2(185.,95.) : vec2(205.,63.+halfText)));
-            if(c.b>.46 && (c.b>c.r+.16 || (fire && c.b>.9))) return c;
-            float ink=fire ? smoothstep(.18,.9,c.g) : 1.-smoothstep(.08,.54,c.r);
-            return mix(paper,vec3(1.,.98,.93),ink);
+            const vec2 fireBody=vec2(185.,73.),crystalBody=vec2(205.,63.);
+            vec2 origin=(fire ? fireBody : crystalBody)+vec2(0.,halfText);
+            return hintInstruction(body+origin,fire,paper);
         }
 
         void main(){
             vec2 size=vec2(width,height);
-            if(style>=7){
+            if(style==artStyle){
+                color=vec4(hintArt(uv),1.);
+                return;
+            }
+            if(style>=crystalHint){
                 color=vec4(hintStrip(uv*size),1.);
                 return;
             }
