@@ -1,8 +1,38 @@
 namespace Boom.Launcher;
 
+internal sealed class PhotoFrame
+{
+    private const int MAX_WIDTH = 8192, MAX_HEIGHT = 4320, MAX_PIXELS = 16_777_216;
+
+    internal static bool Valid(int width, int height) =>
+        width is > 0 and <= MAX_WIDTH && height is > 0 and <= MAX_HEIGHT && width * height <= MAX_PIXELS;
+
+    internal int Width { get; }
+    internal int Height { get; }
+    internal uint[] Pixels { get; }
+    internal uint[]? Clean { get; }
+
+    internal PhotoFrame(int width, int height, uint[] pixels, uint[]? clean)
+    {
+        if (!Valid(width, height)) throw new ArgumentException("Unsupported photo dimensions.");
+
+        if (pixels.Length != width * height) throw new ArgumentException("Photo size mismatch.", nameof(pixels));
+
+        if (clean != null && clean.Length != pixels.Length) throw new ArgumentException("HUD-free size mismatch.", nameof(clean));
+
+        Width = width;
+        Height = height;
+        Pixels = pixels;
+        Clean = clean;
+    }
+}
+
 internal sealed class MenuPreview
 {
     internal const string SETTING = "BOOM_SETTINGS_PREVIEW", VERSION = "1";
+    internal const string PHOTO_SETTING = "BOOM_PHOTO_PREVIEW";
+    internal PhotoFrame? Photo { get; set; }
+    internal bool OpenPhoto { get; set; }
     internal const byte HANDHELD = 1, TV = 2;
     private const int TOP_WIDTH = 400, LOWER_WIDTH = 320, LCD_HEIGHT = 240;
     private const int TV_WIDTH = 384, TV_HEIGHT = 216, PAD_WIDTH = 256, PAD_HEIGHT = 144;

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 
@@ -125,15 +126,50 @@ internal sealed class MenuPipe : IDisposable
     private readonly object _writeLock = new();
     private bool _cancelPending;
     private const Notice GAME_TO_LAUNCHER_PREVIEW = Notice.Activate;
-    private const int PIXEL_BYTES = sizeof(uint);
+    private const byte PHOTO_TV = 3, NO_FLAGS = 0, OPEN_PHOTO = 1, CLEAN_FRAME = 2, MAX_FLAGS = OPEN_PHOTO + CLEAN_FRAME;
+    private const int HEIGHT_OFFSET = sizeof(ushort), FLAGS_OFFSET = HEIGHT_OFFSET + sizeof(ushort);
+    private const int HEADER_BYTES = FLAGS_OFFSET + sizeof(byte), PIXEL_BYTES = sizeof(uint), CHUNK_BYTES = 65536;
+    private const string BAD_PHOTO = "Invalid photo preview.";
+    private readonly byte[] _chunk = new byte[CHUNK_BYTES];
     private MenuPreview? _preview;
     internal MenuPreview? TakePreview() => Interlocked.Exchange(ref _preview, null);
 
     private async Task _ReadPixels(uint[] pixels, CancellationToken token)
     {
-        var bytes = new byte[pixels.Length * PIXEL_BYTES];
-        await _pipe.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
-        MemoryMarshal.Cast<byte, uint>(bytes).CopyTo(pixels);
+        const int first = 0;
+        var length = checked(pixels.Length * PIXEL_BYTES);
+        await Enumerable.InfiniteSequence(first, CHUNK_BYTES).ToAsyncEnumerable().FirstAsync(async (offset, cancellation) =>
+        {
+            var count = Math.Min(length - offset, CHUNK_BYTES);
+            var chunk = _chunk.AsMemory(first, count);
+            await _pipe.ReadExactlyAsync(chunk, cancellation).ConfigureAwait(false);
+            chunk.Span.CopyTo(MemoryMarshal.AsBytes(pixels.AsSpan())[offset..]);
+            return offset + count == length;
+        }, token).ConfigureAwait(false);
+    }
+
+    private async Task<MenuPreview> _ReadPreview(byte format, CancellationToken token)
+    {
+        var preview = new MenuPreview(format == PHOTO_TV ? MenuPreview.TV : format);
+        await _ReadPixels(preview.Main, token).ConfigureAwait(false);
+        await _ReadPixels(preview.Pad, token).ConfigureAwait(false);
+        if (format != PHOTO_TV) return preview;
+
+        var header = new byte[HEADER_BYTES];
+        await _pipe.ReadExactlyAsync(header, token).ConfigureAwait(false);
+        var width = BinaryPrimitives.ReadUInt16LittleEndian(header);
+        var height = BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(HEIGHT_OFFSET));
+        var flags = header[FLAGS_OFFSET];
+        if (!PhotoFrame.Valid(width, height) || flags > MAX_FLAGS) throw new IOException(BAD_PHOTO);
+
+        var pixels = new uint[width * height];
+        await _ReadPixels(pixels, token).ConfigureAwait(false);
+        var clean = BitHelper.HasAny(flags, CLEAN_FRAME) ? new uint[pixels.Length] : null;
+        if (clean != null) await _ReadPixels(clean, token).ConfigureAwait(false);
+
+        preview.Photo = new(width, height, pixels, clean);
+        preview.OpenPhoto = BitHelper.HasAny(flags, OPEN_PHOTO);
+        return preview;
     }
 
     private MenuPipe(PipeStream pipe, Action<Notice> receive)
@@ -189,9 +225,7 @@ internal sealed class MenuPipe : IDisposable
                 if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
                 {
                     await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
-                    var preview = new MenuPreview(buffer[SIGNAL_INDEX]);
-                    await _ReadPixels(preview.Main, token).ConfigureAwait(false);
-                    await _ReadPixels(preview.Pad, token).ConfigureAwait(false);
+                    var preview = await _ReadPreview(buffer[SIGNAL_INDEX], token).ConfigureAwait(false);
                     Interlocked.Exchange(ref _preview, preview);
                 }
                 else receive(notice);
@@ -207,14 +241,41 @@ internal sealed class MenuPipe : IDisposable
         }
     }
 
+    private void _WritePixels(uint[] pixels)
+    {
+        const int first = 0, chunk = CHUNK_BYTES / PIXEL_BYTES;
+        Enumerable.InfiniteSequence(first, chunk).First(offset =>
+        {
+            var count = Math.Min(pixels.Length - offset, chunk);
+            _pipe.Write(MemoryMarshal.AsBytes(pixels.AsSpan(offset, count)));
+            return offset + count == pixels.Length;
+        });
+    }
+
     private void _WritePreview(MenuPreview? preview)
     {
         if (preview == null) return;
 
+        var photo = preview.Photo;
+        if (photo != null && preview.Format != MenuPreview.TV) throw new IOException(BAD_PHOTO);
+
         _pipe.WriteByte((byte)GAME_TO_LAUNCHER_PREVIEW);
-        _pipe.WriteByte(preview.Format);
-        _pipe.Write(MemoryMarshal.AsBytes(preview.Main.AsSpan()));
-        _pipe.Write(MemoryMarshal.AsBytes(preview.Pad.AsSpan()));
+        _pipe.WriteByte(photo == null ? preview.Format : PHOTO_TV);
+        _WritePixels(preview.Main);
+        _WritePixels(preview.Pad);
+        if (photo == null) return;
+
+        Span<byte> header = stackalloc byte[HEADER_BYTES];
+        BinaryPrimitives.WriteUInt16LittleEndian(header, (ushort)photo.Width);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[HEIGHT_OFFSET..], (ushort)photo.Height);
+        header[FLAGS_OFFSET] = preview.OpenPhoto ? OPEN_PHOTO : NO_FLAGS;
+        if (photo.Clean != null) BitHelper.Set(ref header[FLAGS_OFFSET], CLEAN_FRAME);
+
+        _pipe.Write(header);
+        _WritePixels(photo.Pixels);
+        if (photo.Clean == null) return;
+
+        _WritePixels(photo.Clean);
     }
 
     public bool Send(Notice notice, MenuPreview? preview = null)
