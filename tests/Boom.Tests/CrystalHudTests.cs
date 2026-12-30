@@ -60,14 +60,9 @@ internal static class CrystalHudTests
         Array.Clear(bottom);
         Array.Clear(top);
         Paint(FINISH, white);
-        Screens.Observe(top, bottom, frame + WIPE_START);
-        Equal(tunnel, Screens.Current);
-        Array.Clear(bottom);
-        Screens.Observe(top, bottom, frame + WIPE_END);
-        Equal(true, Screens.HighResolution);
-        frame += AFTER_RETRY;
+        frame += WIPE_START;
         Screens.Observe(top, bottom, frame++);
-        Equal(false, Screens.Widen);
+        Equal(tunnel, Screens.Current);
         Array.Fill(top, white, clock, clockWidth);
         Array.Fill(top, gold, rings, ringWidth);
         Paint(START, white);
@@ -83,10 +78,15 @@ internal static class CrystalHudTests
         Screens.FireAndIce = true;
         Screens.Observe(top, bottom, frame++);
         Equal(false, Screens.Current == tunnel);
+        Screens.FireAndIce = false;
+        Screens.Observe(top, bottom, frame++);
+        Equal(tunnel, Screens.Current);
         Array.Clear(top);
         Array.Clear(bottom);
+        Screens.Observe(top, bottom, frame + WIPE_END);
+        Equal(true, Screens.HighResolution);
         Screens.Observe(top, bottom, frame + AFTER_RETRY);
-        Screens.FireAndIce = false;
+        Equal(false, Screens.Widen);
     }
 
     private static void _CheckPages(uint[] bottom, uint[] top, ref long frame)
