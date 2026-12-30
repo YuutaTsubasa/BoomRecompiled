@@ -79,7 +79,6 @@ internal static unsafe partial class Surfaces
 
     private static readonly Dictionary<SurfaceKey, GlSurface> CACHE = new();
     private static readonly HashSet<string> WARNED = new();
-    private static readonly Dictionary<(uint, uint, uint), GlSurface> ALIAS_BY_ADDRESS = new();
     private static readonly SurfaceWriters<GlSurface> GPU_WRITTEN_AT = new();
 
     public static long Frame;
@@ -164,14 +163,7 @@ internal static unsafe partial class Surfaces
     public static GlSurface? TextureOrTarget(uint surfStruct, SurfaceDesc d, uint mip, bool depth)
     {
         var addr = mip == 0 ? d.Image : d.MipPtr + d.MipOffset(surfStruct, (int)mip);
-        var gpu = _FindGpuWritten(addr, Math.Max(MIN_SIZE, ShiftRight(d.Width, (int)mip)), Math.Max(MIN_SIZE, ShiftRight(d.Height, (int)mip)));
-        if (mip == BASE_MIP && !depth && gpu is { IsDepth: false } && Tiling.ReplacesTiledWriter(d.TileMode, d.Use, gpu.WriterTileMode))
-        {
-            var staleWriter = GPU_WRITTEN_AT.Forget(addr, d.Width, d.Height);
-            _Retire(staleWriter);
-            gpu = null;
-        }
-
+        var gpu = _CopyWriter(d, addr, mip, depth);
         if (gpu is not null && (mip != BASE_MIP || !gpu.Fmt.Compressed || _CanReuse(gpu, d, true))) return gpu;
 
         if (mip != 0) { _Warn(CPU_MIP); return null; }
@@ -183,7 +175,7 @@ internal static unsafe partial class Surfaces
 
     public static void Alias(uint addr, uint w, uint h, GlSurface s)
     {
-        ALIAS_BY_ADDRESS[(addr, w, h)] = s;
+        GPU_WRITTEN_AT.Alias(addr, w, h, s);
     }
 
     public static GlSurface Standalone(int w, int h, uint internalFormat) =>
@@ -216,8 +208,7 @@ internal static unsafe partial class Surfaces
 
     private static GlSurface? _Buffered(SurfaceDesc d, GlFormat? fmt)
     {
-        var key = (d.Image, d.Width, d.Height);
-        if (ALIAS_BY_ADDRESS.TryGetValue(key, out var alias)) return alias;
+        if (GPU_WRITTEN_AT.FindAlias(d.Image, d.Width, d.Height) is { } alias) return alias;
 
         if (GPU_WRITTEN_AT.Find(d.Image, d.Width, d.Height) is not { } gpu) return null;
 
@@ -289,11 +280,16 @@ internal static unsafe partial class Surfaces
         return Xor(samples.Hash, *(ulong*)(data + size - SAMPLE_BYTES));
     }
 
-    private static GlSurface? _FindGpuWritten(uint addr, uint w, uint h)
+    private static GlSurface? _CopyWriter(SurfaceDesc source, uint address, uint mip, bool depth)
     {
-        if (ALIAS_BY_ADDRESS.TryGetValue((addr, w, h), out var a)) return a;
+        var width = Math.Max(MIN_SIZE, ShiftRight(source.Width, (int)mip));
+        var height = Math.Max(MIN_SIZE, ShiftRight(source.Height, (int)mip));
+        var writer = GPU_WRITTEN_AT.FindAlias(address, width, height) ?? GPU_WRITTEN_AT.Find(address, width, height);
+        if (mip != BASE_MIP || depth || writer is null ||
+            !Tiling.ReplacesTiledWriter(source.TileMode, source.Use, writer.WriterTileMode)) return writer;
 
-        return GPU_WRITTEN_AT.Find(addr, w, h);
+        _Retire(GPU_WRITTEN_AT.Forget(address, width, height));
+        return null;
     }
 
     public static void Invalidate(uint addr, uint size)
