@@ -12,6 +12,8 @@ internal static unsafe partial class Program
     {
         private void _PhotoEvent(SDL_Event e, bool released)
         {
+            if (view.FlightEvent(e, ref _controller)) return;
+
             var (key, button) = _ReadInput(e, released);
             if (key == SDL_SCANCODE_F11)
             {
@@ -56,13 +58,50 @@ internal static unsafe partial class Program
 
 internal sealed unsafe partial class Picker
 {
+    internal bool FlightEvent(SDL_Event e, ref bool controller)
+    {
+        if (!_freeCamera) return false;
+
+        var type = (SDL_EventType)e.type;
+        if (type is SDL_EVENT_GAMEPAD_REMOVED or SDL_EVENT_WINDOW_FOCUS_LOST) _flight.Clear();
+        if (type == SDL_EVENT_GAMEPAD_AXIS_MOTION)
+        {
+            if (_flight.Axis(e.gaxis.which, (SDL_GamepadAxis)e.gaxis.axis, e.gaxis.value))
+            {
+                controller = _cameraPage = true;
+                Prompts.Activate(e.gaxis.which);
+            }
+
+            return true;
+        }
+
+        if (type is not (SDL_EVENT_KEY_DOWN or SDL_EVENT_KEY_UP)) return false;
+
+        var key = e.key.scancode;
+        if (!_cameraPage && key is SDL_SCANCODE_SPACE or SDL_SCANCODE_LCTRL or SDL_SCANCODE_RCTRL) return false;
+
+        if (type == SDL_EVENT_KEY_UP) return _flight.Key(key, false);
+
+        if (e.key.repeat || SettingsShortcut.IsSystemChord(e.key) || !_flight.Key(key, true)) return false;
+
+        controller = false;
+        _cameraPage = true;
+        return true;
+    }
+
+    private void _SwapPhotoPage()
+    {
+        _flight.Clear();
+        _cameraPage = !_cameraPage;
+    }
+
     internal void PhotoKey(SDL_Scancode key)
     {
         if (_studio is not { } studio) return;
 
-        if (_freeCamera && key is SDL_SCANCODE_Q or SDL_SCANCODE_E) _cameraPage = !_cameraPage;
-        else if (_moving != CameraMove.None) return;
+        if (_freeCamera && key is SDL_SCANCODE_Q or SDL_SCANCODE_E) _SwapPhotoPage();
         else if (key is SDL_SCANCODE_ESCAPE or SDL_SCANCODE_F8) _ClosePhoto();
+        else if (_moving != CameraMove.None) return;
         else if (key is SDL_SCANCODE_RETURN or SDL_SCANCODE_F12) _SavePhoto(studio);
         else if (key == SDL_SCANCODE_TAB) studio.Hidden = !studio.Hidden;
         else if (key == SDL_SCANCODE_R) _ResetPhoto(studio);
@@ -81,6 +120,20 @@ internal sealed unsafe partial class Picker
         if (_studio is not { } studio) return;
 
         var type = (SDL_EventType)e.type;
+        if (type == SDL_EVENT_MOUSE_WHEEL && _cameraPage)
+        {
+            _flight.Wheel(e.wheel.y);
+            return;
+        }
+
+        if (type == SDL_EVENT_MOUSE_MOTION && _freeCamera && (_cameraPage || studio.Edits.Zoom <= PhotoEdits.MIN_ZOOM) &&
+            BitHelper.Mask((uint)e.motion.state, SDL_BUTTON_LMASK) != ORIGIN)
+        {
+            _cameraPage = true;
+            _flight.Look(e.motion.xrel, e.motion.yrel);
+            return;
+        }
+
         if (_moving != CameraMove.None) return;
 
         if (type == SDL_EVENT_MOUSE_WHEEL)
@@ -112,7 +165,7 @@ internal sealed unsafe partial class Picker
 
         if (_CameraButtonHit(x, y))
         {
-            _cameraPage = !_cameraPage;
+            _SwapPhotoPage();
             return;
         }
 

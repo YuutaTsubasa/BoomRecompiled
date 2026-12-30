@@ -14,7 +14,7 @@ internal static unsafe partial class Display
         if (move == Launcher.CameraMove.None) return;
 
         Launcher.MenuPreview? preview = null;
-        if (PhotoCamera.Move(move))
+        if (PhotoCamera.Move(move, MenuStartup.Settings?.Flight ?? default))
         {
             MenuStartup.PauseGame(false);
             try { preview = _Snapshot(); }

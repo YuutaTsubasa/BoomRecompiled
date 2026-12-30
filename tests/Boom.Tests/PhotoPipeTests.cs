@@ -29,7 +29,11 @@ internal static class PhotoPipeTests
         {
             if (notice == MenuPipe.Notice.Single) received.Set();
         });
-        using var game = MenuPipe.Connect(name, _ => { });
+        using var moved = new AutoResetEvent(false);
+        using var game = MenuPipe.Connect(name, notice =>
+        {
+            if (notice == MenuPipe.Camera(CameraMove.Fly)) moved.Set();
+        });
 
         MenuPreview RoundTrip(MenuPreview outgoing)
         {
@@ -51,6 +55,11 @@ internal static class PhotoPipeTests
         var clean = pixels.Reverse().ToArray();
         var preview = new MenuPreview(MenuPreview.TV) { Photo = new(WIDTH, HEIGHT, pixels, clean, MAX_WIDTH), OpenPhoto = true, CanMove = true };
         var both = RoundTrip(preview).Photo!;
+        var flight = new CameraDelta(SINGLE, -SINGLE, SINGLE, -SINGLE, NONE, SINGLE);
+        Equal(true, launcher.Send(MenuPipe.Camera(CameraMove.Fly), flight: flight));
+        Equal(true, moved.WaitOne(TIMEOUT_MS));
+        Equal(flight, game.Flight);
+
         Equal(WIDTH, both.Width);
         Equal(MAX_WIDTH, both.ViewWidth);
         Equal(HEIGHT, both.Height);

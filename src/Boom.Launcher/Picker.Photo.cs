@@ -11,6 +11,9 @@ internal sealed unsafe partial class Picker
     private const string PHOTO_ZOOM = "Zoom", PHOTO_X = "Pan X", PHOTO_Y = "Pan Y", PHOTO_ROLL = "Roll";
     private const string PHOTO_EV = "Exposure", PHOTO_FILTER = "Filter", PHOTO_HUD = "HUD", PHOTO_GRID = "Grid";
     private const string PHOTO_TIP = "Zoom in to pan", PHOTO_NO_HUD = "No separate HUD detected";
+    private const string DIRECT_KEYS = "WASD or drag to move the camera", DIRECT_PAD = "Use the sticks to move the camera";
+    private const string CAMERA_KEYS = "WASD   Move      Drag   Look      Space / Ctrl   Height      Wheel   FOV";
+    private const string CAMERA_PAD = "Left stick   Move      Right stick   Look      Triggers   Height";
     private const string PHOTO_KEYS = "Left / Right   Select     Up / Down   Adjust", PHOTO_PAD = "D-pad   Select / Adjust";
     private const string PHOTO_SAVE = "Save PNG", PHOTO_RESET = "Reset", PHOTO_HIDE = "Hide UI", PHOTO_BACK = "Back";
     private const int PHOTO_LEFT = 32, PHOTO_RIGHT = WIDTH - PHOTO_LEFT, PHOTO_TOP = 568, PHOTO_BOTTOM = 636;
@@ -63,6 +66,7 @@ internal sealed unsafe partial class Picker
     {
         if (_photoTexture != null) SDL_DestroyTexture(_photoTexture);
         _photoTexture = null;
+        _flight.Clear();
         _studio = null;
         _renderedPhoto = null;
         _noticeEnd = ORIGIN;
@@ -150,9 +154,26 @@ internal sealed unsafe partial class Picker
         if (_cameraPage) _CameraTools();
         else Array.ForEach(PhotoStudio.TOOLS, tool =>
             _PhotoTool((int)tool, PHOTO_STEP, tool == studio.Tool, PHOTO_LABELS[(int)tool], studio.Value(tool)));
-        if (_moving != CameraMove.None) _PhotoStatus(MOVING);
+        if (_freeCamera) _FlightHint(controller);
+
+        if (_moving is not (CameraMove.None or CameraMove.Fly)) _PhotoStatus(MOVING);
         else if (!_cameraPage && SDL_GetTicks() >= _noticeEnd) _PhotoTip(studio);
         _PhotoFooter(controller);
+    }
+
+    private void _FlightHint(bool controller)
+    {
+        const int hintWidth = 798, hintInset = 10;
+        var hint = (_cameraPage, controller) switch
+        {
+            (true, true) => CAMERA_PAD,
+            (true, false) => CAMERA_KEYS,
+            (false, true) => DIRECT_PAD,
+            (false, false) => DIRECT_KEYS
+        };
+        _Box(PHOTO_LEFT, CAMERA_TAB_Y, Math.Min(hintWidth, _TextWidth(hint, Face.ExtraBold) * PHOTO_SIZE / _metrics.Em)
+            + hintInset * HALVES, CAMERA_TAB_H, INK, PHOTO_ALPHA);
+        _Text(PHOTO_LEFT + hintInset, CAMERA_TAB_Y + hintInset, PHOTO_SIZE, hint, WHITE, hintWidth, Face.ExtraBold, true);
     }
 
     private void _PhotoTool(int index, float width, bool active, string name, string value)

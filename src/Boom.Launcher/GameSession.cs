@@ -31,7 +31,7 @@ internal sealed class GameSession : IDisposable
     }
 
     internal int TakeRate() => Interlocked.Exchange(ref _fps, NO_SAMPLE);
-    internal bool MoveCamera(CameraMove move) => _pipe.Send(MenuPipe.Camera(move));
+    internal bool MoveCamera(CameraMove move, CameraDelta delta) => _pipe.Send(MenuPipe.Camera(move), flight: delta);
     internal void TakePhoto() => _pipe.Send(MenuPipe.LAUNCHER_TO_GAME_PHOTO);
     internal void ToggleMouse() => _pipe.Send(MenuPipe.LAUNCHER_TO_GAME_MOUSE_TOGGLE);
     internal bool Separate => _separate;

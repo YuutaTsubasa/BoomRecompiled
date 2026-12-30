@@ -1,4 +1,6 @@
 using Boom.Launcher;
+using static SDL.SDL_Scancode;
+using static SDL.SDL_GamepadAxis;
 using static Boom.Tests.Check;
 
 namespace Boom.Tests;
@@ -26,6 +28,7 @@ internal static class PhotoStudioTests
         studio.Reset();
         _Crop(studio);
         _Camera();
+        _Flight();
         var fallback = MenuPreview.Television(_ => TV, true, [])!;
         Equal(true, fallback.Photo!.Clean == null);
         var plain = new PhotoStudio(fallback.Photo) { Tool = PhotoTool.Hud };
@@ -60,6 +63,34 @@ internal static class PhotoStudioTests
         var limit = Enumerable.Range(FIRST, LIMIT).Aggregate(pose, (current, _) => current.Apply(CameraMove.Left));
         Equal(limit, limit.Apply(CameraMove.Left));
         Equal(pose, limit.Apply(CameraMove.Reset));
+    }
+
+    private static void _Flight()
+    {
+        const int full = 30000, rightAngle = 90;
+        const float tolerance = .001f;
+        var flight = new PhotoFlight();
+        flight.Key(SDL_SCANCODE_W, true);
+        flight.Key(SDL_SCANCODE_W, false);
+        flight.Look(DRAG, -DRAG);
+        flight.Wheel(NEXT);
+        var tap = flight.Read();
+        Equal(NEXT, tap.Y);
+        Equal(true, tap.Yaw > CENTER && tap.Pitch > CENTER);
+        Equal(PREVIOUS, tap.Lens);
+        Equal(default(CameraDelta), flight.Read());
+        flight.Axis(default, SDL_GAMEPAD_AXIS_LEFTY, -full);
+        flight.Axis(default, SDL_GAMEPAD_AXIS_RIGHTX, full);
+        flight.Axis(default, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, full);
+        var held = flight.Read();
+        Equal(held, flight.Read());
+        Equal(NEXT, held.Z);
+        var turned = new CameraPose(CENTER, CENTER, FIRST, rightAngle, FIRST, FIRST, HiddenHero.None).Apply(CameraMove.Fly, held);
+        Equal(true, Math.Abs(turned.X - EDGE) < tolerance && Math.Abs(turned.Y) < tolerance);
+        Equal(true, turned.Yaw > rightAngle);
+        flight.Clear();
+        Equal(default(CameraDelta), flight.Read());
+        Throws<IOException>(() => CameraDelta.Decode([]));
     }
 
     private static void _Crop(PhotoStudio studio)

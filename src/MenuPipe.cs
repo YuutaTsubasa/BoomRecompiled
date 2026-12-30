@@ -54,6 +54,7 @@ internal sealed class MenuPipe : IDisposable
     }
 
     internal const string PARTNER = "BOOM_CONNECT_PARTNER", LYRIC = "rol", CRYSTAL = "sc";
+    internal CameraDelta Flight { get; private set; }
     private const int CAMERA_BASE = 128;
     internal static Notice Camera(CameraMove move) => (Notice)(CAMERA_BASE + (int)move);
     internal static bool CameraCommand(Notice notice) =>
@@ -234,13 +235,7 @@ internal sealed class MenuPipe : IDisposable
                 var notice = (Notice)buffer[SIGNAL_INDEX];
                 if (notice == Notice.Cancel) return true;
 
-                if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
-                {
-                    await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
-                    var preview = await _ReadPreview(buffer[SIGNAL_INDEX], token).ConfigureAwait(false);
-                    Interlocked.Exchange(ref _preview, preview);
-                }
-                else receive(notice);
+                if (await _ReadPayload(notice, buffer, token).ConfigureAwait(false)) receive(notice);
                 return false;
             }, _stop.Token).ConfigureAwait(false);
         }
@@ -251,6 +246,26 @@ internal sealed class MenuPipe : IDisposable
         {
             if (!_stop.IsCancellationRequested) receive(Notice.Cancel);
         }
+    }
+
+    private async Task<bool> _ReadPayload(Notice notice, byte[] buffer, CancellationToken token)
+    {
+        if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
+        {
+            await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
+            var preview = await _ReadPreview(buffer[SIGNAL_INDEX], token).ConfigureAwait(false);
+            Interlocked.Exchange(ref _preview, preview);
+            return false;
+        }
+
+        if (notice == Camera(CameraMove.Fly) && _pipe is NamedPipeClientStream)
+        {
+            var packet = new byte[CameraDelta.SIZE];
+            await _pipe.ReadExactlyAsync(packet, token).ConfigureAwait(false);
+            Flight = CameraDelta.Decode(packet);
+        }
+
+        return true;
     }
 
     private void _WritePixels(uint[] pixels)
@@ -292,7 +307,15 @@ internal sealed class MenuPipe : IDisposable
         _WritePixels(photo.Clean);
     }
 
-    public bool Send(Notice notice, MenuPreview? preview = null)
+    private void _WriteNotice(Notice notice, CameraDelta flight)
+    {
+        _pipe.WriteByte((byte)notice);
+        if (notice != Camera(CameraMove.Fly) || _pipe is not NamedPipeServerStream) return;
+
+        _pipe.Write(flight.Encode());
+    }
+
+    public bool Send(Notice notice, MenuPreview? preview = null, CameraDelta flight = default)
     {
         try
         {
@@ -301,7 +324,7 @@ internal sealed class MenuPipe : IDisposable
                 if (_connection.IsCompletedSuccessfully)
                 {
                     _WritePreview(preview);
-                    _pipe.WriteByte((byte)notice);
+                    _WriteNotice(notice, flight);
                 }
                 else if (notice == Notice.Cancel) _cancelPending = true;
                 else return false;

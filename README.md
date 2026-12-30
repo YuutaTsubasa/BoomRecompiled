@@ -214,8 +214,11 @@ TV frame is available. Otherwise, the HUD control shows N/A.
 - **Tab** hides the controls, **R** resets the shot and **Esc** returns to
   the menu. Choose **Resume** to return to play.
 - In supported solo scenes, **Q/E** or the shoulder buttons switch to
-  **Free Camera**. Move in 0.25 m steps up to 6 m per axis, turn, tilt,
-  adjust the field of view or hide a hero or the whole team. The game
+  **Free Camera**. WASD or the left stick also starts moving the camera.
+  Drag to look around, use Space/Ctrl for height and scroll for field of view.
+  On a controller, look with the right stick and change height with the triggers.
+  The camera moves in 0.25 m steps up to 6 m per axis. Choose **Hide**
+  to remove a hero or the whole team from the shot. The game
   redraws for each step. Some effects may advance and objects outside
   the original view may be missing. Reset to recover the original frame.
 

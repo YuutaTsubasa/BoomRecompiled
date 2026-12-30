@@ -76,6 +76,7 @@
     <Compile Include="../../src/Boom.Launcher/LinkExchange.cs" Link="LinkExchange.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
     <Compile Include="../../src/Boom.Launcher/PhotoImage.cs" Link="PhotoImage.cs" />
+    <Compile Include="../../src/Boom.Launcher/PhotoFlight.cs" Link="PhotoFlight.cs" />
     <Compile Include="../../src/Boom.Launcher/PhotoStudio.cs" Link="PhotoStudio.cs" />
     <Compile Include="../../src/MenuPreview.cs" Link="MenuPreview.cs" />
     <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />

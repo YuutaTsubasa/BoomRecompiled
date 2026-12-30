@@ -27,8 +27,8 @@ internal static class PhotoCamera
                 M.WF32(address + LAST + offset, value.Z);
             }
 
-            var yaw = Quaternion.CreateFromAxisAngle(Up, float.DegreesToRadians(-pose.Yaw * CameraPose.DEGREES));
-            var pitch = Quaternion.CreateFromAxisAngle(Right, float.DegreesToRadians(pose.Pitch * CameraPose.DEGREES));
+            var yaw = Quaternion.CreateFromAxisAngle(Up, float.DegreesToRadians(-pose.Yaw));
+            var pitch = Quaternion.CreateFromAxisAngle(Right, float.DegreesToRadians(pose.Pitch));
             var rotation = yaw * pitch;
             Column(NONE, Vector3.Transform(Right, rotation));
             Column(WORD, Vector3.Transform(Forward, rotation));
@@ -89,11 +89,11 @@ internal static class PhotoCamera
         _origin = null;
     }
 
-    internal static bool Move(CameraMove move)
+    internal static bool Move(CameraMove move, CameraDelta delta = default)
     {
         if (!Available || (_held == NONE && M.R8(_timer + TIMER_FLAG) != RUN)) return false;
 
-        _pose = _pose.Apply(move);
+        _pose = _pose.Apply(move, delta);
         _renders = INITIAL;
         _enabled = true;
         return true;

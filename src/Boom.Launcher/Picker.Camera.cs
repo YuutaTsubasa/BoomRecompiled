@@ -25,6 +25,8 @@ internal sealed unsafe partial class Picker
     ];
 
     private bool _freeCamera, _cameraPage;
+    private readonly PhotoFlight _flight = new();
+    private CameraDelta _motion;
     private CameraMove _moving;
     private ulong _deadline;
     private CameraPose _pose;
@@ -43,11 +45,17 @@ internal sealed unsafe partial class Picker
 
     internal void UpdatePhoto(GameSession session)
     {
+        if (_moving == CameraMove.None && TakingPhoto && _freeCamera && _cameraPage)
+        {
+            _motion = _flight.Read();
+            if (_pose.Apply(CameraMove.Fly, _motion) != _pose) _moving = CameraMove.Fly;
+        }
+
         if (_moving == CameraMove.None) return;
 
         if (_deadline == ORIGIN)
         {
-            if (!session.MoveCamera(_moving)) _CameraFailed();
+            if (!session.MoveCamera(_moving, _motion)) _CameraFailed();
             else _deadline = SDL_GetTicks() + CAMERA_TIMEOUT;
             return;
         }
@@ -61,7 +69,7 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        _pose = _pose.Apply(_moving);
+        _pose = _pose.Apply(_moving, _motion);
         _livePhoto = _moving == CameraMove.Reset ? null : reply.Photo;
         _studio?.Replace(_livePhoto ?? _photoFrame!);
         _moving = CameraMove.None;
@@ -84,6 +92,7 @@ internal sealed unsafe partial class Picker
         studio.Reset();
         _livePhoto = null;
         _renderedPhoto = null;
+        _flight.Clear();
         _cameraPage = false;
         _axis = ORIGIN;
     }
@@ -123,10 +132,10 @@ internal sealed unsafe partial class Picker
     private void _CameraTools()
     {
         var position = _pose;
-        string Length(int steps) => (steps * CameraPose.DISTANCE).ToString(METRES);
-        string Angle(int steps) => (steps * CameraPose.DEGREES).ToString(ANGLES);
+        string Length(float steps) => (steps * CameraPose.DISTANCE).ToString(METRES);
+        string Angle(int degrees) => degrees.ToString(ANGLES);
         string[] values = [Length(position.X), Length(position.Z), Length(position.Y), Angle(position.Yaw), Angle(position.Pitch),
-            Angle(position.Lens), position.Hidden.ToString()];
+            Angle(position.Lens * CameraPose.DEGREES), position.Hidden.ToString()];
         Enumerable.Range(ORIGIN, AXES.Length).ToList().ForEach(index =>
             _PhotoTool(index, _CameraWidth, index == _axis, AXES[index].Name, values[index]));
     }

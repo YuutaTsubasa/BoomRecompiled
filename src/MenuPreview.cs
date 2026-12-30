@@ -2,28 +2,63 @@ namespace Boom.Launcher;
 
 internal enum CameraMove : byte
 {
-    None, Left, Right, Lower, Raise, Backward, Forward, TurnLeft, TurnRight, Down, Up, Narrow, Widen, HideNext, HidePrevious, Reset
+    None, Left, Right, Lower, Raise, Backward, Forward, TurnLeft, TurnRight, Down, Up, Narrow, Widen, HideNext, HidePrevious, Fly, Reset
 }
 
 internal enum HiddenHero { None, Sonic, Tails, Knuckles, Amy, Team }
 
-internal readonly record struct CameraPose(int X, int Y, int Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden)
+internal readonly record struct CameraDelta(int X, int Y, int Z, int Yaw, int Pitch, int Lens)
 {
-    private const int STEP = 1, RANGE = 24, TURN = 36, TILT = 16, LENS = 6;
-    internal const float DISTANCE = .25f, DEGREES = 5;
+    private const int RIGHT = 0, FORWARD = 1, HEIGHT = 2, TURN = 3, TILT = 4, ZOOM = 5, LIMIT = 90;
+    internal const int SIZE = 6;
+    private static byte _Pack(int value) => (byte)(Math.Clamp(value, -LIMIT, LIMIT) + LIMIT);
+    internal byte[] Encode() => [_Pack(X), _Pack(Y), _Pack(Z), _Pack(Yaw), _Pack(Pitch), _Pack(Lens)];
 
-    internal CameraPose Apply(CameraMove move) => move switch
+    internal static CameraDelta Decode(byte[] bytes)
     {
+        if (bytes.Length != SIZE || bytes.Any(value => value > LIMIT + LIMIT)) throw new IOException("Invalid camera movement.");
+
+        return new(bytes[RIGHT] - LIMIT, bytes[FORWARD] - LIMIT, bytes[HEIGHT] - LIMIT,
+            bytes[TURN] - LIMIT, bytes[TILT] - LIMIT, bytes[ZOOM] - LIMIT);
+    }
+}
+
+internal readonly record struct CameraPose(float X, float Y, int Z, int Yaw, int Pitch, int Lens, HiddenHero Hidden)
+{
+    private const int STEP = 1, RANGE = 24, TURN = 180, TILT = 80, LENS = 6;
+    internal const float DISTANCE = .25f;
+    internal const int DEGREES = 5;
+
+    private CameraPose _Fly(CameraDelta delta)
+    {
+        var (sin, cos) = MathF.SinCos(float.DegreesToRadians(Yaw));
+        var yaw = Yaw + delta.Yaw;
+        if (yaw > TURN) yaw -= TURN + TURN;
+        if (yaw < -TURN) yaw += TURN + TURN;
+        return this with
+        {
+            X = Math.Clamp(X + delta.X * cos + delta.Y * sin, -RANGE, RANGE),
+            Y = Math.Clamp(Y + delta.Y * cos - delta.X * sin, -RANGE, RANGE),
+            Z = Math.Clamp(Z + delta.Z, -RANGE, RANGE),
+            Yaw = yaw,
+            Pitch = Math.Clamp(Pitch + delta.Pitch, -TILT, TILT),
+            Lens = Math.Clamp(Lens + delta.Lens, -LENS, LENS)
+        };
+    }
+
+    internal CameraPose Apply(CameraMove move, CameraDelta delta = default) => move switch
+    {
+        CameraMove.Fly => _Fly(delta),
         CameraMove.Left => this with { X = Math.Max(-RANGE, X - STEP) },
         CameraMove.Right => this with { X = Math.Min(RANGE, X + STEP) },
         CameraMove.Lower => this with { Z = Math.Max(-RANGE, Z - STEP) },
         CameraMove.Raise => this with { Z = Math.Min(RANGE, Z + STEP) },
         CameraMove.Backward => this with { Y = Math.Max(-RANGE, Y - STEP) },
         CameraMove.Forward => this with { Y = Math.Min(RANGE, Y + STEP) },
-        CameraMove.TurnLeft => this with { Yaw = Math.Max(-TURN, Yaw - STEP) },
-        CameraMove.TurnRight => this with { Yaw = Math.Min(TURN, Yaw + STEP) },
-        CameraMove.Down => this with { Pitch = Math.Max(-TILT, Pitch - STEP) },
-        CameraMove.Up => this with { Pitch = Math.Min(TILT, Pitch + STEP) },
+        CameraMove.TurnLeft => this with { Yaw = Math.Max(-TURN, Yaw - DEGREES) },
+        CameraMove.TurnRight => this with { Yaw = Math.Min(TURN, Yaw + DEGREES) },
+        CameraMove.Down => this with { Pitch = Math.Max(-TILT, Pitch - DEGREES) },
+        CameraMove.Up => this with { Pitch = Math.Min(TILT, Pitch + DEGREES) },
         CameraMove.Narrow => this with { Lens = Math.Max(-LENS, Lens - STEP) },
         CameraMove.Widen => this with { Lens = Math.Min(LENS, Lens + STEP) },
         CameraMove.HideNext => this with { Hidden = Hidden == HiddenHero.Team ? HiddenHero.None : Hidden + STEP },
