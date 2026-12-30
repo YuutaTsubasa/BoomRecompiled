@@ -12,10 +12,29 @@ internal sealed class ExtraPages
     private const string RESTORED = "Save data restored.";
     internal const int VISIBLE_ROWS = 5;
     private const string WRITE_ERROR = "Could not save this preference. Check file permissions.";
+    private const string DLC_WRONG_GAME = "Choose the US DLC folder, not the game, update or another region.";
+    private const string DLC_MISSING = "Choose the matching DLC title.tik when prompted. No changes saved.";
+    private const string DLC_INVALID = "Cannot use this ticket. Choose title.tik from the matching US DLC.";
+    private const string DLC_EMPTY = "This ticket has no DLC entries.";
+    private const string DLC_INCOMPLETE = "Select the extracted DLC folder containing code, content and meta.";
+    private const string DLC_LINKED = "Linked. Relaunch, select a save, then turn on Alternate Outfits.";
+    private const string DLC_UNLINKED = "Folder unlinked. Automatic detection resumes next launch.";
+    private const string AWARDS_CLEARED = "Achievements cleared. Your saves and backups are unchanged.";
+    private const string AWARDS_EARNED = "Achievements earned by existing saves have been unlocked again.";
+    private static readonly Improvement[] WII_U_OPTIONS =
+    [
+        Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion,
+        Improvement.HubRun, Improvement.StageRun, Improvement.AddOn
+    ];
+    private static readonly Improvement[] HANDHELD_OPTIONS = [Improvement.Scale];
+    private static readonly Improvement[] BASE_GAME_FIXES = [Improvement.KnucklesFix];
+    private static readonly Improvement[] LOCAL_LINK = [Improvement.Link];
+
     private readonly Library _library;
     private readonly string? _folder;
     private readonly SaveBackups? _store;
     private readonly Action? _reset;
+    private bool _awardError;
     internal readonly int GameIndex;
     internal readonly ExtraSection[] Sections;
     internal LyricProgress?[] Progress { get; private set; } = [];
@@ -33,23 +52,11 @@ internal sealed class ExtraPages
     internal int ScrollTop { get; private set; }
     internal Improvement Item => Items[Row];
     internal bool AddOn { get; private set; }
-    internal RunSpeed FasterHub { get; private set; }
-    internal RunSpeed FasterStage { get; private set; }
-    internal bool KnucklesFix { get; private set; }
-    internal bool Accurate { get; private set; }
-    internal bool Quick { get; private set; }
-    internal bool Muted { get; private set; }
-    internal bool Paused { get; private set; }
+    internal ImprovementValues Values { get; private set; }
     internal LyricAwards Awards { get; private set; }
     internal bool CanClear => Current == ExtraSection.Achievements && Awards != LyricAwards.None;
     internal bool Actionable => CanRestore || CanClear || Current == ExtraSection.Improvement && !Locked(Item);
-    internal bool Locked(Improvement item) => item switch
-    {
-        Improvement.HubRun => Awards == LyricAwards.None,
-        Improvement.StageRun => Awards != LyricAwards.Complete,
-        _ => false
-    };
-
+    internal bool Locked(Improvement item) => MovementReward.For(item)?.Locked(Awards) == true;
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
@@ -61,31 +68,30 @@ internal sealed class ExtraPages
         _folder = folder;
         _store = store;
         _reset = reset;
-        AddOn = Game.All[gameIndex].WiiU && library.AddOn.Folder != null;
-        Accurate = Game.All[gameIndex].WiiU && library.AccurateCompletion;
-        Items = Game.All[gameIndex].WiiU
-            ? [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
-                Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion, Improvement.HubRun,
-                Improvement.StageRun, Improvement.AddOn]
-            : [Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
-                Improvement.Scale];
-        if (Game.All[gameIndex].WiiU && version == WiiUContent.BASE_VERSION)
-        {
-            Items = [.. Items, Improvement.KnucklesFix];
-            KnucklesFix = library.KnucklesFix;
-        }
-
-        if (OperatingSystem.IsWindows() && Game.All[gameIndex].Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL)
-            Items = [.. Items, Improvement.Link];
+        var game = Game.All[gameIndex];
+        var original = game.WiiU && version == WiiUContent.BASE_VERSION;
+        AddOn = game.WiiU && library.AddOn.Folder != null;
+        Values = new(Accurate: game.WiiU && library.AccurateCompletion, KnucklesFix: original && library.KnucklesFix);
+        Items = _Items(game, original);
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
-        Sections = Game.All[gameIndex].WiiU
+        Sections = game.WiiU
             ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
             : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
         _Read();
         _Reset();
     }
 
-    private bool _awardError;
+    private static Improvement[] _Items(Game game, bool original)
+    {
+        var link = OperatingSystem.IsWindows() && game.Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL;
+        return
+        [
+            Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
+            .. game.WiiU ? WII_U_OPTIONS : HANDHELD_OPTIONS,
+            .. original ? BASE_GAME_FIXES : [],
+            .. link ? LOCAL_LINK : []
+        ];
+    }
 
     private void _Read(bool clear = false)
     {
@@ -93,9 +99,9 @@ internal sealed class ExtraPages
 
         Progress = LyricProgress.Slots(_folder);
         _awardError = !_library.RecordAwards(Progress, clear);
-        Awards = _library.Awards;
-        FasterHub = _library.FasterHub;
-        FasterStage = _library.FasterStage;
+        var movement = _library.Movement;
+        Awards = movement.Awards;
+        Values = Values with { FasterHub = movement.Hub, FasterStage = movement.Stage };
     }
 
     private void _Reset()
@@ -107,9 +113,12 @@ internal sealed class ExtraPages
         if (Current == ExtraSection.Achievements && _awardError) Message = WRITE_ERROR;
         if (Current == ExtraSection.Improvement)
         {
-            Quick = _library.QuickLink;
-            Muted = _library.MuteInBackground;
-            Paused = _library.PauseInBackground;
+            Values = Values with
+            {
+                Quick = _library.QuickLink,
+                Muted = _library.MuteInBackground,
+                Paused = _library.PauseInBackground
+            };
         }
 
         if (Current != ExtraSection.Backups) return;
@@ -120,23 +129,16 @@ internal sealed class ExtraPages
 
     internal AddOnStatus SetAddOn(string? folder, string? ticket)
     {
-        const string wrongGame = "Choose the US DLC folder, not the game, update or another region.";
-        const string missing = "Choose the matching DLC title.tik when prompted. No changes saved.";
-        const string invalid = "Cannot use this ticket. Choose title.tik from the matching US DLC.";
-        const string empty = "This ticket has no DLC entries.";
-        const string incomplete = "Select the extracted DLC folder containing code, content and meta.";
-        const string linked = "Linked. Relaunch, select a save, then turn on Alternate Outfits.";
-        const string unlinked = "Folder unlinked. Automatic detection resumes next launch.";
         var status = folder == null ? AddOnStatus.NotFound : LyricAddOn.Inspect(folder, ticket);
         if (folder != null && status != AddOnStatus.Loaded)
         {
             Message = status switch
             {
-                AddOnStatus.WrongGame => wrongGame,
-                AddOnStatus.MissingTicket => missing,
-                AddOnStatus.InvalidTicket => invalid,
-                AddOnStatus.NoEntries => empty,
-                _ => incomplete
+                AddOnStatus.WrongGame => DLC_WRONG_GAME,
+                AddOnStatus.MissingTicket => DLC_MISSING,
+                AddOnStatus.InvalidTicket => DLC_INVALID,
+                AddOnStatus.NoEntries => DLC_EMPTY,
+                _ => DLC_INCOMPLETE
             };
             return status;
         }
@@ -146,31 +148,11 @@ internal sealed class ExtraPages
             _library.SaveAddOn(folder, ticket);
             AddOn = folder != null;
             _reset?.Invoke();
-            Message = AddOn ? linked : unlinked;
+            Message = AddOn ? DLC_LINKED : DLC_UNLINKED;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
 
         return status;
-    }
-
-    private void _CycleSpeed()
-    {
-        if (Item == Improvement.HubRun)
-        {
-            var next = FasterHub.Next();
-            _library.SaveFasterHub(next);
-            FasterHub = next;
-        }
-        else
-        {
-            var next = FasterStage.Next();
-            _library.SaveFasterStage(next);
-            FasterStage = next;
-        }
-
-        _reset?.Invoke();
-
-        _reset?.Invoke();
     }
 
     private void _Toggle()
@@ -179,36 +161,13 @@ internal sealed class ExtraPages
 
         try
         {
-            if (Item is Improvement.HubRun or Improvement.StageRun) _CycleSpeed();
-            else if (Item == Improvement.KnucklesFix)
-            {
-                _library.SaveKnucklesFix(!KnucklesFix);
-                KnucklesFix = !KnucklesFix;
-                _reset?.Invoke();
-            }
-            else if (Item == Improvement.Completion)
-            {
-                _library.SaveAccurateCompletion(!Accurate);
-                Accurate = !Accurate;
-                _reset?.Invoke();
-            }
-            else if (Item == Improvement.Link)
-            {
-                _library.SaveQuickLink(!Quick);
-                Quick = !Quick;
-            }
-            else if (Item == Improvement.Mute)
-            {
-                _library.SaveMuteInBackground(!Muted);
-                Muted = !Muted;
-            }
-            else if (Item == Improvement.Pause)
-            {
-                _library.SavePauseInBackground(!Paused);
-                Paused = !Paused;
-            }
-
+            var changed = Values.Apply(Item, _library);
             Message = null;
+            if (changed == Values) return;
+
+            Values = changed;
+            if (Item is Improvement.HubRun or Improvement.StageRun or Improvement.Completion or Improvement.KnucklesFix)
+                _reset?.Invoke();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
     }
@@ -244,15 +203,13 @@ internal sealed class ExtraPages
 
         if (CanClear)
         {
-            const string cleared = "Achievements cleared. Your saves and backups are unchanged.";
-            const string earned = "Achievements earned by existing saves have been unlocked again.";
             _Read(clear: true);
             if (!_awardError) _reset?.Invoke();
             Message = _awardError
                 ? WRITE_ERROR
                 : Awards == LyricAwards.None
-                    ? cleared
-                    : earned;
+                    ? AWARDS_CLEARED
+                    : AWARDS_EARNED;
             return;
         }
 
@@ -267,7 +224,7 @@ internal sealed class ExtraPages
 
     internal void Move(int delta, bool vertical, bool horizontal, bool confirm)
     {
-        int length = Current switch
+        var length = Current switch
         {
             ExtraSection.Progress => Progress.Length,
             ExtraSection.Backups => Backups.Length,

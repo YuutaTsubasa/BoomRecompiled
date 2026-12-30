@@ -57,11 +57,20 @@ internal sealed partial class Library
         RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
     }
 
-    private const string HUB_SETTING = "rol.faster-hub", STAGE_SETTING = "rol.faster-stage";
-    internal RunSpeed FasterHub => Awards == LyricAwards.None ? RunSpeed.Off : RunSpeeds.Parse(_ReadSetting(HUB_SETTING));
-    internal RunSpeed FasterStage => Awards == LyricAwards.Complete ? RunSpeeds.Parse(_ReadSetting(STAGE_SETTING)) : RunSpeed.Off;
-    internal void SaveFasterHub(RunSpeed value) => _SaveSetting(HUB_SETTING, value.Value());
-    internal void SaveFasterStage(RunSpeed value) => _SaveSetting(STAGE_SETTING, value.Value());
+    internal (LyricAwards Awards, RunSpeed Hub, RunSpeed Stage) Movement
+    {
+        get
+        {
+            var awards = Awards;
+            RunSpeed Speed(MovementReward reward) =>
+                reward.Locked(awards) ? RunSpeed.Off : RunSpeeds.Parse(_ReadSetting(reward.Setting));
+
+            return (awards, Speed(MovementReward.HUB), Speed(MovementReward.STAGE));
+        }
+    }
+
+    internal void SaveFasterHub(RunSpeed value) => _SaveSetting(MovementReward.HUB.Setting, value.Value());
+    internal void SaveFasterStage(RunSpeed value) => _SaveSetting(MovementReward.STAGE.Setting, value.Value());
 
     private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
     internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
@@ -77,8 +86,9 @@ internal sealed partial class Library
             args.Add(speed.Value());
         }
 
-        AppendSpeed(LiveOptions.HUB, FasterHub);
-        AppendSpeed(LiveOptions.STAGE, FasterStage);
+        var movement = Movement;
+        AppendSpeed(LiveOptions.HUB, movement.Hub);
+        AppendSpeed(LiveOptions.STAGE, movement.Stage);
         if (version == WiiUContent.BASE_VERSION && KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
         args.Add(LyricProgress.OPTION);
         args.Add(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricProgress.SETTING)));

@@ -14,10 +14,12 @@ internal static unsafe partial class Program
         public LiveOptions LiveSettings(int index)
         {
             var video = _video[index];
-            var lyric = Game.All[index].WiiU;
+            if (!Game.All[index].WiiU) return new(video.Wide, video.Rate, RunSpeed.Off, false);
+
+            var movement = library.Movement;
             var original = _files[index]?.Version == Formats.Wiiu.WiiUContent.BASE_VERSION;
-            return new(video.Wide, video.Rate, lyric ? library.FasterHub : RunSpeed.Off,
-                lyric && original && library.KnucklesFix, lyric ? library.FasterStage : RunSpeed.Off);
+            return new(video.Wide, video.Rate, movement.Hub,
+                original && library.KnucklesFix, movement.Stage);
         }
 
         public void BeginSettings(MenuPipe.Request request)

@@ -140,21 +140,21 @@ internal static class ProgressTests
                 Equal(false, page.Actionable);
                 page.Move(step, false, false, true);
             });
-            Equal(RunSpeed.Off, library.FasterHub);
-            Equal(RunSpeed.Off, library.FasterStage);
+            Equal(RunSpeed.Off, library.Movement.Hub);
+            Equal(RunSpeed.Off, library.Movement.Stage);
             var partial = Sample(almost);
             const float roundedFull = 1;
             BinaryPrimitives.WriteSingleBigEndian(partial.AsSpan(PERCENT), roundedFull);
             File.WriteAllBytes(Path.Combine(folder, first), partial);
             page = Open(ExtraSection.Improvement);
             Equal(LyricAwards.Story, page.Awards);
-            Equal(RunSpeed.X150, page.FasterHub);
-            Equal(RunSpeed.Off, page.FasterStage);
+            Equal(RunSpeed.X150, page.Values.FasterHub);
+            Equal(RunSpeed.Off, page.Values.FasterStage);
             Equal(true, page.Locked(Improvement.StageRun));
             File.WriteAllBytes(slot, Sample());
             page = Open(ExtraSection.Achievements);
             Equal(LyricAwards.Complete, page.Awards);
-            Equal(RunSpeed.X175, page.FasterStage);
+            Equal(RunSpeed.X175, page.Values.FasterStage);
             Equal(true, page.CanClear);
             File.Delete(slot);
             Equal(LyricAwards.Complete, Open(ExtraSection.Achievements).Awards);
@@ -178,8 +178,8 @@ internal static class ProgressTests
             Clear();
             Equal(LyricAwards.None, library.Awards);
             Equal(false, page.Actionable);
-            Equal(RunSpeed.Off, library.FasterHub);
-            Equal(RunSpeed.Off, library.FasterStage);
+            Equal(RunSpeed.Off, library.Movement.Hub);
+            Equal(RunSpeed.Off, library.Movement.Stage);
         }
         finally { root.Delete(true); }
     }
