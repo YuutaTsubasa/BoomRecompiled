@@ -25,7 +25,8 @@ internal static partial class ScreenComposition
     {
         int Samples(Rect area, Func<uint, bool> test) => Count(top, TOP.W, area, test, COARSE);
         if (Samples(PAUSE_GLOW, _White) >= PAUSE_LIGHTS &&
-            Samples(PAUSE_LEFT, _Blue) >= PAUSE_BLUES && Samples(PAUSE_RIGHT, _Blue) >= PAUSE_BLUES)
+            Samples(PAUSE_LEFT, _Blue) >= PAUSE_BLUES && Samples(PAUSE_RIGHT, _Blue) >= PAUSE_BLUES &&
+            !(Widen && _StageVisible(top)))
             return ADVENTURE;
 
         static bool Pink(uint p) => _Red(p) >= PINK_RED && _Green(p) is >= PINK_MIN and <= PINK_MAX &&
@@ -47,7 +48,7 @@ internal static partial class ScreenComposition
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
         if (single) panel ??= _CrystalDialogue(top);
-        panel ??= _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(bottom, frame);
+        panel ??= _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(top, bottom, frame);
         if (panel is null) return false;
 
         _lastLevel = _lastMenu = NO_SCENE;
@@ -63,7 +64,7 @@ internal static partial class ScreenComposition
         return content ? CRYSTAL_MAP : TRANSITION;
     }
 
-    private static Layer[]? _CrystalPanel(uint[] bottom, long frame)
+    private static Layer[]? _CrystalPanel(uint[] top, uint[] bottom, long frame)
     {
         bool Button(Rect area) => Count(bottom, BOTTOM.W, area, _Blue, COARSE) >= PAGE_PIXELS;
         if (Button(PAGE_BACK) && Button(PAGE_LEFT) && Button(PAGE_RIGHT) &&
@@ -80,8 +81,10 @@ internal static partial class ScreenComposition
 
         if (_scene == ADVENTURE && frame - _lastGallery is >= EMPTY and <= GALLERY_WIPE) return ADVENTURE;
 
-        return _scene != MENU && _StoryTablet(bottom) ? TRANSITION : null;
+        return _scene != MENU && _StoryTablet(bottom) && !_StageControls(top, bottom) ? TRANSITION : null;
     }
+
+    private static bool _StageControls(uint[] top, uint[] bottom) => Widen && _StageVisible(top) && _ControlsVisible(bottom);
 
     private static bool _StoryTablet(uint[] bottom)
     {
