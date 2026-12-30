@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
 using Boom.Formats;
@@ -9,22 +8,8 @@ namespace Boom.Tests;
 
 internal static class MaterialTests
 {
-    private sealed class Archive(byte[] data) : WiiUContent
-    {
-        public override IReadOnlyList<FstFile> Files { get; } = [new(TARGET, START, data.Length, START, START)];
-        public override int ReadAt(FstFile file, long position, Span<byte> destination)
-        {
-            var count = (int)Math.Clamp(data.Length - position, START, destination.Length);
-            if (count > START) data.AsSpan((int)position, count).CopyTo(destination);
-            return count;
-        }
-
-        public override void Dispose() { }
-    }
-
-    private static readonly byte[] MAGIC = "strm"u8.ToArray();
-    private const int WORD = sizeof(int), COMMON = -1, ALTERNATE = 1;
-    private const int START = 0, BYTE_COUNT = 1, HEADER = 16, VARIANT = 14, WINDOW = 13;
+    private const int START = 0, BYTE_COUNT = 1;
+    private const short COMMON = -1, ALTERNATE = 1;
     private const string GAME = "rol", MANIFEST = "mod.json", ZIP = "materials.zip";
     private const string INFO = """{"game":"rol","name":"Sample"}""";
     private const string TARGET = "/content/sample.wiiu.stream", ROOT = "content/MaterialOverrides/";
@@ -118,56 +103,18 @@ internal static class MaterialTests
         Add(ROOT + TRIM, FULL);
     }
 
-    private static byte[] _Stream(bool modified, string? hero = null)
-    {
-        using var output = new MemoryStream();
-        output.Write(MAGIC);
-        void Entry(string name, string text, short variant = START, bool compressed = false)
-        {
-            var bytes = Encoding.UTF8.GetBytes(text);
-            var header = new byte[HEADER];
-            if (compressed) BinaryPrimitives.WriteInt32BigEndian(header, bytes.Length + BYTE_COUNT);
-            BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(WORD), bytes.Length);
-            BinaryPrimitives.WriteInt16BigEndian(header.AsSpan(VARIANT), variant);
-            output.Write(header);
-            output.Write(Encoding.UTF8.GetBytes(name));
-            output.WriteByte(START);
-            if (compressed) output.WriteByte((byte)bytes.Length);
-            output.Write(bytes);
-        }
-
-        if (hero != null)
-        {
-            Entry(HERO, hero, COMMON);
-            return output.ToArray();
-        }
-
-        Entry(SUIT, modified ? CHANGED : CLOTH, COMMON, !modified);
-        Entry(SUIT, CLOTH, ALTERNATE);
-        Entry(SUIT, NEW);
-        Entry(TRIM, modified ? NEW : CLOTH);
-        Entry(EXTRA, EXTRA);
-        return output.ToArray();
-    }
+    private static byte[] _Stream(bool modified, string? hero = null) => hero != null
+        ? StreamFixture.Pack(new StreamFixture.Entry(HERO, hero, COMMON))
+        : StreamFixture.Pack(new(SUIT, modified ? CHANGED : CLOTH, COMMON, !modified),
+            new(SUIT, CLOTH, ALTERNATE), new(SUIT, NEW), new(TRIM, modified ? NEW : CLOTH), new(EXTRA, EXTRA));
 
     private static void _Check(ModLibrary? mods, byte[] original, byte[] expected, int matches, bool skipped = false, bool luminous = false)
     {
         var log = new List<string>();
         var errors = new List<string>();
-        using var content = ModContent.Mount(new Archive(original), mods, log.Add, errors.Add, luminous);
+        using var content = ModContent.Mount(new StreamFixture(TARGET, original), mods, log.Add, errors.Add, luminous);
         Equal(false, content is ModContent { ReplacesFirstLoad: true });
-        var file = content.Files.Single();
-        Equal(expected.LongLength, content.Resolve(file).Size);
-        using var copy = new MemoryStream();
-        content.CopyTo(file, copy);
-        Equal(true, expected.SequenceEqual(copy.ToArray()));
-        var buffer = new byte[WINDOW];
-        Enumerable.Range(START, expected.Length + BYTE_COUNT).Reverse().ToList().ForEach(offset =>
-        {
-            var count = content.ReadAt(file, offset, buffer);
-            Equal(Math.Min(WINDOW, expected.Length - offset), count);
-            Equal(true, expected.AsSpan(offset, count).SequenceEqual(buffer.AsSpan(START, count)));
-        });
+        Equal(true, expected.SequenceEqual(StreamFixture.ReadAndCheckRanges(content)));
         Equal(matches, log.Count);
         Equal(skipped, errors.Any());
     }
