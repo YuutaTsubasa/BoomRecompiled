@@ -15,6 +15,14 @@ internal static class CrystalDialogueTests
         Array.Fill(top, KNUCKLES_PINK, WIDTH * DIALOGUE_ROW, WIDTH * DIALOGUE_HEIGHT);
         Screens.Observe(top, bottom, frame++);
         Equal(story, Screens.Current);
+        Equal(true, Screens.HighResolution);
+        Equal(false, Screens.Widen);
+        Screens.Linked = true;
+        Equal(false, Screens.HighResolution);
+        Screens.Linked = false;
+        Screens.Mode = ScreenMode.SideBySide;
+        Equal(false, Screens.HighResolution);
+        Screens.Mode = ScreenMode.Single;
         Array.Fill(top, BLUE);
         Array.Fill(top, WHITE, WIDTH * GLOW_ROW, WIDTH * GLOW_HEIGHT);
         Screens.Observe(top, bottom, frame++);

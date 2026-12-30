@@ -139,7 +139,7 @@ public static unsafe partial class Pica
 
     private static void _FlushSource(uint src, uint dst, uint outW, uint outH, uint flags, uint bytes)
     {
-        if (ScreenComposition.Widen && outW == LCD_HEIGHT && outH == LCD_WIDTH && !HasAny(flags, SNAPSHOT_MASK) &&
+        if (ScreenComposition.HighResolution && outW == LCD_HEIGHT && outH == LCD_WIDTH && !HasAny(flags, SNAPSHOT_MASK) &&
             (dst == Runtime.VRAM_BASE || dst == Runtime.VRAM_BASE + SECOND_LCD))
         {
             var source = ToPhysical(src);
