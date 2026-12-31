@@ -21,18 +21,18 @@ public static unsafe class Guest
     private const int ARG_R7 = 4, ARG_R8 = 5, ARG_R9 = 6, CONDITION_REGISTER = 0;
     private const uint CLEAR = 0u, OVERFLOW = 1u, EQUAL = 2u;
 
-    private static uint[] _addresses = [];
+    private static FunctionIndex _functions = new([]);
     private static delegate*<Cpu, void>[] _entries = [];
 
     public const uint THUNK_BASE = 0xC5000000;
 
     public static void SetFunctions(uint[] addresses, delegate*<Cpu, void>[] entries)
     {
-        _addresses = addresses;
+        _functions = new FunctionIndex(addresses);
         _entries = entries;
     }
 
-    public static bool HasFunction(uint address) => Array.BinarySearch(_addresses, address) >= 0;
+    public static bool HasFunction(uint address) => _functions.Find(address) >= 0;
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void InvokeCompiled(Cpu cpu, int index) => _entries[index](cpu);
@@ -51,7 +51,7 @@ public static unsafe class Guest
         if (c.lr == ScoreDraw) Runtime.Completion?.Center(c);
         if (target == SlotElement && target != 0) Runtime.Completion?.Format(c, Fs.SaveRoot, static size => SystemHeap.Alloc(size));
         if (DispatchCounts is { } dc) dc.AddOrUpdate(target, FIRST_CALL, (_, n) => n + 1);
-        var i = Array.BinarySearch(_addresses, target);
+        var i = _functions.Find(target);
         if (i >= 0)
         {
             if (!PhotoCamera.Intercept(c, target, i)) _entries[i](c);
