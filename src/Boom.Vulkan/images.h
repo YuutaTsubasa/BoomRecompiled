@@ -204,6 +204,30 @@ static void pixels(Image *t, U x, U y, U w, U h, U format, void *data, bool read
         }
     } else memcpy(data, p, (size_t)bytes);
 }
+API void boomClearTexImage(U id, int level, U format, U type, const void *pixel)
+{
+    REQUIRE(id < MAX_IMAGES && !level && pixel);
+    Image *t = &images[id];
+    REQUIRE(t->image && t->layers == 1);
+    bool depth = t->format == packedDepth;
+    REQUIRE(depth ? (format == 0x84F9 && type == 0x84FA) :
+        (t->format == VK_FORMAT_R8G8B8A8_UNORM && format == 0x1908 && type == 0x1401));
+    begin();
+    READY();
+    transition(t, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL);
+    VkImageSubresourceRange range = {t->aspect,0,1,0,1};
+    if (depth) {
+        U packed;
+        memcpy(&packed, pixel, sizeof packed);
+        VkClearDepthStencilValue value = {(float)(packed >> 8) / 16777215.0f, packed & 0xffu};
+        vkCmdClearDepthStencilImage(cmd,t->image,t->layout,&value,1,&range);
+        return;
+    }
+    const B *bytes = pixel;
+    VkClearColorValue color = { .float32 = {bytes[0]/255.0f, bytes[1]/255.0f, bytes[2]/255.0f, bytes[3]/255.0f} };
+    vkCmdClearColorImage(cmd,t->image,t->layout,&color,1,&range);
+}
+
 API void boomTextureSubImage2D(U id, int level, int x, int y, int w, int h, U format, U type, void *data)
 {
     REQUIRE(id < MAX_IMAGES && !level);
