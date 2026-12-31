@@ -8,6 +8,7 @@ internal static class StoryCoopTests
 {
     private const string LEVELS = "/content/sonic_crytek/levels/";
     private const string STAGE = LEVELS + "level07_mysteryisland.wiiu.stream";
+    private const string EXCAVATION = LEVELS + "hub01_excavationsite.wiiu.stream";
     private const string HUB = LEVELS + "hub02b_craterlake.wiiu.stream";
     private const string TEAM = LEVELS + "bm_01_01.wiiu.stream";
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
@@ -109,7 +110,11 @@ internal static class StoryCoopTests
 
         LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.X125, FasterStage = RunSpeed.Off };
         CheckMove(false);
+        story.Opened(EXCAVATION);
+        Equal(true, story.Excavating);
+        Equal(RunSpeed.X125, story.Speed);
         story.Opened(HUB);
+        Equal(false, story.Excavating);
         CheckMove(true);
         LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.Off };
         CheckMove(false);

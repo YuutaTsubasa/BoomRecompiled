@@ -365,6 +365,19 @@ reports `[gpu] matched a precompiled Vulkan pipeline` when an exact match
 is used. The first draw still compiles on demand if the worker is late or
 the state differs. A loaded driver cache alone does not prove a match.
 
+The GX2 shaderc backend also caches individual stages in the local
+`vk-stages` folder next to the pipeline cache. For a cold **stage** test,
+quit and move just that folder aside. Keep the driver cache and graphics
+settings unchanged when comparing runs. Never distribute either cache.
+
+On a stage miss at the Excavation Site, the runtime can prepare likely
+vertex and pixel stages from the player's loaded shader archives. Size and
+interface hints select candidates only. The draw must match the stage type
+and complete translated source before it can use a result. Preparation
+runs one job at a time, with at most 64 shaderc calls per session. Unused
+predictions stay out of the disk cache. Pipeline creation, unpredicted
+stages and initial level loading can still stall.
+
 ## Build the tools
 
 Use Windows x64, PowerShell 7 and the .NET 11 SDK. Both graphics runtimes

@@ -123,6 +123,9 @@ internal static unsafe partial class Vulkan
 
         if (Surfaces.Frame % SAVE_INTERVAL == 0) _SavePipelines();
         Gl.AdvanceLookahead();
+        if (_worker != null) return;
+
+        _meshes?.Advance();
     }
 
     private static void _ClosePipelines()
@@ -135,6 +138,8 @@ internal static unsafe partial class Vulkan
         _saving = null;
         _stage = null;
         _hits = _count = null;
+        _meshes?.Drain();
+        _meshes = null;
         Gl.CachedStage = null;
         STAGE_WRITES.Flush();
         _cachePath = null;
