@@ -152,7 +152,7 @@ public static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads, bool foreground, ref bool mouseDown)
     {
-        MenuStartup.UpdateTitle(window);
+        MenuStartup.UpdateTitle(window, CADENCE.Updates);
         ScreenComposition.Linked = LiveLink.Split;
         ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true,
             openGl: !Gpu.Vulkan.Requested, dualVulkan: Gpu.Vulkan.DualOutput);
@@ -273,39 +273,36 @@ public static unsafe partial class Display
     {
         lock (GATE)
         {
-            LcdRenderer.Upload(TOP, BOTTOM, LAST_INFO[0].Item1);
-            return ScreenComposition.Current;
+            return _UploadLayers(ScreenComposition.Current);
         }
     }
 
     private static void _DrawMain(int width, int height) => LcdRenderer.Draw(width, height, ScreenComposition.Current);
     private static void _DrawLower(int width, int height) => LcdRenderer.Draw(width, height, ScreenComposition.LOWER);
 
-    private static uint[]? _lastUpper, _lastLower;
-    private static ScreenComposition.Layer[]? _lastLayers;
-    private static long _lastChanged;
-    private static int _lastSource;
-    private static bool _RepeatedFrame(int source)
-    {
-        const int refresh = 20;
-        if (VideoOptions.TargetFps == 0 || ScreenComposition.Expand || !ScreenComposition.Widen) return false;
+    private static readonly LcdCadence CADENCE = new();
+    private const int NATIVE_SCALE = 1;
 
-        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+    private static ScreenComposition.Layer[]? _UploadFrame(int source, int width, int height)
+    {
         lock (GATE)
         {
-            _lastUpper ??= new uint[TOP.Length];
-            _lastLower ??= new uint[BOTTOM.Length];
-            if (now - _lastChanged < System.Diagnostics.Stopwatch.Frequency / refresh &&
-                source == _lastSource && _lastLayers == ScreenComposition.Current &&
-                TOP.AsSpan().SequenceEqual(_lastUpper) && BOTTOM.AsSpan().SequenceEqual(_lastLower)) return true;
+            var layers = ScreenComposition.Current;
+            var native = VideoOptions.TargetFps == VideoOptions.NATIVE;
+            var reuse = ScreenComposition.Widen && !ScreenComposition.Expand &&
+                (!native || ScreenComposition.RESOLUTION == NATIVE_SCALE && ScreenComposition.Mode == ScreenMode.Single &&
+                    !TouchWindow.Visible && !Gpu.Vulkan.Requested);
+            LcdCadence.View? view = reuse ? new(source, width, height, ScreenComposition.ViewWidth, layers) : null;
+            if (!CADENCE.ShouldUpload(TOP, BOTTOM, view, System.Diagnostics.Stopwatch.GetTimestamp(), native)) return null;
 
-            _lastSource = source;
-            _lastLayers = ScreenComposition.Current;
-            TOP.CopyTo(_lastUpper, FIRST_ITEM);
-            BOTTOM.CopyTo(_lastLower, FIRST_ITEM);
-            _lastChanged = now;
-            return false;
+            return _UploadLayers(layers);
         }
+    }
+
+    private static ScreenComposition.Layer[] _UploadLayers(ScreenComposition.Layer[] layers)
+    {
+        LcdRenderer.Upload(TOP, BOTTOM, LAST_INFO[TOP_SCREEN].Item1);
+        return layers;
     }
 
     private static void _PresentOther(bool swapped, ScreenComposition.Layer[] layers, int source)
@@ -328,7 +325,9 @@ public static unsafe partial class Display
         if (w <= 0 || h <= 0) return;
 
         Gpu.Vulkan.Resize(w, h);
-        var layers = _Upload();
+        var layers = _UploadFrame(source, w, h);
+        if (layers == null) return;
+
         LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : layers);
         Gpu.Vulkan.Present(source, game: !swapped);
         if (!Gpu.Vulkan.Attached || !TouchWindow.Visible) return;
@@ -344,7 +343,6 @@ public static unsafe partial class Display
         SDL_GetWindowSizeInPixels(Gpu.GpuThread.Window, &w, &h);
         var swapped = TouchWindow.Swapped && !ScreenComposition.Expand;
         var source = HashCode.Combine(ScreenComposition.Mode, ScreenComposition.Expand, swapped, ScreenComposition.Widen);
-        if (_RepeatedFrame(source)) return;
 
         if (Gpu.Vulkan.Requested)
         {
@@ -352,7 +350,9 @@ public static unsafe partial class Display
             return;
         }
 
-        var current = _Upload();
+        var current = _UploadFrame(source, w, h);
+        if (current == null) return;
+
         LcdRenderer.Draw(w, h, swapped ? ScreenComposition.LOWER : current);
         if (swapped) SDL_GL_SwapWindow(Gpu.GpuThread.Window);
         else GlInterpolation.Submit(Gpu.GpuThread.Window, w, h, source);
