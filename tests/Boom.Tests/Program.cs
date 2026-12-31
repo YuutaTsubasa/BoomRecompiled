@@ -120,6 +120,8 @@ Action[] tests =
     VideoTests.Subtitles,
     VideoTests.IndexBounds,
     VideoTests.FrameTitle,
+    LcdCadenceTests.Refresh,
+    LcdCadenceTests.Caption,
     CtrWideTests.CaptionAnchors,
     CtrWideTests.Layout,
     MovieSkipTests.Input,

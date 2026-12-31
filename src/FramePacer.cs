@@ -15,6 +15,13 @@ internal sealed class FrameRate
         return success;
     }
 
+    internal int? SampleTitle(long now, FrameRate? lcd, int target)
+    {
+        var output = Sample(now);
+        var updates = lcd?.Sample(now);
+        return target == VideoOptions.NATIVE && lcd != null ? updates : output;
+    }
+
     internal int? Sample(long now)
     {
         var elapsed = now - _start;

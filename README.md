@@ -115,10 +115,12 @@ game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
 
 ## Widescreen and frame interpolation
 
-During play, the desktop window title shows the main game's output rate
-once per second, for example `[60 FPS]`. It includes interpolated frames
-submitted for display and excludes the separate touch screen. The monitor
-may show fewer frames. Older Vulkan modules count presentation attempts.
+The desktop title updates once a second. With **Native** interpolation,
+3DS games count changes to the upper LCD image. A still image can show
+zero FPS even when the touch screen is active. Wii U games and 3DS games
+with interpolation enabled show the main output rate, including generated
+frames. The monitor may show fewer frames. Older Vulkan modules count
+presentation attempts.
 
 Choose these options in **Settings** for each game. Changes made from the
 in-game menu take effect when you select **Resume**.
