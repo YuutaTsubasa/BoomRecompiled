@@ -69,7 +69,7 @@ internal static unsafe partial class Renderer
     private const ulong HASH_PRIME = 0x100000001B3ul;
     private const int HASH_SHIFT = 29;
     private const ulong HASH_SEED = 0xCBF29CE484222325ul;
-    private const int COLOR_SLOTS = 8;
+    private const int COLOR_SLOTS = FramebufferKey.COLOR_COUNT;
     private const int MAX_SHADER_BYTES = 0x100000;
     private const int MEMORY_START = 0x10000000;
     private const int MEMORY_END = 0x50000000;
@@ -118,7 +118,6 @@ internal static unsafe partial class Renderer
     private const int COMPARE_ENABLE_SHIFT = 26;
     private const int COMPONENT_OFFSET = 0x84;
     private const int HIGH_BYTE = 24;
-    private const char SLICE_DELIMITER = ':';
     private const char SURFACE_DELIMITER = ',';
     private const string FRAMEBUFFER_ERROR = "framebuffer incomplete 0x{0:X} ({1})";
     private const int FACTOR_MASK = 0x1F;
@@ -184,7 +183,7 @@ internal static unsafe partial class Renderer
     private static uint _vao;
     private static readonly Dictionary<ulong, GlProgram?> PROGRAMS = new();
     private static readonly Dictionary<(uint, uint), ulong> CODE_HASHES = new();
-    private static readonly Dictionary<string, uint> FBOS = new();
+    private static readonly Dictionary<FramebufferKey, uint> FBOS = new();
     private static readonly Dictionary<(uint, uint, uint), uint> SAMPLERS = new();
     private static readonly uint[] UNIFORM_BUFFERS = new uint[64];
     private static uint _indexBuffer;
