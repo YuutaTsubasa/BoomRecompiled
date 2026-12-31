@@ -12,7 +12,7 @@ internal static class GlInvalidationTests
     {
         var events = new List<string>();
         var queue = new Queue<(string Command, List<Action>? Pending)>();
-        var batch = new GlInvalidations<string>((command, pending) => queue.Enqueue((command, pending)));
+        var batch = new GlCommandBatch<string>((command, pending) => queue.Enqueue((command, pending)));
         void Dispatch()
         {
             var (command, pending) = queue.Dequeue();
@@ -44,21 +44,21 @@ internal static class GlInvalidationTests
     internal static void Capacity()
     {
         var count = EMPTY;
-        var batch = new GlInvalidations<string>((_, commands) => commands?.ForEach(command => command()));
+        var batch = new GlCommandBatch<string>((_, commands) => commands?.ForEach(command => command()));
         void Append() => count++;
 
-        Enumerable.Range(EMPTY, GlInvalidations<string>.CAPACITY).ToList().ForEach(_ => Equal(true, batch.TryAppend(Append)));
+        Enumerable.Range(EMPTY, GlCommandBatch<string>.CAPACITY).ToList().ForEach(_ => Equal(true, batch.TryAppend(Append)));
         Equal(false, batch.TryAppend(Append));
         batch.Submit(FLUSH);
         batch.Complete();
-        Equal(GlInvalidations<string>.CAPACITY, count);
+        Equal(GlCommandBatch<string>.CAPACITY, count);
         Equal(true, batch.TryAppend(Append));
     }
 
     internal static void ConcurrentSubmit()
     {
         var pending = new List<List<Action>?>();
-        var batch = new GlInvalidations<int>((_, commands) => pending.Add(commands));
+        var batch = new GlCommandBatch<int>((_, commands) => pending.Add(commands));
         Equal(true, batch.TryAppend(static () => { }));
         Enumerable.Range(FIRST, WORKERS).AsParallel().WithDegreeOfParallelism(WORKERS).ForAll(batch.Submit);
         Equal(WORKERS, pending.Count);

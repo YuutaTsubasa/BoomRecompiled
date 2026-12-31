@@ -14,7 +14,7 @@ internal static unsafe class GpuThread
     private sealed class Work
     {
         public Action? Action;
-        public List<Action>? Invalidations;
+        public List<Action>? Commands;
         public readonly ManualResetEventSlim Done = new(false);
     }
     private const string THREAD_NAME = "GPU";
@@ -26,11 +26,11 @@ internal static unsafe class GpuThread
     private static readonly DrawDispatch RENDER = new(_Execute);
     private static readonly BlockingCollection<Work> QUEUE = new();
     private const int MAX_BATCH_PROCESSORS = 2;
-    private static readonly bool BATCH_INVALIDATIONS = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() &&
+    private static readonly bool BATCH_COMMANDS = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() &&
         !Vulkan.Requested && Environment.ProcessorCount <= MAX_BATCH_PROCESSORS;
-    private static readonly GlInvalidations<Work> INVALIDATIONS = new((work, pending) =>
+    private static readonly GlCommandBatch<Work> BATCH = new((work, pending) =>
     {
-        work.Invalidations = pending;
+        work.Commands = pending;
         QUEUE.Add(work);
     });
     private static readonly ManualResetEventSlim READY = new(false);
@@ -88,12 +88,12 @@ internal static unsafe class GpuThread
 
     private static bool _Dispatch(Work work)
     {
-        if (BATCH_INVALIDATIONS)
+        if (BATCH_COMMANDS)
         {
-            work.Invalidations?.ForEach(_Execute);
-            work.Invalidations = null;
+            work.Commands?.ForEach(_Execute);
+            work.Commands = null;
             _Execute(work.Action!);
-            INVALIDATIONS.Complete();
+            BATCH.Complete();
         }
         else if (INLINE_RENDER_WORK) RENDER.Dispatch(work.Action!);
         else _Execute(work.Action!);
@@ -151,7 +151,7 @@ internal static unsafe class GpuThread
     {
         if (!Vulkan.Requested)
         {
-            if (BATCH_INVALIDATIONS) INVALIDATIONS.Submit(work);
+            if (BATCH_COMMANDS) BATCH.Submit(work);
             else QUEUE.Add(work);
             return true;
         }
@@ -167,16 +167,20 @@ internal static unsafe class GpuThread
         }
     }
 
+    internal static bool RecordingEnabled => BATCH_COMMANDS && READY.IsSet && !Failed && Thread.CurrentThread != _thread;
+
+    internal static bool TryRecordDraw(Func<int, Action?> capture) => RecordingEnabled && BATCH.TryRecord(capture);
+
     internal static void Invalidate(Action command)
     {
-        if (BATCH_INVALIDATIONS && READY.IsSet && !Failed && Thread.CurrentThread != _thread && INVALIDATIONS.TryAppend(command)) return;
+        if (RecordingEnabled && BATCH.TryAppend(command)) return;
 
         DrawOrInvalidate(command);
     }
 
-    internal static void FlushInvalidations()
+    internal static void FlushCommands()
     {
-        if (!BATCH_INVALIDATIONS || !INVALIDATIONS.NeedsFlush) return;
+        if (!BATCH_COMMANDS || !BATCH.NeedsFlush) return;
 
         Invoke(static () => { });
     }

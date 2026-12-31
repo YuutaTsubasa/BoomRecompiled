@@ -36,7 +36,7 @@ internal static unsafe partial class Renderer
 
     private static readonly uint[] WRAP_MODES = [Gl.REPEAT, Gl.MIRRORED_REPEAT, Gl.CLAMP_TO_EDGE, Gl.MIRROR_CLAMP_TO_EDGE, Gl.CLAMP_TO_BORDER, Gl.MIRROR_CLAMP_TO_EDGE, Gl.CLAMP_TO_BORDER, Gl.MIRROR_CLAMP_TO_EDGE];
 
-    private static uint _Sampler(uint[] w, bool shadow)
+    private static uint _Sampler(ReadOnlySpan<uint> w, bool shadow)
     {
         var key = (w[0], w[ENABLED], shadow ? Combine(w[HALF_BYTES], UNIT) : Without(w[HALF_BYTES], UNIT));
         if (SAMPLERS.TryGetValue(key, out var id)) return id;
@@ -73,30 +73,34 @@ internal static unsafe partial class Renderer
 
     private static void _BindTextures(uint[] texStructs, uint[][] samplers, (int Unit, TexKind Kind)[] used, int unitBase)
     {
-        const int RGBA_CHANNELS = 4;
         Array.ForEach(used, binding =>
         {
             var (unit, kind) = binding;
-            int* sw = stackalloc int[RGBA_CHANNELS];
-            var glUnit = (uint)(unitBase + unit);
             var t = texStructs[unit];
             var surf = t == 0 ? null : Surfaces.Texture(t, out _);
-            if (surf is null)
-            {
-                Gl.BindTextureUnit(glUnit, EMPTY);
-                return;
-            }
-
-            Gl.BindTextureUnit(glUnit, surf.Tex);
-            var comp = M.R32(t + COMPONENT_OFFSET);
-            const int green = 1, blue = 2, alpha = 3, greenShift = 16, blueShift = 8;
-            sw[0] = SWIZZLE_TABLE[Extract(comp, HIGH_BYTE, WRAP_MASK)];
-            sw[green] = SWIZZLE_TABLE[Extract(comp, greenShift, WRAP_MASK)];
-            sw[blue] = SWIZZLE_TABLE[Extract(comp, blueShift, WRAP_MASK)];
-            sw[alpha] = SWIZZLE_TABLE[Mask(comp, WRAP_MASK)];
-            if (!surf.IsDepth) Gl.TextureParameteriv(surf.Tex, Gl.TEXTURE_SWIZZLE_RGBA, sw);
-            Gl.BindSampler(glUnit, _Sampler(samplers[unit], kind is TexKind.Shadow2D or TexKind.Shadow2DArray));
+            var comp = surf == null ? DISABLED : M.R32(t + COMPONENT_OFFSET);
+            _BindTexture((uint)(unitBase + unit), kind, surf, comp, samplers[unit]);
         });
+    }
+
+    private static void _BindTexture(uint glUnit, TexKind kind, GlSurface? surf, uint comp, ReadOnlySpan<uint> sampler)
+    {
+        const int RGBA_CHANNELS = 4;
+        int* sw = stackalloc int[RGBA_CHANNELS];
+        if (surf is null)
+        {
+            Gl.BindTextureUnit(glUnit, EMPTY);
+            return;
+        }
+
+        Gl.BindTextureUnit(glUnit, surf.Tex);
+        const int green = 1, blue = 2, alpha = 3, greenShift = 16, blueShift = 8;
+        sw[0] = SWIZZLE_TABLE[Extract(comp, HIGH_BYTE, WRAP_MASK)];
+        sw[green] = SWIZZLE_TABLE[Extract(comp, greenShift, WRAP_MASK)];
+        sw[blue] = SWIZZLE_TABLE[Extract(comp, blueShift, WRAP_MASK)];
+        sw[alpha] = SWIZZLE_TABLE[Mask(comp, WRAP_MASK)];
+        if (!surf.IsDepth) Gl.TextureParameteriv(surf.Tex, Gl.TEXTURE_SWIZZLE_RGBA, sw);
+        Gl.BindSampler(glUnit, _Sampler(sampler, kind is TexKind.Shadow2D or TexKind.Shadow2DArray));
     }
 
     private static uint _Framebuffer(in FramebufferKey key, in ColorSurfaces colors, GlSurface? depth) =>
