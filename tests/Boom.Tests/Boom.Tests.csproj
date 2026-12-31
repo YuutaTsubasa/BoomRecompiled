@@ -22,6 +22,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/CubeFace.cs" Link="Gpu/CubeFace.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SurfaceCache.cs" Link="Gpu/SurfaceCache.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/DrawDispatch.cs" Link="Gpu/DrawDispatch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GlInvalidations.cs" Link="Gpu/GlInvalidations.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/FramebufferKey.cs" Link="Gpu/FramebufferKey.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/RenderQuality.cs" Link="Gpu/RenderQuality.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/Tiling.cs" Link="Gpu/Tiling.cs" />
