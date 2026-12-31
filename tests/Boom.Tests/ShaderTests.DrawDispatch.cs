@@ -11,22 +11,26 @@ internal static partial class ShaderTests
     {
         var renderer = new DrawDispatch(action => action());
         var events = new List<string>();
-        const string draw = "draw", clear = "clear", present = "present";
+        const string draw = "draw", clear = "clear", present = "present", invalidate = "invalidate";
         void Draw() => events.Add(draw);
 
-        Equal(true, renderer.TryDraw(Draw));
+        void Invalidate() => events.Add(invalidate);
+
+        Equal(true, renderer.TryExecute(Invalidate));
+        Equal(true, renderer.TryExecute(Draw));
         renderer.Queued();
         renderer.Queued();
-        Equal(false, renderer.TryDraw(Draw));
+        Equal(false, renderer.TryExecute(Draw));
         renderer.Dispatch(() => events.Add(clear));
-        Equal(false, renderer.TryDraw(Draw));
+        Equal(false, renderer.TryExecute(Invalidate));
+        Equal(false, renderer.TryExecute(Draw));
         renderer.Dispatch(() => events.Add(present));
         renderer.Queued();
         Throws<InvalidOperationException>(() => renderer.Dispatch(() => events.Single()));
-        Equal(true, renderer.TryDraw(Draw));
+        Equal(true, renderer.TryExecute(Draw));
         renderer.Stop();
-        Equal(false, renderer.TryDraw(Draw));
-        Equal(true, events.SequenceEqual([draw, clear, present, draw]));
+        Equal(false, renderer.TryExecute(Draw));
+        Equal(true, events.SequenceEqual([invalidate, draw, clear, present, draw]));
     }
 
     internal static void Gx2DrawExclusion()
@@ -38,7 +42,7 @@ internal static partial class ShaderTests
 
         Enumerable.Range(0, DISPATCH_PAIRS).AsParallel().WithDegreeOfParallelism(DRAW_WORKERS).ForAll(_ =>
         {
-            Equal(true, renderer.TryDraw(Record));
+            Equal(true, renderer.TryExecute(Record));
             renderer.Tick(Record);
         });
 

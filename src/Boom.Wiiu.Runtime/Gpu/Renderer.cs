@@ -26,6 +26,7 @@ internal static unsafe partial class Renderer
         public int StrideLoc, BaseLoc, AlphaFuncLoc, AlphaRefLoc;
         public string Name = string.Empty;
         public required ShaderDecompiler.StageInfo Vs, Ps;
+        public required Attrib[] Attribs;
     }
 
     private static class Stream
@@ -84,8 +85,6 @@ internal static unsafe partial class Renderer
     private const int HASH_FACTOR = 31;
     private const int ATTRIBUTE_COUNT = 0x10;
     private const int ATTRIBUTE_LIMIT = 32;
-    private const int ATTRIBUTE_POINTER = 0x0C;
-    private const int ATTRIBUTE_BYTES = 0x20;
     private const int TEXTURE_SLOTS = 18;
     private const string TRANSLATE_ERROR = "shader translation failed for vs 0x{0:X8} / ps 0x{1:X8}: {2}";
     private const string UNSUPPORTED_FEATURE = "shader feature not translated yet: {0}";

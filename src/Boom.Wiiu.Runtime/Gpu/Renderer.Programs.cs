@@ -91,8 +91,8 @@ internal static unsafe partial class Renderer
         }
 
         var key = _Mix(_Mix(_CodeHash(vsPtr, vsSize), _CodeHash(psPtr, psSize)), Xor(_HashBytes(vs, VS_LENGTH), _HashBytes(ps, PS_LENGTH) * HASH_FACTOR));
-        var fsCount = s.FetchShader == 0 ? EMPTY : M.R32(s.FetchShader + ATTRIBUTE_COUNT);
-        if (s.FetchShader != 0 && fsCount <= ATTRIBUTE_LIMIT) key = _Mix(key, _HashBytes(M.R32(s.FetchShader + ATTRIBUTE_POINTER), fsCount * ATTRIBUTE_BYTES));
+        var (buffer, bytes) = Gx2State.FetchLayout(s.FetchShader);
+        if (bytes != 0) key = _Mix(key, _HashBytes(buffer, bytes));
         Span<TexKind> vsKinds = stackalloc TexKind[TEXTURE_SLOTS];
         Span<TexKind> psKinds = stackalloc TexKind[TEXTURE_SLOTS];
         var hash = new TextureHash(s, vsKinds, psKinds, key);
@@ -175,6 +175,7 @@ internal static unsafe partial class Renderer
         prog = new GlProgram
         {
             Id = id,
+            Attribs = pair.Attribs,
             ProjectionBank = _ProjectionBank(vsSrc),
             Vs = vi,
             Ps = pi,
