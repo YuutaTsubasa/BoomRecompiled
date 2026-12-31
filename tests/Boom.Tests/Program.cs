@@ -135,6 +135,7 @@ Action[] tests =
     DisplayTests.MonitorAssignments,
     DisplayTests.CrystalStoryAndToys,
     CrystalGalleryTests.UnlockedGrid,
+    HostTests.LevelProfileDelay,
     PlatformTests.PerGameDisplays,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,

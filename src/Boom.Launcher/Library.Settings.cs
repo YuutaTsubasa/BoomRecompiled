@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Boom.Formats;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
@@ -111,6 +112,27 @@ internal sealed partial class Library
     }
     internal void SaveAddOn(string? folder, string? ticket) =>
         _SaveSetting(DLC_SETTING, JsonSerializer.Serialize(new[] { folder, ticket }));
+
+    private const int LEVEL_PROFILE_SECONDS = 30;
+    private const string PROFILE_DELAY = "DOTNET_MultiCoreJitProfileWriteDelay";
+    private const string LEGACY_PROFILE_DELAY = "COMPlus_MultiCoreJitProfileWriteDelay";
+    private const string HEX_SECONDS = "X";
+
+    internal static void ConfigureLevelProfile(Game game, IDictionary<string, string?> environment)
+    {
+        if (!game.WiiU || !OperatingSystem.IsWindows() || environment.ContainsKey(LEGACY_PROFILE_DELAY)) return;
+
+        environment.TryAdd(PROFILE_DELAY, LEVEL_PROFILE_SECONDS.ToString(HEX_SECONDS, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private void _ConfigureEnvironment(Game game, IDictionary<string, string?> environment)
+    {
+        environment[ControlMap.SETTING] = ControlPath(game);
+        environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
+        environment[ModLibrary.SETTING] = Mods(game).Root;
+        if (game.WiiU) _ConfigureAddOn(environment);
+        ConfigureLevelProfile(game, environment);
+    }
 
     private void _ConfigureAddOn(IDictionary<string, string?> environment)
     {

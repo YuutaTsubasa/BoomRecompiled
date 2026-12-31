@@ -499,6 +499,11 @@ into that level, .NET can compile previously used methods in the
 background while the level loads. The first visit records the profile.
 No SDK or extra setup is needed.
 
+On Windows, the launcher requests a 30-second recording window for
+Rise of Lyric so slower loads can include the first gameplay frames.
+This is a background timer, with no added wait before play. Exiting early
+may leave the profile incomplete. Existing runtime overrides take precedence.
+
 The profiles are private to the player. They live under
 `__work__/rol/jit/` beside the executable on Windows and Linux, or under
 `BoomRecompiled/__work__/rol/jit/` in local application data on macOS.
