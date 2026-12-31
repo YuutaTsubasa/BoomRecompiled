@@ -9,6 +9,58 @@ internal static class CrystalDialogueTests
     private const int WIDTH = 400, HEIGHT = 240, LOWER = 320;
     private const int DIALOGUE_ROW = 188, DIALOGUE_HEIGHT = 8, GLOW_ROW = 105, GLOW_HEIGHT = 12;
 
+    internal static void ReplayExit()
+    {
+        const int exitX = 260, exitY = 184, buttonWidth = 60, gap = 32, start = 10200, reset = -100;
+        const int subtitleRow = 24, subtitleLines = 12, wipe = 52, panorama = 1200;
+        var top = new uint[WIDTH * HEIGHT];
+        var bottom = new uint[LOWER * HEIGHT];
+        var saved = (Screens.Mode, Screens.FireAndIce);
+        var frame = (long)start;
+        void Observe() => Screens.Observe(top, bottom, frame++);
+        try
+        {
+            Screens.Mode = ScreenMode.Single;
+            Screens.FireAndIce = false;
+            void ShowExit() => Array.ForEach(Enumerable.Range(exitY, HEIGHT - exitY).ToArray(),
+                y => Array.Fill(bottom, BLUE, LOWER * y + exitX, buttonWidth));
+            Array.Fill(bottom, WHITE, LOWER * subtitleRow, LOWER * subtitleLines);
+            ShowExit();
+            Array.Fill(top, KNUCKLES_PINK, WIDTH * DIALOGUE_ROW, WIDTH * DIALOGUE_HEIGHT);
+            Observe();
+            Array.Clear(top);
+            Observe();
+            Equal(true, Screens.HighResolution);
+            Array.Clear(bottom);
+            Observe();
+            frame += wipe;
+            ShowExit();
+            Array.Fill(bottom, WHITE, LOWER * subtitleRow, LOWER * subtitleLines);
+            Observe();
+            Equal(panorama, Screens.Current[^1].Destination.W);
+            Screens.MovieFrame(frame);
+            Observe();
+            frame += gap;
+            Observe();
+            Equal(true, Screens.PlayingMovie);
+            Equal(Screens.Style.Subtitle, Screens.Current[^1].Style);
+            Array.Fill(bottom, WHITE);
+            Observe();
+            Equal(false, Screens.PlayingMovie);
+            Screens.MovieFrame(frame);
+            Observe();
+            frame += gap;
+            Array.Clear(bottom);
+            Observe();
+            Equal(false, Screens.PlayingMovie);
+        }
+        finally
+        {
+            Screens.MovieFrame(reset);
+            (Screens.Mode, Screens.FireAndIce) = saved;
+        }
+    }
+
     internal static void Verify(uint[] top, ref long frame, Screens.Layer[] story, Screens.Layer[] grid)
     {
         var bottom = new uint[LOWER * HEIGHT];
