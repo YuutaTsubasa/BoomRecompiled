@@ -11,7 +11,7 @@ internal readonly record struct VideoOptions(bool Wide, int Rate, bool DoubleTv 
     internal const int NATIVE = 0, STANDARD = 60, HIGH = 120;
     private static readonly VideoOptions CURRENT = Parse(GameLaunch.Arguments);
     internal static bool Widescreen => LiveOptions.Current.Wide;
-    internal static int TargetFps => LiveOptions.Current.Rate;
+    internal static int TargetFps => LiveOptions.Current.InterpolationRate;
 
     internal static VideoOptions Parse(string[] args)
     {
@@ -86,7 +86,7 @@ internal static class RunSpeeds
 }
 
 internal readonly record struct LiveOptions(bool Wide, int Rate, RunSpeed FasterHub, bool KnucklesFix,
-    RunSpeed FasterStage = RunSpeed.Off)
+    RunSpeed FasterStage = RunSpeed.Off, bool Native60 = false)
 {
     private sealed class Snapshot(LiveOptions options)
     {
@@ -94,18 +94,20 @@ internal readonly record struct LiveOptions(bool Wide, int Rate, RunSpeed Faster
     }
 
     internal const string HUB = "--faster-hub", STAGE = "--faster-stage", KNUCKLES = "--knuckles-jump-fix";
-    private static volatile Snapshot _current = new(_Initial());
+    internal const string NATIVE_60 = "--native-60";
+    internal int InterpolationRate => Native60 ? VideoOptions.NATIVE : Rate;
+    private static volatile Snapshot _current = new(Parse(GameLaunch.Arguments));
     internal static LiveOptions Current
     {
         get => _current.Value;
         set => _current = new(value);
     }
 
-    private static LiveOptions _Initial()
+    internal static LiveOptions Parse(string[] args)
     {
-        var args = GameLaunch.Arguments;
         var video = VideoOptions.Parse(args);
-        return new(video.Wide, video.Rate, RunSpeeds.Read(args, HUB), args.Contains(KNUCKLES), RunSpeeds.Read(args, STAGE));
+        return new(video.Wide, video.Rate, RunSpeeds.Read(args, HUB), args.Contains(KNUCKLES),
+            RunSpeeds.Read(args, STAGE), args.Contains(NATIVE_60));
     }
 }
 

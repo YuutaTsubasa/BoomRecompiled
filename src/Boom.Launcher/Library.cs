@@ -378,7 +378,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(MENU_OPTION);
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
-        Video(game).Append(info.ArgumentList);
+        _AppendVideo(game, files.Version, info.ArgumentList);
         if (game.WiiU)
         {
             CheckAwards(game, files.Version);

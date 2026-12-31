@@ -72,6 +72,22 @@ internal sealed partial class Library
     internal void SaveFasterHub(RunSpeed value) => _SaveSetting(MovementReward.HUB.Setting, value.Value());
     internal void SaveFasterStage(RunSpeed value) => _SaveSetting(MovementReward.STAGE.Setting, value.Value());
 
+    private const string NATIVE_60_SETTING = "rol.native-60";
+    internal bool Native60 => bool.TryParse(_ReadSetting(NATIVE_60_SETTING), out var enabled) && enabled;
+    internal void SaveNative60(bool value) => _SaveSetting(NATIVE_60_SETTING, value.ToString());
+
+    private void _AppendVideo(Game game, int version, ICollection<string> args)
+    {
+        var video = Video(game);
+        if (game.WiiU && version == WiiUContent.BASE_VERSION && Native60)
+        {
+            args.Add(LiveOptions.NATIVE_60);
+            video = video with { Rate = VideoOptions.NATIVE };
+        }
+
+        video.Append(args);
+    }
+
     private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
     internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
     internal void SaveKnucklesFix(bool value) => _SaveSetting(KNUCKLES_SETTING, value.ToString());

@@ -105,6 +105,8 @@ Action[] tests =
     CoopLayoutTests.Preferences,
     CoopLayoutTests.Requests,
     StoryCoopTests.StoryPlayers,
+    NativeFrameLimitTests.LimitScope,
+    NativeFrameLimitTests.RateChanges,
     StoryCoopTests.HubMovement,
     StoryCoopTests.KnucklesAttack,
     VideoTests.Cadence,

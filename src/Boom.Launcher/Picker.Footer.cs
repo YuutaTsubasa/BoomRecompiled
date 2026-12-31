@@ -69,6 +69,8 @@ internal sealed unsafe partial class Picker
         _MainPrompts(selected, controller, ready);
     }
 
+    private bool _ShowConfirm(int selected) => Page != Page.Extras && !_PausedSetting(selected);
+
     private void _MainPrompts(int selected, bool controller, bool ready)
     {
         void Prompt(int x, string key, string label, bool primary = false) =>
@@ -79,7 +81,7 @@ internal sealed unsafe partial class Picker
         if (Page == Page.Games) Prompt(TAB_KEY, _KeyLabel(controller, ControlId.Settings), SETTINGS_LABEL);
         if (Page == Page.Settings && _Adjustable(selected)) Prompt(CHANGE_KEY, ADJUST_KEYS, ADJUST_LABEL);
         if (!InGame && Page != Page.Games) Prompt(GAME_KEY, _KeyLabel(controller, ControlId.Game), FOOTER_BAR_GAME_LABEL);
-        if (Page != Page.Extras) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
+        if (_ShowConfirm(selected)) Prompt(CONFIRM_KEY, _KeyLabel(controller, ControlId.Confirm), _ActionCaption(selected, ready), true);
         if (Page == Page.Games && MobileHost.Ios) return;
 
         Prompt(BACK_KEY, _KeyLabel(controller, ControlId.Back), _BackCaption());

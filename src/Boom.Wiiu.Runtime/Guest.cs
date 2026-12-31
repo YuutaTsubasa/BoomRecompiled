@@ -54,7 +54,7 @@ public static unsafe class Guest
         var i = _functions.Find(target);
         if (i >= 0)
         {
-            if (!PhotoCamera.Intercept(c, target, i)) _entries[i](c);
+            _InvokeGame(c, target, i);
             return;
         }
 
@@ -71,6 +71,21 @@ public static unsafe class Guest
         }
 
         Hle.Import(c, id);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void _InvokeGame(Cpu c, uint target, int index)
+    {
+        if (Runtime.FrameLimit is { } limiter && limiter.Matches(c.lr, target))
+        {
+            _entries[index](c);
+            c.r3 = limiter.Apply(c.r3, LiveOptions.Current.Native60 && PhotoCamera.GameClockRunning);
+            return;
+        }
+
+        if (PhotoCamera.Intercept(c, target, index)) return;
+
+        _entries[index](c);
     }
 
     public static uint Call(Cpu c, uint target, params uint[] args)
