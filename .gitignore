@@ -94,6 +94,7 @@ romfs.txt
 play.log
 
 # Local profiles, captures and debug output
+*.jit
 save/
 save.formatted
 shot_*.bmp

@@ -99,6 +99,8 @@ Action[] tests =
     QualityTests.RenderTargets,
     CoopLayoutTests.Preferences,
     CoopLayoutTests.Requests,
+    StoryCoopTests.FirstLevelProfile,
+    StoryCoopTests.LevelProfileStorage,
     StoryCoopTests.StoryPlayers,
     StoryCoopTests.HubMovement,
     StoryCoopTests.KnucklesAttack,
