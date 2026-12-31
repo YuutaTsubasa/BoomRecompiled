@@ -70,12 +70,18 @@ internal static class Gx2Draw
     public static void Invalidate(Cpu c)
     {
         uint mode = c.r3, addr = c.r4, size = c.r5;
-        GpuThread.DrawOrInvalidate(() =>
+        void Apply()
         {
             if (HasAny(mode, Combine(TEXTURE, CPU_MASK))) Surfaces.Invalidate(addr, size);
             if (HasAny(mode, Combine(ATTRIB_BUFFER, CPU_MASK))) Renderer.InvalidateBuffers(addr, size);
-            if (HasAny(mode, SHADER)) Renderer.InvalidateShaders();
-        });
+            if (!HasAny(mode, SHADER)) return;
+
+            Renderer.InvalidateShaders();
+        }
+
+        if (HasAny(mode, SHADER)) { GpuThread.DrawOrInvalidate(Apply); return; }
+
+        GpuThread.Invalidate(Apply);
     }
 
     [Export("gx2", "GX2RInvalidateSurface")]
@@ -83,7 +89,7 @@ internal static class Gx2Draw
     public static void InvalidateSurface(Cpu c)
     {
         uint addr = M.R32(c.r3 + IMAGE), size = M.R32(c.r3 + IMAGE_BYTES), mips = M.R32(c.r3 + MIP_DATA), mipSize = M.R32(c.r3 + MIP_BYTES);
-        GpuThread.DrawOrInvalidate(() =>
+        GpuThread.Invalidate(() =>
         {
             Surfaces.Invalidate(addr, size);
             if (mips != 0) Surfaces.Invalidate(mips, mipSize);
@@ -95,9 +101,9 @@ internal static class Gx2Draw
     public static void InvalidateBuffer(Cpu c)
     {
         uint addr = M.R32(c.r3 + DATA), size = M.R32(c.r3 + ELEMENT_SIZE) * M.R32(c.r3 + ELEMENT_COUNT);
-        GpuThread.DrawOrInvalidate(() => Renderer.InvalidateBuffers(addr, size));
+        GpuThread.Invalidate(() => Renderer.InvalidateBuffers(addr, size));
     }
 
     [Export("gx2", "GX2Flush")]
-    public static void Flush(Cpu c) { }
+    public static void Flush(Cpu c) => GpuThread.FlushInvalidations();
 }
