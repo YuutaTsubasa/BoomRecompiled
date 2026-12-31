@@ -21,6 +21,8 @@ internal static unsafe class GpuThread
     private const string INIT_FAILED = "[gpu] could not start graphics: {0}";
     private const string WORK_FAILED = "[gpu] {0}: {1}\n{2}";
 
+    private static readonly bool INLINE_DRAWS = OperatingSystem.IsWindows() && Vulkan.Requested;
+    private static readonly DrawDispatch RENDER = new(_Execute);
     private static readonly BlockingCollection<Work> QUEUE = new();
     private static readonly ManualResetEventSlim READY = new(false);
     private static Thread? _thread;
@@ -71,22 +73,32 @@ internal static unsafe class GpuThread
         }
 
         READY.Set();
-        FramePacer.Consume(QUEUE, w =>
-        {
-            var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-            try { w.Action!(); }
-            catch (Exception e) { Log.Write(string.Format(WORK_FAILED, e.GetType().Name, e.Message, e.StackTrace)); }
+        FramePacer.Consume(QUEUE, _Dispatch, Headless ? null : _Tick);
+        RENDER.Stop();
+    }
 
-            if (Vulkan.Requested) _CheckVulkan();
-            BusyTicks += System.Diagnostics.Stopwatch.GetTimestamp() - t0;
-            w.Done.Set();
-            return true;
-        }, Headless ? null : _Tick);
+    private static bool _Dispatch(Work work)
+    {
+        if (INLINE_DRAWS) RENDER.Dispatch(work.Action!);
+        else _Execute(work.Action!);
+        work.Done.Set();
+        return true;
+    }
+
+    private static void _Execute(Action action)
+    {
+        var start = System.Diagnostics.Stopwatch.GetTimestamp();
+        try { action(); }
+        catch (Exception e) { Log.Write(string.Format(WORK_FAILED, e.GetType().Name, e.Message, e.StackTrace)); }
+
+        if (Vulkan.Requested) _CheckVulkan();
+        Interlocked.Add(ref BusyTicks, System.Diagnostics.Stopwatch.GetTimestamp() - start);
     }
 
     private static void _Tick()
     {
-        if (Vulkan.Requested) Vulkan.Tick();
+        if (INLINE_DRAWS) RENDER.Tick(Vulkan.Tick);
+        else if (Vulkan.Requested) Vulkan.Tick();
         else GlInterpolation.Tick(Window, Context);
     }
 
@@ -131,12 +143,18 @@ internal static unsafe class GpuThread
         {
             if (QUEUE.IsAddingCompleted) return false;
 
+            if (INLINE_DRAWS) RENDER.Queued();
+
             QUEUE.Add(work);
             return true;
         }
     }
 
-    public static void Invoke(Action action)
+    public static void Draw(Action action) => _Invoke(action, INLINE_DRAWS);
+
+    public static void Invoke(Action action) => _Invoke(action, false);
+
+    private static void _Invoke(Action action, bool allowInline)
     {
         READY.Wait();
         if (Failed) return;
@@ -144,13 +162,18 @@ internal static unsafe class GpuThread
         if (Thread.CurrentThread == _thread) { action(); return; }
 
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        var w = _work ??= new Work();
-        w.Action = action;
-        w.Done.Reset();
-        if (_QueueWork(w)) w.Done.Wait();
-        w.Action = null;
+        if (!allowInline || QUEUE.IsAddingCompleted || !RENDER.TryDraw(action)) _EnqueueAndWait(action);
         Interlocked.Increment(ref Calls);
         Interlocked.Add(ref WaitTicks, System.Diagnostics.Stopwatch.GetTimestamp() - start);
+    }
+
+    private static void _EnqueueAndWait(Action action)
+    {
+        var work = _work ??= new Work();
+        work.Action = action;
+        work.Done.Reset();
+        if (_QueueWork(work)) work.Done.Wait();
+        work.Action = null;
     }
 
     public static long Calls, WaitTicks, BusyTicks;
