@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using static BitHelper;
 using Boom.Wiiu.Gpu;
 
@@ -62,7 +63,14 @@ internal static unsafe partial class Surfaces
         {
             int x = index % s.Width, y = index / s.Width;
             var o = ((s.Height - 1 - y) * s.Width + x) * RGBA_BYTES;
-            PicaTexture.WritePixel(f, va + PicaTexture.TiledOffset(x, y, s.Width, s.Bpp), rgba[o], rgba[o + 1], rgba[o + BLUE], rgba[o + ALPHA]);
+            var address = va + PicaTexture.TiledOffset(x, y, s.Width, s.Bpp);
+            if (f == RGBA_FORMAT && !M.CHECKED && BitConverter.IsLittleEndian)
+            {
+                M.W32(address, BinaryPrimitives.ReadUInt32BigEndian(rgba.AsSpan(o)));
+                return;
+            }
+
+            PicaTexture.WritePixel(f, address, rgba[o], rgba[o + 1], rgba[o + BLUE], rgba[o + ALPHA]);
         }
     }
 
@@ -97,6 +105,9 @@ internal static unsafe partial class Surfaces
             Match = s;
         }
     }
+
+    private const int RGBA_FORMAT = 0, MAX_CACHED_BYTES = 1024 * 1024 * RGBA_BYTES;
+    [ThreadStatic] private static byte[]? _readback;
 
     private const uint EXPAND_16 = 0x101u;
     private const int STENCIL_FORMAT = 3, STENCIL_OFFSET = 3;
@@ -252,6 +263,16 @@ internal static unsafe partial class Surfaces
         _Resolve(s, true);
     }
 
+    private static byte[] _ReadbackBuffer(int bytes)
+    {
+        if (bytes > MAX_CACHED_BYTES) return new byte[bytes];
+
+        if (_readback == null || _readback.Length < bytes) return _readback = new byte[bytes];
+
+        _readback.AsSpan(FIRST, bytes).Clear();
+        return _readback;
+    }
+
     private static void _Flush(Surface s)
     {
         if (!s.GpuDirty) return;
@@ -271,8 +292,9 @@ internal static unsafe partial class Surfaces
             return;
         }
 
-        var rgba = new byte[s.Width * s.Height * RGBA_BYTES];
-        fixed (byte* p = rgba) Gl.GetTextureImage(s.Native, BASE_LEVEL, Gl.RGBA, Gl.UNSIGNED_BYTE, rgba.Length, p);
+        var bytes = s.Width * s.Height * RGBA_BYTES;
+        var rgba = _ReadbackBuffer(bytes);
+        fixed (byte* p = rgba) Gl.GetTextureImage(s.Native, BASE_LEVEL, Gl.RGBA, Gl.UNSIGNED_BYTE, bytes, p);
         var f = PicaTexture.ColorToTransfer(s.Format);
         var color = new DownloadColor(s, va, rgba, f);
         PixelTraversal.Apply(ref color, FIRST, s.Width * s.Height);
