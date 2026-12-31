@@ -6,6 +6,29 @@ namespace Boom.Tests;
 
 internal static class HostTests
 {
+    private const string PROFILE_DELAY = "DOTNET_MultiCoreJitProfileWriteDelay";
+    private const string LEGACY_DELAY = "COMPlus_MultiCoreJitProfileWriteDelay";
+    private const string CUSTOM_DELAY = "10", EXPECTED_DELAY = "1E";
+
+    internal static void LevelProfileDelay()
+    {
+        var environment = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        var game = Game.All.Single(g => g.WiiU);
+        Library.ConfigureLevelProfile(Game.All.First(g => !g.WiiU), environment);
+        Equal(false, environment.Any());
+
+        environment[LEGACY_DELAY] = CUSTOM_DELAY;
+        Library.ConfigureLevelProfile(game, environment);
+        Equal(false, environment.ContainsKey(PROFILE_DELAY));
+        environment.Clear();
+        Library.ConfigureLevelProfile(game, environment);
+        Equal(OperatingSystem.IsWindows() ? EXPECTED_DELAY : null, environment.GetValueOrDefault(PROFILE_DELAY));
+
+        environment[PROFILE_DELAY] = CUSTOM_DELAY;
+        Library.ConfigureLevelProfile(game, environment);
+        Equal(CUSTOM_DELAY, environment[PROFILE_DELAY]);
+    }
+
     internal static void SharedHostPage()
     {
         const uint guestPage = 4096, first = 0x45670000, last = 0x45673000;
