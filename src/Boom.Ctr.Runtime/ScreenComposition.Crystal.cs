@@ -29,6 +29,13 @@ internal static partial class ScreenComposition
     private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
     private static readonly Rect BURROW_SHARD = new(38, 65, 70, 72);
     private const int BURROW_PIXELS = 32;
+    private static readonly Rect REPLAY_BACKGROUND = new(0, 96, 260, 144);
+    private const int REPLAY_DARK = 2100;
+
+    private static bool _ReplayExit(uint[] bottom) =>
+        !FireAndIce && Mode == ScreenMode.Single && !Linked &&
+        Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN &&
+        Count(bottom, BOTTOM.W, REPLAY_BACKGROUND, static p => !BitHelper.HasAny(p, DARK_MASK), COARSE) >= REPLAY_DARK;
 
     private static bool _Shard(uint pixel) =>
         _Red(pixel) > SHARD_RED && _BlueChannel(pixel) > SHARD_BLUE && _Green(pixel) < SHARD_GREEN;

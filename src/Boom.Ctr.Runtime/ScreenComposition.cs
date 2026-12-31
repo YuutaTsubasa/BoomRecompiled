@@ -263,6 +263,8 @@ internal static partial class ScreenComposition
             return;
         }
 
+        if (_scene == MOVIE && _ReplayExit(bottom)) return;
+
         if (!FireAndIce && _ObserveCrystal(top, bottom, frame)) return;
 
         bool playing = _scene[0] == WIDE;
@@ -298,6 +300,8 @@ internal static partial class ScreenComposition
     private static void _UpdateMap(uint[] top, uint[] bottom, long frame, bool playing, int sign, bool controls)
     {
         var next = _MapOrLoading(top, bottom, sign, controls);
+        if (next == ADVENTURE && (_scene == STORY || _scene == TRANSITION) && _ReplayExit(bottom)) return;
+
         if (next != ADVENTURE)
             _lastMap = frame;
         else if (!playing && frame - _lastMap <= MAP_LINGER)

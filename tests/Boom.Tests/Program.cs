@@ -148,6 +148,7 @@ Action[] tests =
     DisplayTests.SeparateScreens,
     DisplayTests.MonitorAssignments,
     DisplayTests.CrystalStoryAndToys,
+    CrystalDialogueTests.ReplayExit,
     CrystalGalleryTests.UnlockedGrid,
     HostTests.LevelProfileDelay,
     PlatformTests.PerGameDisplays,
