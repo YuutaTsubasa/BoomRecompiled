@@ -273,8 +273,26 @@ internal static class VideoTests
     internal static void InterpolationSlots() =>
         Array.ForEach(new[] { VideoOptions.STANDARD, VideoOptions.HIGH }, _CheckSlots);
 
+    private static void _CheckOverdueSlot(int fps)
+    {
+        var clock = new FramePacer(fps);
+        var slots = fps / SOURCE_FPS;
+        var period = (double)Stopwatch.Frequency / fps;
+        long At(double slot) => (long)Math.Round(slot * period);
+        clock.Push(FIRST);
+        Equal(true, clock.Due(FIRST, out _));
+        var early = At(slots - EARLY_DRIFT);
+        clock.Push(early);
+        Equal(true, clock.Due(early, out var first));
+        Equal(false, clock.Due(At(slots), out _));
+        Equal(FULL_FRAME / slots, first);
+        Equal(true, clock.Due(At(slots + NEXT), out var second));
+        Equal(first + FULL_FRAME / slots, second);
+    }
+
     private static void _CheckSlots(int fps)
     {
+        _CheckOverdueSlot(fps);
         var clock = new FramePacer(fps);
         var slots = fps / SOURCE_FPS;
         var period = (double)Stopwatch.Frequency / fps;

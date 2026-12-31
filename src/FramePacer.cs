@@ -116,6 +116,8 @@ internal sealed class FramePacer(int fps)
         _next = deadline + _period;
         if (_duration > _period)
         {
+            if (_next - _phaseStart < _period * TOLERANCE) _next += _period;
+
             var elapsed = Math.Max(START_PHASE, deadline - _phaseStart);
             var rounded = Math.Round(elapsed / _period) * _period;
             if (Math.Abs(rounded - elapsed) < _period * TOLERANCE) elapsed = rounded;
