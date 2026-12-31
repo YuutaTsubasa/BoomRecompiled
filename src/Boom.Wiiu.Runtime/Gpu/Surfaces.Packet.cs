@@ -20,7 +20,8 @@ internal static unsafe partial class Surfaces
         if (texture == 0) return true;
 
         var d = SurfaceDesc.Read(texture);
-        if (ALIAS_BY_ADDRESS.TryGetValue((d.Image, d.Width, d.Height), out surface)) return true;
+        surface = GPU_WRITTEN_AT.FindAlias(d.Image, d.Width, d.Height);
+        if (surface != null) return true;
 
         if (GPU_WRITTEN_AT.Find(d.Image, d.Width, d.Height) is { } gpu)
         {
