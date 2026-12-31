@@ -388,10 +388,36 @@ static void check(void)
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff00ff00);
 }
 
+#ifndef __APPLE__
+static void checkStageCache(void)
+{
+    enum { capacity = 4096, vertex = 1, badMagic = 0 };
+    U words[capacity];
+    const char *source = "#version 450\nvoid main(){gl_Position=vec4(0,1,0,1);}";
+    int length = (int)strlen(source);
+    U size = boomCachedStage(vertex,source,length,words,0,sizeof words);
+    REQUIRE(size > 0 && size <= sizeof words);
+    REQUIRE(!boomCachedStage(vertex,source,length,words,0,sizeof words));
+
+    Module *last = modules+moduleCount-1;
+    last->length = 0;
+    REQUIRE(!boomCachedStage(vertex,source,length,words,size,sizeof words));
+    REQUIRE(pending[0] && pending[0] != last->module);
+    modules[moduleCount-1].length = 0;
+    words[0] = badMagic;
+    REQUIRE(boomCachedStage(vertex,source,length,words,size,sizeof words) == size);
+    modules[moduleCount-1].length = 0;
+    REQUIRE(boomCachedStage(vertex,source,length,words,size-1,sizeof words) == size);
+}
+#endif
+
 int main(void)
 {
     check();
     if (!boomError()) checkInterpolation();
+#ifndef __APPLE__
+    if (!boomError()) checkStageCache();
+#endif
     if (!boomError()) checkDriverCache();
     boomClose();
     if (boomError()) { fprintf(stderr,"%s\n",boomError()); return 1; }
