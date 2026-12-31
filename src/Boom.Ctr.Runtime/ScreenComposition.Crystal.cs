@@ -79,7 +79,14 @@ internal static partial class ScreenComposition
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
         if (single) panel ??= _CrystalPause(top) ?? _CrystalDialogue(top);
-        panel ??= _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(top, bottom, frame);
+        if (panel is null && _CrystalOverworld(top)) panel = _CrystalMap(bottom);
+        if (panel is null && single && _CrystalStageTransition(top, bottom))
+        {
+            _lastLevel = frame;
+            return false;
+        }
+
+        panel ??= _CrystalPanel(top, bottom, frame);
         if (panel is null) return false;
 
         _lastLevel = _lastMenu = NO_SCENE;
@@ -87,6 +94,10 @@ internal static partial class ScreenComposition
         _scene = panel;
         return true;
     }
+
+    private static bool _CrystalStageTransition(uint[] top, uint[] bottom) =>
+        (_StageVisible(top) || _scene == StageHud.CRYSTAL_PAGE) &&
+        (_PauseLayout(_scene) || _StagePage(bottom, false) is not null);
 
     private static Layer[] _CrystalMap(uint[] bottom)
     {
