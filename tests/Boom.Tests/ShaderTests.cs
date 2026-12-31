@@ -164,6 +164,22 @@ internal static partial class ShaderTests
         }
     }
 
+    internal static void Gx2SignedZero()
+    {
+        const string magnitude = "const uint magnitudeMask = 0x7FFFFFFFu;";
+        const string left = "(floatBitsToUint(a) & magnitudeMask) == 0u";
+        const string right = "(floatBitsToUint(b) & magnitudeMask) == 0u";
+        const string product = "(zeroA || zeroB) ? 0.0 : a * b";
+        var (vs, ps, _, _) = ShaderDecompiler.Translate(_Gx2());
+        Array.ForEach(new[] { vs, ps }, source =>
+        {
+            Equal(true, source.Contains(magnitude));
+            Equal(true, source.Contains(left));
+            Equal(true, source.Contains(right));
+            Equal(true, source.Contains(product));
+        });
+    }
+
     internal static void Gx2ProgramCache()
     {
         const string driver = "gl", upgrade = "new driver", vertex = "vs", pixel = "ps";

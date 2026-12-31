@@ -152,6 +152,7 @@ Action[] tests =
     ShaderTests.Gx2DrawOrder,
     ShaderTests.Gx2DrawExclusion,
     ShaderTests.Gx2Framebuffers,
+    ShaderTests.Gx2SignedZero,
     ShaderTests.Gx2CubeLevels,
     ShaderTests.Gx2CubeFace,
     ShaderTests.Gx2SurfaceReuse,
