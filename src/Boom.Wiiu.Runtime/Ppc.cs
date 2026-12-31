@@ -42,8 +42,10 @@ public static class Ppc
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void CmpU(Cpu c, int field, uint a, uint b)
     {
-
         MenuStartup.WaitIfParked();
+        if (OperatingSystem.IsLinux() && c.WorkerPoll is { } poll)
+            c.WorkerPoll = poll.Compare(c.lr, a == b, Thread.Sleep);
+
         SetCrField(c, field, Combine(_Compare(a.CompareTo(b)), c.so ? OVERFLOW : CLEAR));
     }
 
