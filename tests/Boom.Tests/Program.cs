@@ -31,6 +31,8 @@ Action[] tests =
     PowerPcTests.PartitionedCalls,
     PowerPcTests.HudAttackReset,
     PowerPcTests.NonlocalReturn,
+    PairedSingleTests.FloatPairs,
+    PairedSingleTests.IndependentFormats,
     CpuTests.ArithmeticFlags,
     CpuTests.ShiftBoundaries,
     CpuTests.RegisterAliasing,
