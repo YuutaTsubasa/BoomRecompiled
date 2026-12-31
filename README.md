@@ -130,6 +130,14 @@ in-game menu take effect when you select **Resume**.
   separate touch image keep their own proportions. Rise of Lyric also keeps
   the original Side by Side layout. Objects can pop in at the edges where
   the original game stops drawing them. Render Scale is independent.
+- **Native 60 FPS (Experimental)** targets 60 game updates per second in
+  single-player stages and hubs in the base version of *Rise of Lyric*.
+  Find it under **Extras → Improvement → Graphics**. It defaults to **Off**.
+  Choose **Resume** to apply a change made during play. While enabled, it
+  suspends interpolation without erasing your preferred rate. Performance
+  depends on the scene and your hardware. If movement, collisions or audio
+  timing feel wrong, turn it off to restore the original cap and interpolation
+  setting.
 - **Interpolation → Native** preserves normal presentation. **60 FPS** and
   **120 FPS** estimate motion between frames on the GPU. The game and
   audio clocks keep their original speed. Interpolation adds up to about

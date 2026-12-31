@@ -141,6 +141,7 @@ internal static unsafe partial class Program
             _SyncExtras();
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             view.Video = _video[_selected];
+            view.Native60 = _Native60(_selected);
             view.Displays = _displays[_selected];
             view.Draw(_files, _selected, _controller, _message, shot, _layouts[_selected], _scales[_selected], _renderers[_selected]);
         }

@@ -107,7 +107,12 @@ internal sealed unsafe partial class Picker
     }
 
     private string _Aspect => Video.Wide ? WIDE_LABEL : FIXED_LABEL;
-    private string _Rate => Video.Rate == VideoOptions.NATIVE ? ORIGINAL_LABEL : Video.Rate + RATE_SUFFIX;
+    private const string PAUSED_RATE = "Paused";
+    private string _Rate => Native60
+        ? PAUSED_RATE
+        : Video.Rate == VideoOptions.NATIVE
+            ? ORIGINAL_LABEL
+            : Video.Rate + RATE_SUFFIX;
     private string _WindowMode => Fullscreen ? FULLSCREEN_LABEL : WINDOWED_LABEL;
     private const string ADVANCED_LABEL = "Advanced Options", ADVANCED_HINT = "Open Improvement in Extras for background and graphics options.";
     private const string TV_SCALE = "TV Resolution", SHADOW_SCALE = "Shadow Maps";
@@ -243,7 +248,7 @@ internal sealed unsafe partial class Picker
         if (action == MenuAction.Swap) _Keycap(x+VALUE_X, content+ARROW_MID, value, _Accent(selected));
         else if (action is not (MenuAction.Bind or MenuAction.Advanced or MenuAction.Photo))
         {
-            _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
+            if (!_Paused(action)) _Chevron(x+PREV_ARROW_X, content+ARROW_MID, -ADVANCE, text);
             _Text(x+VALUE_X, content+OPTION_TOP, OPTION_SIZE, value, text, VALUE_LIMIT, Face.ExtraBold);
         }
 
@@ -255,6 +260,8 @@ internal sealed unsafe partial class Picker
             _ => LABEL_LIMIT
         };
         _Text(x+LABEL_X, content+OPTION_TOP, OPTION_SIZE, label, text, limit, Face.ExtraBold, true);
+        if (_Paused(action)) return;
+
         _Chevron(x+NEXT_ARROW_X, content+ARROW_MID, ADVANCE, text);
     }
 

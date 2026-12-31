@@ -195,6 +195,21 @@ internal static class VideoTests
         });
     }
 
+    internal static void NativePreferences(Library library, Library reopened, Game game, GameFiles files)
+    {
+        Equal(false, library.Start(game, files).ArgumentList.Contains(LiveOptions.NATIVE_60));
+        var video = library.Video(game);
+        library.SaveVideo(game, video with { Rate = VideoOptions.HIGH });
+        reopened.SaveNative60(true);
+        var options = LiveOptions.Parse([.. library.Start(game, files).ArgumentList]);
+        Equal(game.WiiU, options.Native60);
+        Equal(game.WiiU ? VideoOptions.NATIVE : VideoOptions.HIGH, options.Rate);
+        Equal(VideoOptions.HIGH, library.Video(game).Rate);
+        reopened.SaveNative60(false);
+        Equal(VideoOptions.HIGH, LiveOptions.Parse([.. library.Start(game, files).ArgumentList]).InterpolationRate);
+        library.SaveVideo(game, video);
+    }
+
     internal static void MovementPreferences(Library library, Library reopened, Game game, GameFiles files)
     {
         const string legacy = "True", invalid = "8";
@@ -226,10 +241,12 @@ internal static class VideoTests
         int[] rates = [VideoOptions.NATIVE, VideoOptions.STANDARD, VideoOptions.HIGH];
         var speeds = Enum.GetValues<RunSpeed>();
         var settings = from rate in rates from wide in states from hub in speeds from fix in states from stage in speeds
-                       select new LiveOptions(wide, rate, hub, fix, stage);
+                       from native60 in states select new LiveOptions(wide, rate, hub, fix, stage, native60);
         Array.ForEach(settings.ToArray(), options =>
         {
+            Equal(options.Native60 ? VideoOptions.NATIVE : options.Rate, options.InterpolationRate);
             var signal = MenuPipe.Options(options);
+            Equal(false, MenuPipe.CameraCommand(signal));
             Equal(false, MenuPipe.TryLayout(signal, out _));
             Equal(false, Enum.IsDefined(signal));
             var movement = MenuPipe.Movement(options);

@@ -50,6 +50,7 @@ internal static class PhotoCamera
     private static PhotoView? _origin;
 
     internal static bool Available => _supported && _ready && _ValidTimer(_timer) && Runtime.Coop is { SoloScene: true };
+    internal static bool GameClockRunning => !_enabled && _held == NONE && Available && M.R8(_timer + TIMER_FLAG) == RUN;
     internal static bool Settled => !_enabled || _renders >= _requiredRenders;
 
     internal static void Configure(IReadOnlyList<RplSymbol> symbols)

@@ -40,6 +40,7 @@ public static unsafe partial class Runtime
     internal static LevelOcclusion? Occlusion { get; private set; }
     internal static SplitRoute? Split { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
+    internal static NativeFrameLimit? FrameLimit { get; private set; }
     internal static HubRun? Hub { get; private set; }
     public const string FASTER_HUB = LiveOptions.HUB;
     public const string KNUCKLES_FIX = LiveOptions.KNUCKLES;
@@ -93,6 +94,7 @@ public static unsafe partial class Runtime
         Split = new(symbols);
         Coop = new(symbols);
         PhotoCamera.Configure(symbols);
+        FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);
@@ -119,6 +121,7 @@ public static unsafe partial class Runtime
         {
             Completion = null;
             Coop = null;
+            FrameLimit = null;
             Hub = null;
             Guest.HubReturn = HubRun.DISABLED;
             Split = null;
