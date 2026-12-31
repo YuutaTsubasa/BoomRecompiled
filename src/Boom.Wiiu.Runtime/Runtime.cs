@@ -25,7 +25,7 @@ public static unsafe partial class Runtime
     private const string MISSING_ADDRESS = "[missing] 0x{0:X8}";
 
     private const uint PAGE_MASK = 0xFFFFu, IMPORT_BASE = 0xC4000000, MEM1_BASE = 0xF4000000;
-    private const int PAGE_PADDING = 0xFFFF, MEM2_SIZE = 0x40000000, MEM2_BASE = 0x10000000;
+    private const int PAGE_PADDING = 0xFFFF, MEM2_SIZE = 0x40000000;
     private const int IMPORT_SIZE = 0x01200000, MEM1_SIZE = 0x02000000, HEX_BASE = 16;
     private const int FRAME_ARGUMENT = 2, RANGE_ARGUMENT = 1, WATCHDOG_SECONDS = 10;
     private const string SMALL_DATA = "_SDA_BASE_", SMALL_DATA_2 = "_SDA2_BASE_";
@@ -50,6 +50,7 @@ public static unsafe partial class Runtime
     public static RuntimeOptions Options { get; private set; } = null!;
     public static uint SdaBase, Sda2Base;
 
+    public const uint MEM2_BASE = 0x10000000;
     public const uint DEFAULT_HEAP_START = 0x12000000;
     public const uint DEFAULT_HEAP_END = 0x4C000000;
     public const uint SYSTEM_AREA_START = 0x4C000000;
