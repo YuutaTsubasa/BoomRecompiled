@@ -70,6 +70,8 @@ Action[] tests =
     ControlTests.Edits,
     ControlTests.TriggerEdges,
     ControlTests.StickCapture,
+    TargetPairTests.RestoresStorage,
+    TargetPairTests.RejectsIncompatibleTargets,
     ControlTests.HandheldBindings,
     ControlTests.EmbeddedGamepadFocus,
     ArbiterTests.WakeOrder,

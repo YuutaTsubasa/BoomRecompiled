@@ -6,16 +6,6 @@ namespace Boom.Ctr.Gpu;
 
 internal static unsafe partial class Surfaces
 {
-    public sealed class Surface
-    {
-        public uint Address, Format, Tex;
-        public int Scale;
-        public uint Native, NativeFbo, LargeFbo;
-        public int Width, Height, Bpp;
-        public bool Depth, GpuDirty, CpuDirty = true;
-        public uint Size => (uint)(Width * Height * Bpp);
-    }
-
     private readonly struct UploadDepth(Surface s, uint va, uint[] px) : IPixelVisitor
     {
         public void Visit(int index)
@@ -23,7 +13,7 @@ internal static unsafe partial class Surfaces
             int x = index % s.Width, y = index / s.Width;
             var a = va + PicaTexture.TiledOffset(x, y, s.Width, s.Bpp);
             uint d = s.Format switch { 0 => ShiftRight(M.R16(a) * EXPAND_16, STENCIL_BITS), DEPTH_24 => Combine(M.R16(a), ShiftLeft(M.R8(a + UPPER_BYTE), HALF_BITS)), _ => Mask(M.R32(a), DEPTH_MASK) };
-            uint st = s.Format == STENCIL_FORMAT ? M.R8(a + STENCIL_OFFSET) : CLEAR_STENCIL;
+            uint st = s.Format == Target.DEPTH_STENCIL ? M.R8(a + STENCIL_OFFSET) : CLEAR_STENCIL;
             if (s.Format == 0) d = (uint)(M.R16(a) / MAX_DEPTH_16 * DEPTH_MASK);
             px[(s.Height - 1 - y) * s.Width + x] = Combine(ShiftLeft(d, STENCIL_BITS), st);
         }
@@ -92,15 +82,14 @@ internal static unsafe partial class Surfaces
         }
     }
 
-    private struct Lookup(uint address, int w, int h, uint format, bool depth, int scale) : IPixelVisitor
+    private struct Lookup(Target target) : IPixelVisitor
     {
         public Surface? Match;
 
         public void Visit(int index)
         {
             var s = ALL[index];
-            if (s.Address != address || s.Width != w || s.Height != h || s.Format != format ||
-                s.Depth != depth || s.Scale != scale || Match != null) return;
+            if (Match != null || !target.Matches(s)) return;
 
             Match = s;
         }
@@ -110,7 +99,7 @@ internal static unsafe partial class Surfaces
     [ThreadStatic] private static byte[]? _readback;
 
     private const uint EXPAND_16 = 0x101u;
-    private const int STENCIL_FORMAT = 3, STENCIL_OFFSET = 3;
+    private const int STENCIL_OFFSET = 3;
     private const uint CLEAR_STENCIL = 0u;
     private const double MAX_DEPTH_16 = 65535.0;
     private const int DEPTH_MASK = 0xFFFFFF, STENCIL_BITS = 8, DEPTH_16 = 0, BYTE_BITS = 8, UPPER_BYTE = 2;
@@ -121,11 +110,13 @@ internal static unsafe partial class Surfaces
 
     private static readonly List<Surface> ALL = new();
     private static readonly Dictionary<(uint, uint), uint> FBOS = new();
+    private static readonly TargetPair COLOR_PAIR = new(_Release), DEPTH_PAIR = new(_Release);
     public static Surface? Current, CurrentDepth;
 
     public static Surface Get(uint pa, int w, int h, uint format, bool depth, int scale)
     {
-        var lookup = new Lookup(pa, w, h, format, depth, scale);
+        var requested = new Target(pa, w, h, format, depth, scale);
+        var lookup = new Lookup(requested);
         PixelTraversal.Apply(ref lookup, FIRST, ALL.Count);
         if (lookup.Match is { } current)
         {
@@ -133,13 +124,31 @@ internal static unsafe partial class Surfaces
             return current;
         }
 
+        Surface? restored = null;
         Array.ForEach(ALL.ToArray(), s =>
         {
             if (!_Overlaps(s, pa, (uint)(w * h * RGBA_BYTES))) return;
 
             _Flush(s);
-            _Remove(s);
+            ALL.Remove(s);
+            var pair = s.Depth ? DEPTH_PAIR : COLOR_PAIR;
+            var retired = pair.Retire(s, requested);
+            restored ??= retired;
         });
+
+        if (restored != null)
+        {
+            var va = Pica.ToVirtual(pa);
+            var region = M.Region(va);
+            if ((ulong)va + restored.Size <= (ulong)region.Start + region.Size)
+            {
+                ALL.Add(restored);
+                _Sync(restored);
+                return restored;
+            }
+
+            _Release(restored);
+        }
 
         var n = new Surface
         {
@@ -196,9 +205,8 @@ internal static unsafe partial class Surfaces
         LcdRenderer.Snapshot(s.Tex, (s.Height - LCD_WIDTH) * s.Scale, destination, s.Scale);
     }
 
-    private static void _Remove(Surface s)
+    private static void _Release(Surface s)
     {
-        ALL.Remove(s);
         FBOS.Keys.Where(k => k.Item1 == s.Tex || k.Item2 == s.Tex).ToList().ForEach(k =>
         {
             var f = FBOS[k];

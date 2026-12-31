@@ -9,6 +9,7 @@
     <Compile Include="../../src/LyricMusicMod.cs" />
     <Compile Include="../../src/Boom.Launcher/ReleaseCheck.cs" Link="ReleaseCheck.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotRaceService*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/Pica.TargetPair.cs" Link="Pica.TargetPair.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotWire.cs" Link="BotWire.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotLobby.cs" Link="BotLobby.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/SurfaceClear.cs" Link="SurfaceClear.cs" />
