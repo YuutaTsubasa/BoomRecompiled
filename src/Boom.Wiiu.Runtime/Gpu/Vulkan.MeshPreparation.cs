@@ -13,9 +13,8 @@ internal static unsafe partial class Vulkan
         private readonly Queue<uint> _chunks = [];
         private readonly Dictionary<int, Attrib[]> _layouts = [];
         private readonly Queue<GfdVariants.Mesh> _queue = [];
-        private readonly Dictionary<string, byte[]> _ready = [];
         private readonly HashSet<string> _attempted = [];
-        private Task<(string Key, byte[] Data)?>? _job;
+        internal readonly StageWorker Worker = new();
         private int _compiled;
         internal bool Cold { get; set; }
         private int _remaining = GfdVariants.MAX_MESHES;
@@ -42,15 +41,14 @@ internal static unsafe partial class Vulkan
 
         internal void Advance()
         {
-            if (_job is { IsCompleted: false }) return;
+            if (Worker.Busy) return;
 
-            if (_job?.GetAwaiter().GetResult() is { } result) _ready.TryAdd(result.Key, result.Data);
-            _job = null;
+            Worker.Finish();
             if (!Cold || _remaining <= NO_BYTES || _compiled >= MAX_COMPILES) return;
 
             if (Runtime.Coop?.Excavating != true)
             {
-                _ready.Clear();
+                Worker.Clear();
                 _queue.Clear();
                 _remaining = NO_BYTES;
                 return;
@@ -71,14 +69,16 @@ internal static unsafe partial class Vulkan
 
             _remaining--;
             var doublePixels = RenderQuality.CURRENT.Television != RenderQuality.NATIVE;
-            _job = Task.Run(() => _Compile(mesh, layout, doublePixels));
+            Worker.TryStart(() => _Compile(mesh, layout, doublePixels));
         }
 
-        internal byte[]? Take(string path) => _ready.Remove(path, out var bytes) ? bytes : null;
+        internal bool StartPixel(string source, IReadOnlySet<string> seen)
+        {
+            var path = cache.Key(PIXEL_STAGE, source);
+            return Worker.StartPixel(Environment.ProcessorCount, path, seen, () => _Prepare(PIXEL_ID, path, source));
+        }
 
-        internal void Drain() => _job?.GetAwaiter().GetResult();
-
-        private (string, byte[])? _Compile(GfdVariants.Mesh mesh, Attrib[] layout, bool doublePixels)
+        private StageWorker.Result? _Compile(GfdVariants.Mesh mesh, Attrib[] layout, bool doublePixels)
         {
             try
             {
@@ -89,12 +89,21 @@ internal static unsafe partial class Vulkan
                 if (!_attempted.Add(key) || File.Exists(key)) return null;
 
                 _compiled++;
+                return _Prepare(mesh.Fragment ? PIXEL_ID : VERTEX_ID, key, source);
+            }
+            catch (Exception) { return null; }
+        }
+
+        private StageWorker.Result? _Prepare(uint shader, string key, string source)
+        {
+            try
+            {
                 var compile = (delegate* unmanaged<uint, byte*, int, byte*, uint, uint>)prepare;
                 var text = Encoding.UTF8.GetBytes(source);
                 fixed (byte* input = text, output = _scratch)
                 {
-                    var written = compile(mesh.Fragment ? PIXEL_ID : VERTEX_ID, input, text.Length, output, STAGE_LIMIT);
-                    return written is > NO_BYTES and <= STAGE_LIMIT ? (key, _scratch[..(int)written]) : null;
+                    var written = compile(shader, input, text.Length, output, STAGE_LIMIT);
+                    return written is > NO_BYTES and <= STAGE_LIMIT ? new(key, _scratch[..(int)written]) : null;
                 }
             }
             catch (Exception) { return null; }
