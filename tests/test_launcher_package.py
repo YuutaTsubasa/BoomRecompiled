@@ -3,6 +3,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import runpy
 import shutil
 import stat
@@ -26,6 +27,16 @@ HEADERS = {
 
 
 class PackageChecks(unittest.TestCase):
+    def test_macos_stage_includes_local_vulkan_headers(self):
+        root = Path(__file__).resolve().parents[1]
+        script = (root / "scripts/stage-macos-vulkan.ps1").read_text(encoding="utf-8")
+        staged = set(re.findall(r"'([\w.]+\.[ch])'", script))
+        self.assertIn("runtime.c", staged)
+        for name in staged:
+            source = (root / "src/Boom.Vulkan" / name).read_text(encoding="utf-8")
+            includes = set(re.findall(r'^\s*#\s*include\s*"([^"]+)"', source, re.MULTILINE))
+            self.assertFalse(includes - staged, f"{name} needs {includes - staged}")
+
     def fixture(self, rid="linux-x64", *, extra=None, missing=None, mode=None, wrong=None, corrupt=None):
         root = tempfile.TemporaryDirectory()
         self.addCleanup(root.cleanup)
