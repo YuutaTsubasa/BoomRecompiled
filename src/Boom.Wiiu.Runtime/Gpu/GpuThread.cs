@@ -21,7 +21,7 @@ internal static unsafe class GpuThread
     private const string INIT_FAILED = "[gpu] could not start graphics: {0}";
     private const string WORK_FAILED = "[gpu] {0}: {1}\n{2}";
 
-    private static readonly bool INLINE_DRAWS = OperatingSystem.IsWindows() && Vulkan.Requested;
+    private static readonly bool INLINE_RENDER_WORK = OperatingSystem.IsWindows() && Vulkan.Requested;
     private static readonly DrawDispatch RENDER = new(_Execute);
     private static readonly BlockingCollection<Work> QUEUE = new();
     private static readonly ManualResetEventSlim READY = new(false);
@@ -79,7 +79,7 @@ internal static unsafe class GpuThread
 
     private static bool _Dispatch(Work work)
     {
-        if (INLINE_DRAWS) RENDER.Dispatch(work.Action!);
+        if (INLINE_RENDER_WORK) RENDER.Dispatch(work.Action!);
         else _Execute(work.Action!);
         work.Done.Set();
         return true;
@@ -97,7 +97,7 @@ internal static unsafe class GpuThread
 
     private static void _Tick()
     {
-        if (INLINE_DRAWS) RENDER.Tick(Vulkan.Tick);
+        if (INLINE_RENDER_WORK) RENDER.Tick(Vulkan.Tick);
         else if (Vulkan.Requested) Vulkan.Tick();
         else GlInterpolation.Tick(Window, Context);
     }
@@ -143,14 +143,14 @@ internal static unsafe class GpuThread
         {
             if (QUEUE.IsAddingCompleted) return false;
 
-            if (INLINE_DRAWS) RENDER.Queued();
+            if (INLINE_RENDER_WORK) RENDER.Queued();
 
             QUEUE.Add(work);
             return true;
         }
     }
 
-    public static void Draw(Action action) => _Invoke(action, INLINE_DRAWS);
+    public static void DrawOrInvalidate(Action action) => _Invoke(action, INLINE_RENDER_WORK);
 
     public static void Invoke(Action action) => _Invoke(action, false);
 
@@ -162,7 +162,7 @@ internal static unsafe class GpuThread
         if (Thread.CurrentThread == _thread) { action(); return; }
 
         var start = System.Diagnostics.Stopwatch.GetTimestamp();
-        if (!allowInline || QUEUE.IsAddingCompleted || !RENDER.TryDraw(action)) _EnqueueAndWait(action);
+        if (!allowInline || QUEUE.IsAddingCompleted || !RENDER.TryExecute(action)) _EnqueueAndWait(action);
         Interlocked.Increment(ref Calls);
         Interlocked.Add(ref WaitTicks, System.Diagnostics.Stopwatch.GetTimestamp() - start);
     }
