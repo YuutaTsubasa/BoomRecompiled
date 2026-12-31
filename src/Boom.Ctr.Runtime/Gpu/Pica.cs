@@ -67,6 +67,8 @@ public static unsafe partial class Pica
 
     internal static void Init()
     {
+        if (!Vulkan.Requested) Gl.LoadSurfaceClear();
+
         uint x;
         Gl.CreateVertexArrays(GL_COUNT, &x); _vao = x;
         Gl.CreateBuffers(GL_COUNT, &x); _vertexBuffer = x;

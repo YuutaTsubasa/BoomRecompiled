@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備合法取得且支援的遊戲映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> v0.1.11 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.12 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 從 v0.1.4 開始，啟動器會在每次開啟時向 GitHub 查詢一次新版（含預覽版）。選 **View release notes** 可用瀏覽器開啟發版頁面，選 **Later** 則本次不再提醒。下載和安裝都由你決定，離線也能玩。
 
@@ -57,11 +57,12 @@ v0.1.0 下載包只支援 Windows。
 
 ## 寬螢幕與補幀
 
-遊戲中，桌面版視窗標題每秒更新一次主遊戲畫面的輸出幀率，例如 `[60 FPS]`。數字包含送出的補幀，不計獨立觸控畫面。螢幕實際顯示的幀數可能較少。舊版 Vulkan 模組只能計算嘗試送出的次數。
+桌面版視窗標題每秒更新一次。3DS 在原生模式（Native）下顯示上螢幕內容變化的幀率。上螢幕靜止時，即使觸控畫面仍在更新，也可能顯示 0 FPS。Wii U 與開啟補幀的 3DS 顯示主畫面的輸出幀率，包含送出的補幀。螢幕實際顯示的幀數可能較少。舊版 Vulkan 模組只能計算嘗試送出的次數。
 
 在 **Settings** 裡可以為每款遊戲分別設定。遊戲中修改這兩項設定後，選擇 **Resume** 就會套用。
 
 - **Aspect Ratio → 16:9** 保留原本的畫面配置。選 **Widescreen** 後，支援的關卡會依視窗比例調整 3D 視野。上下兩排 HUD 各自靠左、置中或靠右。建議搭配 Single Screen。選單、影片和獨立觸控畫面保留原比例，Rise of Lyric 左右並排時也保留原配置。原遊戲可能不繪製視野外的物件，因此加寬後邊緣可能出現物件突然冒出的情形。Render Scale 可另外調整。
+- 《Rise of Lyric》原版可在 **Extras → Improvement → Graphics** 開啟 **Native 60 FPS (Experimental)**，讓單人關卡與城鎮以每秒 60 次遊戲更新為目標。預設關閉，遊戲中變更後選 **Resume** 即可套用。開啟期間會暫停插幀，保留原本的插幀設定。實際幀率依場景和硬體而異。若移動、碰撞或音畫同步出現異常，關閉此選項即可恢復原本的幀率上限與插幀設定。
 - **Interpolation → Native** 保留原生幀率。選 **60 FPS** 或 **120 FPS** 後，GPU 會估算前後兩幀的移動並產生中間畫面。遊戲速度和音訊時序維持原樣。補幀會增加約一個來源影格以內的顯示延遲，快速移動或 UI 邊緣可能出現殘影。重視操作反應時可選 Native。
 - 實際輸出取決於 GPU 負載與螢幕更新率。想看到每秒 120 幀，請使用至少 120 Hz 的螢幕。啟動器、執行階段和 Vulkan 模組需一起更新，舊版 Vulkan 模組會退回原生幀率。OpenGL 只對遊戲主畫面補幀，獨立觸控視窗維持原生幀率。
 

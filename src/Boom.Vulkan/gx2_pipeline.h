@@ -63,9 +63,11 @@ static VkResult createPipeline(DrawState key,VkPipelineLayout layout,Program p,V
         .stencilTestEnable = key.stencil, .front = key.sides[0], .back = key.sides[1] };
     VkPipelineColorBlendStateCreateInfo color = { .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
         .attachmentCount = key.targets, .pAttachments = key.blend };
-    VkDynamicState states[] = { VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR,VK_DYNAMIC_STATE_BLEND_CONSTANTS,VK_DYNAMIC_STATE_DEPTH_BIAS };
+    VkDynamicState states[] = { VK_DYNAMIC_STATE_VIEWPORT,VK_DYNAMIC_STATE_SCISSOR,VK_DYNAMIC_STATE_BLEND_CONSTANTS,
+        VK_DYNAMIC_STATE_DEPTH_BIAS,VK_DYNAMIC_STATE_CULL_MODE,VK_DYNAMIC_STATE_FRONT_FACE,
+        VK_DYNAMIC_STATE_STENCIL_REFERENCE };
     VkPipelineDynamicStateCreateInfo dyn = { .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
-        .dynamicStateCount = 4, .pDynamicStates = states };
+        .dynamicStateCount = sizeof states / sizeof *states, .pDynamicStates = states };
     VkPipelineRenderingCreateInfo render = { .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
         .colorAttachmentCount = key.targets, .pColorAttachmentFormats = key.color,
         .depthAttachmentFormat = key.depth, .stencilAttachmentFormat = key.stencilFormat };
@@ -98,7 +100,9 @@ static void pipeline(DrawState key,VkPipelineLayout layout)
     if (!key.stencil) memset(key.sides,0,sizeof key.sides);
     if (!key.depth) key.depthTest = false;
     if (!key.depthTest) { key.write = false; key.compare = VK_COMPARE_OP_ALWAYS; }
-    if (!culling) key.cull = VK_CULL_MODE_NONE;
+    key.cull = VK_CULL_MODE_NONE;
+    key.front = VK_FRONT_FACE_COUNTER_CLOCKWISE;
+    key.sides[0].reference = key.sides[1].reference = 0;
     for (U i = 0; i < COLORS; ++i) {
         if (!key.color[i]) memset(&key.blend[i],0,sizeof key.blend[i]);
         else if (!key.blend[i].blendEnable)
@@ -160,6 +164,19 @@ static void beginDrawPass(const Framebuffer *f,DrawState key)
     drawPassOpen = true;
 }
 
+static void setRasterState(const DrawState *key)
+{
+    vkCmdSetCullMode(cmd,culling ? key->cull : VK_CULL_MODE_NONE);
+    vkCmdSetFrontFace(cmd,key->front);
+    if (!key->stencil || !key->stencilFormat) return;
+    U front = key->sides[0].reference, back = key->sides[1].reference;
+    if (front == back) vkCmdSetStencilReference(cmd,VK_STENCIL_FACE_FRONT_AND_BACK,front);
+    else {
+        vkCmdSetStencilReference(cmd,VK_STENCIL_FACE_FRONT_BIT,front);
+        vkCmdSetStencilReference(cmd,VK_STENCIL_FACE_BACK_BIT,back);
+    }
+}
+
 static void draw(U mode,int count,int first,int instances,bool indexed)
 {
     REQUIRE(state.program && framebuffer && framebuffer < MAX_FBO && mode <= 6);
@@ -210,6 +227,7 @@ static void draw(U mode,int count,int first,int instances,bool indexed)
     vkCmdSetScissor(cmd,0,1,clipped ? &clip : &drawArea);
     vkCmdSetBlendConstants(cmd,constants);
     vkCmdSetDepthBias(cmd,unitsBias,0,slope);
+    setRasterState(&key);
     if (indexed || loop) vkCmdDrawIndexed(cmd,(U)n,instances,0,first,0);
     else vkCmdDraw(cmd,count,instances,first,0);
 }

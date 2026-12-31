@@ -1,4 +1,5 @@
 using static BitHelper;
+using static Boom.Ctr.Gpu.Surfaces.Target;
 using Boom.Wiiu.Gpu;
 
 namespace Boom.Ctr.Gpu;
@@ -12,7 +13,7 @@ public static unsafe partial class Pica
     private const int REPEAT_ALT = 6, REPEAT_RESERVED = 7, MIRROR_MODE = 3, MAG_SHIFT = 1, MIN_SHIFT = 2;
     private const int WRAP_S_SHIFT = 12, WRAP_T_SHIFT = 8, WRAP_MASK = 7, TARGET_SIZE = 0x11E;
     private const int DIMENSION_MASK = 0x7FF, HEIGHT_SHIFT = 12, MIN_HEIGHT = 1, LCD_HEIGHT = 240;
-    private const int LCD_WIDTH = 400, OFFSCREEN_TALL = 1024, OFFSCREEN_WIDTH = 256, OFFSCREEN_HALF = 512;
+    private const int LCD_WIDTH = 400;
     private const int COLOR_FORMAT = 0x117, TYPE_MASK = 7;
 
     private const string UNSUPPORTED_TEXTURE = "cube/shadow textures are not supported yet";
@@ -134,7 +135,7 @@ public static unsafe partial class Pica
         var depthAddr = Mask(REGS[DEPTH_ADDRESS], ADDRESS_MASK) * ADDRESS_UNIT;
         if (width == 0 || height <= MIN_HEIGHT) { width = height = EMPTY_SIZE; return uint.MaxValue; }
 
-        int scale = ScreenComposition.HighResolution && (width, height) is (LCD_HEIGHT, LCD_WIDTH) or (OFFSCREEN_WIDTH, OFFSCREEN_TALL) or (OFFSCREEN_WIDTH, OFFSCREEN_HALF)
+        int scale = ScreenComposition.HighResolution && (width, height) is (LCD_HEIGHT, LCD_WIDTH) or (OFFSCREEN_WIDTH, FULL_HEIGHT) or (OFFSCREEN_WIDTH, HALF_HEIGHT)
             ? ScreenComposition.RESOLUTION : NATIVE_SCALE;
         var color = colorAddr != 0 ? Surfaces.Get(colorAddr, width, height, Extract(REGS[COLOR_FORMAT], HALF_BITS, TYPE_MASK), false, scale) : null;
         var depthEnabled = depthAddr != 0 && (REGS[DEPTH_READ] != 0 || REGS[DEPTH_WRITE] != 0);

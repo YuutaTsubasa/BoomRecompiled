@@ -4,6 +4,8 @@ using static SDL.SDL3;
 
 namespace Boom.Wiiu.Gpu;
 
+internal unsafe delegate bool CompileStage(uint shader, string source, byte* text, int length, string? pixel);
+
 internal static unsafe partial class Gl
 {
     public const uint DEPTH_BUFFER_BIT = 0x100, STENCIL_BUFFER_BIT = 0x400, COLOR_BUFFER_BIT = 0x4000;
@@ -267,7 +269,9 @@ internal static unsafe partial class Gl
         fixed (byte* p = bytes) return GetUniformLocation(program, p);
     }
 
-    private static uint _StartShader(uint stage, string source)
+    internal static CompileStage? CachedStage { get; set; }
+
+    private static uint _StartShader(uint stage, string source, string? pixel = null)
     {
         var shader = CreateShader(stage);
         if (shader == INVALID_HANDLE) return shader;
@@ -277,17 +281,18 @@ internal static unsafe partial class Gl
         {
             var ptr = p;
             var len = bytes.Length;
-            ShaderSource(shader, SOURCE_COUNT, &ptr, &len);
+            if (CachedStage?.Invoke(shader, source, p, len, pixel) != true)
+                ShaderSource(shader, SOURCE_COUNT, &ptr, &len);
         }
 
         CompileShader(shader);
         return shader;
     }
 
-    public static uint Compile(uint stage, string source, out string log)
+    public static uint Compile(uint stage, string source, out string log, string? pixel = null)
     {
         log = EMPTY_LOG;
-        var shader = _StartShader(stage, source);
+        var shader = _StartShader(stage, source, pixel);
         if (shader == INVALID_HANDLE) return shader;
 
         int ok;

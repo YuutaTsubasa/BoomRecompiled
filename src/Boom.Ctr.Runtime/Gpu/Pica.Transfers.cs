@@ -71,8 +71,8 @@ public static unsafe partial class Pica
     }
 
     private const int INPUT_SHIFT = 8, OUTPUT_SHIFT = 12, SCALE_X = 1, SCALE_XY = 2, DOWNSAMPLE = 1;
-    private const int DIRECT = 0, FLIP_Y = 1, LINEAR_INPUT = 2, TEXTURE_COPY = 8, RGB_TRANSFER = 0x1000;
-    private const int RAW_TRANSFER = 0x1004, TOUCH_WIDTH = 320, SNAPSHOT_MASK = 0x0300000b;
+    private const int DIRECT = 0, FLIP_Y = 1, LINEAR_INPUT = 2, TEXTURE_COPY = 8;
+    private const int SNAPSHOT_MASK = 0x0300000b;
     private const int SECOND_LCD = 0x300000, MAX_TRANSFER = 0x2000000, COPY_UNIT = 16;
 
     private const string TRANSFER_INFO = "[gx] display transfer 0x{0:X8} {1}x{2} -> 0x{3:X8} {4}x{5} flags 0x{6:X8}";
@@ -117,16 +117,20 @@ public static unsafe partial class Pica
 
         outW = ShiftRight(outW, sx);
         outH = ShiftRight(outH, sy);
-        var rows = new TransferRows(src, dst, inW, inH, outW, outH, inFmt, outFmt, inBpp, outBpp, sx, sy, flip, linearIn);
-        PixelTraversal.Apply(ref rows, FIRST, (int)outH);
+        if (!LcdPixels.TryCopy(src, dst, inW, inH, outW, outH, flags))
+        {
+            var rows = new TransferRows(src, dst, inW, inH, outW, outH, inFmt, outFmt, inBpp, outBpp, sx, sy, flip, linearIn);
+            PixelTraversal.Apply(ref rows, FIRST, (int)outH);
+        }
+
         InvalidateRange(dst, outW * outH * outBpp);
         _CompleteLcdTransfer(dst, (int)(outW * outH * outBpp), ticket);
     }
 
     private static bool _FastCopy(uint src, uint dst, uint inW, uint inH, uint outW, uint outH, uint flags)
     {
-        if (MenuStartup.Waiting && flags is RGB_TRANSFER or RAW_TRANSFER && inW == LCD_HEIGHT && inH == LCD_WIDTH &&
-            outW == inW && outH is TOUCH_WIDTH or LCD_WIDTH && dst >= Runtime.VRAM_BASE &&
+        if (MenuStartup.Waiting && flags is LcdPixels.RGB_TRANSFER or LcdPixels.RAW_TRANSFER && inW == LCD_HEIGHT && inH == LCD_WIDTH &&
+            outW == inW && outH is LcdPixels.TOUCH_WIDTH or LCD_WIDTH && dst >= Runtime.VRAM_BASE &&
             dst <= Runtime.VRAM_BASE + VRAM_SIZE - outW * outH * RGB_BYTES)
         {
             var copied = false;

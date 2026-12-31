@@ -20,6 +20,28 @@ internal static partial class ShaderTests
         Check.Equal(false, Tiling.ReplacesTiledWriter(aligned, textureOnly, macro));
     }
 
+    internal static void Gx2LinearDepthReuse()
+    {
+        const uint address = 4096, original = 8192, edge = 1024, layer = 1, format = 0x80E, texture = 0x0DE1;
+        const int single = 1;
+        var depth = new SurfaceKey(original, edge, edge, layer, format, texture, true, single);
+        var writers = new SurfaceWriters<object>();
+        var source = new object();
+        var stale = new object();
+        writers.Publish(depth, source);
+        writers.Publish(depth with { Address = address }, stale);
+        writers.Alias(address, edge, edge, source);
+        Check.Equal(source, writers.FindAlias(address, edge, edge));
+        Check.Equal(stale, writers.Forget(address, edge, edge));
+        Check.Equal(null, writers.FindAlias(address, edge, edge));
+        Check.Equal(null, writers.Find(address, edge, edge));
+        Check.Equal(source, writers.Find(original, edge, edge));
+        writers.Alias(address, edge, edge, source);
+        Check.Equal(null, writers.Forget(address, edge, edge));
+        Check.Equal(null, writers.FindAlias(address, edge, edge));
+        Check.Equal(source, writers.Find(original, edge, edge));
+    }
+
     internal static void Gx2SurfaceReuse()
     {
         const uint address = 4096, edge = 128, shortSide = 64, layer = 1, faces = 6, linear = 0x31, srgb = 0x431;

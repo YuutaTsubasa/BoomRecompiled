@@ -312,6 +312,10 @@ internal static class Gx2
     public static void GetSwapInterval(Cpu c) => c.r3 = SWAP_INTERVAL;
 
     [Export("gx2", "GX2DrawDone")]
-    public static void DrawDone(Cpu c) => c.r3 = DRAW_FINISHED;
+    public static void DrawDone(Cpu c)
+    {
+        Gpu.GpuThread.FlushCommands();
+        c.r3 = DRAW_FINISHED;
+    }
 
 }

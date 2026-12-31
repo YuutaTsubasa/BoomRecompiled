@@ -26,8 +26,19 @@ internal static class Misc
     public static void ProcUiNothing(Cpu c) => c.r3 = SUCCESS;
 
     [Export("proc_ui", "ProcUIProcessMessages")]
-    [Export("proc_ui", "ProcUISubProcessMessages")]
     public static void ProcUiProcessMessages(Cpu c) => c.r3 = IN_FOREGROUND;
+
+    private const int DUAL_CORE = 2;
+    private static readonly bool PACE_SUBCORE = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid()
+        && Environment.ProcessorCount <= DUAL_CORE;
+    [ThreadStatic] private static SubcorePolls _polls;
+
+    [Export("proc_ui", "ProcUISubProcessMessages")]
+    public static void ProcUiSubProcessMessages(Cpu c)
+    {
+        if (PACE_SUBCORE) _polls.Observe(c.r3 != 0, System.Diagnostics.Stopwatch.GetTimestamp, Thread.Sleep);
+        c.r3 = IN_FOREGROUND;
+    }
 
     [Export("proc_ui", "ProcUIInShutdown")]
     public static void ProcUiInShutdown(Cpu c) => c.r3 = NOT_SHUTTING_DOWN;

@@ -92,20 +92,12 @@ internal static class LcdShaders
             return c;
         }
 
-        bool buttonBlue(vec3 c){
-            return c.b>.46 && c.b>c.r+.12;
-        }
-
-        bool buttonHighlight(vec2 pos){
-            const vec2 edge=vec2(6.,0.);
-            return buttonBlue(hintSample(pos+edge)) || buttonBlue(hintSample(pos-edge)) ||
-                buttonBlue(hintSample(pos+edge.yx)) || buttonBlue(hintSample(pos-edge.yx));
-        }
-
         vec3 hintInstruction(vec2 pos,bool fire,vec3 paper){
             vec3 c=hintSample(pos);
             if(fire) return mix(paper,c,smoothstep(.12,.32,max(max(c.r,c.g),c.b)));
-            if(buttonBlue(c) || (c.b>.9 && buttonHighlight(pos))) return c;
+            bool blue=c.b>.46 && c.b>c.r+.12;
+            bool shine=c.b>.9 && c.b>=max(c.r,c.g);
+            if(blue || shine) return c;
             return mix(paper,vec3(1.,.98,.93),1.-smoothstep(.08,.54,c.r));
         }
 

@@ -1,3 +1,4 @@
+using Boom.Ctr;
 using static Boom.Tests.Check;
 using Screens = Boom.Ctr.ScreenComposition;
 
@@ -26,11 +27,69 @@ internal static class CtrWideTests
         Equal(false, Centered(-edge, edge, sprite));
     }
 
-    internal static void Layout()
+    private static void _Stage()
     {
-        const int width = 1680, height = 720, normal = 1280, lower = 320, top = 400, lcdHeight = 240;
+        const int lower = 320, top = 400, lcdHeight = 240;
         const int timer = 180, timerWidth = 40, rings = 805, ringWidth = 35, frame = 500;
         const uint white = 0xffffff, gold = 0xffb000, blue = 0x0055ff;
+        Screens.Mode = ScreenMode.Single;
+        Screens.FireAndIce = false;
+        var upper = new uint[top * lcdHeight];
+        var touch = new uint[lower * lcdHeight];
+        Array.Fill(upper, white, timer, timerWidth);
+        Array.Fill(upper, gold, rings, ringWidth);
+        Array.Fill(touch, blue);
+        Screens.Observe(upper, touch, frame);
+    }
+
+    internal static void Visibility()
+    {
+        const uint setup = 0x125014, camera = 0x23D0B8, perspective = 0x18C3D4;
+        const uint update = 0x1AD58C;
+        const int aspect = 1, far = 3, native = 1200, normal = 1280, wide = 1680, height = 720;
+        const float top = 400f / 240f, bottom = 320f / 240f, scene = 275f, hud = 100f;
+        uint[] functions = [perspective, camera];
+        float Frustum(uint caller = setup, float ratio = top, float depth = scene)
+        {
+            var cpu = new Cpu();
+            cpu.SetFs(aspect, ratio);
+            cpu.SetFs(far, depth);
+            CrystalVisibility.Adjust(cpu, caller);
+            return cpu.Fs(aspect);
+        }
+
+        var saved = (Screens.Mode, Screens.ViewWidth, Screens.FireAndIce);
+        try
+        {
+            _Stage();
+            Screens.ViewWidth = Screens.ORIGINAL_WIDTH;
+            CrystalVisibility.Configure(true, functions);
+            Equal(top / ((float)native / normal), Frustum());
+            Screens.ViewWidth = wide;
+            Equal((float)wide / height, Frustum());
+            Equal(top, Frustum(update));
+            Equal(top, Frustum(depth: hud));
+            Equal(bottom, Frustum(ratio: bottom));
+            Screens.Mode = ScreenMode.SideBySide;
+            Screens.ViewWidth = Screens.ORIGINAL_WIDTH;
+            Equal(top, Frustum());
+            Screens.Mode = ScreenMode.Single;
+            Screens.ViewWidth = wide;
+            CrystalVisibility.Configure(true, [camera]);
+            Equal(top, Frustum());
+            CrystalVisibility.Configure(false, functions);
+            Equal(top, Frustum());
+        }
+        finally
+        {
+            CrystalVisibility.Configure(false, []);
+            (Screens.Mode, Screens.ViewWidth, Screens.FireAndIce) = saved;
+        }
+    }
+
+    internal static void Layout()
+    {
+        const int width = 1680, height = 720, normal = 1280, lower = 320, lcdHeight = 240;
         const float origin = 0, unit = 1, native = 1200;
         const int buttonX = 1200, buttonY = 650, centerY = 360;
         const int left = 20, center = 620, right = 1220, size = 40, shift = width - normal, middleShift = 200;
@@ -46,14 +105,7 @@ internal static class CtrWideTests
         var saved = (Screens.Mode, Screens.ViewWidth, Screens.FireAndIce);
         try
         {
-            Screens.Mode = ScreenMode.Single;
-            Screens.FireAndIce = false;
-            var upper = new uint[top * lcdHeight];
-            var touch = new uint[lower * lcdHeight];
-            Array.Fill(upper, white, timer, timerWidth);
-            Array.Fill(upper, gold, rings, ringWidth);
-            Array.Fill(touch, blue);
-            Screens.Observe(upper, touch, frame);
+            _Stage();
             Equal(native / normal, Screens.Projection);
             Equal(true, Screens.Map(buttonX, buttonY, out var sx, out var sy));
 

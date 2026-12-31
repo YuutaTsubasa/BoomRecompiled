@@ -9,6 +9,10 @@ internal sealed unsafe partial class Picker
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
     private const string DLC_LABEL = "Luminous Suits DLC", AUTO_DLC = "Auto", LINKED_DLC = "Linked";
+    private const string NATIVE_60_LABEL = "Native 60 FPS (Experimental)";
+    private const string NATIVE_60_HINT = "Solo only. Pauses interpolation and may affect game timing.";
+    private const string NATIVE_60_RESUME = "Solo only. Pauses interpolation on resume. Timing may vary.";
+    private const string PAUSED_RATE_HINT = "Turn off Native 60 FPS in Improvement to change interpolation.";
     private const string KNUCKLES_LABEL = "Knuckles Jump Fix";
     private const string KNUCKLES_HINT = "Keep Knuckles' rising attack through pauses to prevent infinite jumps.";
     private const string PREPARE_FIX = "Return to Games and prepare Rise of Lyric again to enable this fix.";
@@ -69,6 +73,7 @@ internal sealed unsafe partial class Picker
 
     private string _GraphicsNote(MenuAction action) => action switch
     {
+        MenuAction.Interpolation when Native60 => PAUSED_RATE_HINT,
         MenuAction.Aspect or MenuAction.Interpolation when InGame => ON_RESUME,
         _ when InGame => NEXT_START,
         MenuAction.TvScale => TV_NOTE,
@@ -90,6 +95,7 @@ internal sealed unsafe partial class Picker
         return page.Item switch
         {
             Improvement.AddOn => page.AddOn ? UNLINK_HINT : DLC_HINT,
+            Improvement.Native60 => InGame ? NATIVE_60_RESUME : NATIVE_60_HINT,
             Improvement.KnucklesFix when NeedsBuild[LYRIC_INDEX] => PREPARE_FIX,
             Improvement.KnucklesFix => InGame ? ON_RESUME : KNUCKLES_HINT,
             Improvement.Completion => COMPLETION_HINT,
@@ -157,6 +163,7 @@ internal sealed unsafe partial class Picker
         Improvement.AddOn => (DLC_LABEL, page.AddOn ? LINKED_DLC : AUTO_DLC),
         Improvement.HubRun => (MovementReward.HUB.Label, page.Values.FasterHub.Label()),
         Improvement.StageRun => (MovementReward.STAGE.Label, page.Values.FasterStage.Label()),
+        Improvement.Native60 => (NATIVE_60_LABEL, _ToggleState(page.Values.Native60)),
         Improvement.KnucklesFix => (KNUCKLES_LABEL, _ToggleState(page.Values.KnucklesFix)),
         Improvement.Completion => (COMPLETION_LABEL, _ToggleState(page.Values.Accurate)),
         Improvement.Link => (LINK_MODE, page.Values.Quick ? QUICK : LIVE),

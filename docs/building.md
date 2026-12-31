@@ -365,6 +365,28 @@ reports `[gpu] matched a precompiled Vulkan pipeline` when an exact match
 is used. The first draw still compiles on demand if the worker is late or
 the state differs. A loaded driver cache alone does not prove a match.
 
+The GX2 shaderc backend also caches individual stages in the local
+`vk-stages` folder next to the pipeline cache. For a cold **stage** test,
+quit and move just that folder aside. Keep the driver cache and graphics
+settings unchanged when comparing runs. Never distribute either cache.
+
+When both stages of a draw are missing, GX2 can compile the pixel stage
+on a worker while the render thread compiles the vertex stage. Both
+sources are already known. The worker returns only SPIR-V bytes, and
+the render thread still creates both Vulkan modules in order. This needs
+at least four logical processors available to the runtime and the native
+`boomPrepareStage` entry point. A busy worker or failed preparation
+leaves the normal synchronous path available.
+
+On a stage miss at the Excavation Site, the runtime can prepare likely
+vertex and pixel stages from the player's loaded shader archives. Size and
+interface hints select candidates only. The draw must match the stage type
+and complete translated source before it can use a result. Preparation
+shares the worker with exact pairs. Speculation is limited to 64 shaderc
+calls per session. Unused predictions stay out of the disk cache.
+Pipeline creation, unpredicted stages and initial level loading can
+still stall.
+
 ## Build the tools
 
 Use Windows x64, PowerShell 7 and the .NET 11 SDK. Both graphics runtimes
@@ -468,6 +490,26 @@ for a matching `.disckey` file and `wiiu-common.key`, or prompts for them.
   waiting games used about 1.9 GB of memory in local testing. Pass
   `--no-preload` to disable it.
 
+### Rise of Lyric level profiles
+
+On desktop builds with dynamic compilation and at least four available
+logical processors, the first supported story hub or stage opened in a
+game process starts a local .NET compilation profile. On later launches
+into that level, .NET can compile previously used methods in the
+background while the level loads. The first visit records the profile.
+No SDK or extra setup is needed.
+
+On Windows, the launcher requests a 30-second recording window for
+Rise of Lyric so slower loads can include the first gameplay frames.
+This is a background timer, with no added wait before play. Exiting early
+may leave the profile incomplete. Existing runtime overrides take precedence.
+
+The profiles are private to the player. They live under
+`__work__/rol/jit/` beside the executable on Windows and Linux, or under
+`BoomRecompiled/__work__/rol/jit/` in local application data on macOS.
+To start fresh, quit the game and move that folder aside. An unwritable
+folder leaves the game on its regular compilation path.
+
 ### Optional startup cache
 
 After building a game, run `./precompile.ps1 -Game sc` for Shattered Crystal
@@ -558,7 +600,7 @@ of CI. Use the shared build lock. The version below is an example.
 
 ~~~powershell
 python tests/test_launcher_package.py
-./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.11 -CheckOnly
+./scripts/package-launcher.ps1 -Runtime all -PreviewVersion 0.1.12 -CheckOnly
 ~~~
 
 The default is a Windows x64 picker. Use `linux-x64`, `osx-arm64` or `all`

@@ -14,6 +14,9 @@ internal static partial class ScreenComposition
     private const int PAGE_PIXELS = 75, GAP_BLUE = 20, GRID_BLUE = 120, RAIL_RED = 155, RAIL_DARK = 45, RAIL_PIXELS = 100;
 
     private const int GALLERY_WIPE = 60;
+    private static readonly Rect FILM = new(26, 88, 60, 72), MUSIC = new(130, 88, 60, 72), COMIC = new(234, 88, 60, 72);
+    private static readonly Rect SHACK_PLANK = new(20, 175, 240, 30);
+    private const int PLANK_WOOD = 200;
     private static long _lastGallery = NO_SCENE;
 
     private static readonly Rect PAUSE_HEADER = new(0, 0, 400, 52), PAUSE_BODY = new(0, 108, 400, 120);
@@ -26,6 +29,13 @@ internal static partial class ScreenComposition
     private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
     private static readonly Rect BURROW_SHARD = new(38, 65, 70, 72);
     private const int BURROW_PIXELS = 32;
+    private static readonly Rect REPLAY_BACKGROUND = new(0, 96, 260, 144);
+    private const int REPLAY_DARK = 2100;
+
+    private static bool _ReplayExit(uint[] bottom) =>
+        !FireAndIce && Mode == ScreenMode.Single && !Linked &&
+        Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN &&
+        Count(bottom, BOTTOM.W, REPLAY_BACKGROUND, static p => !BitHelper.HasAny(p, DARK_MASK), COARSE) >= REPLAY_DARK;
 
     private static bool _Shard(uint pixel) =>
         _Red(pixel) > SHARD_RED && _BlueChannel(pixel) > SHARD_BLUE && _Green(pixel) < SHARD_GREEN;
@@ -49,7 +59,7 @@ internal static partial class ScreenComposition
                 return CRYSTAL_MOVES;
         }
 
-        if (Samples(PAUSE_GLOW, _White) < PAUSE_LIGHTS || Widen && _StageVisible(top)) return null;
+        if (_scene == SLINGSHOT_FLIGHT || Samples(PAUSE_GLOW, _White) < PAUSE_LIGHTS || Widen && _StageVisible(top)) return null;
 
         var corners = Math.Min(Samples(PAUSE_LEFT, PauseBlue), Samples(PAUSE_RIGHT, PauseBlue));
         if (corners >= PAUSE_BLUES && Samples(PAUSE_CENTER, _White) >= PAUSE_RAYS &&
@@ -79,7 +89,14 @@ internal static partial class ScreenComposition
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
         if (single) panel ??= _CrystalPause(top) ?? _CrystalDialogue(top);
-        panel ??= _CrystalOverworld(top) ? _CrystalMap(bottom) : _CrystalPanel(top, bottom, frame);
+        if (panel is null && _CrystalOverworld(top)) panel = _CrystalMap(bottom);
+        if (panel is null && single && _CrystalStageTransition(top, bottom))
+        {
+            _lastLevel = frame;
+            return false;
+        }
+
+        panel ??= _CrystalPanel(top, bottom, frame);
         if (panel is null) return false;
 
         _lastLevel = _lastMenu = NO_SCENE;
@@ -87,6 +104,10 @@ internal static partial class ScreenComposition
         _scene = panel;
         return true;
     }
+
+    private static bool _CrystalStageTransition(uint[] top, uint[] bottom) =>
+        (_StageVisible(top) || _scene == StageHud.CRYSTAL_PAGE) &&
+        (_PauseLayout(_scene) || _StagePage(bottom, false) is not null);
 
     private static Layer[] _CrystalMap(uint[] bottom)
     {
@@ -98,8 +119,11 @@ internal static partial class ScreenComposition
     private static Layer[]? _CrystalPanel(uint[] top, uint[] bottom, long frame)
     {
         bool Button(Rect area) => Count(bottom, BOTTOM.W, area, _Blue, COARSE) >= PAGE_PIXELS;
-        if (Button(PAGE_BACK) && Button(PAGE_LEFT) && Button(PAGE_RIGHT) &&
-            Count(bottom, BOTTOM.W, PAGE_GAP, _Blue, COARSE) < GAP_BLUE)
+        bool grid = Button(PAGE_BACK) && Button(PAGE_LEFT) && Button(PAGE_RIGHT) &&
+            Count(bottom, BOTTOM.W, PAGE_GAP, _Blue, COARSE) < GAP_BLUE;
+        bool shack = !grid && Button(FILM) && Button(MUSIC) && Button(COMIC) &&
+            Count(bottom, BOTTOM.W, SHACK_PLANK, _Wood, COARSE) >= PLANK_WOOD;
+        if (grid || shack)
         {
             _lastGallery = frame;
             return ADVENTURE;
@@ -110,7 +134,8 @@ internal static partial class ScreenComposition
             Count(bottom, BOTTOM.W, GRID, Red, COARSE) >= RAIL_PIXELS)
             return TOY_SHOP;
 
-        if (_scene == ADVENTURE && frame - _lastGallery is >= EMPTY and <= GALLERY_WIPE) return ADVENTURE;
+        if (_scene == ADVENTURE && frame - _lastGallery is >= EMPTY and <= GALLERY_WIPE &&
+            !_ComicControls(bottom)) return ADVENTURE;
 
         return _scene != MENU && _StoryTablet(bottom) && !_StageControls(top, bottom) ? STORY : null;
     }
