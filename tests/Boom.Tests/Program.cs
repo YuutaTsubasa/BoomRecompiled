@@ -136,6 +136,7 @@ Action[] tests =
     PlatformTests.PerGameDisplays,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
+    ShaderTests.Gx2SignedZero,
     ShaderTests.Gx2CubeLevels,
     ShaderTests.Gx2CubeFace,
     ShaderTests.Gx2SurfaceReuse,
