@@ -4,7 +4,7 @@ namespace Boom.Ctr;
 
 internal sealed class LcdCadence
 {
-    internal readonly record struct View(int Source, int Width, int Height, int ViewWidth, ScreenComposition.Layer[] Layers);
+    internal readonly record struct View(int Source, int TargetFps, int Width, int Height, int ViewWidth, ScreenComposition.Layer[] Layers);
     private const int INTERPOLATED_REFRESH = 20, NATIVE_REFRESH = 10;
     private uint[]? _upper, _lower;
     private View? _view;
@@ -26,16 +26,16 @@ internal sealed class LcdCadence
         return true;
     }
 
-    internal bool ShouldUpload(ReadOnlySpan<uint> top, ReadOnlySpan<uint> bottom, View? view, long now, bool native)
+    internal bool ShouldUpload(ReadOnlySpan<uint> top, ReadOnlySpan<uint> bottom, View? view, long now)
     {
         var changed = _Changed(top, ref _upper);
         Updates.Presented(changed);
         var previous = _view;
         _view = view;
-        if (view == null) return true;
+        if (view is not { } current) return true;
 
         var lowerChanged = _Changed(bottom, ref _lower);
-        var refresh = native ? NATIVE_REFRESH : INTERPOLATED_REFRESH;
+        var refresh = current.TargetFps == VideoOptions.NATIVE ? NATIVE_REFRESH : INTERPOLATED_REFRESH;
         if (!changed && !lowerChanged && previous == view && now - _lastUpload < Stopwatch.Frequency / refresh)
             return false;
 

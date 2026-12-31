@@ -288,12 +288,12 @@ public static unsafe partial class Display
         lock (GATE)
         {
             var layers = ScreenComposition.Current;
-            var native = VideoOptions.TargetFps == VideoOptions.NATIVE;
+            var target = VideoOptions.TargetFps;
             var reuse = ScreenComposition.Widen && !ScreenComposition.Expand &&
-                (!native || ScreenComposition.RESOLUTION == NATIVE_SCALE && ScreenComposition.Mode == ScreenMode.Single &&
+                (target != VideoOptions.NATIVE || ScreenComposition.RESOLUTION == NATIVE_SCALE && ScreenComposition.Mode == ScreenMode.Single &&
                     !TouchWindow.Visible && !Gpu.Vulkan.Requested);
-            LcdCadence.View? view = reuse ? new(source, width, height, ScreenComposition.ViewWidth, layers) : null;
-            if (!CADENCE.ShouldUpload(TOP, BOTTOM, view, System.Diagnostics.Stopwatch.GetTimestamp(), native)) return null;
+            LcdCadence.View? view = reuse ? new(source, target, width, height, ScreenComposition.ViewWidth, layers) : null;
+            if (!CADENCE.ShouldUpload(TOP, BOTTOM, view, System.Diagnostics.Stopwatch.GetTimestamp())) return null;
 
             return _UploadLayers(layers);
         }
