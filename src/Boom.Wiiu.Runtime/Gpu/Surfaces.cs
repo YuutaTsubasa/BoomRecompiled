@@ -214,10 +214,6 @@ internal static unsafe partial class Surfaces
         return false;
     }
 
-    private static bool _MatchesFormat(GlSurface gpu, SurfaceDesc d, GlFormat? fmt) =>
-        Mask(gpu.Format, FORMAT_MASK) == Mask(d.Format, FORMAT_MASK) ||
-        (fmt is { Compressed: false } f && gpu.Fmt.Bits == f.Bits);
-
     private static GlSurface? _Buffered(SurfaceDesc d, GlFormat? fmt)
     {
         var key = (d.Image, d.Width, d.Height);
@@ -227,7 +223,9 @@ internal static unsafe partial class Surfaces
 
         if (gpu.Fmt.Compressed) return _CanReuse(gpu, d, false) ? gpu : null;
 
-        if (_MatchesFormat(gpu, d, fmt)) return gpu;
+        if (Mask(gpu.Format, FORMAT_MASK) == Mask(d.Format, FORMAT_MASK)) return gpu;
+
+        if (fmt is { Compressed: false } f && gpu.Fmt.Bits == f.Bits) return gpu;
 
         _Warn(string.Format(REUSED_MEMORY, d.Image, d.Width, d.Height, d.Format, gpu.Format));
         return null;

@@ -9,7 +9,7 @@ internal static unsafe partial class Renderer
     private sealed class DrawPacket
     {
         private readonly record struct Binding(uint Unit, int Offset, int Size, uint Buffer, bool Projection);
-        private readonly record struct Texture(uint Unit, TexKind Kind, GlSurface? Surface, uint Swizzle, uint WordA, uint WordB, uint WordC, bool Sampled);
+        private readonly record struct Texture(uint Unit, TexKind Kind, GlSurface? Surface, uint Swizzle, uint WordA, uint WordB, uint WordC);
         private static readonly byte[] EMPTY_UNIFORM = new byte[EMPTY_UNIFORM_BYTES];
         private readonly GpuState _state = new();
         private readonly DrawPayload _payload = new();
@@ -83,11 +83,11 @@ internal static unsafe partial class Renderer
             {
                 var (unit, kind) = binding;
                 var t = addresses[unit];
-                if (!Surfaces.CachedTexture(t, out var surface, out var sampled)) return false;
+                if (!Surfaces.CachedTexture(t, out var surface)) return false;
 
                 var swizzle = surface == null ? DISABLED : M.R32(t + COMPONENT_OFFSET);
                 var words = samplers[unit];
-                _textures.Add(new((uint)(offset + unit), kind, surface, swizzle, words[0], words[ENABLED], words[HALF_BYTES], sampled));
+                _textures.Add(new((uint)(offset + unit), kind, surface, swizzle, words[0], words[ENABLED], words[HALF_BYTES]));
                 return true;
             });
         }
@@ -210,7 +210,6 @@ internal static unsafe partial class Renderer
 
             _textures.ForEach(t =>
             {
-                if (t.Sampled) t.Surface!.CheckedFrame = Surfaces.Frame;
                 if (t.Surface != null) t.Surface.LastUse = Surfaces.Frame;
                 _BindTexture(t.Unit, t.Kind, t.Surface, t.Swizzle, [t.WordA, t.WordB, t.WordC]);
             });

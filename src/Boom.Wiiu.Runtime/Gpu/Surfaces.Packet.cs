@@ -14,9 +14,8 @@ internal static unsafe partial class Surfaces
             GPU_WRITTEN_AT.Find(d.Image, d.Width, d.Height) == s;
     }
 
-    internal static bool CachedTexture(uint texture, out GlSurface? surface, out bool sampled)
+    internal static bool CachedTexture(uint texture, out GlSurface? surface)
     {
-        sampled = false;
         surface = null;
         if (texture == 0) return true;
 
@@ -25,29 +24,15 @@ internal static unsafe partial class Surfaces
 
         if (GPU_WRITTEN_AT.Find(d.Image, d.Width, d.Height) is { } gpu)
         {
-            if (!_CanSample(gpu, d)) return false;
+            if (gpu.Fmt.Compressed || gpu.Format != d.Format) return false;
 
             surface = gpu;
             return true;
         }
 
-        var levels = MIP_LEVELS;
-        if (_HasCubeMips(d, texture))
-        {
-            Span<SurfaceDesc> mips = stackalloc SurfaceDesc[(int)d.Mips];
-            levels = _CubeLevels(d, GlFormat.From(d.Format, false)!.Value, texture, mips, MIP_LEVELS, BASE_MIP);
-        }
+        if (_HasCubeMips(d, texture)) return false;
 
-        var key = new SurfaceKey(d.Image, d.Width, d.Height, _Layers(d), d.Format, _GlTarget(d.Dim), false, levels);
-        if (!CACHE.TryGetValue(key, out surface) || surface.Dirty || surface.GpuWritten) return false;
-
-        if (surface.CheckedFrame == Frame) return true;
-
-        sampled = levels == MIP_LEVELS && M.IsMapped(d.Image, Math.Max(MIN_BYTES, d.ImageSize)) && _SampleHash(d) == surface.ContentHash;
-        return sampled;
+        var key = new SurfaceKey(d.Image, d.Width, d.Height, _Layers(d), d.Format, _GlTarget(d.Dim), false, MIP_LEVELS);
+        return CACHE.TryGetValue(key, out surface) && !surface.Dirty && !surface.GpuWritten && surface.CheckedFrame == Frame;
     }
-
-    private static bool _CanSample(GlSurface gpu, SurfaceDesc d) => gpu.Fmt.Compressed
-        ? !gpu.Dirty && _CanReuse(gpu, d, false)
-        : _MatchesFormat(gpu, d, GlFormat.From(d.Format, false));
 }
