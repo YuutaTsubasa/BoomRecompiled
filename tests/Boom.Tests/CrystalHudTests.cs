@@ -98,7 +98,6 @@ internal static class CrystalHudTests
         Equal(width, page[^1].Source.W);
         Equal(height, page[^1].Source.H);
         _CheckCorner(page);
-        // Pale terrain at both ends of a dark shaft can look like tunnel labels.
         Paint(FINISH, land);
         Paint(START, land);
         Screens.Observe(top, bottom, frame++);
