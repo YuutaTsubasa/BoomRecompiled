@@ -52,12 +52,14 @@ internal static partial class ScreenComposition
     {
         if (FireAndIce) return _FireMapVisible(bottom) ? StageHud.FIRE_PAGE : null;
 
-        if (Count(bottom, BOTTOM.W, GRID_AREA, _MapFill, COARSE) >= GRID_PIXELS) return StageHud.CRYSTAL_PAGE;
+        if (_CrystalGrid(bottom)) return StageHud.CRYSTAL_PAGE;
 
         if (Count(bottom, BOTTOM.W, SIGN, _Wood, COARSE) < SIGN_THRESHOLD) return null;
 
         return activeControls || Count(bottom, BOTTOM.W, STATS_ROW, _Blue, COARSE) >= STATS_PIXELS ? StageHud.CRYSTAL_PAGE : null;
     }
+
+    private static bool _CrystalGrid(uint[] bottom) => Count(bottom, BOTTOM.W, GRID_AREA, _MapFill, COARSE) >= GRID_PIXELS;
 
     private static bool _MapFill(uint p) =>
         _Red(p) < WATER_RED && _Green(p) is >= WATER_GREEN_MIN and <= WATER_GREEN_MAX && _BlueChannel(p) is >= WATER_BLUE_MIN and <= WATER_BLUE_MAX ||
@@ -89,8 +91,9 @@ internal static partial class ScreenComposition
         if (finish < FAINT_FINISH_PIXELS || Count(bottom, BOTTOM.W, TUNNEL_START, _White) < START_PIXELS ||
             Count(bottom, BOTTOM.W, TUNNEL_CENTER, _White) >= CENTER_PIXELS) return false;
 
-        return finish >= FINISH_PIXELS ||
+        var track = finish >= FINISH_PIXELS ||
             Count(bottom, BOTTOM.W, TUNNEL_LEFT_RAIL, _White) >= TUNNEL_RAIL_PIXELS &&
             Count(bottom, BOTTOM.W, TUNNEL_RIGHT_RAIL, _White) >= TUNNEL_RAIL_PIXELS;
+        return track && !_CrystalGrid(bottom);
     }
 }

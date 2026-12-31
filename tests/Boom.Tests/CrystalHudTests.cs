@@ -106,6 +106,11 @@ internal static class CrystalHudTests
         Equal(width, page[^1].Source.W);
         Equal(height, page[^1].Source.H);
         _CheckCorner(page);
+        Paint(FINISH, land);
+        Paint(START, land);
+        Screens.Observe(top, bottom, frame++);
+        Equal(page, Screens.Current);
+        _CheckCorner(Screens.Current);
         Paint(GRID, land);
         Screens.Observe(top, bottom, frame++);
         Equal(page, Screens.Current);
