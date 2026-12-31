@@ -177,7 +177,7 @@ internal static unsafe partial class Renderer
         vlog = flog = llog = string.Empty;
         if (id == 0)
         {
-            var v = Gl.Compile(Gl.VERTEX_SHADER, vsSrc, out vlog);
+            var v = Gl.Compile(Gl.VERTEX_SHADER, vsSrc, out vlog, psSrc);
             var f = Gl.Compile(Gl.FRAGMENT_SHADER, psSrc, out flog);
             if (v != 0 && f != 0) id = Gl.LinkCached(v, f, path, out llog);
             if (v != 0) Gl.DeleteShader(v);

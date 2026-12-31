@@ -84,6 +84,51 @@ internal static partial class ShaderTests
         Equal(true, ps.Contains(SAMPLERS));
     }
 
+    internal static void StagePairing()
+    {
+        const int small = 2, available = 4;
+        const byte marker = 42;
+        const string driver = "pair", vertex = "vertex", fragment = "fragment", source = "source";
+        var work = Directory.CreateTempSubdirectory();
+        var worker = new StageWorker();
+        try
+        {
+            var cache = new ProgramCache(work.FullName, driver, stages: true);
+            var pixel = cache.Key(fragment, source);
+            var other = cache.Key(vertex, source);
+            var seen = new HashSet<string> { pixel };
+            StageWorker.Result? Compile() => new(pixel, [marker]);
+            bool Start(int count = available) => worker.StartPixel(count, pixel, seen, Compile);
+
+            Equal(false, Start());
+            seen.Clear();
+            Equal(false, Start(small));
+            Equal(true, worker.TryStart(() => null));
+            Equal(false, Start());
+            worker.Finish();
+            Equal(true, worker.Take(pixel) == null);
+
+            Equal(true, Start());
+            Equal(false, worker.TryStart(Compile));
+            worker.Finish();
+            Equal(false, Start());
+            Equal(true, worker.Take(other) == null);
+            Equal(marker, worker.Take(pixel)!.Single());
+            Equal(true, worker.Take(pixel) == null);
+            Equal(true, Start());
+            worker.Clear();
+            Equal(true, worker.Take(pixel) == null);
+
+            File.WriteAllBytes(pixel, [marker]);
+            Equal(false, Start());
+        }
+        finally
+        {
+            worker.Clear();
+            work.Delete(true);
+        }
+    }
+
     internal static void StageWriteOrder()
     {
         const int count = 40, first = 0;
