@@ -107,15 +107,22 @@ internal static partial class Gx2State
         M.W32(fs + DIVISOR_COUNT, CLEAR);
     }
 
-    public static Attrib[] Attribs(uint fs)
+    public static (uint Buffer, uint Bytes) FetchLayout(uint fs)
     {
-        if (fs == 0) return [];
+        if (fs == 0) return default;
 
         var count = M.R32(fs + ATTRIBUTE_COUNT);
-        var buffer = M.R32(fs + FETCH_BUFFER);
-        if (count > MAX_ATTRIBUTES || M.R32(buffer + count * ATTRIBUTE_BYTES) != FETCH_MAGIC) return [];
+        if (count > MAX_ATTRIBUTES) return default;
 
-        return Enumerable.Range(0, (int)count).Select(index =>
+        var buffer = M.R32(fs + FETCH_BUFFER);
+        var bytes = count * ATTRIBUTE_BYTES;
+        return M.R32(buffer + bytes) == FETCH_MAGIC ? (buffer, bytes) : default;
+    }
+
+    public static Attrib[] Attribs(uint fs)
+    {
+        var (buffer, bytes) = FetchLayout(fs);
+        return Enumerable.Range(0, (int)(bytes / ATTRIBUTE_BYTES)).Select(index =>
         {
             var p = buffer + (uint)index * ATTRIBUTE_BYTES;
             return new Attrib(M.R32(p), M.R32(p + STREAM_INDEX), M.R32(p + STREAM_OFFSET),

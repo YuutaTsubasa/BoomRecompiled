@@ -113,7 +113,7 @@ internal static unsafe partial class Renderer
         var bases = stackalloc int[VERTEX_SLOTS];
         new Span<int>(bases, VERTEX_SLOTS).Clear();
         s.VbStride.AsSpan().CopyTo(new Span<uint>(strides, VERTEX_SLOTS));
-        var attribs = Gx2State.Attribs(s.FetchShader);
+        var attribs = prog.Attribs;
         Array.ForEach(prog.Vs.VertexBuffers, slot =>
         {
             var (low, high) = _VertexBounds(attribs, slot, range, instances, baseVertex, s.VbStride[slot], s.VbSize[slot]);

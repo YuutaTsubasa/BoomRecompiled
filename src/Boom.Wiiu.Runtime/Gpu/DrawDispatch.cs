@@ -17,7 +17,7 @@ internal sealed class DrawDispatch(Action<Action> execute)
         }
     }
 
-    public bool TryDraw(Action action)
+    public bool TryExecute(Action action)
     {
         lock (_gate)
         {
