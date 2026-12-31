@@ -127,8 +127,8 @@ def inspect_bundle(rid, data):
     runtime = set(packs[0])
     require(all(re.fullmatch(r"(?:(?:Microsoft|System)(?:\.[\w.]+)?|WindowsBase|mscorlib|netstandard)\.dll", name)
                 for name in runtime), "Unexpected .NET runtime file")
-    resources = {file for key, lib in libraries.items()
-                 if key.startswith(("Microsoft.CodeAnalysis/", "Microsoft.CodeAnalysis.CSharp/"))
+    resources = {re.sub(r"^lib/net\d+\.\d+/", "", file) for key, lib in libraries.items()
+                 if key.startswith(("Microsoft.CodeAnalysis/", "Microsoft.CodeAnalysis.Common/", "Microsoft.CodeAnalysis.CSharp/"))
                  for file in lib.get("resources", {})}
     require(all(re.fullmatch(r"[a-z]{2}(?:-[A-Za-z]+)?/Microsoft\.CodeAnalysis(?:\.CSharp)?\.resources\.dll", name)
                 for name in resources), "Unexpected Roslyn resource")
