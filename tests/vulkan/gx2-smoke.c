@@ -171,6 +171,41 @@ static void checkDriverCache(void)
     free(data);
 }
 
+static void checkDynamicRaster(U depth)
+{
+    enum { stencilTest = 0x0B90, cullFace = 0x0B44, front = 0x404, back = 0x405,
+        both = 0x408, always = 0x207, keep = 0x1E00, replace = 0x1E01, mask = 0xff };
+    boomEnable(stencilTest);
+    boomStencilMaskSeparate(both,mask);
+    boomStencilOpSeparate(front,keep,keep,replace);
+    boomStencilOpSeparate(back,keep,keep,replace);
+    enum { cw = 0x900, ccw = 0x901 };
+    const struct { U winding; int frontRef,backRef; bool cull; U expected; } cases[] = {
+        { cw, 11, 11, false, 11 },
+        { cw, 12, 13, false, 13 },
+        { ccw,12, 13, false, 12 },
+        { ccw,14, 14, true,  12 }
+    };
+    U first = 0;
+    for (U i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        boomStencilFuncSeparate(front,always,cases[i].frontRef,mask);
+        boomStencilFuncSeparate(back,always,cases[i].backRef,mask);
+        boomFrontFace(cases[i].winding);
+        if (cases[i].cull) {
+            boomEnable(cullFace);
+            boomCullFace(both);
+        }
+        boomDrawElementsInstancedBaseVertex(5,4,0x1405,NULL,2,-7);
+        if (!i) first = boomPipelineCount();
+        REQUIRE(boomPipelineCount() == first);
+        U read[4];
+        boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
+        for (U pixel = 0; pixel < 4; ++pixel) REQUIRE((read[pixel] & mask) == cases[i].expected);
+    }
+    boomDisable(cullFace);
+    boomDisable(stencilTest);
+}
+
 #ifndef __APPLE__
 static void checkVariants(U source,U vertex,U second)
 {
@@ -212,7 +247,7 @@ static void checkVariants(U source,U vertex,U second)
     key.program = p;
     REQUIRE(!takeVariant(key,programs[p]));
     for (U i = 0; i < words; i += 3) boomBinding(p,bindings[i],bindings[i+1],bindings[i+2]);
-    key.front = key.front == VK_FRONT_FACE_CLOCKWISE ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+    key.coverage = !key.coverage;
     REQUIRE(!takeVariant(key,programs[p]));
     VkPipeline prepared = variants[0].pipeline;
     boomUseProgram(p);
@@ -345,6 +380,9 @@ static void check(void)
     boomGetTextureImage(0,0,0x80E1,0x1401,sizeof read,read);
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomPresent();
+
+    checkDynamicRaster(depth);
+    READY();
 
     // Resize and clear the GamePad independently. Switching back to the TV
     // must restore both its dimensions and the blue pixels from the last blit.
