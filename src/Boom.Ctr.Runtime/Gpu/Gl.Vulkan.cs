@@ -6,8 +6,16 @@ internal static unsafe partial class Gl
 {
     private const string VULKAN_PREFIX = "boom";
 
+    private const string CLEAR_TEXTURE = "glClearTexImage";
+    internal static delegate* unmanaged<uint, int, uint, uint, void*, void> ClearTexImage;
+
+    internal static void LoadSurfaceClear() =>
+        ClearTexImage = (delegate* unmanaged<uint, int, uint, uint, void*, void>)(nint)SDL.SDL3.SDL_GL_GetProcAddress(CLEAR_TEXTURE);
+
     internal static void LoadVulkan(nint library)
     {
+        NativeLibrary.TryGetExport(library, VULKAN_PREFIX + nameof(ClearTexImage), out var clear);
+        ClearTexImage = (delegate* unmanaged<uint, int, uint, uint, void*, void>)clear;
         nint Bind(string name) => NativeLibrary.GetExport(library, VULKAN_PREFIX + name);
         Viewport = (delegate* unmanaged<int, int, int, int, void>)Bind(nameof(Viewport));
         Scissor = (delegate* unmanaged<int, int, int, int, void>)Bind(nameof(Scissor));

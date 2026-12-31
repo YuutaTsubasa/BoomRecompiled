@@ -134,6 +134,7 @@ Action[] tests =
     DisplayTests.CrystalStoryAndToys,
     CrystalGalleryTests.UnlockedGrid,
     PlatformTests.PerGameDisplays,
+    SurfaceClearTests.PackedSurfaces,
     ShaderTests.PicaInterface,
     ShaderTests.Gx2Interface,
     ShaderTests.Gx2CubeLevels,

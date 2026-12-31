@@ -224,13 +224,24 @@ internal static unsafe partial class Surfaces
         return fbo;
     }
 
+    private static bool _TryClear(Surface s, uint va)
+    {
+        if (Gl.ClearTexImage == null || !SurfaceClear.TryGet(va, s.Width, s.Height, s.Format, s.Depth, out var value)) return false;
+
+        var format = s.Depth ? Gl.DEPTH_STENCIL : Gl.RGBA;
+        var type = s.Depth ? Gl.UNSIGNED_INT_24_8 : Gl.UNSIGNED_BYTE;
+        Gl.ClearTexImage(s.Native, BASE_LEVEL, format, type, &value);
+        if (s.Native != s.Tex) Gl.ClearTexImage(s.Tex, BASE_LEVEL, format, type, &value);
+        return true;
+    }
+
     private static void _Sync(Surface s)
     {
         if (!s.CpuDirty) return;
 
         s.CpuDirty = false;
         var va = Pica.ToVirtual(s.Address);
-        if (M.Region(va).Size == 0) return;
+        if (M.Region(va).Size == 0 || _TryClear(s, va)) return;
 
         if (s.Depth)
         {
