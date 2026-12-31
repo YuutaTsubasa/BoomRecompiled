@@ -61,6 +61,9 @@ public sealed class Cpu
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void PushReturn(uint address)
     {
+        if (address == CrystalVisibility.PERSPECTIVE_RETURN && _returnDepth > 0 && _returnDepth <= _returns.Length)
+            CrystalVisibility.Adjust(this, _returns[_returnDepth - 1]);
+
         if (_returnDepth < _returns.Length) _returns[_returnDepth] = address;
         _returnDepth++;
     }

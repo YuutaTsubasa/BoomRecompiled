@@ -128,6 +128,7 @@ Action[] tests =
     LcdCadenceTests.Caption,
     CtrWideTests.CaptionAnchors,
     CtrWideTests.Layout,
+    CtrWideTests.Visibility,
     MovieSkipTests.Input,
     MovieSkipTests.Guards,
     FireStageTests.MapAndTouch,

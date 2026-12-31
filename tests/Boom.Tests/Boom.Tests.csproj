@@ -80,6 +80,7 @@
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Ctr.Runtime/LcdCadence.cs" Link="LcdCadence.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/CrystalVisibility.cs" Link="CrystalVisibility.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/MovieSkip.cs" Link="MovieSkip.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ArbiterWaiter.cs" Link="ArbiterWaiter.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/SlingshotDrag.cs" Link="SlingshotDrag.cs" />
