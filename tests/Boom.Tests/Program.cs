@@ -4,6 +4,7 @@ if (ShaderTests.RunReadback(args)) return;
 
 Action[] tests =
 [
+    MenuTimeoutTests.ColdStartup,
     ReleaseCheckTests.PublishedReleases,
     ReleaseCheckTests.Unavailable,
     WuaTests.Archive,

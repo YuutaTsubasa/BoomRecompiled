@@ -95,7 +95,7 @@ internal static unsafe partial class Program
         private bool _StartSplit(GameSession guest, bool lyric, long elapsed, out bool split)
         {
             split = guest.Playing;
-            if (!split) return elapsed < STARTUP_TIMEOUT_MS;
+            if (!split) return elapsed < MenuPipe.StartupTimeoutMs;
 
             SDL_SetWindowTitle(window, lyric ? SC_GUIDE : LC_GUIDE);
             return session.SendLink(Notice.LinkSplit);

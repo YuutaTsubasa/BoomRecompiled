@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal sealed class GameSession : IDisposable
 {
-    private const int POLL_ONLY = 0, STARTUP_TIMEOUT_MS = 45000;
+    private const int POLL_ONLY = 0;
     private const string SIGNAL_PREFIX = "Boom-Menu-", GUID_FORMAT = "N", CANCEL_SUFFIX = "";
     private const string TITLE_SUFFIX = "-title", READY_SUFFIX = "-ready", PARKED_SUFFIX = "-parked";
     private const string ACTIVATE_SUFFIX = "-activate", PARENT_HANDLE = "BOOM_LAUNCHER_HWND";
@@ -62,7 +62,7 @@ internal sealed class GameSession : IDisposable
     public bool Fullscreen => _fullscreen.WaitOne(POLL_ONLY);
     public bool AtTitle => _title.WaitOne(POLL_ONLY);
     public bool Parked => _parked.WaitOne(POLL_ONLY);
-    public bool Expired => Process.HasExited || !Parked && Environment.TickCount64 - _started > STARTUP_TIMEOUT_MS;
+    public bool Expired => Process.HasExited || !Parked && Environment.TickCount64 - _started > MenuPipe.StartupTimeoutMs;
     public bool NeedsActivation => _snapshot != null && !_activated;
 
     public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
