@@ -36,6 +36,8 @@ Action[] tests =
     PowerPcTests.NonlocalReturn,
     BlockingWorkerPollTests.WorkerScope,
     BlockingWorkerPollTests.EmptyQueue,
+    PairedSingleTests.FloatPairs,
+    PairedSingleTests.IndependentFormats,
     CpuTests.ArithmeticFlags,
     CpuTests.ShiftBoundaries,
     CpuTests.RegisterAliasing,

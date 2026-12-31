@@ -172,10 +172,23 @@ public static class Ps
 
     private static double _Scale(int scale6) => Math.ScaleB(UNIT, scale6 >= SCALE_SIGN ? scale6 - SCALE_RANGE : scale6);
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Load(Cpu c, uint ea, bool single, int gqrIndex, out double v0, out double v1)
     {
         var gqr = c.gqr[gqrIndex];
         var type = (int)Extract(gqr, LOAD_TYPE, TYPE_MASK);
+        if (type < UNSIGNED_BYTE)
+        {
+            v0 = M.RF32(ea);
+            v1 = single ? UNIT : M.RF32(ea + FLOAT_SIZE);
+            return;
+        }
+
+        _LoadQuantized(gqr, type, ea, single, out v0, out v1);
+    }
+
+    private static void _LoadQuantized(uint gqr, int type, uint ea, bool single, out double v0, out double v1)
+    {
         var scale = (int)Extract(gqr, LOAD_SCALE, SCALE_MASK);
         var factor = UNIT / _Scale(scale);
         double One(uint a, out uint size)
@@ -194,10 +207,23 @@ public static class Ps
         v1 = single ? UNIT : One(ea + step, out _);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void Store(Cpu c, uint ea, bool single, int gqrIndex, double v0, double v1)
     {
         var gqr = c.gqr[gqrIndex];
         var type = (int)Mask(gqr, TYPE_MASK);
+        if (type < UNSIGNED_BYTE)
+        {
+            M.WF32D(ea, v0);
+            if (!single) M.WF32D(ea + FLOAT_SIZE, v1);
+            return;
+        }
+
+        _StoreQuantized(gqr, type, ea, single, v0, v1);
+    }
+
+    private static void _StoreQuantized(uint gqr, int type, uint ea, bool single, double v0, double v1)
+    {
         var scale = (int)Extract(gqr, STORE_SCALE, SCALE_MASK);
         var factor = _Scale(scale);
         uint One(uint a, double v)
