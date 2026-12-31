@@ -34,6 +34,8 @@ internal static unsafe partial class Renderer
 
             if (!_TargetsReady(s, program, large) || (_TvViewport(s) && program.ProjectionBank == NO_BANK)) return null;
 
+            if (program.Vs.VertexBuffers.Any(slot => (uint)slot >= VERTEX_SLOTS)) return null;
+
             _textures.Clear();
             if (!_Textures(s.PsTex, s.PsSampler, program.Ps.Textures, EMPTY) ||
                 !_Textures(s.VsTex, s.VsSampler, program.Vs.Textures, ShaderDecompiler.VS_TEXTURE_BASE)) return null;
