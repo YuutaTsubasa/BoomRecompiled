@@ -51,8 +51,10 @@ internal static unsafe partial class Gl
 
     internal static void Predict(uint program, ShaderPair pair, uint id)
     {
-        if (!_predict || CANDIDATES.Count >= MAX_PENDING ||
-            !SOURCES.TryRemove(program, out var source) || !GfdVariants.Eligible(pair)) return;
+        if (!_predict || !SOURCES.TryRemove(program, out var source)) return;
+
+        if (Vulkan.Requested) Vulkan.ObserveMesh(source, pair);
+        if (CANDIDATES.Count >= MAX_PENDING || !GfdVariants.Eligible(pair)) return;
 
         CANDIDATES.Enqueue((source, pair, id));
     }

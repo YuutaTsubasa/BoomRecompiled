@@ -427,6 +427,32 @@ static void check(void)
 }
 
 #ifndef __APPLE__
+static void checkPreparedStage(U id,const char *source)
+{
+    enum { capacity = 4096, badStage = 3, sentinel = 0x12345678 };
+    U words[capacity] = {sentinel};
+    U before = moduleCount;
+    VkShaderModule vs = pending[0], fs = pending[1];
+    int length = (int)strlen(source);
+    REQUIRE(!boomPrepareStage(badStage,source,length,words,sizeof words));
+    REQUIRE(!boomPrepareStage(id,NULL,length,words,sizeof words));
+    REQUIRE(!boomPrepareStage(id,source,-1,words,sizeof words));
+    REQUIRE(!boomPrepareStage(id,source,length,NULL,sizeof words));
+    REQUIRE(!boomPrepareStage(id,"bad",3,words,sizeof words));
+    REQUIRE(words[0] == sentinel);
+
+    U size = boomPrepareStage(id,source,length,words,sizeof words);
+    REQUIRE(size > 0 && size <= sizeof words);
+    words[0] = sentinel;
+    REQUIRE(!boomPrepareStage(id,source,length,words,size-1));
+    REQUIRE(words[0] == sentinel);
+    REQUIRE(boomPrepareStage(id,source,length,words,size) == size);
+    REQUIRE(!boomError() && moduleCount == before && pending[0] == vs && pending[1] == fs);
+
+    REQUIRE(!boomCachedStage(id,source,length,words,size,sizeof words));
+    REQUIRE(moduleCount == before+1 && pending[id-1] && pending[id-1] == modules[before].module);
+}
+
 static void checkStageCache(void)
 {
     enum { capacity = 4096, vertex = 1, badMagic = 0 };
@@ -455,6 +481,8 @@ int main(void)
     if (!boomError()) checkInterpolation();
 #ifndef __APPLE__
     if (!boomError()) checkStageCache();
+    if (!boomError()) checkPreparedStage(1,"#version 450\nvoid main(){gl_Position=vec4(1,0,1,1);}");
+    if (!boomError()) checkPreparedStage(2,"#version 450\nvoid main(){gl_FragDepth=0.5;}");
 #endif
     if (!boomError()) checkDriverCache();
     boomClose();

@@ -157,6 +157,7 @@ Action[] tests =
     ShaderTests.Gx2PipelineCache,
     ShaderTests.Gx2WarmQueue,
     ShaderTests.Gx2Variants,
+    ShaderTests.Gx2StagePreparation,
     ShaderTests.LcdComposition,
     ShaderTests.DisplayTransfers,
     LcdHistoryTests.TransferLifetime,

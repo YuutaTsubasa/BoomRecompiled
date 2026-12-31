@@ -4,9 +4,10 @@ namespace Boom.Wiiu;
 
 internal sealed class StoryCoop
 {
-    private enum Area { Other, Hub, Stage }
+    private enum Area { Other, Hub, Excavation, Stage }
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string STAGE = LEVELS + "level", HUB = LEVELS + "hub";
+    private const string EXCAVATION = HUB + "01_excavationsite" + STREAM;
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
     private const string COUNT = "GetHumanCount__15CBrbAICompanionSFv";
     private const string CONTROL = "IsPlayerControlled__15CBrbAICompanionCFv";
@@ -21,11 +22,12 @@ internal sealed class StoryCoop
     private volatile Area _area;
     private int _changes;
 
+    internal bool Excavating => _area == Area.Excavation;
     internal bool Active => _active;
     internal bool SoloScene => _supported && !_active && _area != Area.Other;
     internal RunSpeed Speed => _area switch
     {
-        Area.Hub => LiveOptions.Current.FasterHub,
+        Area.Hub or Area.Excavation => LiveOptions.Current.FasterHub,
         Area.Stage => LiveOptions.Current.FasterStage,
         _ => RunSpeed.Off
     };
@@ -46,11 +48,13 @@ internal sealed class StoryCoop
 
         lock (_gate)
         {
-            _area = path.StartsWith(HUB, comparison)
-                ? Area.Hub
-                : path.StartsWith(STAGE, comparison)
-                    ? Area.Stage
-                    : Area.Other;
+            _area = path switch
+            {
+                _ when path.Equals(EXCAVATION, comparison) => Area.Excavation,
+                _ when path.StartsWith(HUB, comparison) => Area.Hub,
+                _ when path.StartsWith(STAGE, comparison) => Area.Stage,
+                _ => Area.Other
+            };
             _changes = NONE;
             if (_area == Area.Other) _active = false;
         }
