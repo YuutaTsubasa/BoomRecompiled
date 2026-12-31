@@ -104,6 +104,8 @@ Action[] tests =
     QualityTests.RenderTargets,
     CoopLayoutTests.Preferences,
     CoopLayoutTests.Requests,
+    StoryCoopTests.FirstLevelProfile,
+    StoryCoopTests.LevelProfileStorage,
     StoryCoopTests.StoryPlayers,
     NativeFrameLimitTests.LimitScope,
     NativeFrameLimitTests.RateChanges,

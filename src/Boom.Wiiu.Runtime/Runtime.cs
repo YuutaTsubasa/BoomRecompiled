@@ -93,7 +93,7 @@ public static unsafe partial class Runtime
         Guest.SlotElement = Completion?.Element ?? SlotCompletion.UNKNOWN;
         Occlusion = new(symbols);
         Split = new(symbols);
-        Coop = new(symbols);
+        Coop = new(symbols, LevelProfile.Start);
         PhotoCamera.Configure(symbols);
         FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);

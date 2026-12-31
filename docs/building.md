@@ -490,6 +490,21 @@ for a matching `.disckey` file and `wiiu-common.key`, or prompts for them.
   waiting games used about 1.9 GB of memory in local testing. Pass
   `--no-preload` to disable it.
 
+### Rise of Lyric level profiles
+
+On desktop builds with dynamic compilation and at least four available
+logical processors, the first supported story hub or stage opened in a
+game process starts a local .NET compilation profile. On later launches
+into that level, .NET can compile previously used methods in the
+background while the level loads. The first visit records the profile.
+No SDK or extra setup is needed.
+
+The profiles are private to the player. They live under
+`__work__/rol/jit/` beside the executable on Windows and Linux, or under
+`BoomRecompiled/__work__/rol/jit/` in local application data on macOS.
+To start fresh, quit the game and move that folder aside. An unwritable
+folder leaves the game on its regular compilation path.
+
 ### Optional startup cache
 
 After building a game, run `./precompile.ps1 -Game sc` for Shattered Crystal
