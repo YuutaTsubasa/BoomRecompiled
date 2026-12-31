@@ -8,6 +8,8 @@ internal static class CrystalStageTests
     private static readonly Screens.Rect EXIT = new(260, 184, 60, 56), PAPER = new(106, 90, 206, 68);
     private static readonly Screens.Rect HEADING = new(126, 32, 60, 18);
     private static readonly Screens.Rect LEFT = new(0, 14, 40, 16), RIGHT = new(280, 14, 40, 16);
+    private static readonly Screens.Rect LAUNCHER = new(0, 34, 60, 68);
+    private const uint LAUNCHER_BLUE = 0x15203b;
 
     private static readonly Screens.Rect TIMER = new(180, 0, 40, 2), RING = new(8, 8, 16, 12);
     private static readonly Screens.Rect[] TREE = [new(373, 7, 8, 6), new(367, 16, 3, 14), new(385, 16, 3, 14), new(370, 30, 14, 3)];
@@ -100,8 +102,38 @@ internal static class CrystalStageTests
         Equal(true, Screens.SlingshotActive);
         Array.Clear(top);
         Array.Clear(bottom);
-        Screens.Observe(top, bottom, frame + pause);
+        frame += pause;
+        Screens.Observe(top, bottom, frame++);
         Equal(false, Screens.SlingshotActive);
+
+        Paint(LEFT, magenta);
+        Paint(RIGHT, magenta);
+        Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.SlingshotActive);
+        Paint(EXIT, blue);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.SlingshotActive);
+        Equal(true, Screens.HighResolution);
+        Array.Clear(bottom);
+        Paint(LAUNCHER, LAUNCHER_BLUE);
+        Paint(EXIT, blue);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.SlingshotActive);
+        Array.Clear(bottom);
+        Paint(LAUNCHER, LAUNCHER_BLUE);
+        Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.SlingshotActive);
+        Equal(true, Screens.Widen);
+        Equal(false, Screens.Current.Any(layer => layer.Touch));
+        Array.Fill(top, blue);
+        Array.ForEach(Enumerable.Range(GLOW.Y, GLOW.H).ToArray(), row => Array.Fill(top, white, row * topWidth + GLOW.X, GLOW.W));
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.HighResolution);
+        Array.Clear(top);
+        Array.Clear(bottom);
+        Screens.Observe(top, bottom, frame);
+        Equal(false, Screens.SlingshotActive);
+        Equal(false, Screens.Widen);
     }
 
     internal static void RingFlash()
