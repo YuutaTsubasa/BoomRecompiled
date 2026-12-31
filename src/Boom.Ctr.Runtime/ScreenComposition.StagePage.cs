@@ -2,6 +2,8 @@ namespace Boom.Ctr;
 
 internal static partial class ScreenComposition
 {
+    internal static bool InTunnel => !FireAndIce && _scene == StageHud.TUNNEL;
+
     private static class StageHud
     {
         private const int MARGIN = 24;

@@ -149,6 +149,7 @@ public static unsafe partial class DspMixer
     {
         if (_running) return;
 
+        _tunnelPair = null;
         _running = true;
         _thread = new Thread(() => _Loop(frameDone)) { IsBackground = true, Name = THREAD_NAME, Priority = ThreadPriority.AboveNormal };
         _thread.Start();
@@ -203,11 +204,18 @@ public static unsafe partial class DspMixer
     {
         var (read, write) = _Regions();
         Array.ForEach(MIXES, Array.Clear);
+        _firstChannel = null;
         IndexRange.Apply(SOURCES, i =>
         {
             var v = VOICES[i];
             v.Parse(read + SOURCE_CONFIGS + (uint)i * CONFIG_BYTES, read + ADPCM_COEFFS + (uint)i * COEFFICIENT_BYTES);
-            if (v.Enabled) v.Generate();
+            if (v.Enabled && _tunnelPair?.Replay(v) != true) v.Generate();
+        });
+
+        _tunnelPair?.Process();
+        IndexRange.Apply(SOURCES, i =>
+        {
+            var v = VOICES[i];
             v.WriteStatus(write + SOURCE_STATUSES + (uint)i * BLOCK_BYTES);
             v.MixInto(MIXES[MAIN_BUS], MAIN_BUS);
             v.MixInto(MIXES[AUX_A], AUX_A);
