@@ -141,6 +141,7 @@ Action[] tests =
     ShaderTests.Gx2SurfaceReuse,
     ShaderTests.Gx2LinearUpload,
     ShaderTests.Gx2ProgramCache,
+    ShaderTests.StageWriteOrder,
     ShaderTests.Gx2PipelineCache,
     ShaderTests.Gx2WarmQueue,
     ShaderTests.Gx2Variants,

@@ -84,6 +84,41 @@ internal static partial class ShaderTests
         Equal(true, ps.Contains(SAMPLERS));
     }
 
+    internal static void StageWriteOrder()
+    {
+        const int count = 40, first = 0;
+        const uint format = 1;
+        const string driver = "test", vertex = "vertex", fragment = "fragment", source = "source";
+        var work = Directory.CreateTempSubdirectory();
+        var writes = new StageWrites();
+        try
+        {
+            var cache = new ProgramCache(work.FullName, driver, stages: true);
+            var shared = cache.Key(vertex, source);
+            var original = cache.Key(fragment, source);
+            byte[] buffer = [first];
+            writes.Enqueue(cache, original, format, buffer);
+            Array.ForEach(Enumerable.Range(first, count).ToArray(), index =>
+            {
+                buffer[first] = (byte)index;
+                writes.Enqueue(cache, shared, format, buffer);
+            });
+            buffer[first] = byte.MaxValue;
+            writes.Flush();
+            Equal((byte)first, ProgramCache.Read(original, out var stage)![first]);
+            Equal(format, stage);
+            Equal((byte)(count - 1), ProgramCache.Read(shared, out _)![first]);
+            writes.Enqueue(cache, shared, format, buffer);
+            writes.Flush();
+            Equal(byte.MaxValue, ProgramCache.Read(shared, out _)![first]);
+        }
+        finally
+        {
+            writes.Flush();
+            work.Delete(true);
+        }
+    }
+
     internal static void Gx2ProgramCache()
     {
         const string driver = "gl", upgrade = "new driver", vertex = "vs", pixel = "ps";

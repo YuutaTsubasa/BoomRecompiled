@@ -23,7 +23,9 @@ internal static unsafe partial class Vulkan
             uint written;
             fixed (byte* buffer = _buffer)
                 written = _load(shader, text, length, buffer, (uint)bytes, STAGE_LIMIT);
-            if (written is > NO_BYTES and <= STAGE_LIMIT) _cache.Write(path, shader, _buffer[..(int)written]);
+            if (written is > NO_BYTES and <= STAGE_LIMIT)
+                STAGE_WRITES.Enqueue(_cache, path, shader, _buffer.AsSpan(NO_BYTES, (int)written));
+
             return true;
         }
     }
@@ -32,6 +34,7 @@ internal static unsafe partial class Vulkan
     private const string VERTEX_STAGE = "vertex", PIXEL_STAGE = "fragment";
     private const int STAGE_LIMIT = 256 * 1024;
     private const uint VERTEX_ID = 1;
+    private static readonly StageWrites STAGE_WRITES = new();
 
     private static void _OpenStages(string directory)
     {
