@@ -136,6 +136,7 @@ internal static unsafe partial class Vulkan
         _stage = null;
         _hits = _count = null;
         Gl.CachedStage = null;
+        STAGE_WRITES.Flush();
         _cachePath = null;
     }
 }
