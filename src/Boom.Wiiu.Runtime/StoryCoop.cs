@@ -17,6 +17,7 @@ internal sealed class StoryCoop
     private const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
     private const int NONE = 0, SOLO = 1, PAIR = 2, STABLE_POLLS = 6;
     private readonly bool _supported;
+    private Action<string>? _firstLevel;
     private readonly Lock _gate = new();
     private volatile bool _active;
     private volatile Area _area;
@@ -32,8 +33,9 @@ internal sealed class StoryCoop
         _ => RunSpeed.Off
     };
 
-    internal StoryCoop(IReadOnlyList<RplSymbol> symbols)
+    internal StoryCoop(IReadOnlyList<RplSymbol> symbols, Action<string>? firstLevel = null)
     {
+        _firstLevel = firstLevel;
         _supported = symbols.Any(s => s.Name == COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
     }
@@ -46,6 +48,7 @@ internal sealed class StoryCoop
         if (!path.Equals(TITLE, comparison) &&
             !(path.StartsWith(LEVELS, comparison) && path.EndsWith(STREAM, comparison))) return;
 
+        Action<string>? notify = null;
         lock (_gate)
         {
             _area = path switch
@@ -57,7 +60,14 @@ internal sealed class StoryCoop
             };
             _changes = NONE;
             if (_area == Area.Other) _active = false;
+            else
+            {
+                notify = _firstLevel;
+                _firstLevel = null;
+            }
         }
+
+        notify?.Invoke(path);
     }
 
     internal static bool HiddenInPhoto(uint entity, Launcher.HiddenHero hidden)
