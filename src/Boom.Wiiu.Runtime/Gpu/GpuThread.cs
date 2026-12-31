@@ -14,6 +14,7 @@ internal static unsafe class GpuThread
     private sealed class Work
     {
         public Action? Action;
+        public List<Action>? Invalidations;
         public readonly ManualResetEventSlim Done = new(false);
     }
     private const string THREAD_NAME = "GPU";
@@ -24,6 +25,14 @@ internal static unsafe class GpuThread
     private static readonly bool INLINE_RENDER_WORK = OperatingSystem.IsWindows() && Vulkan.Requested;
     private static readonly DrawDispatch RENDER = new(_Execute);
     private static readonly BlockingCollection<Work> QUEUE = new();
+    private const int MAX_BATCH_PROCESSORS = 2;
+    private static readonly bool BATCH_INVALIDATIONS = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() &&
+        !Vulkan.Requested && Environment.ProcessorCount <= MAX_BATCH_PROCESSORS;
+    private static readonly GlInvalidations<Work> INVALIDATIONS = new((work, pending) =>
+    {
+        work.Invalidations = pending;
+        QUEUE.Add(work);
+    });
     private static readonly ManualResetEventSlim READY = new(false);
     private static Thread? _thread;
     [ThreadStatic] private static Work? _work;
@@ -79,7 +88,14 @@ internal static unsafe class GpuThread
 
     private static bool _Dispatch(Work work)
     {
-        if (INLINE_RENDER_WORK) RENDER.Dispatch(work.Action!);
+        if (BATCH_INVALIDATIONS)
+        {
+            work.Invalidations?.ForEach(_Execute);
+            work.Invalidations = null;
+            _Execute(work.Action!);
+            INVALIDATIONS.Complete();
+        }
+        else if (INLINE_RENDER_WORK) RENDER.Dispatch(work.Action!);
         else _Execute(work.Action!);
         work.Done.Set();
         return true;
@@ -135,7 +151,8 @@ internal static unsafe class GpuThread
     {
         if (!Vulkan.Requested)
         {
-            QUEUE.Add(work);
+            if (BATCH_INVALIDATIONS) INVALIDATIONS.Submit(work);
+            else QUEUE.Add(work);
             return true;
         }
 
@@ -148,6 +165,20 @@ internal static unsafe class GpuThread
             QUEUE.Add(work);
             return true;
         }
+    }
+
+    internal static void Invalidate(Action command)
+    {
+        if (BATCH_INVALIDATIONS && READY.IsSet && !Failed && Thread.CurrentThread != _thread && INVALIDATIONS.TryAppend(command)) return;
+
+        DrawOrInvalidate(command);
+    }
+
+    internal static void FlushInvalidations()
+    {
+        if (!BATCH_INVALIDATIONS || !INVALIDATIONS.NeedsFlush) return;
+
+        Invoke(static () => { });
     }
 
     public static void DrawOrInvalidate(Action action) => _Invoke(action, INLINE_RENDER_WORK);
