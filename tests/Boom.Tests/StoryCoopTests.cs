@@ -8,6 +8,7 @@ internal static class StoryCoopTests
 {
     private const string LEVELS = "/content/sonic_crytek/levels/";
     private const string STAGE = LEVELS + "level07_mysteryisland.wiiu.stream";
+    private const string EXCAVATION = LEVELS + "hub01_excavationsite.wiiu.stream";
     private const string HUB = LEVELS + "hub02b_craterlake.wiiu.stream";
     private const string TEAM = LEVELS + "bm_01_01.wiiu.stream";
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
@@ -15,6 +16,7 @@ internal static class StoryCoopTests
     private const uint ACTOR = 0x12020000, STRIDE = 0x3000, HUMAN = 7184, SLOTS = 4;
     private const uint PARTNER = ACTOR + STRIDE, SLOT = ROSTER + WORD;
     private const int POLLS = 12, FIRST = 0;
+    private const string BLOCKED = "blocked";
     private const uint MISSING = 0;
     private const byte PLAYER = 1, BOT = 0;
     private static readonly RplSymbol[] SYMBOLS =
@@ -22,6 +24,54 @@ internal static class StoryCoopTests
         new("GetHumanCount__15CBrbAICompanionSFv", 0x031F57B0, 76, 0, 0),
         new("IsPlayerControlled__15CBrbAICompanionCFv", 0x031F57A8, 8, 0, 0)
     ];
+
+    internal static void FirstLevelProfile()
+    {
+        var opened = new List<string>();
+        new StoryCoop([], opened.Add).Opened(HUB);
+        var coop = new StoryCoop(SYMBOLS, opened.Add);
+        coop.Opened(TITLE);
+        coop.Opened(TEAM);
+        coop.Opened(EXCAVATION);
+        coop.Opened(EXCAVATION);
+        coop.Opened(STAGE);
+        Equal(EXCAVATION, opened.Single());
+        Equal(false, coop.Excavating);
+        Equal(true, coop.SoloScene);
+
+        opened.Clear();
+        new StoryCoop(SYMBOLS, opened.Add).Opened(STAGE);
+        Equal(STAGE, opened.Single());
+    }
+
+    internal static void LevelProfileStorage()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var roots = new List<string>();
+            var profiles = new List<string>();
+            void Start(string path) => LevelProfile.TryStart(directory.FullName, path, roots.Add, profiles.Add);
+            Start(HUB);
+            Start(HUB.ToUpperInvariant());
+            Start(STAGE);
+            Equal(directory.FullName, roots.Distinct().Single());
+            Equal(true, profiles.All(name => name == Path.GetFileName(name)));
+            Equal(true, profiles is [var hub, var sameHub, var stage] && hub == sameHub && hub != stage);
+
+            profiles.Clear();
+            var blocked = Path.Combine(directory.FullName, BLOCKED);
+            File.WriteAllBytes(blocked, []);
+            try
+            {
+                LevelProfile.TryStart(blocked, HUB, roots.Add, profiles.Add);
+                Equal(false, profiles.Any());
+                LevelProfile.TryStart(directory.FullName, HUB, roots.Add, _ => Directory.CreateDirectory(blocked));
+            }
+            finally { File.Delete(blocked); }
+        }
+        finally { directory.Delete(); }
+    }
 
     private static void _Check(StoryCoop coop, bool expected)
     {
@@ -109,7 +159,11 @@ internal static class StoryCoopTests
 
         LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.X125, FasterStage = RunSpeed.Off };
         CheckMove(false);
+        story.Opened(EXCAVATION);
+        Equal(true, story.Excavating);
+        Equal(RunSpeed.X125, story.Speed);
         story.Opened(HUB);
+        Equal(false, story.Excavating);
         CheckMove(true);
         LiveOptions.Current = LiveOptions.Current with { FasterHub = RunSpeed.Off };
         CheckMove(false);

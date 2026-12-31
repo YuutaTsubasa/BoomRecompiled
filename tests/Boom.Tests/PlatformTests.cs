@@ -226,6 +226,7 @@ internal static class PlatformTests
         Equal(game.WiiU, info.ArgumentList.Contains(LyricProgress.OPTION));
         Equal(false, info.ArgumentList.Contains(Wiiu.Runtime.FASTER_HUB));
         VideoTests.MovementPreferences(library, reopened, game, files);
+        VideoTests.NativePreferences(library, reopened, game, files);
         Equal(false, info.ArgumentList.Contains(Wiiu.Runtime.KNUCKLES_FIX));
         Equal(false, library.NeedsKnucklesBuild(game, files.Version, dir));
         reopened.SaveKnucklesFix(true);

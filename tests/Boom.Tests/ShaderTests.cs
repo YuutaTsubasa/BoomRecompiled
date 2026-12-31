@@ -84,6 +84,102 @@ internal static partial class ShaderTests
         Equal(true, ps.Contains(SAMPLERS));
     }
 
+    internal static void StagePairing()
+    {
+        const int small = 2, available = 4;
+        const byte marker = 42;
+        const string driver = "pair", vertex = "vertex", fragment = "fragment", source = "source";
+        var work = Directory.CreateTempSubdirectory();
+        var worker = new StageWorker();
+        try
+        {
+            var cache = new ProgramCache(work.FullName, driver, stages: true);
+            var pixel = cache.Key(fragment, source);
+            var other = cache.Key(vertex, source);
+            var seen = new HashSet<string> { pixel };
+            StageWorker.Result? Compile() => new(pixel, [marker]);
+            bool Start(int count = available) => worker.StartPixel(count, pixel, seen, Compile);
+
+            Equal(false, Start());
+            seen.Clear();
+            Equal(false, Start(small));
+            Equal(true, worker.TryStart(() => null));
+            Equal(false, Start());
+            worker.Finish();
+            Equal(true, worker.Take(pixel) == null);
+
+            Equal(true, Start());
+            Equal(false, worker.TryStart(Compile));
+            worker.Finish();
+            Equal(false, Start());
+            Equal(true, worker.Take(other) == null);
+            Equal(marker, worker.Take(pixel)!.Single());
+            Equal(true, worker.Take(pixel) == null);
+            Equal(true, Start());
+            worker.Clear();
+            Equal(true, worker.Take(pixel) == null);
+
+            File.WriteAllBytes(pixel, [marker]);
+            Equal(false, Start());
+        }
+        finally
+        {
+            worker.Clear();
+            work.Delete(true);
+        }
+    }
+
+    internal static void StageWriteOrder()
+    {
+        const int count = 40, first = 0;
+        const uint format = 1;
+        const string driver = "test", vertex = "vertex", fragment = "fragment", source = "source";
+        var work = Directory.CreateTempSubdirectory();
+        var writes = new StageWrites();
+        try
+        {
+            var cache = new ProgramCache(work.FullName, driver, stages: true);
+            var shared = cache.Key(vertex, source);
+            var original = cache.Key(fragment, source);
+            byte[] buffer = [first];
+            writes.Enqueue(cache, original, format, buffer);
+            Array.ForEach(Enumerable.Range(first, count).ToArray(), index =>
+            {
+                buffer[first] = (byte)index;
+                writes.Enqueue(cache, shared, format, buffer);
+            });
+            buffer[first] = byte.MaxValue;
+            writes.Flush();
+            Equal((byte)first, ProgramCache.Read(original, out var stage)![first]);
+            Equal(format, stage);
+            Equal((byte)(count - 1), ProgramCache.Read(shared, out _)![first]);
+            writes.Enqueue(cache, shared, format, buffer);
+            writes.Flush();
+            Equal(byte.MaxValue, ProgramCache.Read(shared, out _)![first]);
+        }
+        finally
+        {
+            writes.Flush();
+            work.Delete(true);
+        }
+    }
+
+    internal static void Gx2SignedZero()
+    {
+        const string magnitude = "const uint magnitudeMask = 0x7FFFFFFFu;";
+        const string left = "(floatBitsToUint(a) & magnitudeMask) == 0u";
+        const string right = "(floatBitsToUint(b) & magnitudeMask) == 0u";
+        const string product = "(zeroA || zeroB) ? 0.0 : a * b";
+        var (vs, ps, _, _) = ShaderDecompiler.Translate(_Gx2());
+        Array.ForEach(new[] { vs, ps }, source =>
+        {
+            Equal(true, source.Contains(magnitude));
+            Equal(true, source.Contains(left));
+            Equal(true, source.Contains(right));
+            Equal(true, source.Contains(product));
+        });
+    }
+
     internal static void Gx2ProgramCache()
     {
         const string driver = "gl", upgrade = "new driver", vertex = "vs", pixel = "ps";
@@ -93,7 +189,16 @@ internal static partial class ShaderTests
         var work = Directory.CreateTempSubdirectory();
         try
         {
+            var stages = new ProgramCache(work.FullName, driver, stages: true);
+            var stage = stages.Key(vertex, pixel);
+            stages.Write(stage, format, binary);
+            Equal(true, binary.SequenceEqual(ProgramCache.Read(stage, out var stageType)!));
+            Equal(format, stageType);
+            Equal(false, stage == stages.Key(pixel, vertex));
+            Equal(false, new ProgramCache(work.FullName, driver, stages: true).Pending.Any());
             var cache = new ProgramCache(work.FullName, driver);
+            Equal(false, stage == cache.Key(vertex, pixel));
+            Equal(false, cache.Pending.Any());
             var key = cache.Key(vertex, pixel);
             var other = cache.Key(pixel, vertex);
             Equal(false, key == other);

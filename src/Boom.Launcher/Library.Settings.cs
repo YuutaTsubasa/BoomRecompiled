@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Boom.Formats;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
@@ -72,6 +73,22 @@ internal sealed partial class Library
     internal void SaveFasterHub(RunSpeed value) => _SaveSetting(MovementReward.HUB.Setting, value.Value());
     internal void SaveFasterStage(RunSpeed value) => _SaveSetting(MovementReward.STAGE.Setting, value.Value());
 
+    private const string NATIVE_60_SETTING = "rol.native-60";
+    internal bool Native60 => bool.TryParse(_ReadSetting(NATIVE_60_SETTING), out var enabled) && enabled;
+    internal void SaveNative60(bool value) => _SaveSetting(NATIVE_60_SETTING, value.ToString());
+
+    private void _AppendVideo(Game game, int version, ICollection<string> args)
+    {
+        var video = Video(game);
+        if (game.WiiU && version == WiiUContent.BASE_VERSION && Native60)
+        {
+            args.Add(LiveOptions.NATIVE_60);
+            video = video with { Rate = VideoOptions.NATIVE };
+        }
+
+        video.Append(args);
+    }
+
     private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
     internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
     internal void SaveKnucklesFix(bool value) => _SaveSetting(KNUCKLES_SETTING, value.ToString());
@@ -111,6 +128,27 @@ internal sealed partial class Library
     }
     internal void SaveAddOn(string? folder, string? ticket) =>
         _SaveSetting(DLC_SETTING, JsonSerializer.Serialize(new[] { folder, ticket }));
+
+    private const int LEVEL_PROFILE_SECONDS = 30;
+    private const string PROFILE_DELAY = "DOTNET_MultiCoreJitProfileWriteDelay";
+    private const string LEGACY_PROFILE_DELAY = "COMPlus_MultiCoreJitProfileWriteDelay";
+    private const string HEX_SECONDS = "X";
+
+    internal static void ConfigureLevelProfile(Game game, IDictionary<string, string?> environment)
+    {
+        if (!game.WiiU || !OperatingSystem.IsWindows() || environment.ContainsKey(LEGACY_PROFILE_DELAY)) return;
+
+        environment.TryAdd(PROFILE_DELAY, LEVEL_PROFILE_SECONDS.ToString(HEX_SECONDS, System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private void _ConfigureEnvironment(Game game, IDictionary<string, string?> environment)
+    {
+        environment[ControlMap.SETTING] = ControlPath(game);
+        environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
+        environment[ModLibrary.SETTING] = Mods(game).Root;
+        if (game.WiiU) _ConfigureAddOn(environment);
+        ConfigureLevelProfile(game, environment);
+    }
 
     private void _ConfigureAddOn(IDictionary<string, string?> environment)
     {

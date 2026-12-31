@@ -61,6 +61,7 @@ internal static unsafe partial class Ax
     private const string MIX_LOG = "[ax] voice {0:X8} mix dev {1}: {2}";
 
     private const int RATE = 48000, FRAME_SAMPLES = 144;
+    private const int IDLE_POLL_MS = 1, MAX_PACED_PROCESSORS = 2;
     private const int RENDERER_RATE = 32000;
     private const uint FORMAT_ADPCM = 0x00, FORMAT_PCM16 = 0x0A, FORMAT_PCM8 = 0x19;
 
@@ -167,6 +168,7 @@ internal static unsafe partial class Ax
     [Export("boom", "AxFrameLoop")]
     public static void FrameLoop(Cpu c)
     {
+        var paceIdle = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() && Environment.ProcessorCount <= MAX_PACED_PROCESSORS;
         var clock = Stopwatch.StartNew();
         long frames = INITIAL_COUNT;
         var mix = new float[FRAME_SAMPLES * STEREO];
@@ -193,7 +195,8 @@ internal static unsafe partial class Ax
 
             int count;
             lock (OUTPUT_GATE) count = _FramesDue(clock, ref frames, ref underruns, mix.Length * FLOAT_BYTES);
-            _Produce(c, mix, count, ref frames, ref callbackTicks);
+            if (count <= 0 && paceIdle) Thread.Sleep(IDLE_POLL_MS);
+            else _Produce(c, mix, count, ref frames, ref callbackTicks);
             return false;
         }
 

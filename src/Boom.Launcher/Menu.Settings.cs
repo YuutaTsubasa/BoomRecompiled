@@ -10,6 +10,9 @@ internal static unsafe partial class Program
         private readonly SettingsShortcut _shortcut = new();
 
         private bool _resumeAfterChoice;
+        private bool _native60 = library.Native60;
+        private bool _Native60(int index) => _native60 && Game.All[index].WiiU &&
+            (_files[index]?.Version ?? Formats.Wiiu.WiiUContent.BASE_VERSION) == Formats.Wiiu.WiiUContent.BASE_VERSION;
 
         public LiveOptions LiveSettings(int index)
         {
@@ -19,7 +22,7 @@ internal static unsafe partial class Program
             var movement = library.Movement;
             var original = _files[index]?.Version == Formats.Wiiu.WiiUContent.BASE_VERSION;
             return new(video.Wide, video.Rate, movement.Hub,
-                original && library.KnucklesFix, movement.Stage);
+                original && library.KnucklesFix, movement.Stage, _Native60(index));
         }
 
         public void BeginSettings(MenuPipe.Request request)
@@ -176,26 +179,31 @@ internal static unsafe partial class Program
             return true;
         }
 
+        private void _ApplyVideo(Game game, MenuAction action, int delta)
+        {
+            var current = _video[_selected];
+            var next = action switch
+            {
+                MenuAction.Aspect => current with { Wide = !current.Wide },
+                MenuAction.TvScale => current with { DoubleTv = !current.DoubleTv },
+                MenuAction.ShadowScale => current with { DoubleShadows = !current.DoubleShadows },
+                _ => current.ChangeRate(delta)
+            };
+            library.SaveVideo(game, next);
+            _video[_selected] = next;
+        }
+
         private void _ApplySetting(MenuAction action, int delta)
         {
+            if (action == MenuAction.Interpolation && _Native60(_selected)) return;
+
             var game = Game.All[_selected];
             try
             {
                 if (action is MenuAction.MainDisplay or MenuAction.TouchDisplay or MenuAction.Swap)
                     _AssignDisplay(game, action, delta);
                 else if (action is MenuAction.Aspect or MenuAction.Interpolation or MenuAction.TvScale or MenuAction.ShadowScale)
-                {
-                    var current = _video[_selected];
-                    var next = action switch
-                    {
-                        MenuAction.Aspect => current with { Wide = !current.Wide },
-                        MenuAction.TvScale => current with { DoubleTv = !current.DoubleTv },
-                        MenuAction.ShadowScale => current with { DoubleShadows = !current.DoubleShadows },
-                        _ => current.ChangeRate(delta)
-                    };
-                    library.SaveVideo(game, next);
-                    _video[_selected] = next;
-                }
+                    _ApplyVideo(game, action, delta);
                 else if (action == MenuAction.Renderer)
                 {
                     var next = _renderers[_selected] == GameRenderer.Default ? Library.Alternative : GameRenderer.Default;

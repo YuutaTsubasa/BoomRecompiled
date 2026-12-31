@@ -12,6 +12,22 @@ static U stage(U type,const char *text)
     return id;
 }
 
+static void checkSurfaceClear(U color, U depth)
+{
+    const U tint = 0x7f01ee39u;
+    const U nearPixel = 0x000000c5u, farPixel = 0xffffff1au;
+    U pixels[4] = {0};
+    boomClearTexImage(color,0,0x1908,0x1401,&tint);
+    boomClearTexImage(depth,0,0x84F9,0x84FA,&nearPixel);
+    boomGetTextureImage(color,0,0x1908,0x1401,sizeof pixels,pixels);
+    for (U i=0; i<4; ++i) REQUIRE(pixels[i] == tint);
+    boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof pixels,pixels);
+    for (U i=0; i<4; ++i) REQUIRE(pixels[i] == nearPixel);
+    boomClearTexImage(depth,0,0x84F9,0x84FA,&farPixel);
+    boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof pixels,pixels);
+    for (U i=0; i<4; ++i) REQUIRE(pixels[i] == farPixel);
+}
+
 static void check(void)
 {
     VkInstance vk;
@@ -32,6 +48,8 @@ static void check(void)
     boomNamedFramebufferTexture(target,0x8CE0,color,0);
     boomNamedFramebufferTexture(target,0x821A,depth,0);
     boomBindFramebuffer(0x8CA9,target);
+    checkSurfaceClear(color,depth);
+    READY();
     U values[] = {0x123456ff,0x22334401,0xffffff00,0x78563412};
     U read[4] = {0};
     boomTextureSubImage2D(depth,0,0,0,2,2,0x84F9,0x84FA,values);

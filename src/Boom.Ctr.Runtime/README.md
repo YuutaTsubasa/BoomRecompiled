@@ -14,6 +14,10 @@ The guest consumes the GSP interrupt queue using exclusive word operations. Publ
 
 The two US releases dispatch their first world-map states indirectly. The introductory logo shortcut checks the program ID, state address and caller before updating the state age. The two original timing fields must still be zero.
 
+## Shattered Crystal visibility
+
+Shattered Crystal builds separate matrices for scene visibility and the rotated LCD. The vertex shader widens the LCD image. During scene setup, the runtime widens the visibility frustum by the same factor before the game selects objects to draw. The two return addresses in the ARM call stack distinguish this calculation from the render and camera update passes. The lower screen uses a different aspect ratio and the HUD uses a separate far plane.
+
 ## Audio and video
 
 The DSP reads the latest shared-memory region and writes status to the other one. Every 160-sample frame at 32,728 Hz mixes up to 24 PCM8, PCM16 or ADPCM voices, applies rate conversion, filters and gain ramps, and exchanges auxiliary buses with the game. Delay and reverb remain unimplemented. The accepted playback rate is capped at 64 input samples per output sample.

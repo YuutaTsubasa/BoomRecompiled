@@ -222,6 +222,8 @@ internal static partial class Coreinit
             c.r3 = (uint)s.Count--;
             M.W32(at + SEMAPHORE_COUNT, (uint)s.Count);
         }
+
+        c.WorkerPoll = BlockingWorkerPoll.AfterWait(c.lr, Runtime.WorkerWaitReturn);
     }
 
     [Export("coreinit", "OSTryWaitSemaphore")]

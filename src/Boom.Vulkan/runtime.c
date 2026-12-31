@@ -76,13 +76,25 @@ static VkDeviceMemory heap;
 static B *mapped;
 static VkDeviceSize cursor, alignment;
 
+#include "present_modes.h"
+
 API void boomInstance(U count, const char **extensions, VkInstance *out)
 {
     VkApplicationInfo app = { .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
         .pApplicationName = "BoomRecompiled", .apiVersion = VK_API_VERSION_1_3 };
     VkInstanceCreateInfo info = { .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pApplicationInfo = &app, .enabledExtensionCount = count, .ppEnabledExtensionNames = extensions };
+#ifdef GX2_PRESENT_MODES
+    const char *names[MAX_INSTANCE_NAMES];
+    requestSurfaceModes(&info,names);
+#endif
     VK(vkCreateInstance(&info, NULL, &instance));
+#ifdef GX2_PRESENT_MODES
+    if (info.ppEnabledExtensionNames == names) {
+        PFN_vkVoidFunction proc = vkGetInstanceProcAddr(instance,"vkGetPhysicalDeviceSurfaceCapabilities2KHR");
+        memcpy(&querySurface,&proc,sizeof(querySurface));
+    }
+#endif
     *out = instance;
 }
 
@@ -376,6 +388,16 @@ API void boomDevice(VkSurfaceKHR window)
     VkDeviceCreateInfo create = { .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO, .pEnabledFeatures = &enabled,
         .pNext = &rendering, .queueCreateInfoCount = 1, .pQueueCreateInfos = &q,
         .enabledExtensionCount = extensionCount, .ppEnabledExtensionNames = extensions };
+#ifdef GX2_PRESENT_MODES
+    VkPhysicalDeviceSwapchainMaintenance1FeaturesEXT maintenance = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SWAPCHAIN_MAINTENANCE_1_FEATURES_EXT };
+    switchModes = supportsPresentModes(&maintenance);
+    if (switchModes) {
+        maintenance.pNext = &rendering;
+        create.pNext = &maintenance;
+        extensions[create.enabledExtensionCount++] = VK_EXT_SWAPCHAIN_MAINTENANCE_1_EXTENSION_NAME;
+    }
+#endif
     VK(vkCreateDevice(gpu, &create, NULL, &device));
     vkGetDeviceQueue(device, family, 0, &queue);
 #ifdef GX2_PIPELINED_PRESENT

@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace Boom.Wiiu.Gpu;
 
-internal static class GfdVariants
+internal static partial class GfdVariants
 {
     private ref struct Search(ReadOnlySpan<byte> archive, int origin, ReadOnlySpan<byte> registers, ReadOnlySpan<byte> active) : IPixelVisitor
     {

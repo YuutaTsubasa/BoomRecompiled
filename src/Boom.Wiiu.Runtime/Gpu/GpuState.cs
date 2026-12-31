@@ -75,6 +75,65 @@ internal sealed class GpuState
         return Enumerable.Range(0, TEXTURE_COUNT).Select(_ => new uint[SAMPLER_WORDS]).ToArray();
     }
 
+    private const int FIRST_SLOT = 0;
+
+    internal void CopyRasterState(GpuState source)
+    {
+        source.Color.CopyTo(Color, FIRST_SLOT);
+        source.Blend.CopyTo(Blend, FIRST_SLOT);
+        Depth = source.Depth;
+        VpX = source.VpX;
+        VpY = source.VpY;
+        VpW = source.VpW;
+        VpH = source.VpH;
+        VpNear = source.VpNear;
+        VpFar = source.VpFar;
+        ScX = source.ScX;
+        ScY = source.ScY;
+        ScW = source.ScW;
+        ScH = source.ScH;
+        BlendEnableMask = source.BlendEnableMask;
+        LogicOp = source.LogicOp;
+        ColorWriteEnable = source.ColorWriteEnable;
+        ChannelMasks = source.ChannelMasks;
+        BlendR = source.BlendR;
+        BlendG = source.BlendG;
+        BlendB = source.BlendB;
+        BlendA = source.BlendA;
+        DepthTest = source.DepthTest;
+        DepthWrite = source.DepthWrite;
+        StencilTest = source.StencilTest;
+        BackStencil = source.BackStencil;
+        DepthFunc = source.DepthFunc;
+        FrontFunc = source.FrontFunc;
+        FrontZPass = source.FrontZPass;
+        FrontZFail = source.FrontZFail;
+        FrontFail = source.FrontFail;
+        BackFunc = source.BackFunc;
+        BackZPass = source.BackZPass;
+        BackZFail = source.BackZFail;
+        BackFail = source.BackFail;
+        FrontRef = source.FrontRef;
+        FrontPreMask = source.FrontPreMask;
+        FrontWriteMask = source.FrontWriteMask;
+        BackRef = source.BackRef;
+        BackPreMask = source.BackPreMask;
+        BackWriteMask = source.BackWriteMask;
+        PolygonControl = source.PolygonControl;
+        OffsetFront = source.OffsetFront;
+        ScaleFront = source.ScaleFront;
+        OffsetBack = source.OffsetBack;
+        ScaleBack = source.ScaleBack;
+        OffsetClamp = source.OffsetClamp;
+        AlphaTest = source.AlphaTest;
+        AlphaFunc = source.AlphaFunc;
+        AlphaRef = source.AlphaRef;
+        AlphaToMask = source.AlphaToMask;
+        RasterizerEnable = source.RasterizerEnable;
+        ZClip = source.ZClip;
+        RestartIndex = source.RestartIndex;
+    }
+
     public GpuState Clone()
     {
         var fresh = new GpuState();

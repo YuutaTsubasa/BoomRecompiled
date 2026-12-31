@@ -15,6 +15,13 @@ internal sealed class FrameRate
         return success;
     }
 
+    internal int? SampleTitle(long now, FrameRate? lcd, int target)
+    {
+        var output = Sample(now);
+        var updates = lcd?.Sample(now);
+        return target == VideoOptions.NATIVE && lcd != null ? updates : output;
+    }
+
     internal int? Sample(long now)
     {
         var elapsed = now - _start;
@@ -116,6 +123,8 @@ internal sealed class FramePacer(int fps)
         _next = deadline + _period;
         if (_duration > _period)
         {
+            if (_next - _phaseStart < _period * TOLERANCE) _next += _period;
+
             var elapsed = Math.Max(START_PHASE, deadline - _phaseStart);
             var rounded = Math.Round(elapsed / _period) * _period;
             if (Math.Abs(rounded - elapsed) < _period * TOLERANCE) elapsed = rounded;

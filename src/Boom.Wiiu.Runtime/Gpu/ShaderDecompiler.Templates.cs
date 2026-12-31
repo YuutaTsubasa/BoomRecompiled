@@ -311,7 +311,12 @@ internal static partial class ShaderDecompiler
             """;
         private const string MAIN_END = "}\n";
         private const string GLSL_BUILTINS = """
-                float mul_nonieee(float a, float b) { return (a == 0.0 || b == 0.0) ? 0.0 : a * b; }
+                float mul_nonieee(float a, float b) {
+                    const uint magnitudeMask = 0x7FFFFFFFu;
+                    bool zeroA = (floatBitsToUint(a) & magnitudeMask) == 0u;
+                    bool zeroB = (floatBitsToUint(b) & magnitudeMask) == 0u;
+                    return (zeroA || zeroB) ? 0.0 : a * b;
+                }
                 float recip_ff(float a) { return a == 0.0 ? 3.402823466e+38 : 1.0 / a; }
                 float rsq_ff(float a) { return a == 0.0 ? 3.402823466e+38 : inversesqrt(a); }
                 int mulhi_i(int a, int b) { int hi, lo; imulExtended(a, b, hi, lo); return hi; }

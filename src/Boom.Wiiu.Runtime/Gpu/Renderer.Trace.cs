@@ -11,13 +11,6 @@ namespace Boom.Wiiu.Gpu;
 
 internal static unsafe partial class Renderer
 {
-    private static TexKind[] _Kinds(uint[] texStructs)
-    {
-        var k = new TexKind[TEXTURE_SLOTS];
-        IndexRange.Apply(TEXTURE_SLOTS, i => k[i] = texStructs[i] == 0 ? TexKind.Tex2D : Surfaces.Kind(M.R32(texStructs[i])));
-        return k;
-    }
-
     public static readonly long[] PHASE_TICKS = new long[4];
     private static long _phaseT;
     private static void _Phase(int i) { var t = System.Diagnostics.Stopwatch.GetTimestamp(); PHASE_TICKS[i] += t - _phaseT; _phaseT = t; }

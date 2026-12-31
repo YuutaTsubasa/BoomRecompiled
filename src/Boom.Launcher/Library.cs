@@ -365,10 +365,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
             info.ArgumentList.Add(game.Id);
         }
 
-        if (!MobileHost.Active) info.Environment[ControlMap.SETTING] = ControlPath(game);
-        if (!MobileHost.Active) info.Environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
-        if (!MobileHost.Active) info.Environment[ModLibrary.SETTING] = Mods(game).Root;
-        if (!MobileHost.Active && game.WiiU) _ConfigureAddOn(info.Environment);
+        if (!MobileHost.Active) _ConfigureEnvironment(game, info.Environment);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image]
             : [dir, CCI_OPTION, files.Image];
@@ -378,7 +375,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(MENU_OPTION);
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
-        Video(game).Append(info.ArgumentList);
+        _AppendVideo(game, files.Version, info.ArgumentList);
         if (game.WiiU)
         {
             CheckAwards(game, files.Version);

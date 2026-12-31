@@ -18,7 +18,11 @@ internal static unsafe partial class Renderer
         var surf = Surfaces.Target(t);
         if (surf is null) return;
 
-        var fbo = _Framebuffer([surf, null, null, null, null, null, null, null], [t.Slice, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY, EMPTY], null, EMPTY);
+        var colors = new ColorSurfaces();
+        colors[EMPTY] = surf;
+        var key = new FramebufferKey();
+        key[EMPTY] = new(surf.Tex, t.Slice);
+        var fbo = _Framebuffer(key, colors, null);
         Gl.Disable(Gl.SCISSOR_TEST);
         Gl.ColorMaski(EMPTY, ENABLED, ENABLED, ENABLED, ENABLED);
         var c = stackalloc float[WORD_BYTES] { r, g, b, a };
@@ -33,7 +37,9 @@ internal static unsafe partial class Renderer
         var surf = Surfaces.Target(t);
         if (surf is null) return;
 
-        var fbo = _Framebuffer(new GlSurface?[COLOR_SLOTS], new uint[COLOR_SLOTS], surf, t.Slice);
+        var key = new FramebufferKey();
+        key[FramebufferKey.DEPTH] = new(surf.Tex, t.Slice);
+        var fbo = _Framebuffer(key, default, surf);
         Gl.Disable(Gl.SCISSOR_TEST);
         Gl.DepthMask(ENABLED);
         Gl.StencilMaskSeparate(Gl.FRONT_AND_BACK, STENCIL_MASK);

@@ -19,6 +19,8 @@ internal static class SplitRouteTests
     private const uint RESPAWNING = 11, PULLING = 44, IDLE = 1, STOP = 1, FREE = 0, SLOTS = 4;
     private const byte PLAYER = 1, BOT = 0;
     private const float CENTER = 1118, LEVER = 608, FLOOR = 68, OUTSIDE = 685;
+    private const uint TRAVEL_SONIC = ENTITY_PAGE + STEP, TRAVEL_PARTNER = PIT_PAGE + STEP;
+    private const uint UNMAPPED_PAGE = 0x108C0000;
     private static readonly RplSymbol[] SYMBOLS =
     [
         new("GetHumanCount__15CBrbAICompanionSFv", 0x031F57B0, 76, 0, 0),
@@ -78,19 +80,53 @@ internal static class SplitRouteTests
         _Respawn(fix, FREE);
     }
 
-    private static void _EnterPit(SplitRoute fix, float height = BRIDGE_Z)
+    private static void _Relocate(uint actor, uint entity, float x, float y, float z)
+    {
+        M.W32(actor + ENTITY, entity);
+        M.WF32(entity + X, x);
+        M.WF32(entity + Y, y);
+        M.WF32(entity + Z, z);
+    }
+
+    private static void _TravelToPlant(SplitRoute fix)
     {
         _Reset();
-        M.W32(SONIC + ENTITY, PIT_SONIC);
-        M.W32(KNUCKLES + ENTITY, PIT_KNUCKLES);
+        _Relocate(SONIC, TRAVEL_SONIC, CENTER, LEVER, FLOOR);
+        _Relocate(AMY, TRAVEL_PARTNER, CENTER, LEVER, FLOOR);
+        fix.Opened(PLANT);
+    }
+
+    private static void _CheckTravel(SplitRoute fix)
+    {
+        _TravelToPlant(fix);
+        fix.OnInput();
+        _Fall(fix, AMY, STOP);
+        _Fall(fix, SONIC, STOP);
+
+        M.W32(AMY + ENTITY, POSITION);
+        _Respawn(fix, FREE);
+
+        _TravelToPlant(fix);
+        M.W32(AMY + ENTITY, UNMAPPED_PAGE);
+        fix.OnInput();
+        _Respawn(fix, FREE);
+
+        _TravelToPlant(fix);
+        M.W32(AMY + ENTITY, uint.MaxValue);
+        fix.OnInput();
+        _Respawn(fix, FREE);
+    }
+
+    private static void _EnterPit(SplitRoute fix, float height = BRIDGE_Z, uint sonic = PIT_SONIC, uint knuckles = PIT_KNUCKLES)
+    {
+        _Reset();
+        _Relocate(SONIC, sonic, BRIDGE_X, BRIDGE_Y, height);
+        _Relocate(KNUCKLES, knuckles, BRIDGE_X, BRIDGE_Y, PLATFORM_Z);
         M.W32(SONIC + STATE, IDLE);
         M.W32(KNUCKLES + STATE, IDLE);
-        M.WF32(PIT_SONIC + X, BRIDGE_X);
-        M.WF32(PIT_SONIC + Y, BRIDGE_Y);
-        M.WF32(PIT_SONIC + Z, height);
         fix.Opened(PIT);
         fix.OnInput();
-        M.WF32(PIT_SONIC + Z, PLATFORM_Z);
+        M.WF32(sonic + Z, PLATFORM_Z);
     }
 
     private static void _Fall(SplitRoute fix, uint actor, uint expected)
@@ -123,6 +159,10 @@ internal static class SplitRouteTests
         _Fall(fix, SONIC, STOP);
         _Fall(fix, KNUCKLES, STOP);
 
+        _FallAfterReunion(fix);
+
+        _EnterPit(fix, sonic: TRAVEL_SONIC, knuckles: TRAVEL_PARTNER);
+        _Fall(fix, KNUCKLES, STOP);
         _FallAfterReunion(fix);
 
         _EnterPit(fix, PLATFORM_Z);
@@ -158,6 +198,7 @@ internal static class SplitRouteTests
         M.Map(TABLE_PAGE, PAGE);
         M.Map(ACTOR, PAGE);
         M.Map(ENTITY_PAGE, PAGE);
+        M.Map(PIT_PAGE, PAGE);
         var unsupported = new SplitRoute(SYMBOLS[..^1]);
         _Reset();
         unsupported.Opened(PLANT);
@@ -165,6 +206,7 @@ internal static class SplitRouteTests
         _Respawn(unsupported, FREE);
 
         var fix = new SplitRoute(SYMBOLS);
+        _CheckTravel(fix);
         _RejectOtherStates(fix);
         _Reset();
         fix.Opened(PLANT);

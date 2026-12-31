@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -27,6 +27,7 @@ internal sealed class ExtraPages
         Improvement.HubRun, Improvement.StageRun, Improvement.AddOn
     ];
     private static readonly Improvement[] HANDHELD_OPTIONS = [Improvement.Scale];
+    private static readonly Improvement[] NATIVE_OPTION = [Improvement.Native60];
     private static readonly Improvement[] BASE_GAME_FIXES = [Improvement.KnucklesFix];
     private static readonly Improvement[] LOCAL_LINK = [Improvement.Link];
 
@@ -56,7 +57,9 @@ internal sealed class ExtraPages
     internal LyricAwards Awards { get; private set; }
     internal bool CanClear => Current == ExtraSection.Achievements && Awards != LyricAwards.None;
     internal bool Actionable => CanRestore || CanClear || Current == ExtraSection.Improvement && !Locked(Item);
-    internal bool Locked(Improvement item) => MovementReward.For(item)?.Locked(Awards) == true;
+    internal bool Locked(Improvement item) => item == Improvement.Interpolation
+        ? Values.Native60
+        : MovementReward.For(item)?.Locked(Awards) == true;
     internal bool Bound => _folder != null;
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
@@ -71,7 +74,8 @@ internal sealed class ExtraPages
         var game = Game.All[gameIndex];
         var original = game.WiiU && version == WiiUContent.BASE_VERSION;
         AddOn = game.WiiU && library.AddOn.Folder != null;
-        Values = new(Accurate: game.WiiU && library.AccurateCompletion, KnucklesFix: original && library.KnucklesFix);
+        Values = new(Accurate: game.WiiU && library.AccurateCompletion, KnucklesFix: original && library.KnucklesFix,
+            Native60: original && library.Native60);
         Items = _Items(game, original);
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
         Sections = game.WiiU
@@ -87,6 +91,7 @@ internal sealed class ExtraPages
         return
         [
             Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
+            .. original ? NATIVE_OPTION : [],
             .. game.WiiU ? WII_U_OPTIONS : HANDHELD_OPTIONS,
             .. original ? BASE_GAME_FIXES : [],
             .. link ? LOCAL_LINK : []
@@ -166,7 +171,7 @@ internal sealed class ExtraPages
             if (changed == Values) return;
 
             Values = changed;
-            if (Item is Improvement.HubRun or Improvement.StageRun or Improvement.Completion or Improvement.KnucklesFix)
+            if (Item is Improvement.HubRun or Improvement.StageRun or Improvement.Completion or Improvement.KnucklesFix or Improvement.Native60)
                 _reset?.Invoke();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }

@@ -153,6 +153,7 @@ internal static partial class ScreenComposition
     private static readonly Layer[] LOADING = [BACKDROP, new(true, BOTTOM, new(200, 30, 880, 660))];
     private static readonly Layer[] STAGE_ONLY = [WIDE];
     private static readonly Layer[] SLINGSHOT = [WIDE, new(true, BOTTOM, new(808, 360, 448, 336), Style.Card)];
+    private static readonly Layer[] SLINGSHOT_FLIGHT = [WIDE];
     private static readonly Rect HINT_STRIP = new(24, 528, 622, 168);
     private static readonly Layer HINT_DETAIL = new(true, BOTTOM, new(184, 234, 448, 336));
     private static readonly Layer[] HINT_FALLBACK = [WIDE, new(true, BOTTOM, new(24, 456, 320, 240))];
@@ -262,6 +263,8 @@ internal static partial class ScreenComposition
             return;
         }
 
+        if (_scene == MOVIE && _ReplayExit(bottom)) return;
+
         if (!FireAndIce && _ObserveCrystal(top, bottom, frame)) return;
 
         bool playing = _scene[0] == WIDE;
@@ -277,7 +280,7 @@ internal static partial class ScreenComposition
     private static void _ObserveGameplay(uint[] top, uint[] bottom, long frame, bool playing)
     {
         var stage = _StageVisible(top);
-        if (!FireAndIce && (_ObserveTunnel(bottom, stage, frame) || _ObserveSubmarine(top, bottom))) return;
+        if (!FireAndIce && (_ObserveTunnel(top, bottom, stage, frame) || _ObserveSubmarine(top, bottom))) return;
 
         if (stage && !playing && _StagePromptVisible(bottom)) _lastLevel = frame;
 
@@ -297,6 +300,8 @@ internal static partial class ScreenComposition
     private static void _UpdateMap(uint[] top, uint[] bottom, long frame, bool playing, int sign, bool controls)
     {
         var next = _MapOrLoading(top, bottom, sign, controls);
+        if (next == ADVENTURE && (_scene == STORY || _scene == TRANSITION) && _ReplayExit(bottom)) return;
+
         if (next != ADVENTURE)
             _lastMap = frame;
         else if (!playing && frame - _lastMap <= MAP_LINGER)
@@ -352,6 +357,8 @@ internal static partial class ScreenComposition
 
     private static Layer[] _MapOrLoading(uint[] top, uint[] bottom, int sign, bool controls)
     {
+        if (_MapSlingshot(bottom, controls) is { } launch) return launch;
+
         static int Samples(uint[] pixels, int stride, Rect r, Func<uint, bool> test) => Count(pixels, stride, r, test, COARSE);
         static bool Dark(uint p) => !HasAny(p, WHITE_MASK);
         static bool Cloud(uint p) => Mask(p, WHITE_MASK) == WHITE_MASK;

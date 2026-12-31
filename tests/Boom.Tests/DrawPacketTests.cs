@@ -1,0 +1,114 @@
+using Boom.Wiiu.Gpu;
+using static Boom.Tests.Check;
+
+namespace Boom.Tests;
+
+internal static class DrawPacketTests
+{
+    private const int FIRST = 0, NEXT = 1, PREFIX = 4;
+    private const byte ORIGINAL = 42, CHANGED = 97;
+    private const string CACHE = "cache", DRAW = "draw";
+
+    internal static void Order()
+    {
+        var events = new List<string>();
+        var batch = new GlCommandBatch<string>((command, actions) =>
+        {
+            actions?.ForEach(a => a());
+            events.Add(command);
+        });
+        Action Capture(int slot) => () => events.Add(slot.ToString());
+
+        Equal(true, batch.TryRecord(Capture));
+        Equal(true, batch.TryRecord(Capture));
+        Equal(true, batch.TryAppend(() => events.Add(CACHE)));
+        Equal(false, batch.TryRecord(Capture));
+        Equal(true, batch.NeedsFlush);
+        Equal(FIRST, events.Count);
+        batch.Submit(DRAW);
+        Equal(false, batch.TryRecord(Capture));
+        batch.Complete();
+        Equal(false, batch.NeedsFlush);
+        Equal(true, events.SequenceEqual([FIRST.ToString(), NEXT.ToString(), CACHE, DRAW]));
+    }
+
+    internal static void Lifetime()
+    {
+        var source = new GpuState
+        {
+            RestartIndex = ORIGINAL, AlphaRef = ORIGINAL,
+            VertexShader = ORIGINAL, PixelShader = ORIGINAL, FetchShader = ORIGINAL
+        };
+        source.Blend[FIRST].Control = ORIGINAL;
+        source.Color[FIRST] = new(default, FIRST, NEXT, false, ORIGINAL);
+        var packet = new GpuState();
+        packet.CopyRasterState(source);
+        source.RestartIndex = CHANGED;
+        source.Blend[FIRST].Control = CHANGED;
+        source.Color[FIRST] = null;
+        source.AlphaRef = CHANGED;
+        Equal((uint)FIRST, packet.VertexShader);
+        Equal((uint)FIRST, packet.PixelShader);
+        Equal((uint)FIRST, packet.FetchShader);
+        Equal((uint)ORIGINAL, packet.RestartIndex);
+        Equal((uint)ORIGINAL, packet.Blend[FIRST].Control);
+        Equal((uint)ORIGINAL, packet.Color[FIRST]!.Struct);
+        Equal((float)ORIGINAL, packet.AlphaRef);
+
+        byte[] vertices = [ORIGINAL];
+        var payload = new DrawPayload();
+        Equal(true, payload.Begin(PREFIX));
+        Equal(true, payload.Append(vertices));
+        vertices[FIRST] = CHANGED;
+        Equal(ORIGINAL, payload.Bytes[PREFIX]);
+        Equal(false, payload.Begin(DrawPayload.CAPACITY + NEXT));
+        Equal(PREFIX + NEXT, payload.Length);
+        Equal(true, payload.Begin(DrawPayload.CAPACITY));
+        Equal(false, payload.Append(vertices));
+        Equal(true, payload.Begin(FIRST));
+        Equal(true, payload.Append(vertices));
+        Equal(CHANGED, payload.Bytes[FIRST]);
+    }
+
+    internal static void InFlight()
+    {
+        var queue = new Queue<List<Action>?>();
+        var batch = new GlCommandBatch<int>((_, commands) => queue.Enqueue(commands));
+        var executed = false;
+        Action Capture(int slot) => () => executed = true;
+
+        Equal(true, batch.TryRecord(Capture));
+        Equal(false, batch.TryRecord(_ => null));
+        batch.Submit(FIRST);
+        batch.Submit(NEXT);
+        Equal(false, executed);
+        Equal(true, batch.NeedsFlush);
+        Equal(false, batch.TryRecord(Capture));
+        queue.Dequeue()!.ForEach(command => command());
+        batch.Complete();
+        Equal(true, executed);
+        Equal(false, batch.TryRecord(Capture));
+        Equal(true, queue.Dequeue() == null);
+        batch.Complete();
+        Equal(true, batch.TryRecord(Capture));
+    }
+
+    internal static void Fences()
+    {
+        var slots = new List<int>();
+        var batch = new GlCommandBatch<int>((_, commands) => commands?.ForEach(a => a()));
+        Action Capture(int slot) => () => slots.Add(slot);
+
+        Equal(false, batch.TryRecord(_ => null));
+        var expected = Enumerable.Range(FIRST, GlCommandBatch<int>.MAX_DRAWS).ToList();
+        expected.ForEach(_ => Equal(true, batch.TryRecord(Capture)));
+        Equal(false, batch.TryRecord(Capture));
+        batch.Submit(FIRST);
+        batch.Complete();
+        Equal(true, slots.SequenceEqual(expected));
+        Equal(true, batch.TryRecord(Capture));
+        batch.Submit(NEXT);
+        batch.Complete();
+        Equal(FIRST, slots.Last());
+    }
+}
