@@ -47,6 +47,8 @@ public static unsafe partial class Runtime
         LiveOptions.Current.KnucklesFix && Coop?.KeepKnucklesAttack(actor, caller) == true;
     internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
+    private const int MAX_PACED_PROCESSORS = 2;
+    internal static uint WorkerWaitReturn { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
     public static uint SdaBase, Sda2Base;
 
@@ -86,6 +88,8 @@ public static unsafe partial class Runtime
         _BindImports(Image.Imports.Values);
 
         var symbols = Image.Rpl.Symbols().ToList();
+        if (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() && Environment.ProcessorCount <= MAX_PACED_PROCESSORS)
+            WorkerWaitReturn = BlockingWorkerPoll.FindWaitReturn(symbols);
         Completion = SlotCompletion.Create(symbols, GameLaunch.Arguments);
         Guest.ScoreDraw = Completion?.DrawReturn ?? SlotCompletion.UNKNOWN;
         Guest.SlotElement = Completion?.Element ?? SlotCompletion.UNKNOWN;
@@ -124,6 +128,7 @@ public static unsafe partial class Runtime
             Split = null;
             Occlusion = null;
             RoadNormalCopy = RoadNormal.UNKNOWN;
+            WorkerWaitReturn = BlockingWorkerPoll.DISABLED;
             Fs.CloseContent();
         }
     }
