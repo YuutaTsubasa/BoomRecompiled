@@ -42,6 +42,7 @@ try {
                          '-p:IncludeNativeLibrariesForSelfExtract=true', '-p:PublishTrimmed=false',
                          '-p:EnableCompressionInSingleFile=false')
         }
+        if ($portable -and $rid -eq 'linux-x64') { $publish += '-p:BoomLinuxRoslyn=true' }
         if ($portable -and $IosPreviewSha256) { $publish += "-p:BoomIosPreviewSha256=$IosPreviewSha256" }
         dotnet publish "$source/src/Boom.Launcher/Boom.Launcher.csproj" -c Release -m:1 -r $rid @publish -p:UseAppHost=true -p:DebugType=None -p:DebugSymbols=false -o "$work/$rid/publish"
         if ($LASTEXITCODE -ne 0) { throw "Launcher build failed for $rid." }

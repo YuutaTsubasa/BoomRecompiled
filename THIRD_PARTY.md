@@ -32,7 +32,9 @@ suggesting custom model imports.
 
 Self-contained desktop previews bundle the .NET 11 runtime and the
 [Roslyn C# compiler](https://github.com/dotnet/roslyn/blob/main/License.txt)
-from the build SDK. Both use the MIT license, copyright .NET Foundation
+from the build SDK on Windows and macOS. Linux previews use the portable
+Microsoft.CodeAnalysis.CSharp 5.12.0 package from NuGet to avoid loading
+Windows-native SDK images. Both use the MIT license, copyright .NET Foundation
 and Contributors. See `notices/dotnet/LICENSE.TXT` for the shared license
 and `notices/dotnet/THIRD-PARTY-NOTICES.TXT` for the runtime notices.
 
