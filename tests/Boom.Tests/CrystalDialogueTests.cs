@@ -80,6 +80,17 @@ internal static class CrystalDialogueTests
         Screens.Observe(top, bottom, frame++);
         Equal(grid, Screens.Current);
         _Pause(top, bottom, ref frame);
+        const int clock = 180, clockWidth = 40, rings = 805, ringWidth = 35, afterResume = 16;
+        const uint gold = 0xffb000;
+        Array.Clear(top);
+        Array.Fill(top, WHITE, clock, clockWidth);
+        Array.Fill(top, gold, rings, ringWidth);
+        Array.Fill(bottom, WHITE);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Equal(false, Screens.Current.Any(layer => layer.Touch));
+        Array.Clear(bottom);
+        frame += afterResume;
         Array.Fill(top, LOADING_CYAN);
         Screens.Observe(top, bottom, frame++);
         var loading = Screens.Current;

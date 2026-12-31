@@ -14,6 +14,7 @@ internal static class CrystalHudTests
     private static readonly Screens.Rect GRID = new(64, 40, 192, 144);
     private static readonly Screens.Rect HEADER = new(0, 0, 320, 40);
     private static readonly Screens.Rect ROW = new(4, 52, 308, 36);
+    private static readonly Screens.Rect BACK = new(186, 180, 60, 60), LEFT = new(0, 180, 60, 60);
 
     private const int WIPE_START = 16, WIPE_END = 94, AFTER_RETRY = 140;
 
@@ -120,6 +121,22 @@ internal static class CrystalHudTests
         Screens.Observe(top, bottom, frame++);
         Equal(page, Screens.Current);
         _CheckCorner(Screens.Current);
+        Array.Clear(bottom);
+        Paint(GRID, land);
+        Paint(LEFT, blue);
+        Paint(BACK, blue);
+        Paint(RIGHT, blue);
+        Screens.Observe(top, bottom, frame++);
+        Equal(page, Screens.Current);
+        _CheckCorner(Screens.Current);
+        const int wipe = 16;
+        const uint black = 0, gold = 0xffb000;
+        const int rings = 805, ringWidth = 35;
+        Array.Fill(top, black, rings, ringWidth);
+        frame += wipe;
+        Screens.Observe(top, bottom, frame++);
+        Equal(page, Screens.Current);
+        Array.Fill(top, gold, rings, ringWidth);
         Array.Clear(bottom);
         Paint(MARKER, blue);
         Paint(RIGHT, blue);
