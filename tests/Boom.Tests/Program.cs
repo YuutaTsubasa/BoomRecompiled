@@ -192,6 +192,7 @@ Action[] tests =
     PlatformTests.SettingsRoundTrips,
     PlatformTests.SettingsSignals,
     PlatformTests.CancelBeforeConnect,
+    SubcorePollTests.SustainedPolling,
     PlatformTests.EmbeddedPerformanceFocus,
     BackgroundTests.FocusChanges,
     BackgroundTests.OptionsRoundTrip,

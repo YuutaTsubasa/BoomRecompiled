@@ -65,6 +65,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPointer.cs" Link="EmbeddedPointer.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/TvLayout.cs" Link="TvLayout.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/VpadTouch.cs" Link="VpadTouch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/SubcorePolls.cs" Link="SubcorePolls.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPerformance.cs" Link="EmbeddedPerformance.cs" />
     <Compile Include="../../src/ControlMap.cs" Link="ControlMap.cs" />
     <Compile Include="../../src/BackgroundPlayback.cs" Link="BackgroundPlayback.cs" />
