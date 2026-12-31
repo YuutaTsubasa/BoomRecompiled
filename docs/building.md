@@ -370,13 +370,22 @@ The GX2 shaderc backend also caches individual stages in the local
 quit and move just that folder aside. Keep the driver cache and graphics
 settings unchanged when comparing runs. Never distribute either cache.
 
+When both stages of a draw are missing, GX2 can compile the pixel stage
+on a worker while the render thread compiles the vertex stage. Both
+sources are already known. The worker returns only SPIR-V bytes, and
+the render thread still creates both Vulkan modules in order. This needs
+at least four logical processors available to the runtime and the native
+`boomPrepareStage` entry point. A busy worker or failed preparation
+leaves the normal synchronous path available.
+
 On a stage miss at the Excavation Site, the runtime can prepare likely
 vertex and pixel stages from the player's loaded shader archives. Size and
 interface hints select candidates only. The draw must match the stage type
 and complete translated source before it can use a result. Preparation
-runs one job at a time, with at most 64 shaderc calls per session. Unused
-predictions stay out of the disk cache. Pipeline creation, unpredicted
-stages and initial level loading can still stall.
+shares the worker with exact pairs. Speculation is limited to 64 shaderc
+calls per session. Unused predictions stay out of the disk cache.
+Pipeline creation, unpredicted stages and initial level loading can
+still stall.
 
 ## Build the tools
 

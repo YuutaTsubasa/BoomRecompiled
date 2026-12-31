@@ -14,20 +14,30 @@ internal static unsafe partial class Vulkan
 
         internal void EnableLookahead(nint prepare) => _meshes = new(_cache, prepare);
 
-        public bool TryCompile(uint shader, string source, byte* text, int length)
+        public bool TryCompile(uint shader, string source, byte* text, int length, string? pixel)
         {
             var path = _cache.Key(shader == VERTEX_ID ? VERTEX_STAGE : PIXEL_STAGE, source);
             if (!_seen.Add(path)) return false;
 
-            var prepared = _meshes?.Take(path);
+            var prepared = _meshes?.Worker.Take(path);
             var stage = shader;
             var data = prepared ?? ProgramCache.Read(path, out stage, STAGE_LIMIT);
             var bytes = data != null && stage == shader ? data.Length : NO_BYTES;
             if (bytes > NO_BYTES) data!.CopyTo(_buffer, NO_BYTES);
             if (bytes == NO_BYTES && _meshes != null && Runtime.Coop?.Excavating == true) _meshes.Cold = true;
+            var paired = bytes == NO_BYTES && shader == VERTEX_ID && pixel != null &&
+                _meshes?.StartPixel(pixel, _seen) == true;
             uint written;
-            fixed (byte* buffer = _buffer)
-                written = _load(shader, text, length, buffer, (uint)bytes, STAGE_LIMIT);
+            try
+            {
+                fixed (byte* buffer = _buffer)
+                    written = _load(shader, text, length, buffer, (uint)bytes, STAGE_LIMIT);
+            }
+            finally
+            {
+                if (paired) _meshes!.Worker.Finish();
+            }
+
             if (written == NO_BYTES && prepared != null) written = (uint)bytes;
             if (written is > NO_BYTES and <= STAGE_LIMIT)
                 STAGE_WRITES.Enqueue(_cache, path, shader, _buffer.AsSpan(NO_BYTES, (int)written));

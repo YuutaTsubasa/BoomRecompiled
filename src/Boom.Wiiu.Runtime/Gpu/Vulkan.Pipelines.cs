@@ -138,7 +138,7 @@ internal static unsafe partial class Vulkan
         _saving = null;
         _stage = null;
         _hits = _count = null;
-        _meshes?.Drain();
+        _meshes?.Worker.Clear();
         _meshes = null;
         Gl.CachedStage = null;
         STAGE_WRITES.Flush();
