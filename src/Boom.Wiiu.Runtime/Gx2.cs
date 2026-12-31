@@ -314,7 +314,7 @@ internal static class Gx2
     [Export("gx2", "GX2DrawDone")]
     public static void DrawDone(Cpu c)
     {
-        Gpu.GpuThread.FlushInvalidations();
+        Gpu.GpuThread.FlushCommands();
         c.r3 = DRAW_FINISHED;
     }
 

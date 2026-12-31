@@ -16,18 +16,7 @@ internal static unsafe partial class Renderer
         Stats.Draws++;
         if (s.VertexShader == 0 || s.PixelShader == 0 || count == 0) { Stats.Skipped++; return; }
 
-        const uint points = 1, lines = 2, strip = 3, triangles = 4, fan = 5, triangleStrip = 6, quadStrip = 0x14;
-        var prim = mode switch
-        {
-            points => Gl.POINTS,
-            lines => Gl.LINES,
-            strip => Gl.LINE_STRIP,
-            triangles or QUADS => Gl.TRIANGLES,
-            fan => Gl.TRIANGLE_FAN,
-            triangleStrip or quadStrip => Gl.TRIANGLE_STRIP,
-            LINE_LOOP => Gl.LINE_LOOP,
-            _ => uint.MaxValue,
-        };
+        var prim = _Primitive(mode);
         if (prim == uint.MaxValue) { _Warn(string.Format(PRIMITIVE_ERROR, mode)); Stats.Skipped++; return; }
 
         _phaseT = System.Diagnostics.Stopwatch.GetTimestamp();
@@ -61,6 +50,22 @@ internal static unsafe partial class Renderer
         _DrawPrimitive(s, range, prim, first, inst, indices, indexType, baseVertex);
     }
 
+    private static uint _Primitive(uint mode)
+    {
+        const uint points = 1, lines = 2, strip = 3, triangles = 4, fan = 5, triangleStrip = 6, quadStrip = 0x14;
+        return mode switch
+        {
+            points => Gl.POINTS,
+            lines => Gl.LINES,
+            strip => Gl.LINE_STRIP,
+            triangles or QUADS => Gl.TRIANGLES,
+            fan => Gl.TRIANGLE_FAN,
+            triangleStrip or quadStrip => Gl.TRIANGLE_STRIP,
+            LINE_LOOP => Gl.LINE_LOOP,
+            _ => uint.MaxValue,
+        };
+    }
+
     private const int PROGRAM_PHASE = 0, STATE_PHASE = 1, VERTEX_PHASE = 2, TEXTURE_PHASE = 3;
     private const int U32_LE = 1, U16_BE = 4, U32_BE = 9;
     private const int QUAD_VERTICES = 4, QUAD_INDICES = 6;
@@ -74,27 +79,33 @@ internal static unsafe partial class Renderer
         var data = _Staging(bytes);
         fixed (byte* address = data)
         {
-            var restart = type is U32_LE or U32_BE ? state.RestartIndex : Mask(state.RestartIndex, HALF_MASK);
-            var writer = new IndexWriter((uint*)address, first, indices, type, restart);
-            if (mode == QUADS)
-            {
-                var quads = new QuadWriter(writer);
-                PixelTraversal.Apply(ref quads, EMPTY, (int)(count / QUAD_VERTICES));
-                writer = quads.Indices;
-            }
-            else if (type is U32_LE or U32_BE) PixelTraversal.Apply(ref writer, EMPTY, (int)size);
-            else
-            {
-                var (written, min, max) = IndexExpansion.Expand(new ReadOnlySpan<ushort>(M.Base + indices, (int)size),
-                    new Span<uint>(address, (int)size), (ushort)restart, type == U16_BE);
-                writer.Min = min;
-                writer.Max = max;
-                PixelTraversal.Apply(ref writer, written, (int)size - written);
-            }
-
+            var range = _ExpandIndices(state, mode, count, first, type, indices, size, address);
             Gl.NamedBufferData(_indexBuffer, bytes, address, Gl.STREAM_DRAW);
-            return new(true, writer.Min > writer.Max ? DISABLED : writer.Min, writer.Max, size);
+            return range;
         }
+    }
+
+    private static DrawRange _ExpandIndices(GpuState state, uint mode, uint count, uint first, uint type, uint indices, uint size, byte* address)
+    {
+        var restart = type is U32_LE or U32_BE ? state.RestartIndex : Mask(state.RestartIndex, HALF_MASK);
+        var writer = new IndexWriter((uint*)address, first, indices, type, restart);
+        if (mode == QUADS)
+        {
+            var quads = new QuadWriter(writer);
+            PixelTraversal.Apply(ref quads, EMPTY, (int)(count / QUAD_VERTICES));
+            writer = quads.Indices;
+        }
+        else if (type is U32_LE or U32_BE) PixelTraversal.Apply(ref writer, EMPTY, (int)size);
+        else
+        {
+            var (written, min, max) = IndexExpansion.Expand(new ReadOnlySpan<ushort>(M.Base + indices, (int)size),
+                new Span<uint>(address, (int)size), (ushort)restart, type == U16_BE);
+            writer.Min = min;
+            writer.Max = max;
+            PixelTraversal.Apply(ref writer, written, (int)size - written);
+        }
+
+        return new(true, writer.Min > writer.Max ? DISABLED : writer.Min, writer.Max, size);
     }
 
     private static void _BindShaderResources(GpuState s, GlProgram prog)
@@ -122,6 +133,11 @@ internal static unsafe partial class Renderer
         });
 
         _SetView(s, prog, range, strides, bases);
+        _SetVertexParameters(s, prog, strides, bases);
+    }
+
+    private static void _SetVertexParameters(GpuState s, GlProgram prog, int* strides, int* bases)
+    {
         if (prog.StrideLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.StrideLoc, VERTEX_SLOTS, strides);
         if (prog.BaseLoc >= 0) Gl.ProgramUniform1iv(prog.Id, prog.BaseLoc, VERTEX_SLOTS, bases);
         if (prog.AlphaFuncLoc >= 0) Gl.ProgramUniform1i(prog.Id, prog.AlphaFuncLoc, s.AlphaTest ? (int)s.AlphaFunc : WRAP_MASK);

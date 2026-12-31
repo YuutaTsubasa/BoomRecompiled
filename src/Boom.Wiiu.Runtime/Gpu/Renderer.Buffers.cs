@@ -19,9 +19,11 @@ internal static unsafe partial class Renderer
         return _staging;
     }
 
+    private const int EMPTY_UNIFORM_BYTES = 4 * sizeof(float);
+
     private static void _BindUniforms(uint binding, uint addr, uint size, bool projection = false)
     {
-        if (addr == 0 || size == 0) { size = VERTEX_SLOTS; addr = EMPTY; }
+        if (addr == 0 || size == 0) { size = EMPTY_UNIFORM_BYTES; addr = EMPTY; }
 
         if (addr != 0) size = Math.Max(size, MIN_UNIFORM_BYTES);
         size = Math.Min(size, MAX_UNIFORM_BYTES);
@@ -36,7 +38,7 @@ internal static unsafe partial class Renderer
                 new ReadOnlySpan<uint>(src, words).CopyTo(new Span<uint>(dst, words));
                 if (projection) _WidenCamera((float*)dst);
             }
-            else new Span<byte>(d, VERTEX_SLOTS).Clear();
+            else new Span<byte>(d, EMPTY_UNIFORM_BYTES).Clear();
             var (buf, off) = Stream.Push(d, (int)size);
             Gl.BindBufferRange(Gl.SHADER_STORAGE_BUFFER, binding, buf, off, (nint)size);
         }
