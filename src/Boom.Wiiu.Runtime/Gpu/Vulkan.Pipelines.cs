@@ -56,6 +56,7 @@ internal static unsafe partial class Vulkan
             {
                 var directory = Directory.CreateDirectory(Path.Combine(local ? Path.Combine(root, APPLICATION) : root, WORK, GAME));
                 _cachePath = Path.Combine(directory.FullName, CACHE_FILE);
+                _OpenStages(directory.FullName);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException) { }
         }
@@ -134,6 +135,7 @@ internal static unsafe partial class Vulkan
         _saving = null;
         _stage = null;
         _hits = _count = null;
+        Gl.CachedStage = null;
         _cachePath = null;
     }
 }

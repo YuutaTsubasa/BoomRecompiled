@@ -93,7 +93,16 @@ internal static partial class ShaderTests
         var work = Directory.CreateTempSubdirectory();
         try
         {
+            var stages = new ProgramCache(work.FullName, driver, stages: true);
+            var stage = stages.Key(vertex, pixel);
+            stages.Write(stage, format, binary);
+            Equal(true, binary.SequenceEqual(ProgramCache.Read(stage, out var stageType)!));
+            Equal(format, stageType);
+            Equal(false, stage == stages.Key(pixel, vertex));
+            Equal(false, new ProgramCache(work.FullName, driver, stages: true).Pending.Any());
             var cache = new ProgramCache(work.FullName, driver);
+            Equal(false, stage == cache.Key(vertex, pixel));
+            Equal(false, cache.Pending.Any());
             var key = cache.Key(vertex, pixel);
             var other = cache.Key(pixel, vertex);
             Equal(false, key == other);
