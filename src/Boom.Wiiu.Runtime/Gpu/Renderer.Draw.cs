@@ -30,11 +30,9 @@ internal static unsafe partial class Renderer
         };
         if (prim == uint.MaxValue) { _Warn(string.Format(PRIMITIVE_ERROR, mode)); Stats.Skipped++; return; }
 
-        var vsKinds = _Kinds(s.VsTex);
-        var psKinds = _Kinds(s.PsTex);
         _phaseT = System.Diagnostics.Stopwatch.GetTimestamp();
         var doublePixels = _DoublePixels(s);
-        var prog = _Program(s, vsKinds, psKinds, doublePixels);
+        var prog = _Program(s, doublePixels);
         if (prog is null) { Stats.Skipped++; return; }
 
         _Phase(PROGRAM_PHASE);
@@ -42,7 +40,7 @@ internal static unsafe partial class Renderer
         var scale = _BindTargets(s, prog.Ps.ColorOutputs);
         if (doublePixels != (scale > RenderQuality.NATIVE))
         {
-            prog = _Program(s, vsKinds, psKinds, !doublePixels);
+            prog = _Program(s, !doublePixels);
             if (prog is null) { Stats.Skipped++; return; }
         }
 
