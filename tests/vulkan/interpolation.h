@@ -84,6 +84,25 @@ static void checkInterpolation(void)
     conflictingMotion();
     testFrame(0,true);
     checkPhase(.5f,0,true);
+#ifdef GX2_PRESENT_MODES
+    primary.dynamicMode = true;
+    boomSetInterpolation(1);
+    REQUIRE(!primary.recreate && primary.resetHistory && secondary.recreate);
+    REQUIRE(nextMode(&primary) == VK_PRESENT_MODE_FIFO_KHR);
+    primary.presented = true;
+    REQUIRE(nextMode(&primary) == VK_PRESENT_MODE_MAILBOX_KHR);
+    testFrame(0,false);
+    REQUIRE(!primary.resetHistory && !primary.history.ready);
+    testFrame(8,false);
+    REQUIRE(primary.history.ready);
+    boomSetInterpolation(0);
+    REQUIRE(nextMode(&primary) == VK_PRESENT_MODE_FIFO_KHR);
+    REQUIRE(!primary.recreate && primary.resetHistory);
+    primary.recreate = true;
+    boomSetInterpolation(1);
+    REQUIRE(primary.recreate);
+    boomSetInterpolation(0);
+#endif
     boomResize(TEST_H,TEST_W);
     REQUIRE(!primary.history.ready && !primary.history.current.image);
     puts("PASS interpolated motion, static HUD, cut and resize");
