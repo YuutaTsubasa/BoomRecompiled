@@ -27,7 +27,32 @@ API U boomCreateShader(U stage)
 }
 typedef struct { U *words; U size, capacity, written; } StageBuffer;
 
+#ifndef __APPLE__
+static shaderc_compilation_result_t compileStage(U id,const char *text,size_t length)
+{
+    return shaderc_compile_into_spv(compiler,text,length,
+        id == 1 ? shaderc_vertex_shader : shaderc_fragment_shader,"ctr","main",NULL);
+}
+#endif
+
 #if defined(GX2) && !defined(__APPLE__)
+API U boomPrepareStage(U id,const char *text,int length,U *words,U capacity)
+{
+    if (!compiler || (id != 1 && id != 2) || !text || length <= 0 || !words || !capacity) return 0;
+    shaderc_compilation_result_t result = compileStage(id,text,(size_t)length);
+    if (!result) return 0;
+    U written = 0;
+    if (shaderc_result_get_compilation_status(result) == shaderc_compilation_status_success) {
+        size_t size = shaderc_result_get_length(result);
+        if (size && size <= capacity) {
+            memcpy(words,shaderc_result_get_bytes(result),size);
+            written = (U)size;
+        }
+    }
+    shaderc_result_release(result);
+    return written;
+}
+
 static bool restoreStage(Module *m, StageBuffer *cache)
 {
     enum { headerWords = 5, magic = 0x07230203, spirv10 = 0x00010000, maxBound = 0x400000 };
@@ -72,8 +97,7 @@ static void shaderSource(U id,int count,const char **source,int *length,StageBuf
         return;
     }
 #endif
-    shaderc_compilation_result_t result = shaderc_compile_into_spv(compiler,*source,n,
-        id == 1 ? shaderc_vertex_shader : shaderc_fragment_shader,"ctr","main",NULL);
+    shaderc_compilation_result_t result = compileStage(id,*source,n);
     REQUIRE(result);
     if (shaderc_result_get_compilation_status(result) == shaderc_compilation_status_success) {
         VkShaderModuleCreateInfo info = { .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,

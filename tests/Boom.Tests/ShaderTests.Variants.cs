@@ -9,6 +9,59 @@ internal static partial class ShaderTests
 {
     private static readonly byte[] FILE_MAGIC = "Gfx2"u8.ToArray(), BLOCK_MAGIC = "BLK{"u8.ToArray();
 
+    internal static void Gx2StagePreparation()
+    {
+        const int header = 32, type = 16, size = 20, word = sizeof(uint), version = 8;
+        const int vertex = 3, program = 5, major = 7, start = 0, prefix = 11;
+        const int registers = header * 2, registerBytes = 208, metadata = 2204, bytes = 1024;
+        const int body = registers + metadata, code = body + header, missing = 1;
+        const int input = 5, outputs = 4, pixelBytes = 1440, textureCount = 1;
+        const uint packedOutputs = 0xFF020100, unused = 0, firstInput = 0, middleInput = 1, lastInput = 2, inputCount = 3;
+        const uint different = 1;
+        var pair = _Gx2();
+        pair.VsRegs[outputs] = packedOutputs;
+        pair.PsRegs = [unused, unused, unused, unused, inputCount, firstInput, middleInput, lastInput];
+        Array.Resize(ref pair.PsCode, pixelBytes / word);
+        var block = new byte[code + bytes];
+        void Write(int position, int value) => BinaryPrimitives.WriteInt32BigEndian(block.AsSpan(position), value);
+        FILE_MAGIC.CopyTo(block, start);
+        Write(word, header);
+        Write(version, major);
+        BLOCK_MAGIC.CopyTo(block, header);
+        Write(header + word, header);
+        Write(header + type, vertex);
+        Write(header + size, metadata);
+        BinaryPrimitives.ReverseEndianness(pair.VsRegs, MemoryMarshal.Cast<byte, uint>(block.AsSpan(registers, registerBytes)));
+        Write(registers + registerBytes, bytes);
+        BLOCK_MAGIC.CopyTo(block, body);
+        Write(body + word, header);
+        Write(body + type, program);
+        Write(body + size, bytes);
+        MemoryMarshal.AsBytes(pair.VsCode.AsSpan()).CopyTo(block.AsSpan(code));
+        var queue = new Queue<GfdVariants.Mesh>();
+        byte[] packed = [.. new byte[prefix], .. block];
+        GfdVariants.FindMeshes(packed, prefix, queue);
+        GfdVariants.FindMeshes(block.AsSpan(start, block.Length - missing), block.Length, queue);
+        Write(header + size, int.MaxValue);
+        GfdVariants.FindMeshes(block, block.Length, queue);
+        Write(header + size, metadata);
+        Write(registers + registerBytes, bytes - word);
+        GfdVariants.FindMeshes(block, block.Length, queue);
+        Equal(start, queue.Count);
+
+        GfdVariants.FindMeshes(packed, packed.Length, queue);
+        var candidate = queue.Single();
+        Equal(false, candidate.Fragment);
+        var expected = ShaderDecompiler.Translate(pair);
+        Equal(expected.Vs, ShaderDecompiler.PredictVertex(candidate, pair.Attribs)!);
+        var pixel = new GfdVariants.Mesh(pair.PsRegs, pair.PsCode, GfdVariants.MeshLayout.Fragment, textureCount);
+        Equal(expected.Ps, ShaderDecompiler.PredictPixel(pixel, false)!);
+        Equal(true, ShaderDecompiler.PredictPixel(pixel with { InterfaceSize = start }, false) == null);
+        Equal(true, ShaderDecompiler.PredictVertex(candidate with { InterfaceSize = start }, pair.Attribs) == null);
+        pair.PsRegs[input] = different;
+        Equal(false, ShaderDecompiler.Translate(pair).Vs == expected.Vs);
+    }
+
     internal static void Gx2Variants()
     {
         const int header = 32, type = 16, size = 20, word = sizeof(uint), version = 8;
@@ -55,9 +108,12 @@ internal static partial class ShaderTests
         Block(body, pixelProgram, bytes);
 
         var active = block[body..];
+        Equal(true, GfdVariants.PixelSource(active, pair.PsCode));
+        Equal(false, GfdVariants.PixelSource(active[..^missingByte], pair.PsCode));
         uint[]? Find() => GfdVariants.Nearest([.. active, .. block], origin, pair);
         Equal(true, Find() == null);
         MemoryMarshal.Write(block.AsSpan(code), alternate);
+        Equal(false, GfdVariants.PixelSource(block.AsSpan(body), pair.PsCode));
         Equal(alternate, Find()!.First());
 
         var noise = Enumerable.Repeat(FILE_MAGIC, headerLimit).SelectMany(magic => magic).ToArray();
