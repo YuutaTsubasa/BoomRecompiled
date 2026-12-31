@@ -78,7 +78,7 @@ internal static unsafe partial class Renderer
         return RenderQuality.CURRENT.Scale(d.Width, d.Height, d.Format, target.IsDepth, d.Dim) > RenderQuality.NATIVE;
     }
 
-    private static GlProgram? _Program(GpuState s, bool doublePixels)
+    private static GlProgram? _Program(GpuState s, bool doublePixels, bool cachedOnly = false)
     {
         uint vs = s.VertexShader, ps = s.PixelShader;
         uint vsSize = M.R32(vs + VS_LENGTH), vsPtr = M.R32(vs + VS_POINTER), psSize = M.R32(ps + PS_LENGTH), psPtr = M.R32(ps + PS_POINTER);
@@ -86,6 +86,8 @@ internal static unsafe partial class Renderer
         if (psPtr == 0) psPtr = M.R32(ps + PS_RESOURCE);
         if (!_Valid(vsPtr, vsSize) || !_Valid(psPtr, psSize))
         {
+            if (cachedOnly) return null;
+
             _Warn(string.Format(INVALID_PROGRAM, vs, vsPtr, vsSize, ps, psPtr, psSize));
             return null;
         }
@@ -100,6 +102,8 @@ internal static unsafe partial class Renderer
         key = hash.Value;
         if (doublePixels) key = _Mix(key, HASH_SEED);
         if (PROGRAMS.TryGetValue(key, out var prog)) return prog;
+
+        if (cachedOnly) return null;
 
         return _Compile(s, vsKinds.ToArray(), psKinds.ToArray(), key, vs, ps, vsSize, psSize, vsPtr, psPtr, doublePixels);
     }

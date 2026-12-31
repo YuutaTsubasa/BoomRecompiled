@@ -15,7 +15,7 @@ internal static class Gx2Draw
         uint mode = c.r3, count = c.r4, first = c.r5, instances = c.r6;
         Interlocked.Increment(ref DrawsThisFrame);
         var s = Gx2State.State;
-        GpuThread.DrawOrInvalidate(() => Renderer.Draw(s, mode, count, first, instances, NO_INDEX_TYPE, NO_INDICES, NO_BASE_VERTEX));
+        Renderer.Submit(s, new(mode, count, first, instances, NO_INDEX_TYPE, NO_INDICES, NO_BASE_VERTEX));
     }
 
     [Export("gx2", "GX2DrawIndexedEx")]
@@ -24,7 +24,7 @@ internal static class Gx2Draw
         uint mode = c.r3, count = c.r4, type = c.r5, indices = c.r6, baseVertex = c.r7, instances = c.r8;
         Interlocked.Increment(ref DrawsThisFrame);
         var s = Gx2State.State;
-        GpuThread.DrawOrInvalidate(() => Renderer.Draw(s, mode, count, FIRST_INDEX, instances, type, indices, (int)baseVertex));
+        Renderer.Submit(s, new(mode, count, FIRST_INDEX, instances, type, indices, (int)baseVertex));
     }
 
     [Export("gx2", "GX2ClearColor")]
@@ -105,5 +105,5 @@ internal static class Gx2Draw
     }
 
     [Export("gx2", "GX2Flush")]
-    public static void Flush(Cpu c) => GpuThread.FlushInvalidations();
+    public static void Flush(Cpu c) => GpuThread.FlushCommands();
 }
