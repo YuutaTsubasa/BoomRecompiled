@@ -127,6 +127,13 @@ internal sealed class MenuPipe : IDisposable
 
     private const int SINGLE_CLIENT = 1, NOTICE_BYTES = 1, SIGNAL_INDEX = 0, CONNECT_MS = 5000;
     private const string LOCAL = ".", MAC_SOCKET_PREFIX = "/tmp/CoreFxPipe_";
+    private const int DUAL_CORE = 2, DEFAULT_STARTUP_MS = 45000;
+    private const uint LOW_END_GRACE_MS = 240000, NO_GRACE_MS = 0;
+    internal static readonly uint STARTUP_GRACE_MS =
+        StartupGrace(OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid(), Environment.ProcessorCount);
+    internal static uint StartupGrace(bool desktopLinux, int processors) =>
+        desktopLinux && processors <= DUAL_CORE ? LOW_END_GRACE_MS : NO_GRACE_MS;
+    internal static long StartupTimeoutMs => DEFAULT_STARTUP_MS + STARTUP_GRACE_MS;
     internal static bool UseForLauncher => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
     private static readonly PipeOptions OPTIONS = BitHelper.Combine(PipeOptions.Asynchronous, PipeOptions.CurrentUserOnly);
     private readonly PipeStream _pipe;

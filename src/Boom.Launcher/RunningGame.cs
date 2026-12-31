@@ -9,7 +9,6 @@ internal static unsafe partial class Program
     private sealed partial class RunningGame(Menu menu, SDL_Window* window, GameSession session, Picker view, int selected)
     {
         private const int NOT_CANCELLED = -1, WAIT_MS = 12, PHOTO_WAIT_MS = 4, SHUTDOWN_TIMEOUT_MS = 3000;
-        private const int STARTUP_TIMEOUT_MS = 45000;
         private const string SUCCESS_MESSAGE = "", TIMEOUT_MESSAGE = "Game startup timed out. Check play.log.";
         private const int LOADING_DELAY_MS = 100, GRAPHICS_FAILURE = 4;
         private const string GRAPHICS_MESSAGE = "Cannot open an OpenGL 4.5 window. Check play.log.";
@@ -201,7 +200,7 @@ internal static unsafe partial class Program
 
         private bool _ReadyToShow() => !_playing && _cancelledAt < 0 && session.Playing;
 
-        private bool _TimedOut() => _timer.ElapsedMilliseconds > STARTUP_TIMEOUT_MS ||
+        private bool _TimedOut() => _timer.ElapsedMilliseconds > MenuPipe.StartupTimeoutMs ||
             _cancelledAt >= 0 && _timer.ElapsedMilliseconds - _cancelledAt > SHUTDOWN_TIMEOUT_MS;
 
         private readonly ControlEvents _controls = new();

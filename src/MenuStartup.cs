@@ -376,9 +376,8 @@ internal static unsafe class MenuStartup
 
     public static bool Reveal(SDL_Window* window, bool headless, ulong deadline, Action audio, Action<int> exit)
     {
-        if (!_Activate(deadline, exit)) return false;
-
-        if (Waiting && SDL_GetTicks() < deadline) return false;
+        if (LAUNCHED) deadline += MenuPipe.STARTUP_GRACE_MS;
+        if (!_Activate(deadline, exit) || Waiting && SDL_GetTicks() < deadline) return false;
 
         if (Waiting && LAUNCHED) { exit(STARTUP_TIMEOUT); return false; }
 
