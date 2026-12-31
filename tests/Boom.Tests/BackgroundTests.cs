@@ -77,6 +77,8 @@ internal static class BackgroundTests
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));
                 Equal(false, page.Values.KnucklesFix);
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Native60));
+                Equal(false, page.Values.Native60);
                 Equal(RunSpeed.Off, page.Values.FasterHub);
                 Equal(RunSpeed.Off, page.Values.FasterStage);
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.StageRun));
@@ -102,15 +104,27 @@ internal static class BackgroundTests
                         Equal(speed, Open(index).Values.FasterStage);
                         Equal(RunSpeed.X125, Open(index).Values.FasterHub);
                     });
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.Native60));
+                    page.Move(step, false, false, true);
+                    Equal(true, Open(index).Values.Native60);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.Interpolation));
+                    Equal(false, page.Actionable);
                     page.SelectRow(Array.IndexOf(page.Items, Improvement.KnucklesFix));
                     page.Move(step, false, false, true);
                     Equal(true, Open(index).Values.KnucklesFix);
                     var updated = new ExtraPages(index, null, null, null, library, Formats.Wiiu.WiiUContent.PATCH_VERSION);
                     Equal(false, updated.Items.Contains(Improvement.KnucklesFix));
                     Equal(false, updated.Values.KnucklesFix);
+                    Equal(false, updated.Items.Contains(Improvement.Native60));
+                    Equal(false, updated.Values.Native60);
                     Equal(RunSpeed.X125, Open(index).Values.FasterHub);
                     page.Move(step, false, false, true);
                     Equal(false, Open(index).Values.KnucklesFix);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.Native60));
+                    page.Move(step, false, false, true);
+                    Equal(false, Open(index).Values.Native60);
+                    page.SelectRow(Array.IndexOf(page.Items, Improvement.Interpolation));
+                    Equal(true, page.Actionable);
                     page.SelectRow(first);
                 }
 

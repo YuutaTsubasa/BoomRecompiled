@@ -56,6 +56,7 @@ internal static unsafe partial class Vulkan
             {
                 var directory = Directory.CreateDirectory(Path.Combine(local ? Path.Combine(root, APPLICATION) : root, WORK, GAME));
                 _cachePath = Path.Combine(directory.FullName, CACHE_FILE);
+                _OpenStages(directory.FullName);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or NotSupportedException) { }
         }
@@ -122,6 +123,9 @@ internal static unsafe partial class Vulkan
 
         if (Surfaces.Frame % SAVE_INTERVAL == 0) _SavePipelines();
         Gl.AdvanceLookahead();
+        if (_worker != null) return;
+
+        _meshes?.Advance();
     }
 
     private static void _ClosePipelines()
@@ -134,6 +138,10 @@ internal static unsafe partial class Vulkan
         _saving = null;
         _stage = null;
         _hits = _count = null;
+        _meshes?.Worker.Clear();
+        _meshes = null;
+        Gl.CachedStage = null;
+        STAGE_WRITES.Flush();
         _cachePath = null;
     }
 }

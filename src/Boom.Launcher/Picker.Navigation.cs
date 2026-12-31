@@ -10,6 +10,9 @@ internal sealed unsafe partial class Picker
 {
     private readonly record struct HeaderTab(Page Page, string Label, float Width, float Center, float Right);
     public Page Page { get; private set; }
+    private bool _PausedSetting(int selected) => Page == Page.Settings && _Paused(_Rows(selected)[_row]);
+    private bool _Paused(MenuAction action) => Native60 && action == MenuAction.Interpolation;
+    internal bool Native60 { private get; set; }
     internal VideoOptions Video { private get; set; }
     internal bool Fullscreen { get; set; }
     internal bool InGame { get; set; }
@@ -154,7 +157,7 @@ internal sealed unsafe partial class Picker
         bool vertical = _Vertical(key), horizontal = _Horizontal(key);
         if (Extras is { } extra && (vertical || horizontal || confirm))
         {
-            if (confirm && extra.Current == ExtraSection.Improvement)
+            if (confirm && extra.Current == ExtraSection.Improvement && extra.Actionable)
             {
                 if (extra.Item == Improvement.AddOn) return MenuAction.AddOn;
 
@@ -340,7 +343,8 @@ internal sealed unsafe partial class Picker
         return _ClickAction(x);
     }
 
-    private bool _Adjustable(int selected) => Extras != null || Page == Page.Settings && _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind or MenuAction.Photo);
+    private bool _Adjustable(int selected) => Extras != null || Page == Page.Settings && !_Paused(_Rows(selected)[_row]) &&
+        _Rows(selected)[_row] is not (MenuAction.Advanced or MenuAction.Bind or MenuAction.Photo);
 
     private SDL_Scancode _ClickAction(float x)
     {

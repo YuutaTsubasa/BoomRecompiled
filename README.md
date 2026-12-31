@@ -21,7 +21,7 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > You need a legally obtained copy of each game you want to play.
 > No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.11 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.12 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
@@ -115,10 +115,12 @@ game. See [Vulkan setup and limitations](docs/building.md#trying-vulkan).
 
 ## Widescreen and frame interpolation
 
-During play, the desktop window title shows the main game's output rate
-once per second, for example `[60 FPS]`. It includes interpolated frames
-submitted for display and excludes the separate touch screen. The monitor
-may show fewer frames. Older Vulkan modules count presentation attempts.
+The desktop title updates once a second. With **Native** interpolation,
+3DS games count changes to the upper LCD image. A still image can show
+zero FPS even when the touch screen is active. Wii U games and 3DS games
+with interpolation enabled show the main output rate, including generated
+frames. The monitor may show fewer frames. Older Vulkan modules count
+presentation attempts.
 
 Choose these options in **Settings** for each game. Changes made from the
 in-game menu take effect when you select **Resume**.
@@ -130,6 +132,14 @@ in-game menu take effect when you select **Resume**.
   separate touch image keep their own proportions. Rise of Lyric also keeps
   the original Side by Side layout. Objects can pop in at the edges where
   the original game stops drawing them. Render Scale is independent.
+- **Native 60 FPS (Experimental)** targets 60 game updates per second in
+  single-player stages and hubs in the base version of *Rise of Lyric*.
+  Find it under **Extras → Improvement → Graphics**. It defaults to **Off**.
+  Choose **Resume** to apply a change made during play. While enabled, it
+  suspends interpolation without erasing your preferred rate. Performance
+  depends on the scene and your hardware. If movement, collisions or audio
+  timing feel wrong, turn it off to restore the original cap and interpolation
+  setting.
 - **Interpolation → Native** preserves normal presentation. **60 FPS** and
   **120 FPS** estimate motion between frames on the GPU. The game and
   audio clocks keep their original speed. Interpolation adds up to about

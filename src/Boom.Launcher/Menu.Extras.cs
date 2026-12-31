@@ -49,6 +49,7 @@ internal static unsafe partial class Program
             var section = view.Extras?.Current ?? (view.FromSettings ? ExtraSection.Improvement : (ExtraSection?)null);
             void Reset()
             {
+                _native60 = library.Native60;
                 preloads.Reset(index);
                 if (!LocalBuild.Portable || !game.WiiU || files == null) return;
 

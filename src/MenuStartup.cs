@@ -261,11 +261,11 @@ internal static unsafe class MenuStartup
         else MOUSE_CAPTION.Show(notice, Environment.TickCount64);
     }
 
-    internal static void UpdateTitle(SDL_Window* window)
+    internal static void UpdateTitle(SDL_Window* window, FrameRate? lcd = null)
     {
         if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) return;
 
-        if (FrameRate.Game.Sample(System.Diagnostics.Stopwatch.GetTimestamp()) is not int rate) return;
+        if (FrameRate.Game.SampleTitle(System.Diagnostics.Stopwatch.GetTimestamp(), lcd, VideoOptions.TargetFps) is not int rate) return;
 
         if (Embedded)
         {

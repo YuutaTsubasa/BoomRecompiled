@@ -4,9 +4,10 @@ namespace Boom.Wiiu;
 
 internal sealed class StoryCoop
 {
-    private enum Area { Other, Hub, Stage }
+    private enum Area { Other, Hub, Excavation, Stage }
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string STAGE = LEVELS + "level", HUB = LEVELS + "hub";
+    private const string EXCAVATION = HUB + "01_excavationsite" + STREAM;
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
     private const string COUNT = "GetHumanCount__15CBrbAICompanionSFv";
     private const string CONTROL = "IsPlayerControlled__15CBrbAICompanionCFv";
@@ -16,22 +17,25 @@ internal sealed class StoryCoop
     private const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
     private const int NONE = 0, SOLO = 1, PAIR = 2, STABLE_POLLS = 6;
     private readonly bool _supported;
+    private Action<string>? _firstLevel;
     private readonly Lock _gate = new();
     private volatile bool _active;
     private volatile Area _area;
     private int _changes;
 
+    internal bool Excavating => _area == Area.Excavation;
     internal bool Active => _active;
     internal bool SoloScene => _supported && !_active && _area != Area.Other;
     internal RunSpeed Speed => _area switch
     {
-        Area.Hub => LiveOptions.Current.FasterHub,
+        Area.Hub or Area.Excavation => LiveOptions.Current.FasterHub,
         Area.Stage => LiveOptions.Current.FasterStage,
         _ => RunSpeed.Off
     };
 
-    internal StoryCoop(IReadOnlyList<RplSymbol> symbols)
+    internal StoryCoop(IReadOnlyList<RplSymbol> symbols, Action<string>? firstLevel = null)
     {
+        _firstLevel = firstLevel;
         _supported = symbols.Any(s => s.Name == COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
     }
@@ -44,16 +48,26 @@ internal sealed class StoryCoop
         if (!path.Equals(TITLE, comparison) &&
             !(path.StartsWith(LEVELS, comparison) && path.EndsWith(STREAM, comparison))) return;
 
+        Action<string>? notify = null;
         lock (_gate)
         {
-            _area = path.StartsWith(HUB, comparison)
-                ? Area.Hub
-                : path.StartsWith(STAGE, comparison)
-                    ? Area.Stage
-                    : Area.Other;
+            _area = path switch
+            {
+                _ when path.Equals(EXCAVATION, comparison) => Area.Excavation,
+                _ when path.StartsWith(HUB, comparison) => Area.Hub,
+                _ when path.StartsWith(STAGE, comparison) => Area.Stage,
+                _ => Area.Other
+            };
             _changes = NONE;
             if (_area == Area.Other) _active = false;
+            else
+            {
+                notify = _firstLevel;
+                _firstLevel = null;
+            }
         }
+
+        notify?.Invoke(path);
     }
 
     internal static bool HiddenInPhoto(uint entity, Launcher.HiddenHero hidden)

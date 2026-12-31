@@ -5,6 +5,7 @@ namespace Boom.Wiiu;
 internal sealed class SplitRoute
 {
     private enum Route { None, Plant, Pit }
+    private readonly record struct Pair(uint Sonic, uint Partner, uint SonicEntity, uint PartnerEntity);
 
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string PLANT = LEVELS + "level06_oceanwaterfall" + STREAM;
@@ -15,8 +16,7 @@ internal sealed class SplitRoute
     private const uint COUNT_ADDRESS = 0x031F57B0, CLEAR_ADDRESS = 0x031F6E60, DEATH_ADDRESS = 0x03285C94;
     private const int COUNT_SIZE = 76, CLEAR_SIZE = 12, DEATH_SIZE = 936;
     private const uint ROSTER = 0x114707A4, WORD = 4, TAILS = WORD, KNUCKLES = 2 * WORD, AMY = 3 * WORD;
-    private const uint SONIC_ENTITY = 0x10918DD0, AMY_ENTITY = 0x10919670;
-    private const uint PIT_SONIC = 0x1094B440, PIT_KNUCKLES = 0x1094BA00, DYING = 10;
+    private const uint DYING = 10;
     private const float BRIDGE_X = 411, BRIDGE_Y = 891, BRIDGE_Z = 247, BRIDGE_REACH = 8;
     private const uint ENTITY = 8, X = 40, Y = 44, Z = 48, STATE = 6984, HUMAN = 7184, LOCK = 7196;
     private const uint PULLING = 44, RELEASING = 46;
@@ -26,7 +26,7 @@ internal sealed class SplitRoute
     private readonly bool _supported;
     private readonly Lock _gate = new();
     private volatile Route _route;
-    private uint _sonic, _partner;
+    private Pair _active;
     private bool _sonicDied, _knucklesDied;
 
     internal SplitRoute(IReadOnlyList<RplSymbol> symbols)
@@ -54,7 +54,7 @@ internal sealed class SplitRoute
 
     private void _Reset()
     {
-        _sonic = _partner = FREE;
+        _active = default;
         _sonicDied = _knucklesDied = false;
     }
 
@@ -76,8 +76,13 @@ internal sealed class SplitRoute
         return died && state == RESPAWNING;
     }
 
-    private static bool _Valid(uint address, uint bytes) =>
-        address >= Runtime.DEFAULT_HEAP_START && address <= Runtime.DEFAULT_HEAP_END - bytes && address % WORD == 0;
+    private static bool _ValidActor(uint address) =>
+        address >= Runtime.DEFAULT_HEAP_START && address <= Runtime.DEFAULT_HEAP_END - (LOCK + WORD) &&
+        address % WORD == 0 && M.IsMapped(address, LOCK + WORD);
+
+    private static bool _ValidEntity(uint address) =>
+        address >= Runtime.MEM2_BASE && address <= Runtime.DEFAULT_HEAP_START - (Z + WORD) &&
+        address % WORD == 0 && M.IsMapped(address, Z + WORD);
 
     private static bool _AtLever(uint actor, uint entity)
     {
@@ -103,18 +108,18 @@ internal sealed class SplitRoute
         }
     }
 
-    private void _TryArm(bool pit, uint sonic, uint partner)
+    private void _TryArm(bool pit, Pair pair)
     {
         _Reset();
-        if (M.R32(sonic + LOCK) != STOP || M.R32(partner + LOCK) != STOP) return;
+        if (M.R32(pair.Sonic + LOCK) != STOP || M.R32(pair.Partner + LOCK) != STOP ||
+            pair.SonicEntity == pair.PartnerEntity || !_ValidEntity(pair.SonicEntity) || !_ValidEntity(pair.PartnerEntity)) return;
 
         var atSplit = pit
-            ? _AtBridge(PIT_SONIC) || _AtBridge(PIT_KNUCKLES)
-            : _AtLever(sonic, SONIC_ENTITY) && _AtLever(partner, AMY_ENTITY);
+            ? _AtBridge(pair.SonicEntity) || _AtBridge(pair.PartnerEntity)
+            : _AtLever(pair.Sonic, pair.SonicEntity) && _AtLever(pair.Partner, pair.PartnerEntity);
         if (!atSplit) return;
 
-        _sonic = sonic;
-        _partner = partner;
+        _active = pair;
     }
 
     private void _Update(bool pit)
@@ -123,10 +128,7 @@ internal sealed class SplitRoute
         var tails = M.R32(ROSTER + TAILS);
         var partner = M.R32(ROSTER + (pit ? KNUCKLES : AMY));
         var inactive = M.R32(ROSTER + (pit ? AMY : KNUCKLES));
-        if (!_Valid(sonic, LOCK + WORD) || !_Valid(partner, LOCK + WORD) ||
-            !_Valid(tails, LOCK + WORD) || !_Valid(inactive, LOCK + WORD) ||
-            M.R32(sonic + ENTITY) != (pit ? PIT_SONIC : SONIC_ENTITY) ||
-            M.R32(partner + ENTITY) != (pit ? PIT_KNUCKLES : AMY_ENTITY) ||
+        if (!_ValidActor(sonic) || !_ValidActor(partner) || !_ValidActor(tails) || !_ValidActor(inactive) ||
             M.R32(tails + LOCK) != STOP || M.R32(inactive + LOCK) != STOP ||
             M.R8(tails + HUMAN) != FREE || M.R8(inactive + HUMAN) != FREE ||
             M.R8(sonic + HUMAN) + M.R8(partner + HUMAN) != ONE_PLAYER)
@@ -135,9 +137,10 @@ internal sealed class SplitRoute
             return;
         }
 
-        if (_sonic != sonic || _partner != partner)
+        var pair = new Pair(sonic, partner, M.R32(sonic + ENTITY), M.R32(partner + ENTITY));
+        if (_active != pair)
         {
-            _TryArm(pit, sonic, partner);
+            _TryArm(pit, pair);
             return;
         }
 

@@ -8,6 +8,9 @@ typedef struct {
     VkImage targets[16];
     VkExtent2D extent;
     bool recreate;
+#ifdef GX2_PRESENT_MODES
+    bool dynamicMode, presented, resetHistory;
+#endif
 } Output;
 
 static Output primary, *active = &primary;
@@ -52,15 +55,37 @@ static void closeWindow(Output *out)
     }
     if (out->chain) vkDestroySwapchainKHR(device,out->chain,NULL);
     out->chain = VK_NULL_HANDLE;
+#ifdef GX2_PRESENT_MODES
+    out->dynamicMode = out->presented = out->resetHistory = false;
+#endif
 }
 
 static bool interpolateOutput;
+#ifdef GX2_PRESENT_MODES
+static VkPresentModeKHR nextMode(const Output *out)
+{
+    return out->presented && interpolateOutput ? VK_PRESENT_MODE_MAILBOX_KHR : VK_PRESENT_MODE_FIFO_KHR;
+}
+#endif
+
+static void changeOutputMode(Output *out)
+{
+#ifdef GX2_PRESENT_MODES
+    if (out->dynamicMode) {
+        out->resetHistory = true;
+        return;
+    }
+#endif
+    out->recreate = true;
+}
+
 API void boomEnableInterpolation(void) { interpolateOutput = true; }
 API void boomSetInterpolation(U enabled)
 {
     if (interpolateOutput == (enabled != 0)) return;
     interpolateOutput = enabled != 0;
-    primary.recreate = secondary.recreate = true;
+    changeOutputMode(&primary);
+    changeOutputMode(&secondary);
 }
 
 // In FIFO mode a slower compositor can leave the entire queue full even on a
@@ -115,6 +140,16 @@ static void openWindow(Output *out,U w,U h)
         .imageExtent = out->extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         .preTransform = caps.currentTransform, .compositeAlpha = surfaceAlpha,
         .presentMode = presentMode(out->surface), .clipped = VK_TRUE };
+#ifdef GX2_PRESENT_MODES
+    const VkPresentModeKHR modes[] = {VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_MAILBOX_KHR};
+    VkSwapchainPresentModesCreateInfoEXT available = {
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODES_CREATE_INFO_EXT,
+        .presentModeCount = 2, .pPresentModes = modes };
+    if (compatibleModes(out->surface,modes[0],count) && compatibleModes(out->surface,modes[1],count)) {
+        info.pNext = &available;
+        out->dynamicMode = true;
+    }
+#endif
     VK(vkCreateSwapchainKHR(device,&info,NULL,&out->chain));
     n = 16;
     VK(vkGetSwapchainImagesKHR(device,out->chain,&n,out->targets));
@@ -144,6 +179,12 @@ API void boomResize(U w,U h)
 API void boomCaptureFrame(void)
 {
     captureFrame(&active->history,images);
+#ifdef GX2_PRESENT_MODES
+    if (active->resetHistory) {
+        active->history.ready = false;
+        active->resetHistory = false;
+    }
+#endif
 }
 
 // Read by the GPU thread immediately after either presentation entry point.
@@ -168,6 +209,9 @@ static void presentFrame(Output *out, bool generated, float fraction)
     if (status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
     Image target = { .image = out->targets[index], .aspect = VK_IMAGE_ASPECT_COLOR_BIT, .layers = 1 };
+#ifdef GX2
+    target.levels = 1;
+#endif
     History *history = &out->history;
     Image *t = generated ? &history->current : images;
     if (generated && fraction < 1.0f && history->ready) {
@@ -187,8 +231,17 @@ static void presentFrame(Output *out, bool generated, float fraction)
     READY();
     VkPresentInfoKHR info = { .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .waitSemaphoreCount = 1,
         .pWaitSemaphores = &out->finished[index], .swapchainCount = 1, .pSwapchains = &out->chain, .pImageIndices = &index };
+#ifdef GX2_PRESENT_MODES
+    VkPresentModeKHR mode = nextMode(out);
+    VkSwapchainPresentModeInfoEXT selection = { .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_PRESENT_MODE_INFO_EXT,
+        .swapchainCount = 1, .pPresentModes = &mode };
+    if (out->dynamicMode) info.pNext = &selection;
+#endif
     status = vkQueuePresentKHR(queue,&info);
     didPresent = status == VK_SUCCESS || status == VK_SUBOPTIMAL_KHR;
+#ifdef GX2_PRESENT_MODES
+    if (didPresent) out->presented = true;
+#endif
     if (status == VK_ERROR_OUT_OF_DATE_KHR || status == VK_SUBOPTIMAL_KHR) out->recreate = true;
     else VK(status);
 }
@@ -203,5 +256,8 @@ API void boomInterpolate(U second,float fraction)
 {
     didPresent = 0;
     Output *out = second ? &secondary : &primary;
+#ifdef GX2_PRESENT_MODES
+    if (out->resetHistory) return;
+#endif
     if (out->history.current.image && !out->recreate) presentFrame(out,true,fraction);
 }

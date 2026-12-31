@@ -75,7 +75,8 @@ internal sealed class MenuPipe : IDisposable
 
     private const int LAUNCHER_TO_GAME_OPTIONS = RATE_BASE, RATES = 3, STATES = 2;
     private const int WIDE = RATES, HUB = WIDE * STATES, KNUCKLES = HUB * STATES, LIMIT = KNUCKLES * STATES;
-    internal static Notice Options(LiveOptions options) => (Notice)(LAUNCHER_TO_GAME_OPTIONS +
+    private const int NATIVE_BASE = MOVEMENT_BASE + RunSpeeds.COUNT * RunSpeeds.COUNT;
+    internal static Notice Options(LiveOptions options) => (Notice)((options.Native60 ? NATIVE_BASE : LAUNCHER_TO_GAME_OPTIONS) +
         options.Rate / VideoOptions.STANDARD + (options.Wide ? WIDE : MIN_RATE) +
         (options.FasterHub != RunSpeed.Off ? HUB : MIN_RATE) + (options.KnucklesFix ? KNUCKLES : MIN_RATE));
 
@@ -93,12 +94,13 @@ internal sealed class MenuPipe : IDisposable
                 FasterStage = (RunSpeed)(movement % RunSpeeds.COUNT)
             };
 
-        var value = (int)notice - LAUNCHER_TO_GAME_OPTIONS;
+        var native60 = (int)notice >= NATIVE_BASE;
+        var value = (int)notice - (native60 ? NATIVE_BASE : LAUNCHER_TO_GAME_OPTIONS);
         if (value is < 0 or >= LIMIT) return null;
 
         bool Enabled(int offset) => value / offset % STATES != 0;
         return new(Enabled(WIDE), value % RATES * VideoOptions.STANDARD,
-            Enabled(HUB) ? RunSpeed.X125 : RunSpeed.Off, Enabled(KNUCKLES));
+            Enabled(HUB) ? RunSpeed.X125 : RunSpeed.Off, Enabled(KNUCKLES), Native60: native60);
     }
 
     internal static Notice Layout(ScreenMode mode) => Notice.Single + (byte)mode;

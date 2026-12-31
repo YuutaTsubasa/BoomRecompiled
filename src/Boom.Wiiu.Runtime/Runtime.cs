@@ -25,7 +25,7 @@ public static unsafe partial class Runtime
     private const string MISSING_ADDRESS = "[missing] 0x{0:X8}";
 
     private const uint PAGE_MASK = 0xFFFFu, IMPORT_BASE = 0xC4000000, MEM1_BASE = 0xF4000000;
-    private const int PAGE_PADDING = 0xFFFF, MEM2_SIZE = 0x40000000, MEM2_BASE = 0x10000000;
+    private const int PAGE_PADDING = 0xFFFF, MEM2_SIZE = 0x40000000;
     private const int IMPORT_SIZE = 0x01200000, MEM1_SIZE = 0x02000000, HEX_BASE = 16;
     private const int FRAME_ARGUMENT = 2, RANGE_ARGUMENT = 1, WATCHDOG_SECONDS = 10;
     private const string SMALL_DATA = "_SDA_BASE_", SMALL_DATA_2 = "_SDA2_BASE_";
@@ -40,6 +40,7 @@ public static unsafe partial class Runtime
     internal static LevelOcclusion? Occlusion { get; private set; }
     internal static SplitRoute? Split { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
+    internal static NativeFrameLimit? FrameLimit { get; private set; }
     internal static HubRun? Hub { get; private set; }
     public const string FASTER_HUB = LiveOptions.HUB;
     public const string KNUCKLES_FIX = LiveOptions.KNUCKLES;
@@ -47,9 +48,12 @@ public static unsafe partial class Runtime
         LiveOptions.Current.KnucklesFix && Coop?.KeepKnucklesAttack(actor, caller) == true;
     internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
+    private const int MAX_PACED_PROCESSORS = 2;
+    internal static uint WorkerWaitReturn { get; private set; }
     public static RuntimeOptions Options { get; private set; } = null!;
     public static uint SdaBase, Sda2Base;
 
+    public const uint MEM2_BASE = 0x10000000;
     public const uint DEFAULT_HEAP_START = 0x12000000;
     public const uint DEFAULT_HEAP_END = 0x4C000000;
     public const uint SYSTEM_AREA_START = 0x4C000000;
@@ -86,13 +90,16 @@ public static unsafe partial class Runtime
         _BindImports(Image.Imports.Values);
 
         var symbols = Image.Rpl.Symbols().ToList();
+        if (OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() && Environment.ProcessorCount <= MAX_PACED_PROCESSORS)
+            WorkerWaitReturn = BlockingWorkerPoll.FindWaitReturn(symbols);
         Completion = SlotCompletion.Create(symbols, GameLaunch.Arguments);
         Guest.ScoreDraw = Completion?.DrawReturn ?? SlotCompletion.UNKNOWN;
         Guest.SlotElement = Completion?.Element ?? SlotCompletion.UNKNOWN;
         Occlusion = new(symbols);
         Split = new(symbols);
-        Coop = new(symbols);
+        Coop = new(symbols, LevelProfile.Start);
         PhotoCamera.Configure(symbols);
+        FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);
@@ -119,11 +126,13 @@ public static unsafe partial class Runtime
         {
             Completion = null;
             Coop = null;
+            FrameLimit = null;
             Hub = null;
             Guest.HubReturn = HubRun.DISABLED;
             Split = null;
             Occlusion = null;
             RoadNormalCopy = RoadNormal.UNKNOWN;
+            WorkerWaitReturn = BlockingWorkerPoll.DISABLED;
             Fs.CloseContent();
         }
     }

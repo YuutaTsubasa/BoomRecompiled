@@ -11,9 +11,32 @@ namespace Boom.Wiiu.Gpu;
 
 internal static unsafe partial class Renderer
 {
+    [InlineArray(COLOR_SLOTS)]
+    private struct ColorSurfaces
+    {
+        private GlSurface? _first;
+    }
+
+    private struct ColorTargets(GpuState state, int[] outputs) : IPixelVisitor
+    {
+        public ColorSurfaces Colors;
+        public FramebufferKey Key;
+        public GlSurface? Primary;
+
+        public void Visit(int slot)
+        {
+            if (Array.IndexOf(outputs, slot) < 0 || state.Color[slot] is not { } target) return;
+
+            var color = Surfaces.Target(target);
+            Colors[slot] = color;
+            Key[slot] = new(color?.Tex ?? EMPTY, target.Slice);
+            Primary ??= color;
+        }
+    }
+
     private static readonly uint[] WRAP_MODES = [Gl.REPEAT, Gl.MIRRORED_REPEAT, Gl.CLAMP_TO_EDGE, Gl.MIRROR_CLAMP_TO_EDGE, Gl.CLAMP_TO_BORDER, Gl.MIRROR_CLAMP_TO_EDGE, Gl.CLAMP_TO_BORDER, Gl.MIRROR_CLAMP_TO_EDGE];
 
-    private static uint _Sampler(uint[] w, bool shadow)
+    private static uint _Sampler(ReadOnlySpan<uint> w, bool shadow)
     {
         var key = (w[0], w[ENABLED], shadow ? Combine(w[HALF_BYTES], UNIT) : Without(w[HALF_BYTES], UNIT));
         if (SAMPLERS.TryGetValue(key, out var id)) return id;
@@ -50,40 +73,42 @@ internal static unsafe partial class Renderer
 
     private static void _BindTextures(uint[] texStructs, uint[][] samplers, (int Unit, TexKind Kind)[] used, int unitBase)
     {
-        const int RGBA_CHANNELS = 4;
         Array.ForEach(used, binding =>
         {
             var (unit, kind) = binding;
-            int* sw = stackalloc int[RGBA_CHANNELS];
-            var glUnit = (uint)(unitBase + unit);
             var t = texStructs[unit];
             var surf = t == 0 ? null : Surfaces.Texture(t, out _);
-            if (surf is null)
-            {
-                Gl.BindTextureUnit(glUnit, EMPTY);
-                return;
-            }
-
-            Gl.BindTextureUnit(glUnit, surf.Tex);
-            var comp = M.R32(t + COMPONENT_OFFSET);
-            const int green = 1, blue = 2, alpha = 3, greenShift = 16, blueShift = 8;
-            sw[0] = SWIZZLE_TABLE[Extract(comp, HIGH_BYTE, WRAP_MASK)];
-            sw[green] = SWIZZLE_TABLE[Extract(comp, greenShift, WRAP_MASK)];
-            sw[blue] = SWIZZLE_TABLE[Extract(comp, blueShift, WRAP_MASK)];
-            sw[alpha] = SWIZZLE_TABLE[Mask(comp, WRAP_MASK)];
-            if (!surf.IsDepth) Gl.TextureParameteriv(surf.Tex, Gl.TEXTURE_SWIZZLE_RGBA, sw);
-            Gl.BindSampler(glUnit, _Sampler(samplers[unit], kind is TexKind.Shadow2D or TexKind.Shadow2DArray));
+            var comp = surf == null ? DISABLED : M.R32(t + COMPONENT_OFFSET);
+            _BindTexture((uint)(unitBase + unit), kind, surf, comp, samplers[unit]);
         });
     }
 
-    private static uint _Framebuffer(GlSurface?[] colors, uint[] slices, GlSurface? depth, uint depthSlice)
+    private static void _BindTexture(uint glUnit, TexKind kind, GlSurface? surf, uint comp, ReadOnlySpan<uint> sampler)
     {
-        var sb = new StringBuilder();
-        IndexRange.Apply(COLOR_SLOTS, i => sb.Append(colors[i]?.Tex ?? EMPTY).Append(SLICE_DELIMITER).Append(slices[i]).Append(SURFACE_DELIMITER));
-        sb.Append(depth?.Tex ?? EMPTY).Append(SLICE_DELIMITER).Append(depthSlice);
-        var key = sb.ToString();
-        if (FBOS.TryGetValue(key, out var fbo)) return fbo;
+        const int RGBA_CHANNELS = 4;
+        int* sw = stackalloc int[RGBA_CHANNELS];
+        if (surf is null)
+        {
+            Gl.BindTextureUnit(glUnit, EMPTY);
+            return;
+        }
 
+        Gl.BindTextureUnit(glUnit, surf.Tex);
+        const int green = 1, blue = 2, alpha = 3, greenShift = 16, blueShift = 8;
+        sw[0] = SWIZZLE_TABLE[Extract(comp, HIGH_BYTE, WRAP_MASK)];
+        sw[green] = SWIZZLE_TABLE[Extract(comp, greenShift, WRAP_MASK)];
+        sw[blue] = SWIZZLE_TABLE[Extract(comp, blueShift, WRAP_MASK)];
+        sw[alpha] = SWIZZLE_TABLE[Mask(comp, WRAP_MASK)];
+        if (!surf.IsDepth) Gl.TextureParameteriv(surf.Tex, Gl.TEXTURE_SWIZZLE_RGBA, sw);
+        Gl.BindSampler(glUnit, _Sampler(sampler, kind is TexKind.Shadow2D or TexKind.Shadow2DArray));
+    }
+
+    private static uint _Framebuffer(in FramebufferKey key, in ColorSurfaces colors, GlSurface? depth) =>
+        FBOS.TryGetValue(key, out var fbo) ? fbo : _CreateFramebuffer(key, colors, depth);
+
+    private static uint _CreateFramebuffer(FramebufferKey key, ColorSurfaces colors, GlSurface? depth)
+    {
+        uint fbo;
         Gl.CreateFramebuffers(ENABLED, &fbo);
         var bufs = stackalloc uint[COLOR_SLOTS];
         var framebuffer = fbo;
@@ -94,7 +119,7 @@ internal static unsafe partial class Renderer
             if (c is null) return;
 
             if (c.Target == Gl.TEXTURE_2D) Gl.NamedFramebufferTexture(framebuffer, Gl.COLOR_ATTACHMENT0 + (uint)i, c.Tex, EMPTY);
-            else Gl.NamedFramebufferTextureLayer(framebuffer, Gl.COLOR_ATTACHMENT0 + (uint)i, c.Tex, EMPTY, (int)slices[i]);
+            else Gl.NamedFramebufferTextureLayer(framebuffer, Gl.COLOR_ATTACHMENT0 + (uint)i, c.Tex, EMPTY, (int)key[i].Slice);
         });
 
         Gl.NamedFramebufferDrawBuffers(fbo, COLOR_SLOTS, bufs);
@@ -102,7 +127,7 @@ internal static unsafe partial class Renderer
         {
             var att = depth.Fmt.Format == Gl.DEPTH_STENCIL ? Gl.DEPTH_STENCIL_ATTACHMENT : Gl.DEPTH_ATTACHMENT;
             if (depth.Target == Gl.TEXTURE_2D) Gl.NamedFramebufferTexture(fbo, att, depth.Tex, EMPTY);
-            else Gl.NamedFramebufferTextureLayer(fbo, att, depth.Tex, EMPTY, (int)depthSlice);
+            else Gl.NamedFramebufferTextureLayer(fbo, att, depth.Tex, EMPTY, (int)key[FramebufferKey.DEPTH].Slice);
         }
 
         var status = Gl.CheckNamedFramebufferStatus(fbo, Gl.FRAMEBUFFER);
@@ -113,22 +138,14 @@ internal static unsafe partial class Renderer
 
     private static int _BindTargets(GpuState s, int[] outputs)
     {
-        var colors = new GlSurface?[COLOR_SLOTS];
-        var slices = new uint[COLOR_SLOTS];
-        IndexRange.Apply(COLOR_SLOTS, i =>
-        {
-            if (Array.IndexOf(outputs, i) < 0 || s.Color[i] is not { } target) return;
+        var targets = new ColorTargets(s, outputs);
+        PixelTraversal.Apply(ref targets, EMPTY, COLOR_SLOTS);
+        var depth = s.Depth is null ? null : Surfaces.Target(s.Depth);
+        targets.Key[FramebufferKey.DEPTH] = new(depth?.Tex ?? EMPTY, s.Depth?.Slice ?? EMPTY);
 
-            colors[i] = Surfaces.Target(target);
-            slices[i] = target.Slice;
-        });
-
-        GlSurface? depth = s.Depth is null ? null : Surfaces.Target(s.Depth);
-        var primary = Array.Find(colors, color => color is not null) ?? depth;
-
-        var fbo = _Framebuffer(colors, slices, depth, s.Depth?.Slice ?? EMPTY);
+        var fbo = _Framebuffer(targets.Key, targets.Colors, depth);
         Gl.BindFramebuffer(Gl.DRAW_FRAMEBUFFER, fbo);
-        return primary?.Scale ?? RenderQuality.NATIVE;
+        return (targets.Primary ?? depth)?.Scale ?? RenderQuality.NATIVE;
     }
 
     private static readonly uint[] BLEND_FACTORS =

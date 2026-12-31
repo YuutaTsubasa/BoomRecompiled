@@ -9,8 +9,10 @@
     <Compile Include="../../src/LyricMusicMod.cs" />
     <Compile Include="../../src/Boom.Launcher/ReleaseCheck.cs" Link="ReleaseCheck.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotRaceService*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/Pica.TargetPair.cs" Link="Pica.TargetPair.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotWire.cs" Link="BotWire.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotLobby.cs" Link="BotLobby.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/SurfaceClear.cs" Link="SurfaceClear.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/LcdShaders.cs" Link="LcdShaders.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/HandheldGamepads.cs" Link="HandheldGamepads.cs" />
     <Compile Include="../vulkan/LcdHistory.cs" Link="LcdHistory.cs" />
@@ -21,11 +23,19 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ShaderDecompiler*.cs" Link="Gpu/%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/CubeFace.cs" Link="Gpu/CubeFace.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SurfaceCache.cs" Link="Gpu/SurfaceCache.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/DrawDispatch.cs" Link="Gpu/DrawDispatch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GlCommandBatch.cs" Link="Gpu/GlCommandBatch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/DrawPayload.cs" Link="Gpu/DrawPayload.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GpuState.cs" Link="Gpu/GpuState.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/BitHelper.Reflection.cs" Link="BitHelper.Reflection.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/FramebufferKey.cs" Link="Gpu/FramebufferKey.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/RenderQuality.cs" Link="Gpu/RenderQuality.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/Tiling.cs" Link="Gpu/Tiling.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/AddrLib.cs" Link="Gpu/AddrLib.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ProgramCache.cs" Link="Gpu/ProgramCache.cs" />
-    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GfdVariants.cs" Link="Gpu/GfdVariants.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/StageWorker.cs" Link="Gpu/StageWorker.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/StageWrites.cs" Link="Gpu/StageWrites.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GfdVariants*.cs" Link="Gpu/%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SubtitleBatch.cs" Link="Gpu/SubtitleBatch.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/IndexExpansion.cs" Link="Gpu/IndexExpansion.cs" />
   </ItemGroup>
@@ -41,6 +51,7 @@
     <ProjectReference Include="../../src/Boom.Wiiu.Runtime/Boom.Wiiu.Runtime.csproj" />
     <Compile Include="../../src/DisplayPair.cs" Link="DisplayPair.cs" />
     <Compile Include="../../src/GameMenu.cs" Link="GameMenu.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/BlockingWorkerPoll.cs" Link="BlockingWorkerPoll.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StepFile.cs" Link="StepFile.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/TitleAdvance.cs" Link="TitleAdvance.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PhotoView.cs" Link="PhotoView.cs" />
@@ -49,7 +60,9 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/SlotCompletion.cs" Link="SlotCompletion.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LevelProfile.cs" Link="LevelProfile.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StoryCoop.cs" Link="StoryCoop.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PadStep.cs" Link="PadStep.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Kpad.cs" Link="Kpad.cs" />
@@ -57,6 +70,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPointer.cs" Link="EmbeddedPointer.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/TvLayout.cs" Link="TvLayout.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/VpadTouch.cs" Link="VpadTouch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/SubcorePolls.cs" Link="SubcorePolls.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPerformance.cs" Link="EmbeddedPerformance.cs" />
     <Compile Include="../../src/ControlMap.cs" Link="ControlMap.cs" />
     <Compile Include="../../src/BackgroundPlayback.cs" Link="BackgroundPlayback.cs" />
@@ -67,12 +81,18 @@
     <Compile Include="../../src/CoopLayout.cs" Link="CoopLayout.cs" />
     <Compile Include="../../src/VideoOptions.cs" Link="VideoOptions.cs" />
     <Compile Include="../../src/FramePacer.cs" Link="FramePacer.cs" />
+    <Compile Include="../../src/IndexRange.cs" Link="IndexRange.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/TunnelCue.cs" Link="TunnelCue.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/LcdCadence.cs" Link="LcdCadence.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/CrystalVisibility.cs" Link="CrystalVisibility.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/MovieSkip.cs" Link="MovieSkip.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ArbiterWaiter.cs" Link="ArbiterWaiter.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/SlingshotDrag.cs" Link="SlingshotDrag.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/FunctionIndex.cs" Link="FunctionIndex.cs" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/LcdPixels.cs" Link="LcdPixels.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/Boom.Launcher/LinkExchange.cs" Link="LinkExchange.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />

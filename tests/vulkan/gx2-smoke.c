@@ -171,6 +171,41 @@ static void checkDriverCache(void)
     free(data);
 }
 
+static void checkDynamicRaster(U depth)
+{
+    enum { stencilTest = 0x0B90, cullFace = 0x0B44, front = 0x404, back = 0x405,
+        both = 0x408, always = 0x207, keep = 0x1E00, replace = 0x1E01, mask = 0xff };
+    boomEnable(stencilTest);
+    boomStencilMaskSeparate(both,mask);
+    boomStencilOpSeparate(front,keep,keep,replace);
+    boomStencilOpSeparate(back,keep,keep,replace);
+    enum { cw = 0x900, ccw = 0x901 };
+    const struct { U winding; int frontRef,backRef; bool cull; U expected; } cases[] = {
+        { cw, 11, 11, false, 11 },
+        { cw, 12, 13, false, 13 },
+        { ccw,12, 13, false, 12 },
+        { ccw,14, 14, true,  12 }
+    };
+    U first = 0;
+    for (U i = 0; i < sizeof cases / sizeof *cases; ++i) {
+        boomStencilFuncSeparate(front,always,cases[i].frontRef,mask);
+        boomStencilFuncSeparate(back,always,cases[i].backRef,mask);
+        boomFrontFace(cases[i].winding);
+        if (cases[i].cull) {
+            boomEnable(cullFace);
+            boomCullFace(both);
+        }
+        boomDrawElementsInstancedBaseVertex(5,4,0x1405,NULL,2,-7);
+        if (!i) first = boomPipelineCount();
+        REQUIRE(boomPipelineCount() == first);
+        U read[4];
+        boomGetTextureImage(depth,0,0x84F9,0x84FA,sizeof read,read);
+        for (U pixel = 0; pixel < 4; ++pixel) REQUIRE((read[pixel] & mask) == cases[i].expected);
+    }
+    boomDisable(cullFace);
+    boomDisable(stencilTest);
+}
+
 #ifndef __APPLE__
 static void checkVariants(U source,U vertex,U second)
 {
@@ -212,7 +247,7 @@ static void checkVariants(U source,U vertex,U second)
     key.program = p;
     REQUIRE(!takeVariant(key,programs[p]));
     for (U i = 0; i < words; i += 3) boomBinding(p,bindings[i],bindings[i+1],bindings[i+2]);
-    key.front = key.front == VK_FRONT_FACE_CLOCKWISE ? VK_FRONT_FACE_COUNTER_CLOCKWISE : VK_FRONT_FACE_CLOCKWISE;
+    key.coverage = !key.coverage;
     REQUIRE(!takeVariant(key,programs[p]));
     VkPipeline prepared = variants[0].pipeline;
     boomUseProgram(p);
@@ -346,6 +381,9 @@ static void check(void)
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff0000ff);
     boomPresent();
 
+    checkDynamicRaster(depth);
+    READY();
+
     // Resize and clear the GamePad independently. Switching back to the TV
     // must restore both its dimensions and the blue pixels from the last blit.
     float padColor[4] = {0,1,0,1};
@@ -388,10 +426,64 @@ static void check(void)
     for (U i = 0; i < 4; ++i) REQUIRE(read[i] == 0xff00ff00);
 }
 
+#ifndef __APPLE__
+static void checkPreparedStage(U id,const char *source)
+{
+    enum { capacity = 4096, badStage = 3, sentinel = 0x12345678 };
+    U words[capacity] = {sentinel};
+    U before = moduleCount;
+    VkShaderModule vs = pending[0], fs = pending[1];
+    int length = (int)strlen(source);
+    REQUIRE(!boomPrepareStage(badStage,source,length,words,sizeof words));
+    REQUIRE(!boomPrepareStage(id,NULL,length,words,sizeof words));
+    REQUIRE(!boomPrepareStage(id,source,-1,words,sizeof words));
+    REQUIRE(!boomPrepareStage(id,source,length,NULL,sizeof words));
+    REQUIRE(!boomPrepareStage(id,"bad",3,words,sizeof words));
+    REQUIRE(words[0] == sentinel);
+
+    U size = boomPrepareStage(id,source,length,words,sizeof words);
+    REQUIRE(size > 0 && size <= sizeof words);
+    words[0] = sentinel;
+    REQUIRE(!boomPrepareStage(id,source,length,words,size-1));
+    REQUIRE(words[0] == sentinel);
+    REQUIRE(boomPrepareStage(id,source,length,words,size) == size);
+    REQUIRE(!boomError() && moduleCount == before && pending[0] == vs && pending[1] == fs);
+
+    REQUIRE(!boomCachedStage(id,source,length,words,size,sizeof words));
+    REQUIRE(moduleCount == before+1 && pending[id-1] && pending[id-1] == modules[before].module);
+}
+
+static void checkStageCache(void)
+{
+    enum { capacity = 4096, vertex = 1, badMagic = 0 };
+    U words[capacity];
+    const char *source = "#version 450\nvoid main(){gl_Position=vec4(0,1,0,1);}";
+    int length = (int)strlen(source);
+    U size = boomCachedStage(vertex,source,length,words,0,sizeof words);
+    REQUIRE(size > 0 && size <= sizeof words);
+    REQUIRE(!boomCachedStage(vertex,source,length,words,0,sizeof words));
+
+    Module *last = modules+moduleCount-1;
+    last->length = 0;
+    REQUIRE(!boomCachedStage(vertex,source,length,words,size,sizeof words));
+    REQUIRE(pending[0] && pending[0] != last->module);
+    modules[moduleCount-1].length = 0;
+    words[0] = badMagic;
+    REQUIRE(boomCachedStage(vertex,source,length,words,size,sizeof words) == size);
+    modules[moduleCount-1].length = 0;
+    REQUIRE(boomCachedStage(vertex,source,length,words,size-1,sizeof words) == size);
+}
+#endif
+
 int main(void)
 {
     check();
     if (!boomError()) checkInterpolation();
+#ifndef __APPLE__
+    if (!boomError()) checkStageCache();
+    if (!boomError()) checkPreparedStage(1,"#version 450\nvoid main(){gl_Position=vec4(1,0,1,1);}");
+    if (!boomError()) checkPreparedStage(2,"#version 450\nvoid main(){gl_FragDepth=0.5;}");
+#endif
     if (!boomError()) checkDriverCache();
     boomClose();
     if (boomError()) { fprintf(stderr,"%s\n",boomError()); return 1; }

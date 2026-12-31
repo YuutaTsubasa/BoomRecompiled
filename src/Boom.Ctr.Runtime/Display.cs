@@ -92,7 +92,8 @@ public static unsafe partial class Display
 
     private static readonly uint[] TOP = new uint[TOP_WIDTH * LCD_HEIGHT], BOTTOM = new uint[BOTTOM_WIDTH * LCD_HEIGHT];
     private static readonly object GATE = new();
-    private static long _frame;
+    private static long _frame, _topSwaps;
+    internal static long TopSwaps => Interlocked.Read(ref _topSwaps);
     private static int _promptFrames;
     private static long _release, _show;
     private static uint _button;
@@ -257,6 +258,8 @@ public static unsafe partial class Display
         var info = gsp.CurrentFramebuffer(screen);
         if (info != LAST_INFO[screen])
         {
+            if (screen == TOP_SCREEN && info.Address != LAST_INFO[screen].Item1) Interlocked.Increment(ref _topSwaps);
+
             LAST_INFO[screen] = info;
             if (_infoLogged++ < MAX_LOGS) Runtime.Log(string.Format(FRAMEBUFFER_LOG, screen, info.Address, info.Stride, info.Format));
         }

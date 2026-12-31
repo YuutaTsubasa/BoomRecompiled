@@ -88,6 +88,7 @@ public static unsafe class Runtime
         if (ex.Length >= PROGRAM_ID_OFFSET)
         {
             var id = BinaryPrimitives.ReadUInt64LittleEndian(ex[EXHEADER_OFFSET..]);
+            CrystalVisibility.Configure(id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID, addresses);
             WiiUConnect.Configure(id, imageEnd);
             ScreenComposition.FireAndIce = id is Guest.FIRE_ID or Guest.FIRE_EU_ID;
             if (ScreenComposition.FireAndIce || id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID)

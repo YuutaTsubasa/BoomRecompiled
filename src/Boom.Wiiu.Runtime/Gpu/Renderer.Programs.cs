@@ -14,13 +14,35 @@ internal static unsafe partial class Renderer
 {
     private static ulong _Mix(ulong h, ulong v) => Xor(h, v) * HASH_PRIME + ShiftRight(h, HASH_SHIFT);
 
+    private struct WordHash(ulong* words) : IPixelVisitor
+    {
+        public ulong Value = HASH_SEED;
+        public void Visit(int index) => Value = _Mix(Value, words[index]);
+    }
+
+    private ref struct TextureHash(GpuState state, Span<TexKind> vertex, Span<TexKind> pixel, ulong seed) : IPixelVisitor
+    {
+        private readonly Span<TexKind> _vertex = vertex;
+        private readonly Span<TexKind> _pixel = pixel;
+        public ulong Value = seed;
+
+        public void Visit(int index)
+        {
+            _vertex[index] = _Kind(state.VsTex[index]);
+            _pixel[index] = _Kind(state.PsTex[index]);
+            Value = _Mix(Value, Combine((ulong)_vertex[index], ShiftLeft((ulong)_pixel[index], KIND_SHIFT)));
+        }
+
+        private static TexKind _Kind(uint address) => address == 0 ? TexKind.Tex2D : Surfaces.Kind(M.R32(address));
+    }
+
+    private const int KIND_SHIFT = 8, HASH_BLOCK_BYTES = sizeof(ulong);
+
     private static ulong _HashBytes(uint addr, uint size)
     {
-        ulong h = HASH_SEED;
-        var p = (ulong*)(M.Base + addr);
-        const int hashBlock = 8;
-        IndexRange.Apply((int)(size / hashBlock), i => h = _Mix(h, p[i]));
-        return h;
+        var hash = new WordHash((ulong*)(M.Base + addr));
+        PixelTraversal.Apply(ref hash, EMPTY, (int)(size / HASH_BLOCK_BYTES));
+        return hash.Value;
     }
 
     private static bool _Valid(uint ptr, uint size) => size is > 0 and < MAX_SHADER_BYTES && ptr >= MEMORY_START && (ulong)ptr + size <= MEMORY_END;
@@ -56,7 +78,7 @@ internal static unsafe partial class Renderer
         return RenderQuality.CURRENT.Scale(d.Width, d.Height, d.Format, target.IsDepth, d.Dim) > RenderQuality.NATIVE;
     }
 
-    private static GlProgram? _Program(GpuState s, TexKind[] vsKinds, TexKind[] psKinds, bool doublePixels)
+    private static GlProgram? _Program(GpuState s, bool doublePixels, bool cachedOnly = false)
     {
         uint vs = s.VertexShader, ps = s.PixelShader;
         uint vsSize = M.R32(vs + VS_LENGTH), vsPtr = M.R32(vs + VS_POINTER), psSize = M.R32(ps + PS_LENGTH), psPtr = M.R32(ps + PS_POINTER);
@@ -64,20 +86,26 @@ internal static unsafe partial class Renderer
         if (psPtr == 0) psPtr = M.R32(ps + PS_RESOURCE);
         if (!_Valid(vsPtr, vsSize) || !_Valid(psPtr, psSize))
         {
+            if (cachedOnly) return null;
+
             _Warn(string.Format(INVALID_PROGRAM, vs, vsPtr, vsSize, ps, psPtr, psSize));
             return null;
         }
 
         var key = _Mix(_Mix(_CodeHash(vsPtr, vsSize), _CodeHash(psPtr, psSize)), Xor(_HashBytes(vs, VS_LENGTH), _HashBytes(ps, PS_LENGTH) * HASH_FACTOR));
-        var fsCount = s.FetchShader == 0 ? EMPTY : M.R32(s.FetchShader + ATTRIBUTE_COUNT);
-        if (s.FetchShader != 0 && fsCount <= ATTRIBUTE_LIMIT) key = _Mix(key, _HashBytes(M.R32(s.FetchShader + ATTRIBUTE_POINTER), fsCount * ATTRIBUTE_BYTES));
-        const int kindShift = 8;
-        IndexRange.Apply(TEXTURE_SLOTS, i =>
-            key = _Mix(key, Combine((ulong)vsKinds[i], ShiftLeft((ulong)psKinds[i], kindShift))));
+        var (buffer, bytes) = Gx2State.FetchLayout(s.FetchShader);
+        if (bytes != 0) key = _Mix(key, _HashBytes(buffer, bytes));
+        Span<TexKind> vsKinds = stackalloc TexKind[TEXTURE_SLOTS];
+        Span<TexKind> psKinds = stackalloc TexKind[TEXTURE_SLOTS];
+        var hash = new TextureHash(s, vsKinds, psKinds, key);
+        PixelTraversal.Apply(ref hash, EMPTY, TEXTURE_SLOTS);
+        key = hash.Value;
         if (doublePixels) key = _Mix(key, HASH_SEED);
         if (PROGRAMS.TryGetValue(key, out var prog)) return prog;
 
-        return _Compile(s, vsKinds, psKinds, key, vs, ps, vsSize, psSize, vsPtr, psPtr, doublePixels);
+        if (cachedOnly) return null;
+
+        return _Compile(s, vsKinds.ToArray(), psKinds.ToArray(), key, vs, ps, vsSize, psSize, vsPtr, psPtr, doublePixels);
     }
 
     private static GlProgram? _Compile(GpuState s, TexKind[] vsKinds, TexKind[] psKinds, ulong key,
@@ -151,6 +179,7 @@ internal static unsafe partial class Renderer
         prog = new GlProgram
         {
             Id = id,
+            Attribs = pair.Attribs,
             ProjectionBank = _ProjectionBank(vsSrc),
             Vs = vi,
             Ps = pi,
@@ -177,7 +206,7 @@ internal static unsafe partial class Renderer
         vlog = flog = llog = string.Empty;
         if (id == 0)
         {
-            var v = Gl.Compile(Gl.VERTEX_SHADER, vsSrc, out vlog);
+            var v = Gl.Compile(Gl.VERTEX_SHADER, vsSrc, out vlog, psSrc);
             var f = Gl.Compile(Gl.FRAGMENT_SHADER, psSrc, out flog);
             if (v != 0 && f != 0) id = Gl.LinkCached(v, f, path, out llog);
             if (v != 0) Gl.DeleteShader(v);

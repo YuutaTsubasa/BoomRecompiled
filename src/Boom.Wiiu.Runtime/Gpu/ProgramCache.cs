@@ -8,7 +8,8 @@ internal sealed class ProgramCache
 {
     private const string EXTENSION = ".glbin", TEMP = ".tmp", DELIMITER = "\0", DOT = ".";
     private const string CRLF = "\r\n", LF = "\n";
-    private const string PATTERN = "*" + EXTENSION;
+    private const string STAGE_EXTENSION = ".spvcache", ALL_FILES = "*";
+    private readonly string _extension;
     private const int START = 0, DIGEST = SHA256.HashSizeInBytes, HEADER = DIGEST + sizeof(uint);
     private const long BUDGET = 256L * 1024 * 1024;
     internal const int PIPELINE_LIMIT = 32 * 1024 * 1024;
@@ -28,14 +29,17 @@ internal sealed class ProgramCache
     internal Queue<string> Pending { get; } = new();
     private long _remaining;
 
-    internal ProgramCache(string directory, string driver, bool fullGame = false)
+    internal ProgramCache(string directory, string driver, bool fullGame = false, bool stages = false)
     {
+        _extension = stages ? STAGE_EXTENSION : EXTENSION;
         _directory = Path.Combine(directory, _Hash(driver));
         try
         {
             var cache = Directory.CreateDirectory(_directory);
-            var entries = cache.GetFiles(PATTERN);
+            var entries = cache.GetFiles(ALL_FILES + _extension);
             _remaining = BUDGET - entries.Sum(file => file.Length);
+            if (stages) return;
+
             var budget = fullGame ? GAME_BYTES : PRELOAD_BYTES;
             var count = fullGame ? GAME_COUNT : PRELOAD_COUNT;
             var newest = entries.OrderByDescending(file => file.LastWriteTimeUtc).ToArray();
@@ -89,7 +93,7 @@ internal sealed class ProgramCache
 
     private static string _Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
-    private string _Path(string source) => Path.Combine(_directory, _Hash(source) + EXTENSION);
+    private string _Path(string source) => Path.Combine(_directory, _Hash(source) + _extension);
 
     internal string Key(string vertex, string pixel) =>
         _Path((vertex + DELIMITER + pixel).Replace(CRLF, LF, StringComparison.Ordinal));
