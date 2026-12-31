@@ -235,13 +235,6 @@ internal static partial class ScreenComposition
     private static readonly Rect HEADING = new(12, 8, 296, 26);
     private static readonly Rect SKY = new(0, 0, 300, 48);
     private static readonly Rect ISLAND_NAME = new(56, 48, 288, 64);
-    private static readonly Rect REPLAY_BACKGROUND = new(0, 96, 260, 144);
-    private const int REPLAY_DARK = 2100;
-
-    private static bool _ReplayExit(uint[] bottom) =>
-        !FireAndIce && Mode == ScreenMode.Single && !Linked &&
-        Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN &&
-        Count(bottom, BOTTOM.W, REPLAY_BACKGROUND, static p => !HasAny(p, DARK_MASK), COARSE) >= REPLAY_DARK;
 
     private static bool _CrystalOverworld(uint[] top)
     {
