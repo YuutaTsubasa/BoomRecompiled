@@ -7,6 +7,8 @@ Action[] tests =
     LcdPixelTests.Transfers,
     ReleaseCheckTests.PublishedReleases,
     ReleaseCheckTests.Unavailable,
+    FunctionIndexTests.DispatchLookup,
+    FunctionIndexTests.SparseLookup,
     WuaTests.Archive,
     VolumeTests.Sources,
     ModTests.Packages,

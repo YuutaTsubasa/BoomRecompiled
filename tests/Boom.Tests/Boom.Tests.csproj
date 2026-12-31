@@ -76,6 +76,7 @@
     <Compile Include="../../src/Boom.Ctr.Runtime/MovieSkip.cs" Link="MovieSkip.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ArbiterWaiter.cs" Link="ArbiterWaiter.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/SlingshotDrag.cs" Link="SlingshotDrag.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/FunctionIndex.cs" Link="FunctionIndex.cs" />
     <Compile Include="../../src/BitHelper.cs" Link="BitHelper.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/LcdPixels.cs" Link="LcdPixels.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
