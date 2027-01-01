@@ -52,6 +52,7 @@
     <Compile Include="../../src/DisplayPair.cs" Link="DisplayPair.cs" />
     <Compile Include="../../src/GameMenu.cs" Link="GameMenu.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/BlockingWorkerPoll.cs" Link="BlockingWorkerPoll.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/SemaphorePoll.cs" Link="SemaphorePoll.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StepFile.cs" Link="StepFile.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/TitleAdvance.cs" Link="TitleAdvance.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PhotoView.cs" Link="PhotoView.cs" />

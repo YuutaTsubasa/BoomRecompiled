@@ -14,6 +14,7 @@ public sealed class Cpu
     private const string SEPARATOR = " ";
     private const int GQR_COUNT = 8, GPR_COUNT = 32;
 
+    internal SemaphorePoll SemaphorePoll;
     internal BlockingWorkerPoll? WorkerPoll;
     public uint r0;
     public uint r1;

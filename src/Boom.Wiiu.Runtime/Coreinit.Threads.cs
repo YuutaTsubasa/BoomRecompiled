@@ -97,6 +97,8 @@ internal static partial class Coreinit
     public static void OsSleepTicks(Cpu c)
     {
         var ticks = Combine(ShiftLeft((ulong)c.r3, WORD_BITS), c.r4);
+        if (SemaphorePoll.ENABLED && c.SemaphorePoll.TryParkUntilRetry(ticks == POLL_TICKS)) return;
+
         var ms = (double)ticks * MS_PER_SECOND / Guest.TIMER_HZ;
         if (ms >= MIN_SLEEP) Threads.Sleep(TimeSpan.FromMilliseconds(ms));
         else Thread.Yield();
