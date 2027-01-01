@@ -11,7 +11,7 @@ namespace Boom.Wiiu.Gpu;
 
 internal static unsafe partial class Renderer
 {
-    private readonly record struct DrawRange(bool Indexed, uint Min, uint Max, uint Count);
+    private readonly record struct DrawRange(bool Indexed, uint Min, uint Max, uint Count, int? CacheOffset = null);
 
     private unsafe struct IndexWriter(uint* output, uint first, uint indices, uint type, uint restart) : IPixelVisitor
     {

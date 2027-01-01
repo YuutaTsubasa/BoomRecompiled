@@ -26,7 +26,7 @@ internal static unsafe class GpuThread
     private static readonly DrawDispatch RENDER = new(_Execute);
     private static readonly BlockingCollection<Work> QUEUE = new();
     private const int MAX_BATCH_PROCESSORS = 2;
-    private static readonly bool BATCH_COMMANDS = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() &&
+    internal static readonly bool BATCH_COMMANDS = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid() &&
         !Vulkan.Requested && Environment.ProcessorCount <= MAX_BATCH_PROCESSORS;
     private static readonly GlCommandBatch<Work> BATCH = new((work, pending) =>
     {
