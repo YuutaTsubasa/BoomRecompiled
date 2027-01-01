@@ -207,6 +207,8 @@ internal static unsafe partial class Renderer
         fixed (uint* b = UNIFORM_BUFFERS) Gl.CreateBuffers(UNIFORM_BUFFERS.Length, b);
         Gl.CreateBuffers(ENABLED, &v);
         _indexBuffer = v;
+        _shortBuffer = DISABLED;
+        _shortIndices = null;
         Gl.VertexArrayElementBuffer(_vao, _indexBuffer);
         Gl.CreateFramebuffers(ENABLED, &v); _readFbo = v;
         Gl.CreateFramebuffers(ENABLED, &v); _drawFbo = v;

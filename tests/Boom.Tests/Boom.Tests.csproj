@@ -39,6 +39,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/StageWrites.cs" Link="Gpu/StageWrites.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GfdVariants*.cs" Link="Gpu/%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SubtitleBatch.cs" Link="Gpu/SubtitleBatch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ShortIndexCache.cs" Link="Gpu/ShortIndexCache.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/IndexExpansion.cs" Link="Gpu/IndexExpansion.cs" />
   </ItemGroup>
 
