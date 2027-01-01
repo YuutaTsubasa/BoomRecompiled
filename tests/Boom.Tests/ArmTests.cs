@@ -49,6 +49,35 @@ internal static class ArmTests
         });
     }
 
+    internal static void DoubleConversions()
+    {
+        const uint truncate = 0xEEFC0BC2, round = 0xEEFC0B42, signed = 0xEEFDFBCF, narrow = 0xEEF72BC3;
+        const uint highSource = 0xEEFC0BE2, highDestination = 0xEE700B01, highWiden = 0xEEF70AC1;
+        const uint widen = 0xEEB71AE2, even = 0xEEBC1BC3;
+        const string unsignedCode = "c.S[1] = Vfp.ToUInt(c, c.Fd(2), true);";
+        const string roundedCode = "c.S[1] = Vfp.ToUInt(c, c.Fd(2), false);";
+        const string signedCode = "c.S[31] = Vfp.ToInt(c, c.Fd(15), true);";
+        const string narrowCode = "c.SetFs(5, (float)c.Fd(3));";
+        const string widenCode = "c.SetFd(1, (double)c.Fs(5));";
+        const string evenCode = "c.S[2] = Vfp.ToUInt(c, c.Fd(3), true);";
+        var image = new CodeImage(new byte[WORD], START, START + WORD);
+        Lifted Decode(uint opcode)
+        {
+            WriteUInt32LittleEndian(image.Bytes, opcode);
+            return ArmLifter.Lift(image, START);
+        }
+
+        Equal(unsignedCode, Decode(truncate).Code);
+        Equal(roundedCode, Decode(round).Code);
+        Equal(signedCode, Decode(signed).Code);
+        Equal(narrowCode, Decode(narrow).Code);
+        Equal(widenCode, Decode(widen).Code);
+        Equal(evenCode, Decode(even).Code);
+        Equal(Flow.Undefined, Decode(highSource).Flow);
+        Equal(Flow.Undefined, Decode(highDestination).Flow);
+        Equal(Flow.Undefined, Decode(highWiden).Flow);
+    }
+
     internal static void ThumbInstructionWidths()
     {
         const int halfwords = ushort.MaxValue + 1;

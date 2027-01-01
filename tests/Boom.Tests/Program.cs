@@ -26,6 +26,7 @@ Action[] tests =
     BotRaceTests.Players,
     ArmTests.DiscoverMixedModeCalls,
     ArmTests.ConditionalArmBranches,
+    ArmTests.DoubleConversions,
     ArmTests.ThumbInstructionWidths,
     ArmTests.ThumbSignedBranchTargets,
     ArmTests.ThumbCallAlignment,

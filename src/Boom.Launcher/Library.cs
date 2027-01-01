@@ -208,7 +208,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
     internal string PreparedDirectory(Game game, int version)
     {
-        var dir = Path.Combine(work, game.Id, game.WiiU ? LocalBuild.PPC_CACHE : LocalBuild.CACHE);
+        var dir = Path.Combine(work, game.Id, LocalBuild.Cache(game));
         return version == WiiUContent.BASE_VERSION ? dir : dir + VERSION_SUFFIX + version;
     }
 

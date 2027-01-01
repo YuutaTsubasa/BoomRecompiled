@@ -215,14 +215,26 @@ public static partial class ArmLifter
         return op;
     }
 
+    private static bool _UsesHighDouble(Ctx x, int op, bool dbl)
+    {
+        if (op != VFP_EXT) return dbl && x.Byte;
+
+        return x.Rn switch
+        {
+            VCVT_TO_UINT or VCVT_TO_INT => dbl && x.XHigh,
+            VCVT when x.NHigh => dbl ? x.XHigh : x.Byte,
+            _ => dbl && x.Byte,
+        };
+    }
+
     private static Lifted _VfpDataProcessing(Ctx x, bool dbl)
     {
-        if (x.Byte && dbl) throw _Unsupported("d16+");
+        var op = _VfpOpcode(x);
+        if (_UsesHighDouble(x, op, dbl)) throw _Unsupported("d16+");
 
         var vd = _VfpIndex(dbl, x.Rd, x.Byte);
         var vn = _VfpIndex(dbl, x.Rn, x.NHigh);
         var vm = _VfpIndex(dbl, x.Rm, x.XHigh);
-        var op = _VfpOpcode(x);
 
         string Get(object r) => dbl ? Format(DOUBLE_VALUE, r) : Format(SINGLE_VALUE, r);
         string Set(object r, string v) => dbl ? Format(SET_DOUBLE, r, v) : Format(SET_SINGLE, r, v);
