@@ -46,11 +46,11 @@ internal static class CrystalRecordTests
 
     private static void _IsolatedReset(string folder, int game, Library library)
     {
-        var path = Path.Combine(folder, DIRECTORY, CrystalRecord.FILE_NAME);
+        var path = Path.Combine(folder, DIRECTORY, HandheldSet.CRYSTAL.FileName);
         var lyric = Path.Combine(folder, DIRECTORY, LyricRecord.FILE_NAME);
         Equal(true, LyricRecord.Update(lyric, [LyricAchievement.STORY], FIRST, false, out _, out _));
         var before = File.ReadAllText(lyric);
-        Equal(true, CrystalRecord.Update(path, [STEP, SECRET], false, out _, out _));
+        Equal(true, HandheldRecord.Update(HandheldSet.CRYSTAL, path, [STEP, SECRET], false, out _, out _));
         var page = new ExtraPages(game, null, null, null, library);
         page.Select(Array.IndexOf(page.Sections, ExtraSection.Achievements));
         Equal(STEP + STEP, page.EarnedCount);
@@ -72,20 +72,20 @@ internal static class CrystalRecordTests
         var root = Directory.CreateTempSubdirectory();
         try
         {
-            var path = Path.Combine(root.FullName, CrystalRecord.FILE_NAME);
-            Equal(true, CrystalRecord.Update(path, [META, SECRET, SECRET, FIRST, TOTAL + STEP], false, out var record, out var added));
+            var path = Path.Combine(root.FullName, HandheldSet.CRYSTAL.FileName);
+            Equal(true, HandheldRecord.Update(HandheldSet.CRYSTAL, path, [META, SECRET, SECRET, FIRST, TOTAL + STEP], false, out var record, out var added));
             Equal(true, record.Has(SECRET) && !record.Has(META));
             Equal(STEP, added.Length);
             var goals = Enumerable.Range(STEP, LAST_MAIN).ToArray();
-            Equal(true, CrystalRecord.Update(path, goals, false, out record, out added));
+            Equal(true, HandheldRecord.Update(HandheldSet.CRYSTAL, path, goals, false, out record, out added));
             Equal(true, record.Has(META) && record.Has(SECRET));
             Equal(META, added.Length);
-            Equal(true, CrystalRecord.Update(path, goals, false, out _, out added));
+            Equal(true, HandheldRecord.Update(HandheldSet.CRYSTAL, path, goals, false, out _, out added));
             Equal(FIRST, added.Length);
             File.WriteAllText(path, BROKEN);
-            Equal(false, CrystalRecord.Update(path, [STEP], false, out _, out _));
+            Equal(false, HandheldRecord.Update(HandheldSet.CRYSTAL, path, [STEP], false, out _, out _));
             Equal(BROKEN, File.ReadAllText(path));
-            Equal(true, CrystalRecord.Update(path, [STEP], true, out record, out _));
+            Equal(true, HandheldRecord.Update(HandheldSet.CRYSTAL, path, [STEP], true, out record, out _));
             Equal(true, record.Has(STEP) && !record.Has(META));
         }
         finally { root.Delete(true); }

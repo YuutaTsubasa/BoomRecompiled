@@ -32,16 +32,20 @@ internal sealed partial class Library
     internal bool RecordAwards(LyricProgress?[] slots, bool clear = false) =>
         LyricRecord.Update(_awardsPath, LyricRecord.FromSlots(slots), NO_BOUNCES, clear, out _, out _);
 
-    private string _crystalPath => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, CrystalRecord.FILE_NAME));
-    internal bool RecordCrystal(CrystalAwards data, bool clear, out CrystalRecord record) =>
-        CrystalRecord.Update(_crystalPath, data.Earned, clear, out record, out _);
+    private string _RecordPath(HandheldSet set) => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, set.FileName));
+
+    internal bool RecordHandheld(HandheldSet set, int[] earned, bool clear, out HandheldRecord record) =>
+        HandheldRecord.Update(set, _RecordPath(set), earned, clear, out record, out _);
 
     internal void CheckAwards(Game game, int version)
     {
         if (MobileHost.Active) return;
 
-        if (game.WiiU) RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
-        else if (game.Id == MenuPipe.CRYSTAL) RecordCrystal(CrystalProgress.Awards(SaveFolder(game, version)), false, out _);
+        var folder = SaveFolder(game, version);
+        if (game.WiiU) RecordAwards(LyricProgress.Slots(folder));
+        else if (game.Id == MenuPipe.CRYSTAL)
+            RecordHandheld(HandheldSet.CRYSTAL, CrystalProgress.Awards(folder).Earned, false, out _);
+        else RecordHandheld(HandheldSet.FIRE, FireProgress.Awards(folder).Earned, false, out _);
     }
 
     internal (LyricAwards Awards, RunSpeed Hub, RunSpeed Stage) Movement
@@ -139,10 +143,11 @@ internal sealed partial class Library
             environment[LyricRecord.FONT_ROOT] = AppContext.BaseDirectory;
         }
 
-        if (game.Id == MenuPipe.CRYSTAL && !MobileHost.Active)
+        if (!game.WiiU && !MobileHost.Active)
         {
-            environment[CrystalRecord.SETTING] = _crystalPath;
-            environment[CrystalRecord.FONT_ROOT] = AppContext.BaseDirectory;
+            var set = game.Id == MenuPipe.CRYSTAL ? HandheldSet.CRYSTAL : HandheldSet.FIRE;
+            environment[set.Setting] = _RecordPath(set);
+            environment[set.FontRoot] = AppContext.BaseDirectory;
         }
 
         ConfigureLevelProfile(game, environment);

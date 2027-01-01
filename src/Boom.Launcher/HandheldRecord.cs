@@ -2,26 +2,37 @@ using System.Text.Json;
 
 namespace Boom.Launcher;
 
-internal sealed class CrystalRecord
+internal readonly record struct HandheldSet(Achievement[] Items, int Completion, string Setting, string FileName, string FontRoot)
+{
+    internal static readonly HandheldSet CRYSTAL = new(CrystalAchievement.ALL, CrystalAchievement.ALL_REGULAR,
+        "BOOM_CRYSTAL_ACHIEVEMENTS", "sc.achievements", "BOOM_CRYSTAL_FONT_ROOT");
+    internal static readonly HandheldSet FIRE = new(FireAchievement.ALL, FireAchievement.ALL_REGULAR,
+        "BOOM_FIRE_ACHIEVEMENTS", "fi.achievements", "BOOM_FIRE_FONT_ROOT");
+}
+
+internal sealed class HandheldRecord
 {
     private readonly record struct Snapshot(int Version, Dictionary<int, long> Earned);
-    internal const string SETTING = "BOOM_CRYSTAL_ACHIEVEMENTS", FILE_NAME = "sc.achievements";
-    internal const string FONT_ROOT = "BOOM_CRYSTAL_FONT_ROOT";
     private const int FIRST = 1, EMPTY = 0, VERSION = 1, SIZE = 16384;
-    private const int GOALS = CrystalAchievement.ALL_REGULAR - FIRST;
+    private readonly HandheldSet _set;
+    private int _goals => _set.Completion - FIRST;
     private const string TEMP = ".tmp", GATE = ".lock", COUNT = "{0} / {1}";
     private readonly Dictionary<int, long> _earned;
     internal bool Has(int id) => _earned.ContainsKey(id);
-    internal string Progress => string.Format(COUNT, Enumerable.Range(FIRST, GOALS).Count(Has), GOALS);
+    internal string Progress => string.Format(COUNT, Enumerable.Range(FIRST, _goals).Count(Has), _goals);
 
-    private CrystalRecord(Dictionary<int, long>? earned = null) => _earned = earned ?? [];
+    private HandheldRecord(HandheldSet set, Dictionary<int, long>? earned = null)
+    {
+        _set = set;
+        _earned = earned ?? [];
+    }
 
-    private static bool _Valid(int id) => id >= FIRST && id <= CrystalAchievement.ALL.Length;
+    private bool _Valid(int id) => id >= FIRST && id <= _set.Items.Length;
 
-    private static CrystalRecord _Read(string path)
+    private HandheldRecord _Read(string path)
     {
         var file = new FileInfo(path);
-        if (!file.Exists) return new();
+        if (!file.Exists) return this;
 
         if (file.Length > SIZE) throw new InvalidDataException();
 
@@ -29,12 +40,12 @@ internal sealed class CrystalRecord
         if (data.Version != VERSION || data.Earned == null || !data.Earned.Keys.All(_Valid))
             throw new InvalidDataException();
 
-        return new(data.Earned);
+        return new(_set, data.Earned);
     }
 
-    internal static bool Update(string path, int[] ids, bool clear, out CrystalRecord record, out int[] added)
+    internal static bool Update(HandheldSet set, string path, int[] ids, bool clear, out HandheldRecord record, out int[] added)
     {
-        record = new();
+        record = new(set);
         added = [];
         try
         {
@@ -42,7 +53,7 @@ internal sealed class CrystalRecord
 
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             using var gate = File.Open(path + GATE, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
-            var current = clear ? new() : _Read(path);
+            var current = clear ? record : record._Read(path);
             var earned = current._Merge(ids);
             if (clear || earned.Length != EMPTY)
             {
@@ -66,10 +77,10 @@ internal sealed class CrystalRecord
         var added = new List<int>();
         Array.ForEach(ids, id =>
         {
-            if (_Valid(id) && id != CrystalAchievement.ALL_REGULAR && _earned.TryAdd(id, time)) added.Add(id);
+            if (_Valid(id) && id != _set.Completion && _earned.TryAdd(id, time)) added.Add(id);
         });
-        if (Enumerable.Range(FIRST, GOALS).All(Has) && _earned.TryAdd(CrystalAchievement.ALL_REGULAR, time))
-            added.Add(CrystalAchievement.ALL_REGULAR);
+        if (Enumerable.Range(FIRST, _goals).All(Has) && _earned.TryAdd(_set.Completion, time))
+            added.Add(_set.Completion);
 
         return added.ToArray();
     }

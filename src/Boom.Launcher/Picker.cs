@@ -32,7 +32,7 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Rebind(int index)
     {
         _ResetMedia(index);
-        if (index is LYRIC_INDEX or CRYSTAL_INDEX) _ReleaseAwardHeadings();
+        _ReleaseAwardHeadings();
         if (_art[index] != null) SDL_DestroyTexture(_art[index]);
         _art[index] = null;
     }
