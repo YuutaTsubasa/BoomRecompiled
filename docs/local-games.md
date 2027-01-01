@@ -11,7 +11,7 @@ Select **Prepare** if you previously linked an image. Select a prepared
 game to see its title screen and press **Start** or **Enter** to play.
 
 Keep the image and keys available. The 3DS games use `__work__/<id>/portable-v1/`.
-Rise of Lyric uses `__work__/rol/portable-v2/`. After upgrading from v0.1.2,
+Rise of Lyric uses `__work__/rol/portable-v3/`. After upgrading from an earlier cache,
 select **Prepare** once for Rise of Lyric to rebuild its code. The save
 directory stays the same. Keep all of `__work__` private, including
 the settings, saves and generated game code. Back up saves before upgrading.
@@ -55,7 +55,7 @@ Only known RPX fingerprints are accepted. The v16 candidate comes from
 [the reference project's RPX checksum](https://github.com/Kaito-Shirakumo/Project-Boom-Boom-Boom-Recompiled/blob/111a17cd2126cae061dd9252c452cc2a0b483412/sdk/sonic/rpx.sha256).
 It has not been confirmed against a US v16 copy or tested in gameplay.
 An unrecognized executable stops preparation. Use the supported US base
-game in that case. The v16 portable cache is `__work__/rol/portable-v2-v16/`.
+game in that case. The v16 portable cache is `__work__/rol/portable-v3-v16/`.
 Source builds use `__work__/rol-v16/`. Both versions share the save directory.
 
 ### Rise of Lyric add-ons

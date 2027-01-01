@@ -54,7 +54,7 @@ def play(args):
     version = files.get("Version", 0)
     if version not in (0, 16):
         raise ValueError("Unsupported game version.")
-    cache = "portable-v2-v16" if version else "portable-v2"
+    cache = "portable-v3-v16" if version else "portable-v3"
     rpx = root / "rol" / cache / "code/WiiULauncher.rpx"
     if not rpx.is_file() or not args.app.is_file():
         raise ValueError("Prepare the game in this portable launcher first.")

@@ -8,6 +8,7 @@ public sealed unsafe partial class TitleScene
 {
     public sealed class LyricHeadings : IDisposable
     {
+        public const int MAX_LETTERS = LyricFont.MAX_LETTERS;
         private readonly Dictionary<string, nint> _textures = [];
         private Task<Dictionary<string, SurfaceMap?>>? _art;
         public ITitleSource Source { get; }
@@ -23,7 +24,7 @@ public sealed unsafe partial class TitleScene
         {
             using var disc = GameDisc.Open(source);
             var font = LyricFont.Load(disc);
-            return labels.ToDictionary(text => text, text => font?.Render(text));
+            return labels.ToDictionary(text => text, text => font?.Render(text, compact: text.Length > MAX_LETTERS));
         }
 
         public void Update(SDL_Renderer* renderer, bool wait)
@@ -39,6 +40,14 @@ public sealed unsafe partial class TitleScene
             {
                 if (pair.Value is { } image) _textures[pair.Key] = (nint)_OptionalTexture(renderer, image);
             });
+        }
+
+        public (float Width, float Height)? Measure(string text)
+        {
+            if (!_textures.TryGetValue(text, out var address) || address == nint.Zero) return null;
+
+            var texture = (SDL_Texture*)address;
+            return (texture->w, texture->h);
         }
 
         public bool Draw(SDL_Renderer* renderer, string text, SDL_FRect area, byte red, byte green, byte blue)

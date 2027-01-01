@@ -1,3 +1,6 @@
+using SDL;
+using static SDL.SDL_Scancode;
+
 namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
@@ -8,47 +11,238 @@ internal sealed unsafe partial class Picker
     private const int STRIPE_TOP = 340, STRIPE_BOTTOM = 443;
 
     private const string CLEAR_AWARDS = "Clear", CLEAR_TITLE = "Clear achievements?";
-    private const string CLEAR_SCOPE = "Only Rise of Lyric achievements will be cleared.";
-    private const string CLEAR_WARNING = "Delete qualifying saves in-game first or they will unlock the rewards again.";
-    private const string AWARD_NOTE = "Rewards carry over to new games. Check Completion Tracker for your remaining goals.";
-    private const string AWARD_LOCKED = "LOCKED", AWARD_EARNED = "UNLOCKED", AWARD_REWARD = "Reward   /   ";
-    private const int AWARD_TOP = 230, AWARD_HEIGHT = 140, AWARD_GAP = 15, AWARD_LEFT = GUIDE_X + 111;
-    private const int AWARD_WIDTH = GUIDE_WIDTH - 138, AWARD_TEXT = 26, AWARD_PAD = 18, AWARD_TASK = 58;
-    private const int AWARD_PRIZE = 94, AWARD_STATUS = GUIDE_X + GUIDE_WIDTH - 90, AWARD_ICON = GUIDE_X + 55;
+    private const string CLEAR_SCOPE = "Reset Rise of Lyric achievements and counters? Saves and backups stay intact.";
+    private const string CLEAR_WARNING = "Goals met by existing saves will unlock again.";
+    private const string AWARD_NEXT = "Next group", AWARD_COUNT = "{0}/{1}", AWARD_ID = "#{0:00}";
+    private const string AWARD_TOTAL = "{0} / {1} UNLOCKED", CLEAR_LIST = "Clear achievements";
+    private const string AWARD_LOCKED = "LOCKED", AWARD_EARNED = "UNLOCKED";
+    private const string AWARD_OPTIONAL = "Optional";
+    private const int TRAIL_Y = NOTE_TOP + 10, TRAIL_PAD = 22, TRAIL_R = 11, TRAIL_SMALL = 7, TRAIL_HOLE = 4;
+    private const int TRAIL_WEIGHT = 3, TRAIL_TIP = 17, TRAIL_HEAD = 24, TRAIL_ARROW = 8;
+    private const string AWARD_ORIGIN = "{0}     /     {1}";
+    private const int AWARD_GROUP_WIDTH = 201, AWARD_GROUP_STEP = 60, AWARD_GROUP_HEIGHT = 51;
+    private const int AWARD_GROUP_PAD = 12, AWARD_GROUP_NAME = 126, AWARD_GROUP_SUM = 45;
+    private const int AWARD_GROUP_CENTER = GUIDE_X + 167, AWARD_GROUP_METER = 43, AWARD_GROUP_INSET = 11;
+    private const int AWARD_GROUP_SLANT = -7, AWARD_GROUP_GAP = 6, AWARD_GROUP_LINE = 4;
+    private const int AWARD_TOP = LIST_TOP, AWARD_STEP = 59, AWARD_HEIGHT = 51, FEATURE_HEIGHT = 180;
+    private const int AWARD_LEFT = GUIDE_X + AWARD_GROUP_WIDTH + 19, AWARD_WIDTH = TRACK_X - AWARD_LEFT - 12;
+    private const int AWARD_END = AWARD_LEFT + AWARD_WIDTH, AWARD_TEXT = AWARD_LEFT + 101, AWARD_TITLE = AWARD_WIDTH - 164;
+    private const int AWARD_SUM_X = 1111, AWARD_BADGE_X = 950, AWARD_BADGE_Y = 190;
+    private const int AWARD_ICON = AWARD_LEFT + 31, AWARD_NUM = AWARD_LEFT + 74, AWARD_NUM_W = 40;
+    private const int AWARD_CENTER = AWARD_HEIGHT / HALVES, AWARD_STATUS_X = AWARD_END - 27;
+    private const uint AWARD_BG = 0x202c32, AWARD_COLLECTED = 0x243239, AWARD_MUTED = 0xafbdc3;
+    private const uint AWARD_INACTIVE = 0x172024, AWARD_SELECTED = 0xffca50, AWARD_EDGE = 0x415157;
+    private const int AWARD_SUM_W = 235, AWARD_BARS_X = 714, AWARD_BARS_Y = 182, AWARD_BAR_STEP = 13;
+    private const int AWARD_BAR_WIDTH = 10, AWARD_BAR_HEIGHT = 14, AWARD_TICKS = 15, AWARD_TILT = -4;
+    private static readonly int[] AWARD_OFFSETS = Enumerable.Range(ORIGIN, ExtraPages.AWARD_ROWS).ToArray();
+    private static readonly int[] AWARD_BARS = Enumerable.Range(ORIGIN, AWARD_TICKS).ToArray();
 
     private const int CUP_RIM = 18, CUP_TOP = 23, CUP_BOWL = 20, CUP_ROUND = 6, CUP_TIP = 8, CUP_BASE_Y = 19;
-    private const int CUP_FOOT = 15, CUP_WEIGHT = 5, CUP_HANDLE = 28, CUP_FLARE = 11, CUP_DIP = 10;
+    private const int CUP_FOOT = 15, CUP_WEIGHT = 5, CUP_HANDLE = 29, CUP_FLARE = 15, CUP_DIP = 10;
+    private const int CUP_GRIP = 20, CUP_BEND = 14, CUP_ELBOW = 26, CUP_JOIN = 6, CUP_LINE = 4;
     private const int SIGN_CENTER = GUIDE_X + GUIDE_WIDTH / HALVES, STRIPE_PITCH = STRIPE_WIDTH + STRIPE_GAP;
     private const int STRIPE_START = SIGN_CENTER - (STRIPE_COUNT * STRIPE_PITCH - STRIPE_GAP) / HALVES;
     private static readonly int[] STRIPES = Enumerable.Range(ORIGIN, STRIPE_COUNT).ToArray();
 
     private void _DrawAchievements(ExtraPages page, uint accent)
     {
-        if (!Game.All[page.GameIndex].WiiU)
+        if (page.Record is not { } record)
         {
             _Construction(accent);
             return;
         }
 
-        void Award(int top, MovementReward reward)
+        _AwardScore(record, accent);
+        _AwardCategories(page, accent);
+        Array.ForEach(AWARD_OFFSETS, offset => _AwardRow(page, offset, record));
+        var shown = page.ActiveGroup;
+        var step = TRACK_H / (float)shown.Length;
+        _Box(TRACK_X, LIST_TOP, TRACK_W, TRACK_H, AWARD_EDGE);
+        _Box(TRACK_X, LIST_TOP + (page.ScrollTop - shown.Start) * step, TRACK_W, step * ExtraPages.AWARD_ROWS, accent);
+        _AwardCaption(page, record, accent);
+    }
+
+    private void _AwardScore(LyricRecord record, uint accent)
+    {
+        float filled = record.Count * AWARD_TICKS / (float)LyricAchievement.All.Length;
+        Array.ForEach(AWARD_BARS, i =>
         {
-            var locked = reward.Locked(page.Awards);
-            var color = locked ? QUIET : accent;
-            _Box(GUIDE_X, top, GUIDE_WIDTH, AWARD_HEIGHT, INK, PANEL_ALPHA);
-            _Box(GUIDE_X, top, SECTION_GAP, AWARD_HEIGHT, color);
-            _Cup(AWARD_ICON, top + AWARD_HEIGHT / HALVES, color);
-            _Text(AWARD_LEFT, top + AWARD_PAD, AWARD_TEXT, reward.Title, locked ? WHITE : PAPER, AWARD_WIDTH, Face.BlackItalic, true);
-            _Text(AWARD_LEFT, top + AWARD_TASK, HISTORY_SIZE, reward.Task, QUIET, AWARD_WIDTH, alignLeft: true);
-            _Text(AWARD_LEFT, top + AWARD_PRIZE, SECTION_SIZE, AWARD_REWARD + reward.Label, color,
-                AWARD_WIDTH - RANGE_W, Face.ExtraBold, true);
-            _Text(AWARD_STATUS, top + AWARD_PRIZE, SECTION_SIZE, locked ? AWARD_LOCKED : AWARD_EARNED,
-                color, RANGE_W, Face.ExtraBold);
+            int x = AWARD_BARS_X + i * AWARD_BAR_STEP;
+            _Plate(x, AWARD_BARS_Y, AWARD_BAR_WIDTH, AWARD_BAR_HEIGHT, AWARD_EDGE, AWARD_EDGE, AWARD_TILT);
+            if (i < filled) _Plate(x, AWARD_BARS_Y, Math.Min(filled - i, STEP) * AWARD_BAR_WIDTH,
+                AWARD_BAR_HEIGHT, SUN, accent, AWARD_TILT);
+        });
+        _Cup(AWARD_BADGE_X, AWARD_BADGE_Y, accent);
+        _Text(AWARD_SUM_X, SUBTITLE_Y + STEP, HEADING_SIZE, string.Format(AWARD_TOTAL, record.Count, LyricAchievement.All.Length),
+            WHITE, AWARD_SUM_W, Face.BlackItalic);
+    }
+
+    private void _AwardCategories(ExtraPages page, uint accent)
+    {
+        int top = AWARD_TOP;
+        float scale = page.AwardGroups.Min(group => _AwardScale(group.Name, HISTORY_SIZE, AWARD_GROUP_NAME));
+        Array.ForEach(page.AwardGroups, group =>
+        {
+            bool active = page.Row >= group.Start && page.Row < group.Start + group.Length;
+            int x = GUIDE_X + AWARD_GROUP_GAP;
+            if (active) _Brush(x, top, AWARD_GROUP_WIDTH, AWARD_GROUP_HEIGHT, AWARD_SELECTED);
+            else _Plate(x, top, AWARD_GROUP_WIDTH, AWARD_GROUP_HEIGHT, AWARD_BG, AWARD_INACTIVE, AWARD_GROUP_SLANT);
+
+            int start = GUIDE_X + AWARD_GROUP_INSET;
+            _AwardHeading(start, top + AWARD_GROUP_PAD, HISTORY_SIZE, group.Name, active ? INK : WHITE, AWARD_GROUP_NAME, scale);
+            _Text(AWARD_GROUP_CENTER, top + AWARD_GROUP_PAD + STEP, SECTION_SIZE, string.Format(AWARD_COUNT, group.Earned, group.Length),
+                active ? INK : accent, AWARD_GROUP_SUM, Face.ExtraBold);
+            float full = AWARD_GROUP_WIDTH - AWARD_GROUP_INSET * HALVES;
+            _Box(start, top + AWARD_GROUP_METER, full, AWARD_GROUP_LINE, active ? BRONZE : AWARD_EDGE, MUTED_ALPHA);
+            _Box(start, top + AWARD_GROUP_METER, full * group.Earned / group.Length, AWARD_GROUP_LINE, active ? INK : accent);
+            top += AWARD_GROUP_STEP;
+        });
+        if (!page.HasAwards) return;
+
+        if (page.CanClear) _Brush(GUIDE_X + AWARD_GROUP_GAP, top, AWARD_GROUP_WIDTH, AWARD_GROUP_HEIGHT, PAPER);
+        _Text(GUIDE_X + AWARD_GROUP_WIDTH / HALVES, top + AWARD_GROUP_PAD, GROUP_SIZE, CLEAR_LIST,
+            page.CanClear ? INK : QUIET, AWARD_GROUP_WIDTH, Face.ExtraBold);
+    }
+
+    private void _AwardCaption(ExtraPages page, LyricRecord record, uint accent)
+    {
+        if (page.Message != null || page.CanClear)
+        {
+            _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, page.Message ?? CLEAR_SCOPE, accent, GUIDE_WIDTH, alignLeft: true);
+            return;
         }
 
-        Award(AWARD_TOP, MovementReward.HUB);
-        Award(AWARD_TOP + AWARD_HEIGHT + AWARD_GAP, MovementReward.STAGE);
-        _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, page.Message ?? AWARD_NOTE, page.Message == null ? QUIET : accent,
-            GUIDE_WIDTH, alignLeft: true);
+        var group = page.ActiveGroup;
+        var label = group.Start >= LyricAchievement.ALL_REGULAR ? AWARD_OPTIONAL : group.Name;
+        var note = string.Format(AWARD_ORIGIN, label, string.Format(AWARD_COUNT, page.Row - group.Start + STEP, group.Length));
+        _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, note, QUIET, AWARD_GROUP_WIDTH, Face.ExtraBold, true);
+        var spacing = AWARD_WIDTH / (float)group.Length;
+        _Box(AWARD_LEFT + spacing * CENTER, TRAIL_Y - STEP, AWARD_WIDTH - spacing, TRAIL_WEIGHT, AWARD_EDGE);
+        void Point(int offset)
+        {
+            if (offset >= group.Length) return;
+
+            int index = group.Start + offset;
+            var x = AWARD_LEFT + (offset + CENTER) * spacing;
+            _TrailRing(x, record.Has(LyricAchievement.All[index].Id), index == page.Row);
+            Point(offset + STEP);
+        }
+
+        Point(ORIGIN);
+    }
+
+    private void _TrailRing(float x, bool earned, bool active)
+    {
+        var radius = active || earned ? TRAIL_R : TRAIL_SMALL;
+        uint rim = active ? WHITE : PIN_STEEL;
+        _Plate(x - radius, TRAIL_Y - radius, radius * HALVES, radius * HALVES,
+            earned ? SUN : rim, earned ? BRONZE : rim, radius: radius);
+        var inner = radius - TRAIL_HOLE;
+        _Plate(x - inner, TRAIL_Y - inner, inner * HALVES, inner * HALVES, PIN_INK, INK, radius: inner);
+        if (!active) return;
+
+        _Triangle(WHITE, x, TRAIL_Y - TRAIL_TIP,
+            x - TRAIL_ARROW, TRAIL_Y - TRAIL_HEAD, x + TRAIL_ARROW, TRAIL_Y - TRAIL_HEAD);
+    }
+
+    private static void _ClickTrail(ExtraPages page, float x, float y)
+    {
+        if (page.CanClear || page.Message != null || Math.Abs(y - TRAIL_Y) > TRAIL_PAD) return;
+
+        if (x is < AWARD_LEFT or >= AWARD_END) return;
+
+        var group = page.ActiveGroup;
+        page.SelectRow(group.Start + (int)((x - AWARD_LEFT) * group.Length / AWARD_WIDTH));
+    }
+
+    private static int _AwardFocus(ExtraPages page) => page.CanClear ? ORIGIN : page.Row - page.ScrollTop;
+    private static int _AwardY(ExtraPages page, int offset) =>
+        AWARD_TOP + offset * AWARD_STEP + (offset > _AwardFocus(page) ? FEATURE_HEIGHT - AWARD_HEIGHT : ORIGIN);
+
+    private void _AwardRow(ExtraPages page, int offset, LyricRecord record)
+    {
+        int index = page.ScrollTop + offset;
+        int top = _AwardY(page, offset);
+        var item = LyricAchievement.All[index];
+        bool earned = record.Has(item.Id);
+        if (offset == _AwardFocus(page))
+        {
+            _Feature(item, top, earned, page.AwardDetails[index]);
+            return;
+        }
+
+        _Plate(AWARD_LEFT, top, AWARD_WIDTH, AWARD_HEIGHT, earned ? AWARD_COLLECTED : AWARD_BG, AWARD_INACTIVE, AWARD_TILT);
+        _Box(AWARD_LEFT, top, SECTION_GAP, AWARD_HEIGHT, earned ? GOLD : AWARD_EDGE);
+        _Medallion(AWARD_ICON, top + AWARD_CENTER, item.Icon, earned, THUMB, false);
+        _AwardHeading(AWARD_NUM, _AwardTextTop(top, AWARD_HEIGHT, SECTION_SIZE), SECTION_SIZE,
+            string.Format(AWARD_ID, item.Id), earned ? AWARD_SELECTED : AWARD_MUTED, AWARD_NUM_W, centered: true);
+        _AwardHeading(AWARD_TEXT, _AwardTextTop(top, AWARD_HEIGHT, HISTORY_SIZE), HISTORY_SIZE, item.Title,
+            earned ? WHITE : AWARD_MUTED, AWARD_TITLE);
+        _AwardState(AWARD_STATUS_X, top + AWARD_CENTER, earned);
+    }
+
+    private void _AwardState(int x, int y, bool earned)
+    {
+        const int radius = 13, size = radius * HALVES, stem = 5, notch = 2, tip = 6, rise = 4;
+        if (earned)
+        {
+            _Plate(x - radius, y - radius, size, size, SUN, GOLD, radius: radius);
+            _Stroke(x - tip, y, x - notch, y + rise, rise, INK);
+            _Stroke(x - notch, y + rise, x + tip, y - rise, rise, INK);
+            return;
+        }
+
+        _Plate(x - LOCK_RADIUS, y - LOCK_LOOP, LOCK_LOOP, LOCK_HEIGHT, AWARD_MUTED, AWARD_MUTED, radius: LOCK_RADIUS);
+        _Plate(x - LOCK_RADIUS + LOCK_WEIGHT, y - LOCK_LOOP + LOCK_WEIGHT,
+            LOCK_LOOP - LOCK_WEIGHT * HALVES, LOCK_LOOP, INK, INK, radius: LOCK_RADIUS);
+        _Box(x - LOCK_HALF, y - LOCK_WEIGHT, LOCK_BODY, LOCK_HEIGHT, AWARD_MUTED);
+        _Box(x - STEP, y + STEP, LOCK_WEIGHT, stem, INK);
+    }
+
+    private static bool _HitRow(ExtraPages page, int offset, float y)
+    {
+        var delta = y - _AwardY(page, offset);
+        return delta >= ORIGIN && delta < (offset == _AwardFocus(page) ? FEATURE_HEIGHT : AWARD_HEIGHT);
+    }
+
+    private static SDL_Scancode _ClickAchievement(ExtraPages page, float x, float y)
+    {
+        if (!page.Browsing) return SDL_SCANCODE_UNKNOWN;
+
+        if (!_InList(x, y))
+        {
+            _ClickTrail(page, x, y);
+            return SDL_SCANCODE_UNKNOWN;
+        }
+
+        if (x < GUIDE_X + AWARD_GROUP_WIDTH + AWARD_GROUP_GAP)
+        {
+            var group = (int)(y - AWARD_TOP) / AWARD_GROUP_STEP;
+            if ((y - AWARD_TOP) % AWARD_GROUP_STEP >= AWARD_GROUP_HEIGHT) return SDL_SCANCODE_UNKNOWN;
+
+            if (group < page.AwardGroups.Length) page.SelectRow(page.AwardGroups[group].Start);
+            else if (page.HasAwards)
+            {
+                page.SelectRow(LyricAchievement.All.Length);
+                return SDL_SCANCODE_RETURN;
+            }
+
+            return SDL_SCANCODE_UNKNOWN;
+        }
+
+        if (x >= AWARD_END)
+        {
+            var group = page.ActiveGroup;
+            var row = (int)((y - AWARD_TOP) / TRACK_H * group.Length);
+            page.SelectRow(group.Start + row);
+        }
+        else if (x >= AWARD_LEFT)
+        {
+            int offset = Array.FindIndex(AWARD_OFFSETS, i => _HitRow(page, i, y));
+            if (offset >= ORIGIN) page.SelectRow(page.ScrollTop + offset);
+        }
+
+        return SDL_SCANCODE_UNKNOWN;
     }
 
     private void _Cup(int x, int y, uint color)
@@ -57,9 +251,11 @@ internal sealed unsafe partial class Picker
         {
             var outer = x + side * CUP_HANDLE;
             var inner = x + side * CUP_FLARE;
-            _Stroke(inner, y - CUP_RIM, outer, y - CUP_RIM, CUP_WEIGHT, color);
-            _Stroke(outer, y - CUP_RIM, outer, y - CUP_DIP, CUP_WEIGHT, color);
-            _Stroke(outer, y - CUP_DIP, inner, y, CUP_WEIGHT, color);
+            var elbow = x + side * CUP_ELBOW;
+            _Stroke(inner, y - CUP_GRIP, outer, y - CUP_GRIP, CUP_LINE, color);
+            _Stroke(outer, y - CUP_GRIP, outer, y - CUP_BEND, CUP_LINE, color);
+            _Stroke(outer, y - CUP_BEND, elbow, y - CUP_DIP, CUP_LINE, color);
+            _Stroke(elbow, y - CUP_DIP, inner, y - CUP_JOIN, CUP_LINE, color);
         });
         _Plate(x - CUP_RIM, y - CUP_TOP, CUP_RIM * HALVES, CUP_BOWL, color, color, radius: CUP_ROUND);
         _Triangle(color, x - CUP_RIM, y - CUP_DIP, x + CUP_RIM, y - CUP_DIP, x, y + CUP_TIP);

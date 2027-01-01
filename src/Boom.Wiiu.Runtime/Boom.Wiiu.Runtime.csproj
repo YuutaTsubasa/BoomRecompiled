@@ -8,6 +8,9 @@
     <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\Boom.Launcher\LyricProgress.cs" />
+    <Compile Include="..\Boom.Launcher\LyricAchievement.cs" />
+    <Compile Include="..\Boom.Launcher\LyricRecord.cs" />
+    <Compile Include="..\Boom.Launcher\UiMetrics.cs" />
     <Compile Include="..\LiveLink.cs" />
     <Compile Include="..\BackgroundPlayback.cs" />
     <Compile Include="..\GameMenu.cs" />

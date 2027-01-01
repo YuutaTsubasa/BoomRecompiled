@@ -1,4 +1,5 @@
 using System.Text;
+using Boom.Formats.Wiiu;
 using static System.String;
 
 namespace Boom.Ppc;
@@ -12,6 +13,7 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
     private const string RESTORE_PREFIX = "_rest";
     private const string CURRENT_FUNCTION = "        c.Fn = 0x{0:X}u;\n";
     private const string TRACE_ENTRY = "        if (FunctionTrace.On) FunctionTrace.Enter(0x{0:X}u);\n";
+    private const string LYRIC_EVENT = "        Runtime.ObserveLyric(c, 0x{0:X}u);\n";
     private const string LABEL = "    L_{0:X8}:\n";
     private const string INDENT = "        ";
     private const char SPACE = ' ';
@@ -76,10 +78,12 @@ public sealed partial class PpcEmitter(PpcProgram program, bool splitBuild = fal
             Array.ForEach(sites, pc => sb.AppendFormat(RESUME, pc));
         }
 
+        var observer = mobile ? LyricHooks.OFF : LyricHooks.Find(f.Start, f.End - f.Start, f.Name);
         var terminated = false;
         StringBuilder Emit(StringBuilder builder, PpcLifted instruction)
         {
             if (labels.Contains(instruction.Address)) builder.AppendFormat(LABEL, instruction.Address);
+            if (observer == instruction.Address) builder.AppendFormat(LYRIC_EVENT, observer);
             builder.Append(INDENT);
             if (instruction.Code.Length > 0) builder.Append(instruction.Code).Append(SPACE);
             var transfer = _Transfer(f, instruction, tableTargets);

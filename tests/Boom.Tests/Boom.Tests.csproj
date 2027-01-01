@@ -58,6 +58,8 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelOcclusion.cs" Link="LevelOcclusion.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LairVisibility.cs" Link="LairVisibility.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SlotCompletion.cs" Link="SlotCompletion.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricRoute.cs" Link="LyricRoute.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricActions.cs" Link="LyricActions.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelProfile.cs" Link="LevelProfile.cs" />
@@ -120,6 +122,8 @@
     <Compile Include="../../src/Boom.Launcher/MovementReward.cs" Link="MovementReward.cs" />
     <Compile Include="../../src/Boom.Launcher/CrystalProgress.cs" Link="CrystalProgress.cs" />
     <Compile Include="../../src/Boom.Launcher/LyricProgress.cs" Link="LyricProgress.cs" />
+    <Compile Include="../../src/Boom.Launcher/LyricAchievement.cs" Link="LyricAchievement.cs" />
+    <Compile Include="../../src/Boom.Launcher/LyricRecord.cs" Link="LyricRecord.cs" />
     <Compile Include="../../src/Boom.Launcher/SaveBackups.cs" Link="SaveBackups.cs" />
     <Compile Include="../../src/Boom.Launcher/KeyImport.cs" Link="KeyImport.cs" />
     <Compile Include="../../src/Boom.Launcher/LocalBuild.cs" Link="LocalBuild.cs" />

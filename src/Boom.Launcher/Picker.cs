@@ -6,15 +6,12 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker : IDisposable
 {
-    private enum Face { SemiBold, ExtraBold, BlackItalic }
-    private readonly record struct Metrics(int Em, int Cell, int Columns, int Pad, int Baseline, string Letters, float[] Advance);
-
     private readonly SDL_Renderer* _r;
     private readonly SDL_Texture* _font;
     private readonly SDL_Texture* _canvas;
     private PickerLayout _layout;
     private readonly SDL_Texture*[] _art = new SDL_Texture*[Game.All.Length];
-    private readonly Metrics _metrics;
+    private readonly UiMetrics _metrics;
     private readonly float[] _widths = [WIDTH * ACTIVE_FRACTION, WIDTH * IDLE_FRACTION, WIDTH * IDLE_FRACTION];
     private ulong _last;
 
@@ -35,6 +32,7 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Rebind(int index)
     {
         _ResetMedia(index);
+        if (index == LYRIC_INDEX) _ReleaseAwardHeadings();
         if (_art[index] != null) SDL_DestroyTexture(_art[index]);
         _art[index] = null;
     }
@@ -45,7 +43,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _r = renderer;
         _Resize();
         var dir = Path.Combine(AppContext.BaseDirectory, FONT_DIRECTORY);
-        _metrics = JsonSerializer.Deserialize<Metrics>(File.ReadAllText(Path.Combine(dir, FONT_METRICS)))!;
+        _metrics = JsonSerializer.Deserialize<UiMetrics>(File.ReadAllText(Path.Combine(dir, FONT_METRICS)))!;
         _menuTabs = _LayoutTabs(false);
         _pauseTabs = _LayoutTabs(true);
         var surface = SDL_LoadPNG(Path.Combine(dir, FONT_IMAGE));
@@ -80,6 +78,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _PauseMedia(true);
         _ReleasePreview();
         _photoHeadings?.Dispose();
+        _awardHeadings?.Dispose();
         Array.ForEach(Game.Indices, i =>
         {
             if (_art[i] != null) SDL_DestroyTexture(_art[i]);
@@ -97,39 +96,15 @@ internal sealed unsafe partial class Picker : IDisposable
         SDL_RenderFillRect(_r, &rect);
     }
 
-    private int _Glyph(char c, Face face)
-    {
-        int index = _metrics.Letters.IndexOf(c);
-        return (int)face * _metrics.Letters.Length + (index >= ORIGIN ? index : _metrics.Letters.IndexOf(MISSING_GLYPH));
-    }
-
-    private float _TextWidth(string text, Face face) =>
-        text.Aggregate(EMPTY_WIDTH, (w, c) => w + _metrics.Advance[_Glyph(c, face)]);
+    private float _TextWidth(string text, Face face) => _metrics.Width(text, face);
 
     private void _Text(float center, float y, float size, string text, uint color = WHITE,
         float limit = WIDTH - TEXT_MARGIN, Face face = Face.SemiBold, bool alignLeft = false)
     {
         if (text.Length == 0) return;
 
-        float width = _TextWidth(text, face);
-        float scale = Math.Min(size / _metrics.Em, limit / width);
-        float x = center - (alignLeft ? ORIGIN : width * scale / HALVES) - _metrics.Pad * scale;
-        float baseline = y + size * CAP_RATIO + _metrics.Em * scale * BASELINE_RATIO;
-        int cell = _metrics.Cell;
-
         SDL_SetTextureColorMod(_font, BitHelper.Red(color), BitHelper.Green(color), (byte)color);
-        Array.ForEach(text.ToCharArray(), c =>
-        {
-            int i = _Glyph(c, face);
-            if (c != SPACE_GLYPH)
-            {
-                var src = new SDL_FRect { x = i % _metrics.Columns * cell, y = i / _metrics.Columns * cell, w = cell, h = cell };
-                var dest = new SDL_FRect { x = x, y = baseline - _metrics.Baseline * scale, w = cell * scale, h = cell * scale };
-                SDL_RenderTexture(_r, _font, &src, &dest);
-            }
-
-            x += _metrics.Advance[i] * scale;
-        });
+        _metrics.Draw(_r, _font, center, y, size, text, limit, face, alignLeft);
     }
 
     private void _Emblem(float x, float y, int index, uint light, uint shade, float size = NATURAL_SCALE)
@@ -289,6 +264,9 @@ internal sealed unsafe partial class Picker : IDisposable
             _DrawPhoto(studio, controller, shot);
             return;
         }
+
+        if (Page == Page.Extras && selected == LYRIC_INDEX && Extras is { Browsing: true })
+            _PrepareAwardHeadings(files[selected], shot != null);
 
         _UpdateMedia(files, selected, shot != null);
         _Resize();

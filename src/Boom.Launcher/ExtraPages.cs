@@ -8,6 +8,8 @@ internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, Kn
 
 internal sealed class ExtraPages
 {
+    internal readonly record struct AwardGroup(string Name, int Start, int Length, int Earned);
+
     private const int FIRST = 0, STEP = 1;
     private const string RESTORED = "Save data restored.";
     internal const int VISIBLE_ROWS = 5;
@@ -21,6 +23,7 @@ internal sealed class ExtraPages
     private const string DLC_UNLINKED = "Folder unlinked. Automatic detection resumes next launch.";
     private const string AWARDS_CLEARED = "Achievements cleared. Your saves and backups are unchanged.";
     private const string AWARDS_EARNED = "Achievements earned by existing saves have been unlocked again.";
+    internal const int AWARD_ROWS = 4;
     private static readonly Improvement[] WII_U_OPTIONS =
     [
         Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion,
@@ -55,8 +58,15 @@ internal sealed class ExtraPages
     internal bool AddOn { get; private set; }
     internal ImprovementValues Values { get; private set; }
     internal LyricAwards Awards { get; private set; }
-    internal bool CanClear => Current == ExtraSection.Achievements && Awards != LyricAwards.None;
-    internal bool Actionable => CanRestore || CanClear || Current == ExtraSection.Improvement && !Locked(Item);
+    internal AwardGroup[] AwardGroups { get; private set; } = [];
+    internal string[] AwardDetails { get; private set; } = [];
+    internal LyricRecord? Record { get; private set; }
+    internal bool Browsing => Current == ExtraSection.Achievements && Record != null;
+    internal bool HasAwards => _awardError || Record is { Count: > FIRST } or { Bounces: > FIRST };
+    internal bool CanClear => Browsing && HasAwards && Row == LyricAchievement.All.Length;
+    internal bool Actionable => CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
+    private int _awardLength => LyricAchievement.All.Length + (HasAwards ? STEP : FIRST);
+    internal AwardGroup ActiveGroup => AwardGroups.Last(group => group.Start <= ScrollTop);
     internal bool Locked(Improvement item) => item == Improvement.Interpolation
         ? Values.Native60
         : MovementReward.For(item)?.Locked(Awards) == true;
@@ -104,9 +114,18 @@ internal sealed class ExtraPages
 
         Progress = LyricProgress.Slots(_folder);
         _awardError = !_library.RecordAwards(Progress, clear);
+        _LoadAchievements(_library.Achievements);
         var movement = _library.Movement;
         Awards = movement.Awards;
         Values = Values with { FasterHub = movement.Hub, FasterStage = movement.Stage };
+    }
+
+    private void _LoadAchievements(LyricRecord record)
+    {
+        Record = record;
+        AwardGroups = LyricAchievement.All.GroupBy(a => a.Category).Select(group =>
+            new AwardGroup(group.Key, group.First().Id - STEP, group.Count(), group.Count(a => record.Has(a.Id)))).ToArray();
+        AwardDetails = LyricAchievement.All.Select(a => record.Detail(a.Id, Progress)).ToArray();
     }
 
     private void _Reset()
@@ -179,13 +198,29 @@ internal sealed class ExtraPages
 
     internal void Select(int index)
     {
+        if (Confirming) return;
+
         Section = index;
         _Reset();
     }
 
     internal void SelectRow(int row)
     {
+        if (Confirming) return;
+
         Row = row;
+        if (Browsing)
+        {
+            if (!_awardError) Message = null;
+            if (CanClear) return;
+
+            var group = AwardGroups.Last(item => item.Start <= Row);
+            int first = Math.Max(group.Start, Row - AWARD_ROWS + STEP);
+            int last = Math.Min(Row, group.Start + group.Length - AWARD_ROWS);
+            ScrollTop = Math.Clamp(ScrollTop, first, last);
+            return;
+        }
+
         if (Current != ExtraSection.Improvement) return;
 
         Message = null;
@@ -194,6 +229,14 @@ internal sealed class ExtraPages
 
     internal void Scroll(int lines)
     {
+        if (Confirming) return;
+
+        if (Browsing)
+        {
+            SelectRow(Row + Math.Clamp(lines, -Row, _awardLength - STEP - Row));
+            return;
+        }
+
         if (Current != ExtraSection.Improvement || !CanScroll) return;
 
         ScrollTop += Math.Clamp(lines, -ScrollTop, Items.Length - VISIBLE_ROWS - ScrollTop);
@@ -209,12 +252,13 @@ internal sealed class ExtraPages
         if (CanClear)
         {
             _Read(clear: true);
+            SelectRow(FIRST);
             if (!_awardError) _reset?.Invoke();
             Message = _awardError
                 ? WRITE_ERROR
-                : Awards == LyricAwards.None
-                    ? AWARDS_CLEARED
-                    : AWARDS_EARNED;
+                : HasAwards
+                    ? AWARDS_EARNED
+                    : AWARDS_CLEARED;
             return;
         }
 
@@ -234,6 +278,7 @@ internal sealed class ExtraPages
             ExtraSection.Progress => Progress.Length,
             ExtraSection.Backups => Backups.Length,
             ExtraSection.Improvement => Items.Length,
+            ExtraSection.Achievements when Browsing => _awardLength,
             _ => FIRST
         };
         if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
@@ -243,6 +288,11 @@ internal sealed class ExtraPages
         {
             Accept = false;
             Confirming = true;
+        }
+        else if (confirm && Browsing)
+        {
+            var group = ActiveGroup;
+            SelectRow((group.Start + group.Length) % LyricAchievement.All.Length);
         }
     }
 }
