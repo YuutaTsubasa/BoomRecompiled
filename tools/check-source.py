@@ -16,7 +16,7 @@ FONT_BLOBS = {
 TEXT = {".cs", ".csproj", ".targets", ".props", ".slnx", ".md", ".ps1", ".py", ".sh", ".c", ".h"}
 # Original launcher artwork and individually reviewed captures without game data.
 LAUNCHER_IMAGES = {
-    "src/Boom.Launcher/boom.ico": "059232a2f52c47562aa572f95afe084d4dd8d052",
+    "src/Boom.Launcher/Boom.ico": "059232a2f52c47562aa572f95afe084d4dd8d052",
     "docs/images/prepare.png": "1d408b3d82a2977e41dff0c73f8c5d66e352b3e5",
     "docs/images/fullscreen.png": "4faf9b26c764b7c903f07ec5721f80a13438d757",
     "docs/images/remap.png": "a854849283739d457be331f27c475c4e81f93b9c",
