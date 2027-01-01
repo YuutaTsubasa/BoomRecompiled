@@ -1,4 +1,5 @@
 using Boom.Ctr;
+using Boom.Titles;
 
 namespace Boom.Launcher;
 
@@ -30,10 +31,16 @@ internal static class HandheldEvents
         HandheldRecord.Update(_set, _path!, ids, false, out _stored, out _);
     }
 
-    internal static AchievementNotice? Notice()
+    internal static AchievementNotice? Notice(bool headless)
     {
-        var theme = _fire ? AwardTheme.Fire : AwardTheme.Crystal;
-        return Enabled ? new(_set.Items, _set.FontRoot, Poll, Runtime.Log, theme, new(Hle.CciPath)) : null;
+        if (!Enabled) return null;
+
+        var source = new NoticeSource(Hle.CciPath);
+        bool fire = _fire;
+        var sound = headless ? Task.FromResult<UnlockSound?>(null) :
+            Task.Run(() => AchievementNotice.LoadSound(() => UnlockSound.Handheld(source, DspMixer.RATE, fire), Runtime.Log));
+        var theme = fire ? AwardTheme.Fire : AwardTheme.Crystal;
+        return new(_set.Items, _set.FontRoot, Poll, Runtime.Log, theme, source, sound);
     }
 
     internal static bool ClearedBeach(int slot) =>

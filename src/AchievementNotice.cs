@@ -14,13 +14,27 @@ internal sealed class NoticeSource(string? image, string? discKey = null, string
 }
 
 internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fontRoot, Func<int[]> poll,
-    Action<string> log, AwardTheme theme, NoticeSource source) : IDisposable
+    Action<string> log, AwardTheme theme, NoticeSource source, Task<UnlockSound?> sound) : IDisposable
 {
     private const int MARGIN = 18, STEP = 1, ORIGIN = 0;
     private const float SCALE = .6f;
     private const int SAMPLES = 2;
     private const long DURATION = 3900;
     private const string ERROR = "[achievement] Notification unavailable: ";
+    private const string SOUND_ERROR = "[achievement] Sound unavailable: ";
+    private static volatile UnlockSound? _playing;
+    internal static UnlockSound? Sound => _playing;
+
+    internal static UnlockSound? LoadSound(Func<UnlockSound> load, Action<string> report)
+    {
+        try { return load(); }
+        catch (Exception error)
+        {
+            report(SOUND_ERROR + error.Message);
+            return null;
+        }
+    }
+
     private readonly Queue<int> _queue = new();
     private readonly Headings.Font _font = new(source, theme != AwardTheme.Lyric);
     private NoticeCaption? _pending;
@@ -43,13 +57,24 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
         if (_pending == null && _queue.TryDequeue(out int id))
             _pending = new(catalog[id - STEP], _font);
 
-        if (_pending is not { Type.Ready: true } caption) return;
+        if (_pending is not { Type.Ready: true } caption || !sound.IsCompleted) return;
 
         _pending = null;
+        _Show(parent, caption);
+    }
+
+    private void _Show(SDL_Window* parent, NoticeCaption caption)
+    {
         try
         {
             if (_Open(parent, caption))
             {
+                if (!GameOverlay.Muted && sound.IsCompletedSuccessfully && sound.Result is { } clip)
+                {
+                    clip.Play();
+                    _playing = clip;
+                }
+
                 _until = Environment.TickCount64 + DURATION;
                 return;
             }
@@ -108,6 +133,9 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
     {
         if (_popup == null) return;
 
+        var clip = _playing;
+        _playing = null;
+        clip?.Stop();
         SDL_DestroyWindow(_popup);
         _popup = null;
     }
