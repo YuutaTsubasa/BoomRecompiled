@@ -35,6 +35,9 @@ internal static class LyricFontTests
         var longest = new string((char)CODE, limit);
         Check.Equal(true, font.Render(longest) != null);
         Check.Equal(true, font.Render(longest + LETTER) is null);
+        var compact = font.Render(longest + longest, compact: true) ?? throw new InvalidOperationException();
+        Check.Equal(SIDE, compact.Height + compact.Height);
+        Check.Equal(true, font.Render(longest + longest + LETTER, compact: true) is null);
         Check.Equal(true, LyricFont.Read(() => null) is null);
         Check.Equal(true, LyricFont.Read(() => _Movie(SQUARE, int.MaxValue)) is null);
         Check.Equal(true, LyricFont.Read(() => _Movie([]))?.Render(LETTER) is null);

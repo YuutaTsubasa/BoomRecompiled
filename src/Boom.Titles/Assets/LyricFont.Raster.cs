@@ -5,12 +5,13 @@ namespace Boom.Titles.Assets;
 
 internal sealed partial class LyricFont
 {
-    private sealed class Raster
+    private sealed class Raster(bool compact)
     {
         private const int SAMPLES = 4, PIXELS_PER_EM = 64, EM = 20480;
         private const float SCALE = SAMPLES * PIXELS_PER_EM / (float)EM, CENTER = .5f;
         private const int WIDTH = 2048, HEIGHT = 192, LEFT = -PIXELS_PER_EM, TOP = -2 * PIXELS_PER_EM;
         private const int RGBA = 4, ALPHA = 3, PAIR = 2, MAX_HITS = 262144;
+        private readonly float _scale = compact ? SCALE / PAIR : SCALE;
         private readonly List<float>?[] _rows = new List<float>[HEIGHT * SAMPLES];
         private int _left = WIDTH, _top = HEIGHT, _right, _bottom, _hits;
 
@@ -19,8 +20,8 @@ internal sealed partial class LyricFont
             if (from.Y == to.Y) return;
 
             var offset = new Vector2(LEFT, TOP) * SAMPLES;
-            var a = from * SCALE - offset;
-            var b = to * SCALE - offset;
+            var a = from * _scale - offset;
+            var b = to * _scale - offset;
             if (a.Y > b.Y) (a, b) = (b, a);
             if (a.Y < ORIGIN || b.Y > _rows.Length || Math.Min(a.X, b.X) < ORIGIN || Math.Max(a.X, b.X) > WIDTH * SAMPLES)
                 throw new InvalidDataException(INVALID);
@@ -80,13 +81,14 @@ internal sealed partial class LyricFont
     internal const int MAX_LETTERS = 32;
     private const int TRACKING = 640;
 
-    internal SurfaceMap? Render(string text)
+    internal SurfaceMap? Render(string text, bool compact = false)
     {
-        if (text.Length is ORIGIN or > MAX_LETTERS) return null;
+        const int compactLimit = MAX_LETTERS * 2;
+        if (text.Length == ORIGIN || text.Length > (compact ? compactLimit : MAX_LETTERS)) return null;
 
         try
         {
-            var raster = new Raster();
+            var raster = new Raster(compact);
             var origin = ORIGIN;
             if (!text.All(_letters.ContainsKey)) return null;
 

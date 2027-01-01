@@ -24,7 +24,7 @@ public sealed unsafe partial class TitleScene
         {
             using var disc = GameDisc.Open(source);
             var font = LyricFont.Load(disc);
-            return labels.ToDictionary(text => text, text => font?.Render(text));
+            return labels.ToDictionary(text => text, text => font?.Render(text, compact: text.Length > MAX_LETTERS));
         }
 
         public void Update(SDL_Renderer* renderer, bool wait)

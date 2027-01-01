@@ -29,7 +29,7 @@ internal sealed unsafe partial class Picker
     private const int AWARD_END = AWARD_LEFT + AWARD_WIDTH, AWARD_TEXT = AWARD_LEFT + 101, AWARD_TITLE = AWARD_WIDTH - 164;
     private const int AWARD_SUM_X = 1111, AWARD_BADGE_X = 950, AWARD_BADGE_Y = 190;
     private const int AWARD_ICON = AWARD_LEFT + 31, AWARD_NUM = AWARD_LEFT + 74, AWARD_NUM_W = 40;
-    private const int AWARD_CENTER = 25, AWARD_STATUS_X = AWARD_END - 27, AWARD_MINI_NAME = 12;
+    private const int AWARD_CENTER = 25, AWARD_STATUS_X = AWARD_END - 27, AWARD_MINI_NAME = 13, AWARD_NUM_Y = 14;
     private const uint AWARD_BG = 0x202c32, AWARD_COLLECTED = 0x243239, AWARD_MUTED = 0xafbdc3;
     private const uint AWARD_INACTIVE = 0x172024, AWARD_SELECTED = 0xffca50, AWARD_EDGE = 0x415157;
     private const int AWARD_SUM_W = 235, AWARD_BARS_X = 714, AWARD_BARS_Y = 182, AWARD_BAR_STEP = 13;
@@ -38,7 +38,8 @@ internal sealed unsafe partial class Picker
     private static readonly int[] AWARD_BARS = Enumerable.Range(ORIGIN, AWARD_TICKS).ToArray();
 
     private const int CUP_RIM = 18, CUP_TOP = 23, CUP_BOWL = 20, CUP_ROUND = 6, CUP_TIP = 8, CUP_BASE_Y = 19;
-    private const int CUP_FOOT = 15, CUP_WEIGHT = 5, CUP_HANDLE = 28, CUP_FLARE = 11, CUP_DIP = 10;
+    private const int CUP_FOOT = 15, CUP_WEIGHT = 5, CUP_HANDLE = 29, CUP_FLARE = 15, CUP_DIP = 10;
+    private const int CUP_GRIP = 20, CUP_BEND = 14, CUP_ELBOW = 26, CUP_JOIN = 6, CUP_LINE = 4;
     private const int SIGN_CENTER = GUIDE_X + GUIDE_WIDTH / HALVES, STRIPE_PITCH = STRIPE_WIDTH + STRIPE_GAP;
     private const int STRIPE_START = SIGN_CENTER - (STRIPE_COUNT * STRIPE_PITCH - STRIPE_GAP) / HALVES;
     private static readonly int[] STRIPES = Enumerable.Range(ORIGIN, STRIPE_COUNT).ToArray();
@@ -173,10 +174,10 @@ internal sealed unsafe partial class Picker
         _Plate(AWARD_LEFT, top, AWARD_WIDTH, AWARD_HEIGHT, earned ? AWARD_COLLECTED : AWARD_BG, AWARD_INACTIVE, AWARD_TILT);
         _Box(AWARD_LEFT, top, SECTION_GAP, AWARD_HEIGHT, earned ? GOLD : AWARD_EDGE);
         _Medallion(AWARD_ICON, top + AWARD_CENTER, item.Icon, earned, THUMB, false);
-        _Text(AWARD_NUM, top + AWARD_GROUP_PAD, SECTION_SIZE, string.Format(AWARD_ID, item.Id),
-            earned ? AWARD_SELECTED : AWARD_MUTED, AWARD_NUM_W, Face.BlackItalic);
-        _Text(AWARD_TEXT, top + AWARD_MINI_NAME, HISTORY_SIZE, item.Title, earned ? WHITE : AWARD_MUTED,
-            AWARD_TITLE, Face.BlackItalic, true);
+        _AwardHeading(AWARD_NUM, top + AWARD_NUM_Y, SECTION_SIZE, string.Format(AWARD_ID, item.Id),
+            earned ? AWARD_SELECTED : AWARD_MUTED, AWARD_NUM_W, centered: true);
+        _AwardHeading(AWARD_TEXT, top + AWARD_MINI_NAME, HISTORY_SIZE, item.Title,
+            earned ? WHITE : AWARD_MUTED, AWARD_TITLE);
         _AwardState(AWARD_STATUS_X, top + AWARD_CENTER, earned);
     }
 
@@ -250,9 +251,11 @@ internal sealed unsafe partial class Picker
         {
             var outer = x + side * CUP_HANDLE;
             var inner = x + side * CUP_FLARE;
-            _Stroke(inner, y - CUP_RIM, outer, y - CUP_RIM, CUP_WEIGHT, color);
-            _Stroke(outer, y - CUP_RIM, outer, y - CUP_DIP, CUP_WEIGHT, color);
-            _Stroke(outer, y - CUP_DIP, inner, y, CUP_WEIGHT, color);
+            var elbow = x + side * CUP_ELBOW;
+            _Stroke(inner, y - CUP_GRIP, outer, y - CUP_GRIP, CUP_LINE, color);
+            _Stroke(outer, y - CUP_GRIP, outer, y - CUP_BEND, CUP_LINE, color);
+            _Stroke(outer, y - CUP_BEND, elbow, y - CUP_DIP, CUP_LINE, color);
+            _Stroke(elbow, y - CUP_DIP, inner, y - CUP_JOIN, CUP_LINE, color);
         });
         _Plate(x - CUP_RIM, y - CUP_TOP, CUP_RIM * HALVES, CUP_BOWL, color, color, radius: CUP_ROUND);
         _Triangle(color, x - CUP_RIM, y - CUP_DIP, x + CUP_RIM, y - CUP_DIP, x, y + CUP_TIP);

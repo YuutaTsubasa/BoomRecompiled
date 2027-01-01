@@ -39,6 +39,8 @@ internal sealed unsafe partial class Picker
             var items = LyricAchievement.All;
             _awardHeadings = new(files, [AWARD_LOCKED, AWARD_EARNED,
                 .. items.Select(a => a.Speaker.ToUpperInvariant()), .. items.Select(a => a.Category),
+                .. items.Select(a => string.Format(AWARD_ID, a.Id)),
+                .. items.Select(a => a.Title),
                 .. items.SelectMany(a => _BadgeLines(a.Title, QUOTE_SIZE, Face.BlackItalic))]);
         }
 
@@ -79,8 +81,8 @@ internal sealed unsafe partial class Picker
         _Triangle(SHEET, BALLOON_RIGHT, y + BALLOON_TOP, PAGE_TAIL, y + BALLOON_TIP, BALLOON_RIGHT, y + BALLOON_LOW);
         _Box(AWARD_LEFT, y + FEATURE_BOTTOM, AWARD_WIDTH, FEATURE_GAP, earned ? GOLD : PIN_STEEL);
         _Brush(ITEM_LEFT, y + NUM_Y, AWARD_NUM_W, NUM_H, PIN_INK);
-        _Text(ITEM_LEFT + AWARD_NUM_W / HALVES - NUM_SHIFT, y + NUM_Y + STEP, GROUP_SIZE, string.Format(AWARD_ID, item.Id),
-            WHITE, AWARD_NUM_W, Face.BlackItalic);
+        _AwardHeading(ITEM_LEFT + AWARD_NUM_W / HALVES - NUM_SHIFT, y + NUM_Y + STEP, GROUP_SIZE,
+            string.Format(AWARD_ID, item.Id), WHITE, AWARD_NUM_W, centered: true);
 
         _Byline(item, paint, y, earned);
         _Headline(item.Title, y);
