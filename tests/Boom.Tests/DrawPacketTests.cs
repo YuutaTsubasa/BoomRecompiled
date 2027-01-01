@@ -70,6 +70,63 @@ internal static class DrawPacketTests
         Equal(CHANGED, payload.Bytes[FIRST]);
     }
 
+    private const uint ADDRESS = 0x12000000, BUFFER = 7;
+    private const int STREAM_GENERATION = 8, STREAM_OFFSET = 256;
+
+    internal static void VertexReuse()
+    {
+        var cache = new VertexSnapshots();
+        var source = new byte[VertexSnapshots.MIN_BYTES + PREFIX];
+        source[^NEXT] = ORIGINAL;
+        var first = cache.Capture(ADDRESS, source)!;
+        Equal(false, first.TryGetUpload(STREAM_GENERATION, out _, out _));
+        first.Uploaded(STREAM_GENERATION, BUFFER, STREAM_OFFSET);
+        cache.RecycleAfterDrain();
+        var repeated = cache.Capture(ADDRESS, source)!;
+        Equal(first, repeated);
+        Equal(true, repeated.TryGetUpload(STREAM_GENERATION, out var buffer, out var offset));
+        Equal(BUFFER, buffer);
+        Equal((nint)STREAM_OFFSET, offset);
+        Equal(false, repeated.TryGetUpload(STREAM_GENERATION + NEXT, out _, out _));
+        Equal(false, first == cache.Capture(ADDRESS + PREFIX, source));
+        Equal(false, first == cache.Capture(ADDRESS, source.AsSpan(PREFIX)));
+        source[^NEXT] = CHANGED;
+        var changed = cache.Capture(ADDRESS, source)!;
+        Equal(false, first == changed);
+        Equal(false, changed.TryGetUpload(STREAM_GENERATION, out _, out _));
+        Equal(ORIGINAL, first.Bytes[^NEXT]);
+        Equal(CHANGED, changed.Bytes[^NEXT]);
+        source[FIRST] = CHANGED;
+        Equal(false, changed == cache.Capture(ADDRESS, source));
+        Equal((byte)FIRST, changed.Bytes[FIRST]);
+    }
+
+    internal static void VertexCapacity()
+    {
+        var cache = new VertexSnapshots();
+        var block = new byte[VertexSnapshots.MIN_BYTES];
+        Equal(true, cache.Capture(ADDRESS, block.AsSpan(NEXT)) is null);
+        var held = cache.Capture(ADDRESS, block)!;
+        var remaining = new byte[VertexSnapshots.CAPACITY - block.Length];
+        Equal(true, cache.Capture(ADDRESS, remaining) != null);
+        block[FIRST] = CHANGED;
+        Equal(true, cache.Capture(ADDRESS, block) is null);
+        Equal((byte)FIRST, held.Bytes[FIRST]);
+        block[FIRST] = FIRST;
+        Equal(held, cache.Capture(ADDRESS, block));
+        cache.RecycleAfterDrain();
+        var fresh = cache.Capture(ADDRESS, block);
+        Equal(true, fresh != null && fresh != held);
+
+        var payload = new DrawPayload();
+        Equal(true, payload.Reserve(DrawPayload.CAPACITY - NEXT));
+        Equal(false, payload.Reserve(PREFIX));
+        Equal(false, payload.Reserve(-NEXT));
+        Equal(true, payload.Append([ORIGINAL]));
+        Equal(ORIGINAL, payload.Bytes[^NEXT]);
+        Equal(false, payload.Reserve(NEXT));
+    }
+
     internal static void CompressedTexture()
     {
         const uint bc1 = 0x31, bc3 = 0x33, flat = 0x0DE1, cube = 0x8513, layers = 1, maxElements = 2048;

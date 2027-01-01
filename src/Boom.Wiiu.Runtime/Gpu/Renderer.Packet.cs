@@ -8,7 +8,7 @@ internal static unsafe partial class Renderer
 
     private sealed class DrawPacket
     {
-        private readonly record struct Binding(uint Unit, int Offset, int Size, uint Buffer, bool Projection);
+        private readonly record struct Binding(uint Unit, int Offset, int Size, uint Buffer, bool Projection, VertexSnapshots.Slice? Snapshot = null);
         private readonly record struct Texture(uint Unit, TexKind Kind, GlSurface? Surface, uint Swizzle, uint WordA, uint WordB, uint WordC);
         private static readonly byte[] EMPTY_UNIFORM = new byte[EMPTY_UNIFORM_BYTES];
         private readonly GpuState _state = new();
@@ -162,8 +162,26 @@ internal static unsafe partial class Renderer
             return true;
         }
 
-        private bool _StoreVertex(uint unit, uint address, uint offset, uint length) =>
-            offset <= uint.MaxValue - address && _Store(unit, address + offset, (int)length + WORD_BYTES, false);
+        private bool _StoreVertex(uint unit, uint address, uint offset, uint length)
+        {
+            if (offset > uint.MaxValue - address) return false;
+
+            var start = address + offset;
+            var size = (int)length + WORD_BYTES;
+            if (size < VertexSnapshots.MIN_BYTES || start == DISABLED) return _Store(unit, start, size, false);
+
+            var at = _payload.Length;
+            if (size > DrawPayload.CAPACITY - at || !M.IsMapped(start, (uint)size)) return false;
+
+            var source = new ReadOnlySpan<byte>(M.Base + start, size);
+            if ((_vertexSnapshots ??= new()).Capture(start, source) is not { } snapshot)
+                return _Store(unit, start, size, false);
+
+            if (!_payload.Reserve(size)) return false;
+
+            _bindings.Add(new(unit, at, size, DISABLED, false, snapshot));
+            return true;
+        }
 
         private bool _Vertices(GpuState s)
         {
@@ -240,6 +258,18 @@ internal static unsafe partial class Renderer
                 return;
             }
 
+            if (binding.Snapshot is { } snapshot)
+            {
+                if (!snapshot.TryGetUpload(Stream.Generation, out var buffer, out var offset))
+                {
+                    fixed (byte* bytes = snapshot.Bytes) (buffer, offset) = Stream.Push(bytes, binding.Size);
+                    snapshot.Uploaded(Stream.Generation, buffer, offset);
+                }
+
+                Gl.BindBufferRange(Gl.SHADER_STORAGE_BUFFER, binding.Unit, buffer, offset, binding.Size);
+                return;
+            }
+
             var start = data + binding.Offset;
             if (binding.Projection) _WidenCamera((float*)start);
             var (buf, off) = Stream.Push(start, binding.Size);
@@ -247,11 +277,16 @@ internal static unsafe partial class Renderer
         }
     }
 
+    private static VertexSnapshots? _vertexSnapshots;
     private static readonly DrawPacket?[] PACKETS = new DrawPacket[GlCommandBatch<Action>.MAX_DRAWS];
 
     internal static void Submit(GpuState state, DrawArgs args)
     {
-        if (GpuThread.RecordingEnabled && GpuThread.TryRecordDraw(slot => (PACKETS[slot] ??= new()).Record(state, args))) return;
+        if (GpuThread.RecordingEnabled && GpuThread.TryRecordDraw(slot =>
+        {
+            if (slot == EMPTY) _vertexSnapshots?.RecycleAfterDrain();
+            return (PACKETS[slot] ??= new()).Record(state, args);
+        })) return;
 
         GpuThread.DrawOrInvalidate(() => Draw(state, args.Mode, args.Count, args.First, args.Instances, args.Type, args.Indices, args.BaseVertex));
     }

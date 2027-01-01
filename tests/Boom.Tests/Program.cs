@@ -200,6 +200,8 @@ Action[] tests =
     GlInvalidationTests.ConcurrentSubmit,
     DrawPacketTests.Order,
     DrawPacketTests.Lifetime,
+    DrawPacketTests.VertexReuse,
+    DrawPacketTests.VertexCapacity,
     DrawPacketTests.CompressedTexture,
     DrawPacketTests.InFlight,
     DrawPacketTests.Fences,
