@@ -3,7 +3,7 @@ using static SDL.SDL3;
 
 namespace Boom.Launcher;
 
-internal enum ImportPrompt { Source, DiscKey, CommonKey }
+internal enum ImportPrompt { Source, DiscKey, CommonKey, Card }
 internal enum ImportChoice { File, Alternate, Cancel }
 
 internal sealed unsafe partial class Picker
@@ -27,6 +27,42 @@ internal sealed unsafe partial class Picker
     internal ImportChoice ImportFocus { get; set; }
     internal string? ImportError { get; set; }
 
+    private string _cardTitle = string.Empty;
+
+    private void _CardSetup(int index, float center, float width, bool focus)
+    {
+        const int hintTop = 543, hintSize = 17;
+        const string relink = "Relink ROM", moved = "Choose the same game and region to use your saves.";
+        if (focus) _Text(center, hintTop, hintSize, Relink[index] ? moved : GameFiles.CARD_REQUIREMENTS, WHITE, width - TITLE_MARGIN);
+        _Badge(index, center, Relink[index] ? relink : UNBOUND_LABEL, WHITE);
+    }
+
+    internal void MoveImport(bool forward)
+    {
+        if (Prompt == ImportPrompt.Card)
+        {
+            ImportFocus = ImportFocus == ImportChoice.File ? ImportChoice.Cancel : ImportChoice.File;
+            return;
+        }
+
+        if (forward) ImportFocus = ImportFocus == ImportChoice.Cancel ? ImportChoice.File : ImportFocus + STEP;
+        else ImportFocus = ImportFocus == ImportChoice.File ? ImportChoice.Cancel : ImportFocus - STEP;
+    }
+
+    internal void CardError(Game game, Exception error)
+    {
+        const string incomplete = "Incomplete image. Choose a complete copy.";
+        const string unreadable = "Cannot open this image. Check the file and permissions.";
+        OpenPrompt(ImportPrompt.Card);
+        _cardTitle = game.Name;
+        ImportError = error switch
+        {
+            InvalidDataException or InvalidOperationException => error.Message,
+            EndOfStreamException => incomplete,
+            _ => unreadable
+        };
+    }
+
     internal void OpenPrompt(ImportPrompt prompt)
     {
         Prompt = prompt;
@@ -37,6 +73,11 @@ internal sealed unsafe partial class Picker
     internal ImportChoice? ImportAt(float x, float y)
     {
         var (px, py) = _layout.Pointer(x, y, false);
+        if (Prompt == ImportPrompt.Card) return _DialogAt(px, py) switch
+        {
+            true => ImportChoice.File, false => ImportChoice.Cancel, _ => null
+        };
+
         if (py < IMPORT_Y || py >= IMPORT_Y + IMPORT_HEIGHT) return null;
 
         var offset = px - IMPORT_LEFT;
@@ -47,6 +88,13 @@ internal sealed unsafe partial class Picker
 
     private void _DrawImport(ImportPrompt prompt)
     {
+        if (prompt == ImportPrompt.Card)
+        {
+            const string retry = "Choose Again";
+            _Dialog(_cardTitle, ImportError!, GameFiles.CARD_REQUIREMENTS, retry, CANCEL_LABEL, ImportFocus == ImportChoice.File);
+            return;
+        }
+
         const int center = WIDTH / HALVES, left = 240, top = 166, width = WIDTH - left * HALVES;
         const int height = 388, line = 5, inset = 20, label = 21, caption = 18;
         const int gameY = 204, titleY = 243, titleSize = 43, instructionY = 319, hintY = 357;

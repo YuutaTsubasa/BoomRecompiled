@@ -27,6 +27,7 @@ internal sealed unsafe partial class Picker : IDisposable
 
     public void Pause(bool release = false) => _PauseMedia(release);
     private const string PREPARE = "Prepare", WAIT = "Wait";
+    internal bool[] Relink { get; } = new bool[Game.All.Length];
     public bool[] NeedsBuild { get; } = new bool[Game.All.Length];
     public bool[] Queued { get; } = new bool[Game.All.Length];
     public int? BuildIndex { get; set; }
@@ -247,7 +248,8 @@ internal sealed unsafe partial class Picker : IDisposable
         _Text(center, PLATFORM_TOP, PLATFORM_SIZE, PLATFORMS[i], QUIET);
         if (ready && NeedsBuild[i]) return;
 
-        _Badge(i, center, ready ? READY_LABEL : UNBOUND_LABEL, ready ? _Accent(i) : WHITE);
+        if (!ready && !Game.All[i].WiiU && !MobileHost.Active) _CardSetup(i, center, width, focus);
+        else _Badge(i, center, ready ? READY_LABEL : UNBOUND_LABEL, ready ? _Accent(i) : WHITE);
     }
 
     private void _Badge(int index, float center, string label, uint color)

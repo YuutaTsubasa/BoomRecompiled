@@ -6,6 +6,7 @@ namespace Boom.Launcher;
 internal sealed class GameFiles(string image, string? discKey = null, string? commonKey = null) : Titles.ITitleSource
 {
     private const string DISC_EXTENSION = ".disckey", COMMON_FILE = "wiiu-common.key";
+    internal const string CARD_REQUIREMENTS = "Decrypted US or EU game    /    .cci, .3ds or base .cia";
     private const int MAIN_PARTITION = 0;
     private const string DISC_LABEL = "disc key", COMMON_LABEL = "Wii U common key";
     private const string CODE = "code", LAUNCHER = "WiiULauncher.rpx", RPX = ".rpx";
@@ -61,6 +62,7 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
         if (size == 0 || offset + size > length) throw new InvalidDataException("Incomplete 3DS image.");
 
         var app = card.OpenPartition(MAIN_PARTITION);
+        _CheckCardTitle(game, app.ProgramId);
         Version = CardProfile.Identify(game.Id, app, card.IsArchive ? null : length).Version;
 
         if (app.RomFsSize == 0 || app.RomFsOffset + app.RomFsSize > size)
@@ -71,6 +73,13 @@ internal sealed class GameFiles(string image, string? discKey = null, string? co
         Span<byte> magic = stackalloc byte[ROM_FS_MAGIC.Length];
         stream.ReadExactly(magic);
         if (!magic.SequenceEqual(ROM_FS_MAGIC)) throw new InvalidDataException("Invalid 3DS RomFS.");
+    }
+
+    private static void _CheckCardTitle(Game game, ulong program)
+    {
+        var other = Game.All.FirstOrDefault(title => !title.WiiU && title.Id != game.Id &&
+            CardProfile.HasProgram(title.Id, program));
+        if (other != null) throw new InvalidDataException($"This is {other.Name}. Choose {game.Name} instead.");
     }
 
     private void _ValidateDisc()

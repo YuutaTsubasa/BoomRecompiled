@@ -102,6 +102,7 @@ Action[] tests =
     VideoTests.QualityPreferences,
     CardTests.RegionalCards,
     CiaTests.Archives,
+    CiaTests.WrongGame,
     ProgressTests.Goals,
     ProgressTests.AchievementNavigation,
     ProgressTests.AchievementRewards,

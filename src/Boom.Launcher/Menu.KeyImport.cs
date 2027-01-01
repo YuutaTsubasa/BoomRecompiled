@@ -32,7 +32,7 @@ internal static unsafe partial class Program
                 return;
             }
 
-            var path = _Choose(window, game.WiiU ? EXPORT_FILTER : CTR_FILTER,
+            var path = _Choose(window, game.WiiU ? EXPORT_FILTER : string.Format(CTR_FILTER, game.Name),
                 game.WiiU ? EXPORT_PATTERN : CTR_PATTERN, Path.Combine(root, IMAGE_DIRECTORY));
             if (path == null) return;
 
@@ -124,6 +124,13 @@ internal static unsafe partial class Program
                 return;
             }
 
+            if (view.Prompt == ImportPrompt.Card)
+            {
+                _CancelImport();
+                _OpenGame(replace: true);
+                return;
+            }
+
             if (_selection is not { } files)
             {
                 _SelectSource(choice == ImportChoice.Alternate);
@@ -206,10 +213,10 @@ internal static unsafe partial class Program
             switch (_Key(e, false))
             {
                 case SDL_SCANCODE_LEFT or SDL_SCANCODE_UP:
-                    view.ImportFocus = view.ImportFocus == ImportChoice.File ? ImportChoice.Cancel : view.ImportFocus - 1;
+                    view.MoveImport(false);
                     break;
                 case SDL_SCANCODE_RIGHT or SDL_SCANCODE_DOWN:
-                    view.ImportFocus = view.ImportFocus == ImportChoice.Cancel ? ImportChoice.File : view.ImportFocus + 1;
+                    view.MoveImport(true);
                     break;
                 case SDL_SCANCODE_RETURN: return view.ImportFocus;
                 case SDL_SCANCODE_ESCAPE: return ImportChoice.Cancel;
