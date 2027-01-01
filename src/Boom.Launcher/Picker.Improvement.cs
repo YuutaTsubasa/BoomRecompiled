@@ -43,7 +43,7 @@ internal sealed unsafe partial class Picker
 
     private static string _ExtraAction(ExtraPages extra)
     {
-        if (extra.CanClear) return CLEAR_AWARDS;
+        if (extra.Browsing) return extra.CanClear ? CLEAR_AWARDS : AWARD_NEXT;
 
         if (extra.CanRestore) return RESTORE_LABEL;
 
@@ -118,9 +118,11 @@ internal sealed unsafe partial class Picker
     private static bool _InList(float x, float y) =>
         x is >= GUIDE_X and < GUIDE_X + GUIDE_WIDTH && y is >= LIST_TOP and < LIST_BOTTOM;
 
-    internal bool ScrollImprovements(float x, float y, int lines)
+    internal bool ScrollExtras(float x, float y, int lines)
     {
-        if (Extras is not { Current: ExtraSection.Improvement, CanScroll: true } page || !_InList(x, y) || lines == ORIGIN) return false;
+        if (Extras is not { Confirming: false } page || !_InList(x, y) || lines == ORIGIN) return false;
+
+        if (!page.Browsing && page is not { Current: ExtraSection.Improvement, CanScroll: true }) return false;
 
         page.Scroll(lines);
         return true;
