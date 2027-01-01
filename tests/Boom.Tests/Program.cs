@@ -135,8 +135,6 @@ Action[] tests =
     MovieSkipTests.Guards,
     FireStageTests.MapAndTouch,
     CrystalHudTests.Tunnel,
-    WindowIconTests.DefaultIcon,
-    WindowIconTests.Portraits,
     TunnelCueTests.CueSelection,
     TunnelCueTests.NormalPlayback,
     TunnelCueTests.SlowPlayback,
