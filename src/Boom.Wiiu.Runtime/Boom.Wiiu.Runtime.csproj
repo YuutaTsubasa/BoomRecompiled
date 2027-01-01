@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="../VulkanWindow.cs" />
     <Compile Include="..\MenuStartup.cs" />
+    <EmbeddedResource Include="..\..\tools\remote-play.html" LogicalName="Boom.Remote.html" />
     <Compile Include="..\Boom.Launcher\LyricProgress.cs" />
     <Compile Include="..\LiveLink.cs" />
     <Compile Include="..\BackgroundPlayback.cs" />

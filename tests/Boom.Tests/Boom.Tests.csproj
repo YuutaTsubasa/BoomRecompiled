@@ -66,6 +66,8 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PadStep.cs" Link="PadStep.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/RemotePlay.cs" Link="RemotePlay.cs" />
+    <EmbeddedResource Include="../../tools/remote-play.html" LogicalName="Boom.Remote.html" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Kpad.cs" Link="Kpad.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/MouseInput.cs" Link="MouseInput.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPointer.cs" Link="EmbeddedPointer.cs" />

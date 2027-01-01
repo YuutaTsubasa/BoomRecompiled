@@ -89,6 +89,7 @@ Action[] tests =
     HandheldGamepadTests.FocusAndReconnect,
     PromptTests.PhysicalButtons,
     KpadTests.ExtraPads,
+    RemotePlayTests.GuestControllers,
     PlayerTests.Assignments,
     PromptTests.MenuDefaults,
     MenuTests.PickerShortcut,

@@ -19,6 +19,8 @@ internal static unsafe partial class Display
             .Select(i => i == 0 ? GameOverlay.Controls : ControlMap.Gameplay(true)).ToArray();
         private PlayerSlots _slots = null!;
         private int _revision = UNLOADED;
+        private readonly Lazy<RemotePlay?> _remote = new(() =>
+            RemotePlay.Start(Environment.GetEnvironmentVariable(RemotePlay.SETTING), Log.Write));
 
         internal LocalPlayers(SDL_Window* window)
         {
@@ -99,20 +101,31 @@ internal static unsafe partial class Display
             _PollExtra(FIRST_EXTRA_PLAYER, captured);
         }
 
+        internal void PollGuests()
+        {
+            if (_remote.Value == null) return;
+
+            _PollExtra(FIRST_EXTRA_PLAYER, false);
+        }
+
         private void _PollExtra(int player, bool captured)
         {
             if (player >= PlayerSlots.COUNT) return;
 
-            var connected = _slots.KeyboardOwner == player || _assigned[player].Count != 0;
+            var connected = STORY == null && (_slots.KeyboardOwner == player || _assigned[player].Count != 0);
             uint buttons = NO_INPUT;
             float lx = NO_INPUT, ly = NO_INPUT, rx = NO_INPUT, ry = NO_INPUT;
             if (!captured && connected) buttons = Read(player, out lx, out ly, out rx, out ry);
-            Misc.SetExtraPad(player - FIRST_EXTRA_PLAYER, connected, buttons, lx, ly, rx, ry);
+            var channel = player - FIRST_EXTRA_PLAYER;
+            if (_remote.Value?.Poll(channel, _slots.Disabled(player), captured) is { } pad)
+                Misc.SetExtraPad(channel, true, pad.Buttons, pad.Lx, pad.Ly, pad.Rx, pad.Ry);
+            else Misc.SetExtraPad(channel, connected, buttons, lx, ly, rx, ry);
             _PollExtra(player + 1, captured);
         }
 
         public void Dispose()
         {
+            if (_remote.IsValueCreated) _remote.Value?.Dispose();
             _ReleaseMouse();
             Pads.ForEach(static pad => SDL_CloseGamepad((SDL_Gamepad*)pad));
             Pads.Clear();
