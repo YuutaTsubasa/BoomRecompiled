@@ -92,6 +92,7 @@ public static unsafe class Runtime
             WiiUConnect.Configure(id, imageEnd);
             Launcher.HandheldEvents.Start(id);
             CrystalObserver.Configure(id, code);
+            FireObserver.Configure(id, code);
             ScreenComposition.FireAndIce = id is Guest.FIRE_ID or Guest.FIRE_EU_ID;
             if (ScreenComposition.FireAndIce || id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID)
                 MovieSkip.Current = MovieSkip.Create(ScreenComposition.FireAndIce, code, addresses);

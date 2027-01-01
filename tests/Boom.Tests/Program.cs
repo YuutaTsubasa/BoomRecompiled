@@ -103,6 +103,7 @@ Action[] tests =
     CardTests.RegionalCards,
     CiaTests.Archives,
     ProgressTests.Goals,
+    FireActionTests.Run,
     FireAwardTests.Run,
     FireRecordTests.Run,
     CrystalAwardTests.Run,
