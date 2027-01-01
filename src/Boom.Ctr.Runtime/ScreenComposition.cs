@@ -355,21 +355,25 @@ internal static partial class ScreenComposition
         return _hud;
     }
 
+    private static bool _LoadingCard(uint[] bottom)
+    {
+        int Samples(Rect area, Func<uint, bool> test) => Count(bottom, BOTTOM.W, area, test, COARSE);
+        static bool Dark(uint p) => !HasAny(p, WHITE_MASK);
+        static bool Plank(uint p) => _Wood(p) && _Green(p) <= LOADING_GREEN;
+        return Samples(HEADER, Dark) > DARK_HEADER && Samples(TIP, Dark) > DARK_TIP &&
+               Samples(HEADING, static p => _Red(p) > LOADING_RED && _Green(p) > LOADING_GREEN &&
+                   _BlueChannel(p) < LOADING_BLUE) >= HEADING_PIXELS &&
+               (FireAndIce || Samples(HEADER, Plank) < PLANK_PIXELS);
+    }
+
     private static Layer[] _MapOrLoading(uint[] top, uint[] bottom, int sign, bool controls)
     {
         if (_MapSlingshot(bottom, controls) is { } launch) return launch;
 
-        static int Samples(uint[] pixels, int stride, Rect r, Func<uint, bool> test) => Count(pixels, stride, r, test, COARSE);
-        static bool Dark(uint p) => !HasAny(p, WHITE_MASK);
-        static bool Cloud(uint p) => Mask(p, WHITE_MASK) == WHITE_MASK;
-        static bool Plank(uint p) => _Wood(p) && _Green(p) <= LOADING_GREEN;
-        int header = Samples(bottom, BOTTOM.W, HEADER, Dark);
-        if (header > DARK_HEADER && Samples(bottom, BOTTOM.W, TIP, Dark) > DARK_TIP &&
-            Samples(bottom, BOTTOM.W, HEADING, static p =>
-                _Red(p) > LOADING_RED && _Green(p) > LOADING_GREEN && _BlueChannel(p) < LOADING_BLUE) >= HEADING_PIXELS &&
-            (FireAndIce || Samples(bottom, BOTTOM.W, HEADER, Plank) < PLANK_PIXELS))
-            return LOADING;
+        if (_LoadingCard(bottom)) return LOADING;
 
+        static int Samples(uint[] pixels, int stride, Rect r, Func<uint, bool> test) => Count(pixels, stride, r, test, COARSE);
+        static bool Cloud(uint p) => Mask(p, WHITE_MASK) == WHITE_MASK;
         if (FireAndIce && Samples(top, TOP.W, SKY, Cloud) > SKY_PIXELS &&
             Samples(top, TOP.W, ISLAND_NAME, static p =>
                 _BlueChannel(p) > ISLAND_BLUE && _Red(p) < ISLAND_RED) > ISLAND_PIXELS)

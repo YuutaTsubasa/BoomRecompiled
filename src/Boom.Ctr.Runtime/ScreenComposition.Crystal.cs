@@ -78,17 +78,19 @@ internal static partial class ScreenComposition
     private static bool _ObserveCrystal(uint[] top, uint[] bottom, long frame)
     {
         bool single = Mode == ScreenMode.Single && !Linked;
-        if (!single) RaceLayout.Finish = NO_SCENE;
+        if (!single) RaceLayout.Finish = RaceLayout.Results = NO_SCENE;
         if (single && _RaceTrack(bottom))
         {
             _lastLevel = frame;
             _lastMenu = _lastMap = NO_SCENE;
+            RaceLayout.Results = NO_SCENE;
             _scene = _RaceHud(top, bottom, frame);
             return true;
         }
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
-        if (single) panel ??= _CrystalPause(top) ?? _CrystalDialogue(top);
+        if (panel is not null) RaceLayout.Results = frame;
+        if (single) panel ??= _AfterResults(top, bottom, frame) ?? _CrystalPause(top) ?? _CrystalDialogue(top);
         if (panel is null && _CrystalOverworld(top)) panel = _CrystalMap(bottom);
         if (panel is null && single && _CrystalStageTransition(top, bottom))
         {
