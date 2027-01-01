@@ -324,6 +324,7 @@ public static unsafe partial class DspMixer
         if (SDL_GetAudioStreamQueued(_stream) >= RATE * CHANNELS / queueDivisor) return;
 
         if (GameOverlay.Muted) Array.Clear(FINAL);
+        else Launcher.AchievementNotice.Sound?.Mix(FINAL, MIX_VOLUME[MAIN_BUS], _outputFormat == EMPTY);
         fixed (short* p = FINAL) SDL_PutAudioStreamData(_stream, (nint)p, FINAL.Length * SAMPLE_BYTES);
     }
 
