@@ -1,6 +1,6 @@
 namespace Boom.Launcher;
 
-internal sealed unsafe partial class Picker
+internal abstract unsafe partial class AwardCanvas
 {
     private readonly record struct Mark(uint Color, int Width, params int[] Points);
     private const uint GOLD = 0xffc229, SUN = 0xffee80, BRONZE = 0xcf591b, ORANGE = 0xff8521;

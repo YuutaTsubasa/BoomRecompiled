@@ -12,9 +12,9 @@ internal sealed unsafe partial class Picker
     private const string CLEAR_CRYSTAL = "Reset Shattered Crystal achievements? Saves and backups stay intact.";
     private const string CLEAR_FIRE = "Reset Fire & Ice achievements? Saves and backups stay intact.";
     private const string CLEAR_WARNING = "Goals met by existing saves will unlock again.";
-    private const string AWARD_NEXT = "Next group", AWARD_COUNT = "{0}/{1}", AWARD_ID = "#{0:00}";
+    private const string AWARD_NEXT = "Next group", AWARD_COUNT = "{0}/{1}";
     private const string AWARD_TOTAL = "{0} / {1} UNLOCKED", CLEAR_LIST = "Clear achievements";
-    private const string AWARD_LOCKED = "LOCKED", AWARD_EARNED = "UNLOCKED";
+    private const string AWARD_LOCKED = "LOCKED";
     private const string AWARD_OPTIONAL = "Optional";
     private const int TRAIL_Y = NOTE_TOP + 10, TRAIL_PAD = 22, TRAIL_R = 11, TRAIL_SMALL = 7, TRAIL_HOLE = 4;
     private const int TRAIL_WEIGHT = 3, TRAIL_TIP = 17, TRAIL_HEAD = 24, TRAIL_ARROW = 8;
@@ -44,23 +44,10 @@ internal sealed unsafe partial class Picker
     private const uint CRYSTAL_ROW = 0x27335a, CRYSTAL_BACK = 0x111931, CRYSTAL_WON = 0x343565;
     private const uint CRYSTAL_LABEL = 0xb8c9ed, CRYSTAL_TAB = 0x99f6ea;
     private const uint FIRE_ROW = 0x17437b, FIRE_BACK = 0x061d48, FIRE_WON = 0x2454b3;
-    private const uint FIRE_GOLD = 0xffd133, FIRE_GLOW = 0xfff8df, FIRE_COPPER = 0xbe5b19, FIRE_EDGE = 0xff791b;
-    private const uint FROST = 0x7bf0f0, FROST_INK = 0x001e5a, FROST_TEXT = 0xc6e8fa, FROST_PAPER = 0xecfbff;
-
-    private uint _AwardColor(uint lyric, uint crystal, uint fire)
-    {
-        if (_fireMenu) return fire;
-
-        return _crystalMenu ? crystal : lyric;
-    }
-
     private uint _awardFace => _AwardColor(AWARD_BG, CRYSTAL_ROW, FIRE_ROW);
     private uint _awardBase => _AwardColor(AWARD_INACTIVE, CRYSTAL_BACK, FIRE_BACK);
     private uint _awardWon => _AwardColor(AWARD_COLLECTED, CRYSTAL_WON, FIRE_WON);
     private uint _awardActive => _AwardColor(AWARD_SELECTED, CRYSTAL_TAB, FIRE_GOLD);
-    private uint _awardHighlight => _AwardColor(SUN, CRYSTAL_LIGHT, FIRE_GLOW);
-    private uint _awardShadow => _AwardColor(BRONZE, CRYSTAL_SHADE, FIRE_COPPER);
-    private uint _awardStripe => _AwardColor(GOLD, CRYSTAL_COLOR, FIRE_EDGE);
     private static string _ClearScope(ExtraPages page) =>
         page switch { { Fire: true } => CLEAR_FIRE, { Crystal: true } => CLEAR_CRYSTAL, _ => CLEAR_SCOPE };
 

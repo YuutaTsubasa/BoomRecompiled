@@ -117,6 +117,8 @@ Action[] tests =
     LyricActionTests.Gameplay,
     LyricActionTests.Timing,
     ProgressTests.AchievementNavigation,
+    AchievementNoticeTests.Captions,
+    AchievementNoticeTests.MissingFont,
     ProgressTests.AchievementRewards,
     SaveTests.Backups,
     QualityTests.RenderTargets,

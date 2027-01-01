@@ -6,7 +6,9 @@
 
   <ItemGroup>
     <Compile Include="../VulkanWindow.cs" />
-    <Compile Include="../AchievementNotice.cs" />
+    <ProjectReference Include="../Boom.Titles/Boom.Titles.csproj" />
+    <Compile Include="../AchievementNotice*.cs" />
+    <Compile Include="../Boom.Launcher/AwardCanvas*.cs" />
     <Compile Include="../Boom.Launcher/Achievement.cs" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\Boom.Launcher\LyricProgress.cs" />

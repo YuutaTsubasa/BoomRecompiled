@@ -2,13 +2,13 @@ using static SDL.SDL3;
 
 namespace Boom.Launcher;
 
-internal sealed unsafe partial class Picker
+internal abstract unsafe partial class AwardCanvas
 {
-    private readonly record struct Paint(uint Sky, uint Shadow);
-    private const uint PIN_INK = 0x0c2036, PIN_GREY = 0x8a9a9f, PIN_DARK = 0x25343b;
-    private const uint PIN_SILVER = 0xcedeeb, PIN_STEEL = 0x708396;
+    protected readonly record struct Paint(uint Sky, uint Shadow);
+    private const uint PIN_GREY = 0x8a9a9f, PIN_DARK = 0x25343b;
+    private const uint PIN_SILVER = 0xcedeeb;
     private const int KEYLINE = 143, METAL = 133, RIM = 118, ENAMEL = 111, DROP = 5;
-    private const float THUMB = .277f, SHINE_CYCLE = 440f, GLEAM = 10f, FLARE = 3.5f;
+    protected const float THUMB = .277f, SHINE_CYCLE = 440f, GLEAM = 10f, FLARE = 3.5f;
     private const int STAR_X = 51, STAR_Y = 47, SHINE_X = 60, SHINE_Y = 37;
     private const int TAIL = 3;
     private static readonly Paint SONIC_PAINT = new(0x167ffc, 0x123394);
@@ -47,7 +47,7 @@ internal sealed unsafe partial class Picker
         return _crystalMenu ? crystal : lyric;
     }
 
-    private Paint _Paint(string speaker)
+    protected Paint _Paint(string speaker)
     {
         const string sonic = "Sonic", amy = "Amy", tails = "Tails", knuckles = "Knuckles", sticks = "Sticks";
         const string fan = "Fan Challenge", shadow = "Shadow", eggman = "Eggman";
@@ -65,7 +65,7 @@ internal sealed unsafe partial class Picker
         };
     }
 
-    private void _Medallion(float x, float y, AwardIcon icon, bool earned, float scale, bool preview)
+    protected void _Medallion(float x, float y, AwardIcon icon, bool earned, float scale, bool preview)
     {
         void Disc(int diameter, uint light, uint shade, int drop = ORIGIN)
         {
@@ -134,7 +134,7 @@ internal sealed unsafe partial class Picker
         _Stroke(x + peak, y, x + foot, y + height, TAIL, WHITE);
     }
 
-    private void _Splash(int x, int y, Paint paint, Achievement item, bool earned)
+    protected void _Splash(int x, int y, Paint paint, Achievement item, bool earned)
     {
         const int width = 205, artX = 94, artY = 89, motion = 9;
         const int size = 180, reach = 71, rayY = 52, rayBack = 21, rayLow = 152;

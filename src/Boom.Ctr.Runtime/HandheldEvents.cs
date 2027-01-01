@@ -32,8 +32,8 @@ internal static class HandheldEvents
 
     internal static AchievementNotice? Notice()
     {
-        const uint mint = 0x75e0ce, flame = 0xff9036;
-        return Enabled ? new(_set.Items, _set.FontRoot, Poll, Runtime.Log, _fire ? flame : mint) : null;
+        var theme = _fire ? AwardTheme.Fire : AwardTheme.Crystal;
+        return Enabled ? new(_set.Items, _set.FontRoot, Poll, Runtime.Log, theme, new(Hle.CciPath)) : null;
     }
 
     internal static bool ClearedBeach(int slot) =>

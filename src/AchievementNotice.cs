@@ -1,20 +1,29 @@
 using System.Text.Json;
+using Boom.Titles;
 using SDL;
 using static SDL.SDL3;
+using Headings = Boom.Titles.TitleScene.LyricHeadings;
 
 namespace Boom.Launcher;
 
-internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fontRoot, Func<int[]> poll,
-    Action<string> log, uint accent) : IDisposable
+internal sealed class NoticeSource(string? image, string? discKey = null, string? commonKey = null) : ITitleSource
 {
-    private const int WIDTH = 458, HEIGHT = 86, MARGIN = 18, STRIPE = 6, INSET = 22, LINE = WIDTH - INSET * 2;
-    private const int STEP = 1, ORIGIN = 0, HEADING_SIZE = 15, TITLE_SIZE = 24, HEADER_Y = 13, TITLE_Y = 39;
-    private const byte RED = 16, GREEN = 34, BLUE = 59, FULL = 255;
-    private const int RED_SHIFT = 16, GREEN_SHIFT = 8;
+    public string Image => image ?? string.Empty;
+    public string? DiscKey => discKey;
+    public string? CommonKey => commonKey;
+}
+
+internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fontRoot, Func<int[]> poll,
+    Action<string> log, AwardTheme theme, NoticeSource source) : IDisposable
+{
+    private const int MARGIN = 18, STEP = 1, ORIGIN = 0;
+    private const float SCALE = .6f;
+    private const int SAMPLES = 2;
     private const long DURATION = 3900;
-    private const string HEADING = "ACHIEVEMENT UNLOCKED    /    ", FOLDER = "Fonts", IMAGE = "UiFont.png", DATA = "UiFont.json";
     private const string ERROR = "[achievement] Notification unavailable: ";
     private readonly Queue<int> _queue = new();
+    private readonly Headings.Font _font = new(source, theme != AwardTheme.Lyric);
+    private NoticeCaption? _pending;
     private SDL_Window* _popup;
     private long _until;
 
@@ -28,14 +37,22 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
         Array.ForEach(added, _queue.Enqueue);
         var now = Environment.TickCount64;
         var visible = !GameOverlay.InSettings && (MenuStartup.Embedded ? foreground : SDL_GetKeyboardFocus() == parent);
-        if (_popup != null && (!visible || now >= _until)) Dispose();
-        if (!visible || _popup != null || !_queue.TryDequeue(out int id)) return;
+        if (_popup != null && (!visible || now >= _until)) _Close();
+        if (!visible || _popup != null) return;
 
-        _until = now + DURATION;
-        var achievement = catalog[id - STEP];
+        if (_pending == null && _queue.TryDequeue(out int id))
+            _pending = new(catalog[id - STEP], _font);
+
+        if (_pending is not { Type.Ready: true } caption) return;
+
+        _pending = null;
         try
         {
-            if (_Open(parent, achievement)) return;
+            if (_Open(parent, caption))
+            {
+                _until = Environment.TickCount64 + DURATION;
+                return;
+            }
 
             log(ERROR + SDL_GetError());
         }
@@ -44,59 +61,61 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
             log(ERROR + error.Message);
         }
 
-        Dispose();
+        _Close();
     }
 
-    private bool _Open(SDL_Window* parent, Achievement achievement)
+    private bool _Open(SDL_Window* parent, NoticeCaption caption)
     {
-        var root = Environment.GetEnvironmentVariable(fontRoot) ?? AppContext.BaseDirectory;
-        var dir = Path.Combine(root, FOLDER);
-        var metrics = JsonSerializer.Deserialize<UiMetrics>(File.ReadAllText(Path.Combine(dir, DATA)));
         int width, height;
-        SDL_GetWindowSize(parent, &width, &height);
-        int x = Math.Max(ORIGIN, width - WIDTH - MARGIN), y = Math.Max(ORIGIN, height - HEIGHT - MARGIN);
-        _popup = SDL_CreatePopupWindow(parent, x, y, WIDTH, HEIGHT, SDL_WindowFlags.SDL_WINDOW_TOOLTIP);
+        if (!SDL_GetWindowSize(parent, &width, &height)) return false;
+
+        float scale = Math.Min(SCALE, Math.Min(width / (float)NoticeCard.WIDTH, height / (float)NoticeCard.HEIGHT));
+        int w = (int)(NoticeCard.WIDTH * scale), h = (int)(NoticeCard.HEIGHT * scale);
+        int x = Math.Max(ORIGIN, width - w - MARGIN), y = Math.Max(ORIGIN, height - h - MARGIN);
+        _popup = SDL_CreatePopupWindow(parent, x, y, w, h, SDL_WindowFlags.SDL_WINDOW_TOOLTIP);
         if (_popup == null) return false;
 
         var surface = SDL_GetWindowSurface(_popup);
         if (surface == null) return false;
 
-        var renderer = SDL_CreateSoftwareRenderer(surface);
-        if (renderer == null) return false;
+        var card = SDL_CreateSurface(surface->w * SAMPLES, surface->h * SAMPLES, SDL_PixelFormat.SDL_PIXELFORMAT_ARGB8888);
+        if (card == null) return false;
 
-        try { return _Render(renderer, achievement, metrics, dir) && SDL_UpdateWindowSurface(_popup); }
-        finally { SDL_DestroyRenderer(renderer); }
+        try
+        {
+            var renderer = SDL_CreateSoftwareRenderer(card);
+            if (renderer == null) return false;
+
+            try
+            {
+                SDL_SetRenderScale(renderer, card->w / (float)NoticeCard.WIDTH, card->h / (float)NoticeCard.HEIGHT);
+                var root = Environment.GetEnvironmentVariable(fontRoot) ?? AppContext.BaseDirectory;
+                if (!new NoticeCard(renderer, theme, caption).Draw(root)) return false;
+            }
+            finally
+            {
+                caption.Type.Dispose();
+                SDL_DestroyRenderer(renderer);
+            }
+
+            return SDL_BlitSurfaceScaled(card, null, surface, null, SDL_ScaleMode.SDL_SCALEMODE_LINEAR)
+                && SDL_UpdateWindowSurface(_popup);
+        }
+        finally { SDL_DestroySurface(card); }
     }
 
-    private bool _Render(SDL_Renderer* renderer, Achievement item, UiMetrics metrics, string dir)
-    {
-        var image = SDL_LoadPNG(Path.Combine(dir, IMAGE));
-        if (image == null) return false;
-
-        var font = SDL_CreateTextureFromSurface(renderer, image);
-        SDL_DestroySurface(image);
-        if (font == null) return false;
-
-        SDL_SetRenderDrawColor(renderer, RED, GREEN, BLUE, FULL);
-        SDL_RenderClear(renderer);
-        var red = (byte)BitHelper.Extract(accent, RED_SHIFT, FULL);
-        var green = (byte)BitHelper.Extract(accent, GREEN_SHIFT, FULL);
-        SDL_SetRenderDrawColor(renderer, red, green, (byte)accent, FULL);
-        var bar = new SDL_FRect { w = STRIPE, h = HEIGHT };
-        SDL_RenderFillRect(renderer, &bar);
-        SDL_SetTextureColorMod(font, red, green, (byte)accent);
-        metrics.Draw(renderer, font, INSET, HEADER_Y, HEADING_SIZE, HEADING + item.Category.ToUpperInvariant(),
-            LINE, Face.ExtraBold, true);
-        SDL_SetTextureColorMod(font, FULL, FULL, FULL);
-        metrics.Draw(renderer, font, INSET, TITLE_Y, TITLE_SIZE, item.Title, LINE, Face.BlackItalic, true);
-        return SDL_RenderPresent(renderer);
-    }
-
-    public void Dispose()
+    private void _Close()
     {
         if (_popup == null) return;
 
         SDL_DestroyWindow(_popup);
         _popup = null;
+    }
+
+    public void Dispose()
+    {
+        _pending?.Type.Dispose();
+        _pending = null;
+        _Close();
     }
 }
