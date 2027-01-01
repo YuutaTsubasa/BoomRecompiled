@@ -24,6 +24,7 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
     private const uint IDLE = 1, JUMP = 4, GLIDE = 5, FALL = 6, ATTACK = 7;
     private const uint RISE = 0x9970D617, BURROW = 0x0AA688D1, DIVE = 0xF0098E9A, UPPERCUT = 0xD2416870;
     private const uint STOMP_IMPACT = 0x19DA0A41, HOMING = 0xE91DE0A7, AIR_DASH = 0x9FEE5DCB;
+    private const uint TARGETED_HOMING = 0x4CF31109, TARGETED_IMPACT = 0xD5FA40B3;
     private const uint HOMING_HIT = 0x82040870, HOMING_FOLLOW = 0x25079C73;
     private const uint PAD_START = 0x03280C04, ROAD_START = 0x032806A0;
     private const int AIR_KILL = 2, BUTTON = 4, TRIPLE = 5, HOVER = 6, CEILING = 7;
@@ -222,12 +223,14 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
         _Earn(BOWLING);
     }
 
+    private static bool _IsAirAttack(uint move) =>
+        move is TARGETED_HOMING or TARGETED_IMPACT or HOMING or AIR_DASH or HOMING_HIT or HOMING_FOLLOW;
+
     private void _Hit(uint actor)
     {
         uint move = _Move(actor);
         var hero = (Hero)M.R32(actor + TYPE);
-        if (hero == Hero.Sonic && move is HOMING or AIR_DASH or HOMING_HIT or HOMING_FOLLOW &&
-            HasAny(M.R32(actor + FLAGS), KILL)) _Earn(AIR_KILL);
+        if (hero == Hero.Sonic && _IsAirAttack(move) && HasAny(M.R32(actor + FLAGS), KILL)) _Earn(AIR_KILL);
         if (hero != Hero.Knuckles || !_dropped || !(_Move(actor, TAG) == STOMP || move == STOMP_IMPACT)) return;
 
         _Earn(GRAVITY);

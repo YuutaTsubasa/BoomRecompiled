@@ -127,6 +127,7 @@ Action[] tests =
     LyricRecordTests.Recovery,
     LyricRecordTests.Transitions,
     LyricActionTests.Gameplay,
+    LyricActionTests.TargetedHoming,
     LyricActionTests.Timing,
     OnlineMenuTests.LaunchChoices,
     ProgressTests.AchievementNavigation,

@@ -19,6 +19,8 @@ internal static class LyricActionTests
     private const uint HUMAN = ACTOR + 0x1C10, TYPE = ACTOR + 0x2074, STATE = ACTOR + 0x1B48;
     private const uint MOVE_PTR = ACTOR + 0x17EC, TAG = MOVE + 0x18, JUMPS = ACTOR + 0x153C;
     private const uint SCENE = ACTOR + 0x20CE, FLAGS = ACTOR + 0x1A34, HIT_FLAGS = ENEMY + 0x1A78;
+    private const uint TRACKING = 0x4CF31109, IMPACT = 0xD5FA40B3, DROP = 0xC1CFDABB, LIGHT_FINISH = 0x08F72DE8;
+    private const uint NONLETHAL = 0x2000;
     private const uint GROUNDED = ACTOR + 0x1534;
     private const uint OWNER = ENEMY + 0x1A5C, POINTER = 8, SOURCE = 0xC, HERO_ID = 126, ENEMY_ID = 214;
     private const uint PROJECTILE = 182, KILL = 0x4000, TOSSED = 0x10000;
@@ -158,6 +160,42 @@ internal static class LyricActionTests
         M.W32(ROBOT + POINTER, ENEMY_ID);
         Observe(LyricHooks.REACTION);
         Equal(BOWL, awards.Last());
+        M.W32(ROSTER, OFF);
+    }
+
+    internal static void TargetedHoming()
+    {
+        var awards = new List<int>();
+        var actions = new LyricActions(awards.Add, () => { }, () => false, () => false);
+        var cpu = _Prepare();
+        actions.Opened(DIG_SITE);
+        M.W32(STATE, ATTACK);
+
+        void Hit(uint move, uint flags)
+        {
+            M.W32(MOVE, move);
+            M.W32(FLAGS, flags);
+            actions.Observe(cpu, LyricHooks.HIT);
+        }
+
+        Hit(IMPACT, KILL);
+        cpu.r30 = ENEMY;
+        Hit(LIGHT_FINISH, KILL);
+        Hit(DROP, KILL);
+        M.W32(TYPE, TAILS);
+        Hit(TRACKING, KILL);
+        M.W32(TYPE, SONIC);
+        Hit(TRACKING, NONLETHAL);
+        Hit(IMPACT, NONLETHAL);
+        Equal(false, awards.Any());
+
+        Hit(IMPACT, KILL);
+        Hit(IMPACT, KILL);
+        Equal(true, awards is [AIR_KILL]);
+        actions.ResetAwards();
+        awards.Clear();
+        Hit(TRACKING, KILL);
+        Equal(true, awards is [AIR_KILL]);
         M.W32(ROSTER, OFF);
     }
 
