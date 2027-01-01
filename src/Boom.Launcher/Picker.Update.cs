@@ -35,7 +35,7 @@ internal sealed unsafe partial class Picker
         else if (UpdateVersion is { } version) _DrawUpdate(version);
         else if (Extras is { Confirming: true, CanClear: true } awards)
             _Dialog(CLEAR_TITLE, CLEAR_SCOPE, CLEAR_WARNING, CLEAR_AWARDS, CANCEL_LABEL, awards.Accept);
-        else if (Extras is { Confirming: true } extra)
+        else if (Extras is { Confirming: true, CanRestore: true } extra)
             _Dialog(RESTORE_TITLE, _Date(extra.Backups[extra.Row]), Game.All[extra.GameIndex].WiiU ? RESTORE_ALL : RESTORE_ONE,
                 RESTORE_LABEL, CANCEL_LABEL, extra.Accept);
         else if (Mods is { Confirming: true, Current: { } entry } mods)

@@ -198,12 +198,16 @@ internal sealed class ExtraPages
 
     internal void Select(int index)
     {
+        if (Confirming) return;
+
         Section = index;
         _Reset();
     }
 
     internal void SelectRow(int row)
     {
+        if (Confirming) return;
+
         Row = row;
         if (Browsing)
         {

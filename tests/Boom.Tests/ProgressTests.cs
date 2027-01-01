@@ -203,6 +203,8 @@ internal static class ProgressTests
             Equal(true, page.Confirming);
             Equal(false, page.Accept);
             page.Scroll(int.MinValue);
+            page.SelectRow(START);
+            page.Select(START);
             Equal(true, page.CanClear);
             page.Resolve(true);
             Equal(LyricAwards.Complete, library.Awards);
