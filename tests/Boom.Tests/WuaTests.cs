@@ -26,6 +26,67 @@ internal static class WuaTests
     private const string SECTION_ERROR = "section", OFFSET_ERROR = "block table";
     private const string TREE_ERROR = "directory", RANGE_ERROR = "file range", DATA_ERROR = "compressed block";
     private const char SEPARATOR = '/';
+    private const int TREE_FIELD = 48, NODE_BYTES = 16, FILE_OFFSET = 4, FILE_SIZE = 8;
+    private const string FIRST = "/a", SECOND = "/b", THIRD = "/c";
+    private const string CONFLICT = "conflicting file ranges", CASE_ONLY = "differ only in case";
+    private const byte MARKER = 42;
+    private const int SINGLE = 1, EMPTY_SIZE = 0, FIRST_FILE = 1, SECOND_FILE = 2, THIRD_FILE = 3;
+
+    internal static void RepeatedFiles()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            Write(path, (FIRST, [MARKER]), (SECOND, [MARKER]), (THIRD, []));
+            var data = File.ReadAllBytes(path);
+            var tree = checked((int)ReadInt64BigEndian(data.AsSpan(data.Length - FOOTER + TREE_FIELD)));
+            Span<byte> Entry(int index) => data.AsSpan(tree + NODE_BYTES * index, NODE_BYTES);
+            var first = Entry(FIRST_FILE);
+            var second = Entry(SECOND_FILE);
+            var third = Entry(THIRD_FILE);
+            first.CopyTo(second);
+            first.CopyTo(third);
+            File.WriteAllBytes(path, data);
+            using (var archive = new WuaArchive(path))
+            {
+                var file = archive.Files.Single();
+                Equal(FIRST, file.Path);
+                var buffer = new byte[SINGLE];
+                Equal(SINGLE, archive.ReadAt(file, START, buffer));
+                Equal(MARKER, buffer[START]);
+            }
+
+            WriteInt32BigEndian(third[FILE_OFFSET..], SINGLE);
+            _RejectFile(path, data, CONFLICT);
+            WriteInt32BigEndian(third[FILE_OFFSET..], START);
+            WriteInt32BigEndian(third[FILE_SIZE..], EMPTY_SIZE);
+            _RejectFile(path, data, CONFLICT);
+            WriteInt32BigEndian(third[FILE_SIZE..], int.MaxValue);
+            _RejectFile(path, data, RANGE_ERROR);
+            WriteInt32BigEndian(first[FILE_SIZE..], EMPTY_SIZE);
+            first.CopyTo(second);
+            first.CopyTo(third);
+            WriteInt32BigEndian(third[FILE_OFFSET..], SINGLE);
+            File.WriteAllBytes(path, data);
+            using var emptyArchive = new WuaArchive(path);
+            Equal((long)EMPTY_SIZE, emptyArchive.Files.Single().Size);
+        }
+        finally { File.Delete(path); }
+    }
+
+    private static void _RejectFile(string path, byte[] data, string detail, bool readPayload = false)
+    {
+        File.WriteAllBytes(path, data);
+        var message = string.Empty;
+        try
+        {
+            using var archive = new WuaArchive(path);
+            if (readPayload) archive.ReadAt(archive.Files.Single(f => f.Path == CODE), START, new byte[SINGLE]);
+        }
+        catch (InvalidDataException error) { message = error.Message; }
+
+        Equal(true, message.Contains(detail, StringComparison.OrdinalIgnoreCase), (detail, message));
+    }
 
     internal static void Archive()
     {
@@ -73,26 +134,17 @@ internal static class WuaTests
 
     private static void _Corruption(string path)
     {
-        const int treeField = 48, records = 16, names = 32, firstChild = 4, root = 0;
-        const int emptyFile = 2, nodeBytes = 16, sizeHigh = 12, probe = 1;
+        const int records = 16, names = 32, firstChild = 4, root = 0;
+        const int emptyFile = 2, sizeHigh = 12;
         var source = File.ReadAllBytes(path);
         var footer = source.Length - FOOTER;
         int Start(int section) => checked((int)ReadInt64BigEndian(source.AsSpan(footer + section)));
-        var tree = Start(treeField);
+        var tree = Start(TREE_FIELD);
         void Reject(string detail, Action<byte[]> change)
         {
             var data = source.ToArray();
             change(data);
-            File.WriteAllBytes(path, data);
-            var message = string.Empty;
-            try
-            {
-                using var archive = new WuaArchive(path);
-                archive.ReadAt(archive.Files.Single(f => f.Path == CODE), START, new byte[probe]);
-            }
-            catch (InvalidDataException error) { message = error.Message; }
-
-            Equal(true, message.Contains(detail, StringComparison.OrdinalIgnoreCase), (detail, message));
+            _RejectFile(path, data, detail, readPayload: detail == DATA_ERROR);
         }
 
         Reject(FOOTER_ERROR, data => data[^1]++);
@@ -102,21 +154,21 @@ internal static class WuaTests
         Reject(OFFSET_ERROR, data => data[Start(records)]++);
         _NameErrors(Start(names), tree, Reject);
         Reject(TREE_ERROR, data => WriteInt32BigEndian(data.AsSpan(tree + firstChild), root));
-        Reject(RANGE_ERROR, data => data[tree + emptyFile * nodeBytes + sizeHigh] = byte.MaxValue);
+        Reject(RANGE_ERROR, data => data[tree + emptyFile * NODE_BYTES + sizeHigh] = byte.MaxValue);
         Reject(DATA_ERROR, data => data[START]++);
     }
 
     private static void _NameErrors(int names, int tree, Action<string, Action<byte[]>> reject)
     {
-        const int nodeBytes = 16, prefixBytes = 1;
+        const int prefixBytes = 1;
         const byte emptyLength = 0, oneCharacter = 1, extended = 128;
         const byte control = 9, dot = (byte)'.', colon = (byte)':';
         const string offset = "name offset", length = "name length", empty = "empty name", truncated = "truncated name";
         const string dots = "dot entry", nonprinting = "control character", separator = "path separator", drive = "colon";
-        const string repeated = "duplicate path", caseOnly = "differ only in case";
+        const string repeated = "duplicate path";
         var first = names + prefixBytes;
         var last = tree - names - prefixBytes;
-        void Reference(byte[] data, int index) => WriteInt32BigEndian(data.AsSpan(tree + nodeBytes), index);
+        void Reference(byte[] data, int index) => WriteInt32BigEndian(data.AsSpan(tree + NODE_BYTES), index);
         void Duplicate(byte[] data, bool changeCase)
         {
             var bytes = prefixBytes + data[names];
@@ -136,7 +188,7 @@ internal static class WuaTests
         reject(separator, data => data[first] = (byte)SEPARATOR);
         reject(drive, data => data[first] = colon);
         reject(repeated, data => Duplicate(data, false));
-        reject(caseOnly, data => Duplicate(data, true));
+        reject(CASE_ONLY, data => Duplicate(data, true));
     }
 
     internal static void Write(string path, params (string Path, byte[] Data)[] entries)
