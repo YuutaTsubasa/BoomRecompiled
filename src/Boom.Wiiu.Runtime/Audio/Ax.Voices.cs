@@ -7,6 +7,33 @@ namespace Boom.Wiiu.Audio;
 
 internal static unsafe partial class Ax
 {
+    private readonly struct VoiceMixer(Voice voice, float[] mix, double step, float gainL, float gainR) : IPixelVisitor
+    {
+        private const uint SINGLE_SAMPLE = 1;
+
+        public void Visit(int index)
+        {
+            if (!voice.Running) return;
+
+            var target = voice.Position + step;
+            var position = (uint)voice.Position;
+            var samples = (uint)target > position ? (uint)target - position : INITIAL_COUNT;
+            if (samples == SINGLE_SAMPLE && position <= voice.EndOffset && voice.Format == FORMAT_PCM16)
+                voice.LastSample = _ReadPcm16(voice, position);
+            else if (samples > 0 && !_Advance(voice, ref position, ref target, samples))
+            {
+                voice.Running = false;
+                M.W32(voice.Addr + RUNNING, STOPPED);
+                voice.Position = voice.EndOffset;
+                return;
+            }
+
+            voice.Position = target;
+            mix[index * STEREO] += voice.LastSample * gainL;
+            mix[index * STEREO + 1] += voice.LastSample * gainR;
+        }
+    }
+
     [Export("snd_core", "AXRegisterFrameCallback")]
     public static void RegisterFrameCallback(Cpu c)
     {
@@ -251,11 +278,14 @@ internal static unsafe partial class Ax
         _ReadCoefficients(voice, source, index);
     }
 
+    private static short _ReadPcm16(Voice voice, uint position) =>
+        (short)M.R16(voice.Data + position * SHORT_BYTES);
+
     private static int _Sample(Voice v, ref uint pos)
     {
         switch (v.Format)
         {
-            case FORMAT_PCM16: return (short)M.R16(v.Data + pos * SHORT_BYTES);
+            case FORMAT_PCM16: return _ReadPcm16(v, pos);
             case FORMAT_PCM8: return ShiftLeft((sbyte)M.R8(v.Data + pos), PCM_SHIFT);
             default:
             {
@@ -281,39 +311,14 @@ internal static unsafe partial class Ax
 
     private static void _Render(Voice v, float[] mix)
     {
-
         var tv = v.HasTvMix || !v.HasDrcMix;
         var gainL = v.Volume * (tv ? v.MixL : v.DrcL) * MasterVolume / GAIN_SCALE;
         var gainR = v.Volume * (tv ? v.MixR : v.DrcR) * MasterVolume / GAIN_SCALE;
 
         var step = v.Ratio * (double)RENDERER_RATE / RATE;
-        _RenderRange(v, mix, INITIAL_COUNT, FRAME_SAMPLES, step, gainL, gainR);
+        var mixer = new VoiceMixer(v, mix, step, gainL, gainR);
+        PixelTraversal.Apply(ref mixer, INITIAL_COUNT, FRAME_SAMPLES);
         _WriteOffsets(v);
-    }
-
-    private static void _RenderRange(Voice v, float[] mix, int start, int end, double step, float gainL, float gainR)
-    {
-        const int halves = 2;
-        if (start >= end || !v.Running) return;
-
-        var middle = start + (end - start) / halves;
-        _RenderRange(v, mix, start, middle, step, gainL, gainR);
-        if (!v.Running) return;
-
-        var target = v.Position + step;
-        var position = (uint)v.Position;
-        if (!_Advance(v, ref position, ref target, (uint)target - position))
-        {
-            v.Running = false;
-            M.W32(v.Addr + RUNNING, STOPPED);
-            v.Position = v.EndOffset;
-            return;
-        }
-
-        v.Position = target;
-        mix[middle * STEREO] += v.LastSample * gainL;
-        mix[middle * STEREO + 1] += v.LastSample * gainR;
-        _RenderRange(v, mix, middle + 1, end, step, gainL, gainR);
     }
 
     private static bool _Advance(Voice v, ref uint position, ref double target, uint samples)
