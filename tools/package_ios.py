@@ -44,9 +44,15 @@ INVENTORY = (EXECUTABLES | FONTS | {"Info.plist", "PkgInfo"} |
              {f"{name}.dll" for name in ASSEMBLIES})
 
 
-def check_file(name, data):
-    if not 0 < len(data) <= 64 * 1024 * 1024:
+def check_size(name, size):
+    ready_to_run = "Frameworks/BoomRecompiled.r2r.framework/BoomRecompiled.r2r"
+    limit_mib = 84 if name == ready_to_run else 64
+    if not 0 < size <= limit_mib * 1024 * 1024:
         raise ValueError(f"Unexpected size for {name}")
+
+
+def check_file(name, data):
+    check_size(name, len(data))
     if re.search(rb"/Users/(?!runner/)|[A-Za-z]:\\Users\\|BEGIN [A-Z ]*PRIVATE KEY", data):
         raise ValueError(f"Local metadata in {name}")
     if name in EXECUTABLES and not data.startswith(b"\xcf\xfa\xed\xfe\x0c\0\0\x01"):

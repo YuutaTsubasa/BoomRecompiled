@@ -91,6 +91,18 @@ class IosPreview(unittest.TestCase):
         for name in ("embedded.mobileprovision", "BoomTrust.plist", "ShatteredCrystal.dll", "image.cci"):
             self.assertNotIn(name, pkg.INVENTORY)
 
+    def test_compiler_size_exception_is_scoped_to_ready_to_run(self):
+        native = "Frameworks/BoomRecompiled.r2r.framework/BoomRecompiled.r2r"
+        mib = 1024 * 1024
+        self.assertIn(native, pkg.EXECUTABLES)
+        pkg.check_size(native, 84 * mib)
+        with self.assertRaises(ValueError):
+            pkg.check_size(native, 84 * mib + 1)
+        for name in ("BoomRecompiled", "BoomRecompiled.r2r", "Microsoft.CodeAnalysis.dll"):
+            pkg.check_size(name, 64 * mib)
+            with self.assertRaises(ValueError):
+                pkg.check_size(name, 64 * mib + 1)
+
     def test_device_checks(self):
         pkg.check_file("Info.plist", plistlib.dumps(self.info))
         self.info["CFBundleSupportedPlatforms"] = ["iPhoneSimulator"]
