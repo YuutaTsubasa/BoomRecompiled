@@ -19,7 +19,6 @@ public static unsafe class M
     private const string WATCH_OPTION = "--watch", NULL_TEXT = "(null)";
     private const uint WORD_ALIGNMENT = 3u, SIGN_AND_EXPONENT = 0xC0000000, SINGLE_SIGN = 0x80000000;
     private const uint SPAN_WATCH = 0xB01CB01C;
-    private const ulong DOUBLE_SIGN = 0x8000000000000000ul;
     private const long DOUBLE_MANTISSA = 0x000FFFFFFFFFFFFF;
 
     public static byte* Base { get; private set; }
@@ -106,7 +105,16 @@ public static unsafe class M
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static void W16(uint a, ushort v) => Unsafe.WriteUnaligned(_AtW(a, v), BinaryPrimitives.ReverseEndianness(v));
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static void W8(uint a, byte v) => *_AtW(a, v) = v;
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static void W64(uint a, ulong v) => Unsafe.WriteUnaligned(_AtW(a, (uint)ShiftRight(v, WORD_BITS)), BinaryPrimitives.ReverseEndianness(v));
-    [MethodImpl(MethodImplOptions.AggressiveInlining)] public static double RF32(uint a) => BitConverter.UInt64BitsToDouble(SingleBitsToDouble(R32(a)));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double RF32(uint a)
+    {
+        var bits = R32(a);
+        var value = BitConverter.UInt32BitsToSingle(bits);
+        return float.IsNormal(value) || Without(bits, SINGLE_SIGN) == 0
+            ? value
+            : BitConverter.UInt64BitsToDouble(SingleBitsToDouble(bits));
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static void WF32D(uint a, double v) => W32(a, DoubleBitsToSingle(BitConverter.DoubleToUInt64Bits(v)));
 
@@ -132,20 +140,22 @@ public static unsafe class M
         return Combine(Combine(signAndExponent, extend != 0 ? extension : empty), mantissa);
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static uint DoubleBitsToSingle(ulong x)
     {
         var exp = (uint)Extract(x, DOUBLE_MANTISSA_BITS, DOUBLE_EXPONENT);
-        if (exp > SUBNORMAL_MAX || Without(x, DOUBLE_SIGN) == 0) return (uint)Combine(Extract(x, WORD_BITS, SIGN_AND_EXPONENT), Extract(x, MANTISSA_DELTA, FRACTION_AND_EXPONENT));
-
-        if (exp >= SUBNORMAL_MIN)
-        {
-            var t = (uint)Combine(SINGLE_SIGN, ShiftRight(Mask(x, DOUBLE_MANTISSA), NORMALIZE_SHIFT));
-            t = ShiftRight(t, (int)(DENORMAL_SHIFT_BASE - exp));
-            return Combine(t, (uint)Extract(x, WORD_BITS, SINGLE_SIGN));
-        }
+        if (exp is >= SUBNORMAL_MIN and <= SUBNORMAL_MAX) return _SubnormalSingle(x, exp);
 
         return (uint)Combine(Extract(x, WORD_BITS, SIGN_AND_EXPONENT), Extract(x, MANTISSA_DELTA, FRACTION_AND_EXPONENT));
     }
+
+    private static uint _SubnormalSingle(ulong bits, uint exponent)
+    {
+        var fraction = (uint)Combine(SINGLE_SIGN, ShiftRight(Mask(bits, DOUBLE_MANTISSA), NORMALIZE_SHIFT));
+        var shifted = ShiftRight(fraction, (int)(DENORMAL_SHIFT_BASE - exponent));
+        return Combine(shifted, (uint)Extract(bits, WORD_BITS, SINGLE_SIGN));
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static double RF64(uint a) => BitConverter.UInt64BitsToDouble(R64(a));
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static void WF32(uint a, float v) => W32(a, BitConverter.SingleToUInt32Bits(v));
     [MethodImpl(MethodImplOptions.AggressiveInlining)] public static void WF64(uint a, double v) => W64(a, BitConverter.DoubleToUInt64Bits(v));
