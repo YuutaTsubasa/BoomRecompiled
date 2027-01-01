@@ -190,9 +190,13 @@ internal static unsafe partial class Surfaces
         previous.WriteBackSize = EMPTY_RANGE;
     }
 
+    private static TextureView _View(SurfaceDesc d) => new(d.Format, _GlTarget(d.Dim), _Layers(d));
+
+    private static TextureView _View(GlSurface gpu) => new(gpu.Format, gpu.Target, gpu.Layers);
+
     private static bool _CanReuse(GlSurface gpu, SurfaceDesc d, bool copy)
     {
-        if (gpu.Format != d.Format || gpu.Target != _GlTarget(d.Dim) || gpu.Layers != _Layers(d)) return false;
+        if (_View(gpu) != _View(d)) return false;
 
         if ((!copy && !gpu.Dirty) || gpu.WriteBackSize == EMPTY_RANGE || gpu.Address != d.Image) return true;
 
