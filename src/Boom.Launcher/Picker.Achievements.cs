@@ -79,6 +79,7 @@ internal sealed unsafe partial class Picker
     private void _AwardCategories(ExtraPages page, uint accent)
     {
         int top = AWARD_TOP;
+        float scale = page.AwardGroups.Min(group => _AwardScale(group.Name, HISTORY_SIZE, AWARD_GROUP_NAME));
         Array.ForEach(page.AwardGroups, group =>
         {
             bool active = page.Row >= group.Start && page.Row < group.Start + group.Length;
@@ -87,8 +88,7 @@ internal sealed unsafe partial class Picker
             else _Plate(x, top, AWARD_GROUP_WIDTH, AWARD_GROUP_HEIGHT, AWARD_BG, AWARD_INACTIVE, AWARD_GROUP_SLANT);
 
             int start = GUIDE_X + AWARD_GROUP_INSET;
-            _Text(start, top + AWARD_GROUP_PAD, HISTORY_SIZE, group.Name, active ? INK : WHITE,
-                AWARD_GROUP_NAME, Face.BlackItalic, true);
+            _AwardHeading(start, top + AWARD_GROUP_PAD, HISTORY_SIZE, group.Name, active ? INK : WHITE, AWARD_GROUP_NAME, scale);
             _Text(AWARD_GROUP_CENTER, top + AWARD_GROUP_PAD, SECTION_SIZE, string.Format(AWARD_COUNT, group.Earned, group.Length),
                 active ? INK : accent, AWARD_GROUP_SUM, Face.ExtraBold);
             float full = AWARD_GROUP_WIDTH - AWARD_GROUP_INSET * HALVES;

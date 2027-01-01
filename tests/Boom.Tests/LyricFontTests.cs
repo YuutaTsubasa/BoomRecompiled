@@ -31,6 +31,10 @@ internal static class LyricFontTests
         var arch = LyricFont.Read(() => _Movie(ARCH))?.Render(LETTER) ?? throw new InvalidOperationException();
         Check.Equal(true, arch.Rgba.Any(value => value is > byte.MinValue and < byte.MaxValue));
         Check.Equal(true, font.Render(UNKNOWN) is null);
+        const int limit = TitleLibrary::Boom.Titles.TitleScene.LyricHeadings.MAX_LETTERS;
+        var longest = new string((char)CODE, limit);
+        Check.Equal(true, font.Render(longest) != null);
+        Check.Equal(true, font.Render(longest + LETTER) is null);
         Check.Equal(true, LyricFont.Read(() => null) is null);
         Check.Equal(true, LyricFont.Read(() => _Movie(SQUARE, int.MaxValue)) is null);
         Check.Equal(true, LyricFont.Read(() => _Movie([]))?.Render(LETTER) is null);

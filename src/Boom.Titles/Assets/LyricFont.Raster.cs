@@ -77,7 +77,8 @@ internal sealed partial class LyricFont
         }
     }
 
-    private const int MAX_LETTERS = 32, TRACKING = 640;
+    internal const int MAX_LETTERS = 32;
+    private const int TRACKING = 640;
 
     internal SurfaceMap? Render(string text)
     {

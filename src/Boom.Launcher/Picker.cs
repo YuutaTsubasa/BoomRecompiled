@@ -32,6 +32,7 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Rebind(int index)
     {
         _ResetMedia(index);
+        if (index == LYRIC_INDEX) _ReleaseAwardHeadings();
         if (_art[index] != null) SDL_DestroyTexture(_art[index]);
         _art[index] = null;
     }
@@ -77,6 +78,7 @@ internal sealed unsafe partial class Picker : IDisposable
         _PauseMedia(true);
         _ReleasePreview();
         _photoHeadings?.Dispose();
+        _awardHeadings?.Dispose();
         Array.ForEach(Game.Indices, i =>
         {
             if (_art[i] != null) SDL_DestroyTexture(_art[i]);
@@ -262,6 +264,9 @@ internal sealed unsafe partial class Picker : IDisposable
             _DrawPhoto(studio, controller, shot);
             return;
         }
+
+        if (Page == Page.Extras && selected == LYRIC_INDEX && Extras is { Browsing: true })
+            _PrepareAwardHeadings(files[selected], shot != null);
 
         _UpdateMedia(files, selected, shot != null);
         _Resize();
