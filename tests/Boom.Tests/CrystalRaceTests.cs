@@ -15,6 +15,8 @@ internal static class CrystalRaceTests
     private static readonly Screens.Rect PLAYER = new(93, 61, 3, 3), RIVAL = new(300, 114, 3, 3);
     private static readonly Screens.Rect RINGS = new(8, 8, 16, 12), CLOCK = new(188, 4, 12, 8);
     private static readonly Screens.Rect RESULTS = new(48, 384, 432, 324);
+    private static readonly Screens.Rect STAGE_MAP = new(936, 24, TOUCH_WIDTH, HEIGHT);
+    private const uint MAP_WATER = 0x005acb, GOLD = 0xffcc00;
 
     private static readonly Screens.Rect HERO_CROP = new(0, 12, 36, 36);
     private static readonly Screens.Rect RIVAL_CROP = new(0, 130, 36, 36);
@@ -45,6 +47,7 @@ internal static class CrystalRaceTests
             frame += timeout;
             Screens.Observe(top, bottom, frame++);
             Equal(false, Screens.Widen);
+            _AncientCity(top, bottom, ref frame);
             _Results(top, bottom, ref frame);
             _RaceSummary(top, bottom, ref frame);
             _Leave(top, bottom, ref frame);
@@ -144,6 +147,22 @@ internal static class CrystalRaceTests
         Equal(WHITE, display[FLAG.Y * TOUCH_WIDTH + FLAG.X]);
     }
 
+    private static void _AncientCity(uint[] top, uint[] bottom, ref long frame)
+    {
+        _Paint(top, WIDTH, RINGS, GOLD);
+        _Paint(top, WIDTH, CLOCK, WHITE);
+        Array.Fill(bottom, MAP_WATER);
+        Screens.Observe(top, bottom, frame++);
+        Equal(STAGE_MAP, Screens.Current[^1].Destination);
+        _Paint(top, WIDTH, ARROW, WHITE);
+        _Paint(top, WIDTH, TITLE, WHITE);
+        Screens.Observe(top, bottom, frame++);
+        Equal(STAGE_MAP, Screens.Current[^1].Destination);
+        Equal(true, Screens.Widen);
+        Array.Clear(top);
+        Array.Clear(bottom);
+    }
+
     private static void _Results(uint[] top, uint[] bottom, ref long frame)
     {
         const int replayX = 102, exitX = 426, row = 665;
@@ -173,17 +192,16 @@ internal static class CrystalRaceTests
         const int player = 2, rival = 3, timer = 6 * WIDTH + 190, ring = 12 * WIDTH + 10;
         const int timerCopy = 6 * TOUCH_WIDTH + 190, ringCopy = 12 * TOUCH_WIDTH + 10;
         const int statX = 180, statY = 554, exitX = 426, exitY = 665, nativeX = 280, nativeY = 208;
-        const uint gold = 0xffcc00;
         Array.Clear(bottom);
         _Track(top, bottom, ref frame);
         _Paint(bottom, TOUCH_WIDTH, PLAYER, BLUE);
-        _Paint(bottom, TOUCH_WIDTH, RIVAL, gold);
-        _Paint(top, WIDTH, RINGS, gold);
+        _Paint(bottom, TOUCH_WIDTH, RIVAL, GOLD);
+        _Paint(top, WIDTH, RINGS, GOLD);
         _Paint(top, WIDTH, CLOCK, WHITE);
         Screens.Observe(top, bottom, frame++);
         Equal(Screens.Style.Round, Screens.Current[player].Style);
         Equal(true, Screens.Current[player].Destination.X < Screens.Current[rival].Destination.X);
-        Equal(gold, top[ring]);
+        Equal(GOLD, top[ring]);
         Equal(WHITE, top[timer]);
         Array.Clear(top);
         Array.Clear(bottom);
@@ -192,7 +210,7 @@ internal static class CrystalRaceTests
         _Paint(bottom, TOUCH_WIDTH, EXIT, BLUE);
         Screens.Observe(top, bottom, frame++);
         var display = Screens.DisplayBottom(bottom);
-        Equal(gold, display[ringCopy]);
+        Equal(GOLD, display[ringCopy]);
         Equal(WHITE, display[timerCopy]);
         Equal(BLACK, bottom[ringCopy]);
         Equal(false, Screens.Map(statX, statY, out _, out _));
