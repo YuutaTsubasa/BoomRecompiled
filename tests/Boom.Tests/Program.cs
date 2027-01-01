@@ -29,6 +29,8 @@ Action[] tests =
     ArmTests.ThumbInstructionWidths,
     ArmTests.ThumbSignedBranchTargets,
     ArmTests.ThumbCallAlignment,
+    PowerPcTests.FusedOperations,
+    PowerPcTests.FusedResults,
     PowerPcTests.RelativeAndAbsoluteBranches,
     PowerPcTests.ConditionalBranches,
     PowerPcTests.IndirectTransfers,
