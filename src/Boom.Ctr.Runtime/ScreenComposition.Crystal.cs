@@ -11,7 +11,8 @@ internal static partial class ScreenComposition
     private static readonly Rect PAGE_BACK = new(186, 180, 60, 60), GRID = new(0, 0, 320, 164);
 
     private static readonly Rect PAGE_GAP = new(62, 176, 58, 62);
-    private const int PAGE_PIXELS = 75, GAP_BLUE = 20, GRID_BLUE = 120, RAIL_RED = 155, RAIL_DARK = 45, RAIL_PIXELS = 100;
+    private const int PAGE_PIXELS = 75, GAP_BLUE = 20, GRID_BLUE = 120;
+    private const int RAIL_RED = 155, RAIL_DARK = 45, RAIL_PIXELS = 100, RAIL_HEADER_PIXELS = 16;
 
     private const int GALLERY_WIPE = 60;
     private static readonly Rect FILM = new(26, 88, 60, 72), MUSIC = new(130, 88, 60, 72), COMIC = new(234, 88, 60, 72);
@@ -133,6 +134,7 @@ internal static partial class ScreenComposition
 
         static bool Red(uint p) => _Red(p) > RAIL_RED && _BlueChannel(p) < RAIL_DARK && _Green(p) < RAIL_DARK;
         if (Count(bottom, BOTTOM.W, DIAL, _Wood, COARSE) >= DIAL_PIXELS &&
+            Count(bottom, BOTTOM.W, HEADER, Red, COARSE) >= RAIL_HEADER_PIXELS &&
             Count(bottom, BOTTOM.W, GRID, Red, COARSE) >= RAIL_PIXELS)
             return TOY_SHOP;
 
