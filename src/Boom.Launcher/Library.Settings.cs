@@ -173,6 +173,9 @@ internal sealed partial class Library
     internal void SaveMuteInBackground(bool value) => _SaveSetting(BackgroundOptions.MUTE, value.ToString());
     internal void SavePauseInBackground(bool value) => _SaveSetting(BackgroundOptions.PAUSE, value.ToString());
 
+    private const string ROOM_LOGO = "Boom-Logo.png";
+    internal string RoomLogo => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, ROOM_LOGO));
+
     internal string GuestPage(Stream stream)
     {
         const string guest = "Boom-Guest.html";

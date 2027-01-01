@@ -189,7 +189,7 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 
 ### Rise of Lyric 遠端同樂（實驗功能）
 
-桌面版可在同一區域網路或私人網路上，邀請朋友用瀏覽器觀看遊戲並操作各自的角色。故事模式支援 P2，Team Challenges 支援 P2–P4。這項功能預設關閉，啟用方式和連線限制請見[遠端同樂指南](docs/remote-play.md)。
+在桌面版選擇 **Extras → Online Play → Create Room**，分享遊戲視窗後可直接邀請朋友，也能透過自架伺服器使用六位數房號。訪客用瀏覽器操作自己的角色。故事模式支援 P2，Team Challenges 支援 P2–P4。詳見[遠端同樂指南](docs/remote-play.md)。
 
 ### Rise of Lyric 滑鼠操作
 

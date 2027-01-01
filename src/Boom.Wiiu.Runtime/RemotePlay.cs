@@ -82,7 +82,10 @@ internal sealed class RemotePlay : IDisposable
         }
     }
 
+    internal string Address => _origin + PATH;
+
     internal const string SETTING = "BOOM_REMOTE_PLAY";
+    private const string LOGO = "/Boom-Logo.png", SCENE = "/Boom-Scene.png";
     private const string PAGE = "Boom.Remote.html", HOST = "http://127.0.0.1:", PATH = "/";
     private const string PROTOCOL = "boom-lc-v1", ORIGIN = "Origin", GET = "GET", HTML = "text/html; charset=utf-8";
     private const int FIRST = 0, NEXT = 1, FIRST_GUEST = 2, LAST_GUEST = 4, MIN_PORT = 1024;
@@ -153,9 +156,9 @@ internal sealed class RemotePlay : IDisposable
         {
             if (!request.IsLocal || request.HttpMethod != GET || request.Url?.GetLeftPart(UriPartial.Authority) != _origin)
                 response.StatusCode = DENIED;
-            else if (request.RawUrl == PATH && !request.IsWebSocketRequest)
-                await _Page(response, token).ConfigureAwait(false);
-            else if (!request.IsWebSocketRequest || request.Headers[ORIGIN] != _origin)
+            else if (!request.IsWebSocketRequest)
+                await _Content(request.RawUrl, response, token).ConfigureAwait(false);
+            else if (request.Headers[ORIGIN] != _origin)
                 response.StatusCode = DENIED;
             else if (request.RawUrl is [SLASH, var digit] && digit - ZERO is >= FIRST_GUEST and <= LAST_GUEST)
             {
@@ -170,11 +173,44 @@ internal sealed class RemotePlay : IDisposable
             else response.StatusCode = GONE;
             response.Close();
         }
-        catch (Exception e) when (e is HttpListenerException or WebSocketException or IOException or
+        catch (Exception e) when (e is HttpListenerException or WebSocketException or IOException or UnauthorizedAccessException or
             OperationCanceledException or InvalidOperationException or ArgumentException)
         {
             response.Abort();
         }
+    }
+
+    private static async Task _Content(string? path, HttpListenerResponse response, CancellationToken token)
+    {
+        if (path == PATH) await _Page(response, token).ConfigureAwait(false);
+        else if (path is LOGO or SCENE) await _Artwork(path, response, token).ConfigureAwait(false);
+        else response.StatusCode = GONE;
+    }
+
+    private static async Task _Artwork(string path, HttpListenerResponse response, CancellationToken token)
+    {
+        const string variable = "BOOM_REMOTE_LOGO", name = "Boom-Logo.png", type = "image/png";
+        const string policy = "Cross-Origin-Resource-Policy", local = "same-origin";
+        const int limit = 5 * 1024 * 1024, slash = 1;
+        var source = Environment.GetEnvironmentVariable(variable);
+        if (source == null || !Path.IsPathFullyQualified(source) || Path.GetFileName(source) != name)
+        {
+            response.StatusCode = GONE;
+            return;
+        }
+
+        var file = Path.Combine(Path.GetDirectoryName(source)!, path[slash..]);
+        if (!File.Exists(file) || new FileInfo(file).Length > limit)
+        {
+            response.StatusCode = GONE;
+            return;
+        }
+
+        response.Headers[policy] = local;
+        response.ContentType = type;
+        using var image = File.OpenRead(file);
+        response.ContentLength64 = image.Length;
+        await image.CopyToAsync(response.OutputStream, token).ConfigureAwait(false);
     }
 
     private static async Task _Page(HttpListenerResponse response, CancellationToken token)

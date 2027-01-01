@@ -18,6 +18,24 @@ internal sealed unsafe partial class Picker
     private const int ROOM_INFO_Y = 56, ROOM_LABEL_SIZE = 25, ROOM_TAG_X = 1140, ROOM_TAG_WIDTH = 130;
     private const int ROOM_TAG_Y = 39, ROOM_TEXT_WIDTH = 730;
 
+    internal void CacheRoomLogo(string path)
+    {
+#if BOOM_DESKTOP
+        const string suffix = ".tmp";
+        if (_scenes[LYRIC_INDEX] is not { Ready: true } scene) return;
+
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            const string backdrop = "Boom-Scene.png";
+            var scenery = Path.Combine(Path.GetDirectoryName(path)!, backdrop);
+            if (scene.SaveRoomImage(_r, path + suffix, false)) File.Move(path + suffix, path, true);
+            if (scene.SaveRoomImage(_r, scenery + suffix, true)) File.Move(scenery + suffix, scenery, true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) { }
+#endif
+    }
+
     private static MenuAction _OnlineAction(ExtraPages extra)
     {
         if (!extra.Actionable) return MenuAction.None;

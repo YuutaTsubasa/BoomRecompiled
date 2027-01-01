@@ -1,46 +1,68 @@
-# Remote play preview
+# Online Play
 
-This [#68](https://github.com/YuutaTsubasa/BoomRecompiled/issues/68) experiment lets friends play **Rise of Lyric** using one desktop game. The host runs P1 and shares a window. Each guest watches that window in a browser and sends one controller's input. The game, files and save stay on the host. Guest actions can affect that save.
+This [#68](https://github.com/YuutaTsubasa/BoomRecompiled/issues/68) preview lets friends play **Rise of Lyric** from one desktop. The host plays P1 and shares a game window. Each guest watches in a browser and controls one player. Game data and saves stay on the host. Guests can affect that save.
 
 ## Start a session
 
-Use a trusted LAN or private network that allows direct WebRTC connections. Start with Edge or Chrome on desktops. These PowerShell commands enable the preview for this launch from the folder containing the executable.
+1. In **Controls**, set the **Device** for each guest to **Disabled**. A disconnected local assignment still reserves its slot. Prepare Rise of Lyric in **Games**.
+2. In the desktop launcher, open **Extras → Online Play → Create Room**. Wait for the game menu. The browser opens on the host computer. Try Edge or Chrome. The launcher can cache the title art from your own game locally. The guest download and room service contain no game images.
+3. Choose **Stream Settings** if needed, then **Share Game Window**. Select only the game and check the preview. Avoid sharing the desktop or unrelated audio.
+4. Choose one pairing method below. Keep the host page open while playing. Guests should focus their browser tab. **How to Play** lists the keyboard controls. A standard gamepad and on-screen **Touch controls** are also available.
 
-```powershell
-$env:BOOM_REMOTE_PLAY = '7845'
-try { .\BoomRecompiled.exe } finally { Remove-Item Env:BOOM_REMOTE_PLAY }
-```
+### Direct Invite
 
-1. In **Controls**, leave each guest's **Device** set to **Disabled**. Keep local devices assigned as usual. Even a disconnected local assignment reserves its slot. Start **Rise of Lyric** and wait for the game menu.
-2. On the **host computer**, open [the controller page](http://127.0.0.1:7845/). Choose **Share game window** and select only the game. Check the preview. The browser may offer audio. All guests see the same window including menus. Avoid sharing a whole desktop or system audio.
-3. Click **Save guest page** and send the downloaded HTML file to each guest to open from disk. They can also open a matching copy of [remote-play.html](../tools/remote-play.html) directly. The loopback address is only for the host. Only open HTML from a trusted source.
-4. Choose **Create invitation** for one player. Privately send the copied code to that friend. The guest pastes it into **Host invitation**, clicks **Create answer** and sends back their code. Paste it into that same player's **Guest answer** and click **Accept guest**. Repeat with a fresh invitation per guest. Codes contain network details. Exchange them directly and promptly.
-5. Keep the host tab open and return to the game. Guests keep their page focused. Click **Enable audio** if audio is available. Use a standard gamepad or the keys shown on the page.
+Use this on a trusted LAN without a room service. For other networks each player can first supply trusted STUN or TURN details under **Connection Settings**.
+
+1. Guests choose **Extras → Online Play → Join Room → Use Invitation**. No local game is required. Alternatively the host can **Save Guest Page** and send that HTML file privately. Only open files from someone you trust.
+2. The host chooses **Invite** beside a player and sends the code to that guest. The guest pastes it in **Host invitation**, chooses **Create answer** and sends the reply back.
+3. Paste the reply into **Guest answer** for the same slot and choose **Accept guest**. Repeat for each player. Codes contain network information. Use a fresh invitation after a disconnect.
+
+### Room Code
+
+Use a [trusted room server](#run-a-room-server). The project does not provide a public server.
+
+1. Select **Room Code**, enter the server origin, set an optional password and supply the host access key if required. Choose **Create Room**.
+2. Send **Copy join link** privately. Alternatively guests choose **Join with Code** on their guest page and enter the same server and six-digit room number. Enter a player name and any room password.
+3. Confirm the name with your friend, choose P2, P3 or P4 and **Admit**. Names are self-reported. **Decline** rejects a request. **Remove** disconnects a player. The browser retries an interrupted peer connection for up to 30 seconds while both tabs remain open. Closing a tab or losing the room may require a fresh invitation.
+
+## Play and leave
 
 | Mode | Who joins | Joining and leaving |
 | --- | --- | --- |
 | Story Mode | P2 | During gameplay press **Plus** (Enter). Use **Side by Side** to see both views. Use **Player 2 Dropout** in the pause menu to leave. |
 | Team Challenges | P2–P4 | At **Select Hero** press **A** (X key). Move with the arrow keys. Press **B** (Z key) to leave the selection. |
 
-Use the game's leave action before **Disconnect** when possible. Disconnect clears all buttons and sticks and frees the connection. The virtual pad stays attached and idle until a local assignment takes over or the game closes. This avoids repeated pauses when a co-op controller vanishes. The game can keep the player's character. Reinvite the same slot to resume control. **End session** stops sharing and disconnects everyone. Closing the game stops its listener. Without the environment setting, local play runs with no listener.
+In Story, select **Side by Side** in the game before switching **Settings → View** to **Story · P1 left / P2 right**. This crops the centered 16:9 capture into two views. P1 can expand the left preview and P2 receives the right view. Framing depends on the captured window. Switch back to **Shared game window** for menus and Team Challenges. This is a viewing aid. Anyone you invite may see the full window.
 
-If the host page will not open, look for `[remote]` in the game log. Choose a free port from 1024 through 65535 and change the URL to match. Use the exact loopback address. Do not expose or forward the port. If pairing times out, check both devices can communicate on the same network and create a new invitation. Guest Wi-Fi isolation, browser privacy settings and NAT can prevent a direct connection. There is no lobby, STUN or TURN service.
+Auto quality adjusts each sender using network round-trip time and packet loss. Manual 720p and 1080p settings at 30 or 60 FPS are ceilings. Actual video depends on the capture, browser and connection. RTT excludes capture, encoding, display and game processing. For sound, request audio before sharing, include it in the browser picker if offered and choose **Enable audio** as a guest. Some capture sources provide no sound.
+
+Use the game's leave action before disconnecting. The virtual pad stays attached and idle to avoid repeated pauses. Reinvite the same slot to resume control. **Close room** releases the guests. **End Session** also stops window sharing. Closing the game stops its local listener. **Local Play** starts without remote input.
+
+## Run a room server
+
+Run `python tools/remote-rooms.py` with Python 3.12 and the matching HTML file beside it. For a single-machine test use `http://127.0.0.1:7846` as the server. Other devices need a trusted HTTPS origin. Put the loopback service behind a reverse proxy with access restrictions, rate limits and timeouts. Forward GET `/join` and POST/OPTIONS `/v1`. Avoid logging request bodies. The service allows requests from local guest files and the host page. It sees pairing data and room passwords. Use a unique password.
+
+- Set `BOOM_ROOM_KEY` on the server to restrict room creation. Share that key only with hosts.
+- Optionally set `BOOM_STUN_URL`. If peers cannot connect directly, configure a separate TURN service. Set `BOOM_TURN_URL`, `BOOM_TURN_SECRET` (the coturn REST shared secret) and `BOOM_ROOM_KEY`. Only the server needs the shared secret. Hosts and admitted guests receive temporary credentials.
+- The service keeps rooms in memory. Entries expire after 45 seconds without contact. Restarting the service clears the rooms. Video, sound and input use WebRTC directly or through TURN.
+
+## Troubleshooting
+
+Only the host opens [the local controller page](http://127.0.0.1:7845/). Do not forward this port. Check the game log for `[remote]` if the page fails to open. For standalone launches set `BOOM_REMOTE_PLAY` to an unused port from 1024 to 65535 and open that loopback address yourself. Browser privacy settings, Wi-Fi client isolation and NAT can prevent direct connections. Test local pairing before troubleshooting Internet access.
 
 ## What fits each title
 
 | Title and mode | Existing port support | Remote input and streaming | Synchronized play |
 | --- | --- | --- | --- |
 | [Rise of Lyric](https://www.nintendo.com/en-gb/Games/Wii-U-games/Sonic-Boom-Rise-of-Lyric-854758.html) | [Desktop Story co-op and four-player Team Challenges](../README.md#rise-of-lyric-local-multiplayer-desktop) use one game with separate pads. | This preview feeds guest pads into the existing local slots. The host encodes video for each guest. Input and video transit add delay. | A native game on every device could render locally and exchange small inputs, if compatible builds can replay identically. |
-| [Fire & Ice](https://www.nintendo.com/en-gb/News/2016/September/In-shops-and-on-Nintendo-eShop-now-Sonic-Boom-Fire-Ice-1143068.html) | Two-player Bot Racing has a [scripted two-process Windows test](local-games.md#fire--ice-bot-racing-test) using a local named pipe and separate saves. | Streaming the second instance would also require independent input routing. This preview cannot control it. | Prefer testing the game's wireless messages across two native instances, including latency and lost connections. Each device could keep its own save. |
+| [Fire & Ice](https://www.nintendo.com/en-gb/News/2016/September/In-shops-and-on-Nintendo-eShop-now-Sonic-Boom-Fire-Ice-1143068.html) | Two-player Bot Racing has a [scripted two-process Windows test](local-games.md#fire--ice-bot-racing-test) using a local named pipe and separate saves. | Streaming the second instance would also require independent input routing. This preview cannot control it. | Try the [private LAN transport](bot-network.md) with a native game on each desktop and separate saves. A full cross-machine race still needs verification. |
 | [Shattered Crystal](https://www.nintendolife.com/games/3ds/sonic_boom_shattered_crystal) | Single player. Quick and Live link progress to Rise of Lyric. | Sharing one controller would only allow taking turns. | No simultaneous multiplayer mode identified. |
 
-[ChaotixRecompiled](https://github.com/YuutaTsubasa/ChaotixRecompiled/blob/3758e60/docs/NETPLAY.md) assigns separate players, verifies a common starting state and checks for divergence. Its rollback predicts remote input and replays from a snapshot when it guesses wrong. Boom has no equivalent frame-by-frame determinism test or portable snapshots covering the guest threads, memory, pending I/O and GPU work. First replay identical inputs on two builds and compare state hashes. Only consider rollback after proving repeatable restores and measuring replay cost.
-
-The preview keeps a single game clock and save on a desktop. Guests need a WebRTC browser and a keyboard or standard controller. Mobile hosts and touch-only controls are unsupported. Linux and macOS hosts and mobile browsers remain unverified. Synchronized play would require a compatible native build and local game data on every device, including any future mobile participants.
+[ChaotixRecompiled](https://github.com/YuutaTsubasa/ChaotixRecompiled/blob/3758e60/docs/NETPLAY.md) assigns separate players, verifies a common starting state and checks for divergence. Its rollback predicts remote input and replays from a snapshot when it guesses wrong. The [replay probe](netplay-replay.md) compares two scripted runs. On Windows, two isolated boots with 150 neutral steps had matching controller observations and draw counts across 151 common swaps. Register and stack digests differed at the first swap. That alone does not establish gameplay divergence. Repeatable state restoration remains unproven. This preview uses one game clock and does not enable rollback.
 
 ## Connection and test notes
 
-The browser handles direct WebRTC video, optional audio and a data channel for each guest. Only the host browser talks to the game's loopback WebSocket. The host selects the slot. P1 has no endpoint. The listener checks the origin, path and slot, and accepts one connection per available slot. Use a trusted host machine because other local programs can also make local requests.
+The browser handles WebRTC video, optional audio and a data channel for each guest. Only the host browser talks to the game's loopback WebSocket. The host selects the slot. P1 has no endpoint. The listener checks the origin, path and slot, and accepts one connection per available slot. Use a trusted host machine because other local programs can also make local requests.
 
 Each 8-byte message contains a little-endian Wii U button mask and four signed stick axes. The guest samples every 20 ms. Invalid packet lengths or types close the game connection. The game releases held input after 300 ms of silence and times out the socket at 3 seconds. Opening the host overlay suppresses guest input. The guest cannot assign controllers or send launcher commands.
 
@@ -48,4 +70,4 @@ Each 8-byte message contains a little-endian Wii U button mask and four signed s
 
 1. Start Team Challenges → Arena → Village Square. Leave P1 on the first hero. Have P2 and P3 connect from separate guest devices and check moving video on both.
 2. Press X on each guest keyboard in turn. Move P2 right and P3 left. Verify only the expected marker moves each time. Try assigning a local controller to the remaining slot.
-3. Disconnect P2, move P3 right, then invite a replacement P2. Check P2 resumes the same marker. Press Z on each guest to leave the game, then **End session**. Verify P1 still works and local play works after relaunch without the setting.
+3. Disconnect P2, move P3 right, then invite a replacement P2. Check P2 resumes the same marker. Press Z on each guest to leave the game, then **End session**. Verify P1 still works and local play works after choosing **Local Play**.

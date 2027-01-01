@@ -19,8 +19,17 @@ internal static unsafe partial class Display
             .Select(i => i == 0 ? GameOverlay.Controls : ControlMap.Gameplay(true)).ToArray();
         private PlayerSlots _slots = null!;
         private int _revision = UNLOADED;
-        private readonly Lazy<RemotePlay?> _remote = new(() =>
-            RemotePlay.Start(Environment.GetEnvironmentVariable(RemotePlay.SETTING), Log.Write));
+        private readonly Lazy<RemotePlay?> _remote = new(_StartRemote);
+
+        private static RemotePlay? _StartRemote()
+        {
+            const string open = "BOOM_REMOTE_OPEN", enabled = "1", failed = "[remote] Open in a browser: ";
+            var session = RemotePlay.Start(Environment.GetEnvironmentVariable(RemotePlay.SETTING), Log.Write);
+            if (session == null || STORY != null || Environment.GetEnvironmentVariable(open) != enabled) return session;
+
+            if (!SDL_OpenURL(session.Address)) Log.Write(failed + session.Address);
+            return session;
+        }
 
         internal LocalPlayers(SDL_Window* window)
         {

@@ -22,6 +22,7 @@ internal static unsafe partial class Program
             const string guest = "Boom.Remote.html", error = "Could not open the guest page. Check your default browser and file permissions.";
             try
             {
+                view.CacheRoomLogo(library.RoomLogo);
                 using var stream = typeof(Wiiu.CrystalLink).Assembly.GetManifestResourceStream(guest);
                 if (stream == null || !SDL.SDL3.SDL_OpenURL(library.GuestPage(stream))) _message = error;
             }
