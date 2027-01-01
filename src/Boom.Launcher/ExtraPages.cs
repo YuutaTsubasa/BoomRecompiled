@@ -60,12 +60,16 @@ internal sealed class ExtraPages
     internal LyricAwards Awards { get; private set; }
     internal AwardGroup[] AwardGroups { get; private set; } = [];
     internal string[] AwardDetails { get; private set; } = [];
-    internal LyricRecord? Record { get; private set; }
-    internal bool Browsing => Current == ExtraSection.Achievements && Record != null;
-    internal bool HasAwards => _awardError || Record is { Count: > FIRST } or { Bounces: > FIRST };
-    internal bool CanClear => Browsing && HasAwards && Row == LyricAchievement.All.Length;
+    internal Achievement[] Catalog { get; private set; } = [];
+    internal bool Crystal => Game.All[GameIndex].Id == MenuPipe.CRYSTAL;
+    internal int EarnedCount { get; private set; }
+    internal bool[] Earned { get; private set; } = [];
+    private bool _hasCounters;
+    internal bool Browsing => Current == ExtraSection.Achievements && Catalog.Length > FIRST;
+    internal bool HasAwards => _awardError || EarnedCount > FIRST || _hasCounters;
+    internal bool CanClear => Browsing && HasAwards && Row == Catalog.Length;
     internal bool Actionable => CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
-    private int _awardLength => LyricAchievement.All.Length + (HasAwards ? STEP : FIRST);
+    private int _awardLength => Catalog.Length + (HasAwards ? STEP : FIRST);
     internal AwardGroup ActiveGroup => AwardGroups.Last(group => group.Start <= ScrollTop);
     internal bool Locked(Improvement item) => item == Improvement.Interpolation
         ? Values.Native60
@@ -110,22 +114,36 @@ internal sealed class ExtraPages
 
     private void _Read(bool clear = false)
     {
+        if (Crystal)
+        {
+            var data = CrystalProgress.Awards(_folder);
+            _awardError = !_library.RecordCrystal(data, clear, out var record);
+            AwardDetails = data.Details;
+            AwardDetails[CrystalAchievement.ALL_REGULAR - STEP] = record.Progress;
+            _LoadAchievements(CrystalAchievement.ALL, record.Has);
+            return;
+        }
+
         if (!Game.All[GameIndex].WiiU) return;
 
         Progress = LyricProgress.Slots(_folder);
         _awardError = !_library.RecordAwards(Progress, clear);
-        _LoadAchievements(_library.Achievements);
+        var lyric = _library.Achievements;
+        _hasCounters = lyric.Bounces > FIRST;
+        AwardDetails = LyricAchievement.All.Select(a => lyric.Detail(a.Id, Progress)).ToArray();
+        _LoadAchievements(LyricAchievement.All, lyric.Has);
         var movement = _library.Movement;
         Awards = movement.Awards;
         Values = Values with { FasterHub = movement.Hub, FasterStage = movement.Stage };
     }
 
-    private void _LoadAchievements(LyricRecord record)
+    private void _LoadAchievements(Achievement[] items, Func<int, bool> has)
     {
-        Record = record;
-        AwardGroups = LyricAchievement.All.GroupBy(a => a.Category).Select(group =>
-            new AwardGroup(group.Key, group.First().Id - STEP, group.Count(), group.Count(a => record.Has(a.Id)))).ToArray();
-        AwardDetails = LyricAchievement.All.Select(a => record.Detail(a.Id, Progress)).ToArray();
+        Catalog = items;
+        Earned = items.Select(a => has(a.Id)).ToArray();
+        EarnedCount = Earned.Count(value => value);
+        AwardGroups = items.GroupBy(a => a.Category).Select(group =>
+            new AwardGroup(group.Key, group.First().Id - STEP, group.Count(), group.Count(a => has(a.Id)))).ToArray();
     }
 
     private void _Reset()
@@ -292,7 +310,7 @@ internal sealed class ExtraPages
         else if (confirm && Browsing)
         {
             var group = ActiveGroup;
-            SelectRow((group.Start + group.Length) % LyricAchievement.All.Length);
+            SelectRow((group.Start + group.Length) % Catalog.Length);
         }
     }
 }

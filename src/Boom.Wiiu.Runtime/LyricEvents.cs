@@ -21,6 +21,12 @@ internal static class LyricEvents
     internal static bool ChefComplete => _active?.ChefComplete == true;
     internal static bool TownRepaired => _active?.TownRepaired == true;
 
+    internal static AchievementNotice? Notice()
+    {
+        const uint gold = 0xffd044;
+        return Enabled ? new(LyricAchievement.All, LyricRecord.FONT_ROOT, Poll, Log.Write, gold) : null;
+    }
+
     internal static void Closed(string path, bool written)
     {
         if (!Enabled) return;

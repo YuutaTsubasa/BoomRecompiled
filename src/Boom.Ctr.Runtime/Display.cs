@@ -192,6 +192,7 @@ public static unsafe partial class Display
     {
         var frame = Interlocked.Increment(ref _frame);
         WiiUConnect.Update();
+        CrystalObserver.Current?.Update();
         var input = new ScriptedInput(frame);
         PixelTraversal.Apply(ref input, FIRST_ITEM, PRESSES.Count);
         uint scripted = WiiUConnect.CancelPressed() ? B : input.Buttons;

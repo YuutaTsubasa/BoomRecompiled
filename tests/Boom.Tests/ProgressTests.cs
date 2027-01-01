@@ -39,7 +39,7 @@ internal static class ProgressTests
                 Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Guide, initial);
                 pages.Move(-next, false, true, false);
                 Equal(ExtraSection.Achievements, pages.Current);
-                Equal(Game.All[index].WiiU, pages.Actionable);
+                Equal(Game.All[index].WiiU || pages.Crystal, pages.Actionable);
                 Equal(false, pages.CanClear);
                 pages.Move(next, false, false, true);
                 Equal(false, pages.Confirming);
@@ -59,7 +59,8 @@ internal static class ProgressTests
         const int steps = 16, stages = 15, areas = 12, milestones = 13, secrets = 8;
         int[] lengths = [steps, stages, areas, milestones, secrets];
         Equal(true, pages.AwardGroups.Select(group => group.Length).SequenceEqual(lengths));
-        Equal(true, LyricAchievement.All.Select(item => item.Icon).Distinct().Order().SequenceEqual(Enum.GetValues<AwardIcon>()));
+        Equal(true, LyricAchievement.All.Concat(CrystalAchievement.ALL).Select(item => item.Icon)
+            .Distinct().Order().SequenceEqual(Enum.GetValues<AwardIcon>()));
         Equal(true, LyricAchievement.All.All(item =>
             !string.IsNullOrWhiteSpace(item.Speaker) && !string.IsNullOrWhiteSpace(item.Scene)));
         Equal(lengths[START], pages.Row);

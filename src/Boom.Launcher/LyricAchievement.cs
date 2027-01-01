@@ -1,13 +1,6 @@
 namespace Boom.Launcher;
 
-internal enum AwardIcon
-{
-    Ring, Bolt, Spring, Button, Triple, Wing, Claw, Chest, Loop, Speed, Bot, Gem,
-    Tool, Crown, Flag, Clock, Wave, Plane, Star, Cup, Arrow, Palm, Dog
-}
-
-internal readonly record struct LyricAchievement(int Id, string Category, string Title, string Task,
-    string Speaker, string Scene, AwardIcon Icon)
+internal static class LyricAchievement
 {
     private const string FIRST = "First Steps", CLEAR = "Stage Clear", REGION = "Stage Mastery";
     private const string MILESTONE = "Milestones", SECRET = "Secrets";
@@ -16,7 +9,7 @@ internal readonly record struct LyricAchievement(int Id, string Category, string
     internal const string SYNERGY = "And this is where the Synergy started";
     internal const string HEROES = "The real heroes are the friends we make along the way.";
 
-    internal static readonly LyricAchievement[] ALL =
+    internal static readonly Achievement[] ALL =
     [
         new(1, FIRST, "Rings are life, baby!",
             "Pick up your first Ring.",
@@ -212,5 +205,5 @@ internal readonly record struct LyricAchievement(int Id, string Category, string
             "Knuckles", "TV / Mayor Knuckles", AwardIcon.Star)
     ];
 
-    internal static LyricAchievement[] All => ALL;
+    internal static Achievement[] All => ALL;
 }

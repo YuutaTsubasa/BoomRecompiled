@@ -24,18 +24,28 @@ internal sealed unsafe partial class Picker
         (36, 180, 78, 180), (0, 131, 0, 166), (0, 96, 0, 113), (0, 30, 0, 58)
     ];
 
-    private static Paint _Paint(string speaker)
+    private static readonly Paint SC_SONIC_PAINT = new(0x297dfc, 0x292394);
+    private static readonly Paint SC_AMY_PAINT = new(0xfc73c0, 0x962780);
+    private static readonly Paint SC_TAILS_PAINT = new(0xffc52b, 0xa54410);
+    private static readonly Paint SC_KNUCKLES_PAINT = new(0xf75457, 0x9e2244);
+    private static readonly Paint SC_STICKS_PAINT = new(0x35e2bf, 0x075c64);
+    private static readonly Paint SC_SHADOW_PAINT = new(0xb33c7a, 0x3c174e);
+    private static readonly Paint SC_TEAM_PAINT = new(0x9280ff, 0x492ba8);
+
+    private Paint _Paint(string speaker)
     {
         const string sonic = "Sonic", amy = "Amy", tails = "Tails", knuckles = "Knuckles", sticks = "Sticks";
-        const string fan = "Fan Challenge";
+        const string fan = "Fan Challenge", shadow = "Shadow";
         return speaker switch
         {
-            sonic => SONIC_PAINT,
-            amy => AMY_PAINT,
-            tails => TAILS_PAINT,
-            knuckles or fan => KNUCKLES_PAINT,
-            sticks => STICKS_PAINT,
-            _ => TEAM_PAINT
+            sonic => _crystalMenu ? SC_SONIC_PAINT : SONIC_PAINT,
+            amy => _crystalMenu ? SC_AMY_PAINT : AMY_PAINT,
+            tails => _crystalMenu ? SC_TAILS_PAINT : TAILS_PAINT,
+            knuckles => _crystalMenu ? SC_KNUCKLES_PAINT : KNUCKLES_PAINT,
+            sticks => _crystalMenu ? SC_STICKS_PAINT : STICKS_PAINT,
+            fan => _crystalMenu ? SC_SONIC_PAINT : KNUCKLES_PAINT,
+            shadow when _crystalMenu => SC_SHADOW_PAINT,
+            _ => _crystalMenu ? SC_TEAM_PAINT : TEAM_PAINT
         };
     }
 
@@ -49,7 +59,8 @@ internal sealed unsafe partial class Picker
 
         Disc(KEYLINE, PIN_INK, PIN_INK, DROP);
         Disc(KEYLINE, preview ? WHITE : PIN_INK, PIN_INK);
-        Disc(METAL, earned ? SUN : PIN_SILVER, earned ? BRONZE : PIN_STEEL);
+        Disc(METAL, earned ? _awardHighlight : PIN_SILVER,
+            earned ? _awardShadow : PIN_STEEL);
         Disc(RIM, PIN_INK, PIN_INK);
         Disc(ENAMEL, earned || preview ? DEEP : PIN_DARK, PIN_INK);
         Array.ForEach(MARKS[icon], mark => _DrawMark(mark, x, y, scale, !preview && !earned));
@@ -98,7 +109,7 @@ internal sealed unsafe partial class Picker
         });
     }
 
-    private void _Splash(int x, int y, Paint paint, LyricAchievement item, bool earned)
+    private void _Splash(int x, int y, Paint paint, Achievement item, bool earned)
     {
         const int width = 205, artX = 94, artY = 89, motion = 9;
         const int size = 180, reach = 71, rayY = 52, rayBack = 21, rayLow = 152;
