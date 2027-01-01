@@ -22,6 +22,7 @@ internal static class LyricActionTests
     private const uint GROUNDED = ACTOR + 0x1534;
     private const uint OWNER = ENEMY + 0x1A5C, POINTER = 8, SOURCE = 0xC, HERO_ID = 126, ENEMY_ID = 214;
     private const uint PROJECTILE = 182, KILL = 0x4000, TOSSED = 0x10000;
+    private const uint DAMAGE_TYPE = DAMAGE + 0x14, STOMP_DAMAGE = 8;
     private const uint SONIC = 0, TAILS = 1, KNUCKLES = 2, AMY = 3, STOMP = 4;
     private const uint IDLE = 1, JUMP = 4, GLIDE = 5, FALL = 6, ATTACK = 7;
     private const uint PAD = 0x03280C04, REPEAT = 0x03281FB0, DASH = 0x9FEE5DCB;
@@ -124,6 +125,10 @@ internal static class LyricActionTests
         M.W32(TAG, STOMP);
         cpu.r27 = DAMAGE;
         M.W32(DAMAGE + SOURCE, HERO_ID);
+        M.W32(DAMAGE_TYPE, OFF);
+        Observe(LyricHooks.SWITCH);
+        Equal(CLIMB, awards.Last());
+        M.W32(DAMAGE_TYPE, STOMP_DAMAGE);
         Observe(LyricHooks.SWITCH);
         Observe(LyricHooks.HIT);
         Equal(true, awards is [DIG, GLITCH, CLIMB, SWITCH]);

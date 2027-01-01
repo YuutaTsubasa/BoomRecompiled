@@ -19,7 +19,8 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
     private const uint ENTITY = 8, ENTITY_ID = 8, X = 0x5C, Y = 0x6C, Z = 0x7C;
     private const uint GROUNDED = 0x1534, THIRD_JUMP = 0x153C, CURRENT_MOVE = 0x17EC, TAG = 0x18, STOMP = 4;
     private const uint FLAGS = 0x1A34, KILL = 0x4000, SOURCE = 0x1A5C, DAMAGE_FLAGS = 0x1A78, THROWN = 0x10000;
-    private const uint DAMAGE_OWNER = 0xC, STATE = 0x1B48, TYPE = 0x2074, CUTSCENE = 0x20CE;
+    private const uint DAMAGE_OWNER = 0xC, DAMAGE_TYPE = 0x14, BUTT_STOMP = 8;
+    private const uint STATE = 0x1B48, TYPE = 0x2074, CUTSCENE = 0x20CE;
     private const uint IDLE = 1, JUMP = 4, GLIDE = 5, FALL = 6, ATTACK = 7;
     private const uint RISE = 0x9970D617, BURROW = 0x0AA688D1, DIVE = 0xF0098E9A, UPPERCUT = 0xD2416870;
     private const uint STOMP_IMPACT = 0x19DA0A41, HOMING = 0xE91DE0A7, AIR_DASH = 0x9FEE5DCB;
@@ -199,10 +200,10 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
 
     private void _Switch(uint damage)
     {
-        if (damage == NONE || !M.IsMapped(damage, DAMAGE_OWNER + WORD)) return;
+        if (damage == NONE || !M.IsMapped(damage, DAMAGE_TYPE + WORD) ||
+            !HasAny(M.R32(damage + DAMAGE_TYPE), BUTT_STOMP)) return;
 
-        uint owner = _Actor(M.R32(damage + DAMAGE_OWNER));
-        if (owner == NONE || _Move(owner, TAG) != STOMP) return;
+        if (_Actor(M.R32(damage + DAMAGE_OWNER)) == NONE) return;
 
         _Earn(BUTTON);
     }
