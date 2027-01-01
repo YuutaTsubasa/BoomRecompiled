@@ -34,6 +34,24 @@ internal static unsafe partial class Renderer
         }
     }
 
+    private readonly struct TextureBindings(uint[] textures, uint[][] samplers, (int Unit, TexKind Kind)[] used,
+        int unitBase) : IPixelVisitor
+    {
+        public void Visit(int index)
+        {
+            var (unit, kind) = used[index];
+            var texture = textures[unit];
+            var surface = texture == 0 ? null : Surfaces.Texture(texture, out _);
+            var components = surface == null ? DISABLED : M.R32(texture + COMPONENT_OFFSET);
+            _BindTexture((uint)(unitBase + unit), kind, surface, components, samplers[unit]);
+        }
+    }
+
+    private readonly struct BlendSlots(GpuState state) : IPixelVisitor
+    {
+        public void Visit(int slot) => _Blend(state, (uint)slot);
+    }
+
     private static readonly uint[] WRAP_MODES = [Gl.REPEAT, Gl.MIRRORED_REPEAT, Gl.CLAMP_TO_EDGE, Gl.MIRROR_CLAMP_TO_EDGE, Gl.CLAMP_TO_BORDER, Gl.MIRROR_CLAMP_TO_EDGE, Gl.CLAMP_TO_BORDER, Gl.MIRROR_CLAMP_TO_EDGE];
 
     private static uint _Sampler(ReadOnlySpan<uint> w, bool shadow)
@@ -73,14 +91,8 @@ internal static unsafe partial class Renderer
 
     private static void _BindTextures(uint[] texStructs, uint[][] samplers, (int Unit, TexKind Kind)[] used, int unitBase)
     {
-        Array.ForEach(used, binding =>
-        {
-            var (unit, kind) = binding;
-            var t = texStructs[unit];
-            var surf = t == 0 ? null : Surfaces.Texture(t, out _);
-            var comp = surf == null ? DISABLED : M.R32(t + COMPONENT_OFFSET);
-            _BindTexture((uint)(unitBase + unit), kind, surf, comp, samplers[unit]);
-        });
+        var bindings = new TextureBindings(texStructs, samplers, used, unitBase);
+        PixelTraversal.Apply(ref bindings, EMPTY, used.Length);
     }
 
     private static void _BindTexture(uint glUnit, TexKind kind, GlSurface? surf, uint comp, ReadOnlySpan<uint> sampler)
@@ -183,7 +195,8 @@ internal static unsafe partial class Renderer
         Gl.DepthRange(s.VpNear, s.VpFar);
         Gl.Scissor((int)s.ScX * scale, (int)s.ScY * scale, (int)s.ScW * scale, (int)s.ScH * scale);
 
-        IndexRange.Apply(COLOR_SLOTS, slot => _Blend(s, (uint)slot));
+        var blend = new BlendSlots(s);
+        PixelTraversal.Apply(ref blend, EMPTY, COLOR_SLOTS);
         Gl.BlendColor(s.BlendR, s.BlendG, s.BlendB, s.BlendA);
 
         if (s.DepthTest || s.DepthWrite)
