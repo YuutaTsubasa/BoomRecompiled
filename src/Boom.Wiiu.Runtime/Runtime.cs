@@ -44,8 +44,16 @@ public static unsafe partial class Runtime
     internal static HubRun? Hub { get; private set; }
     public const string FASTER_HUB = LiveOptions.HUB;
     public const string KNUCKLES_FIX = LiveOptions.KNUCKLES;
-    public static bool KeepKnucklesAttack(uint actor, uint caller) =>
-        LiveOptions.Current.KnucklesFix && Coop?.KeepKnucklesAttack(actor, caller) == true;
+    internal static LyricActions? Actions { get; private set; }
+    public static void ObserveLyric(Cpu cpu, uint pc) => Actions?.Observe(cpu, pc);
+    public static bool KeepKnucklesAttack(uint actor, uint caller)
+    {
+        bool fix = LiveOptions.Current.KnucklesFix;
+        if ((!fix && Actions == null) || Coop?.KeepKnucklesAttack(actor, caller) != true) return false;
+
+        if (!fix) Actions?.Cancelled(actor);
+        return fix;
+    }
     internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
     private const int MAX_PACED_PROCESSORS = 2;
@@ -98,6 +106,7 @@ public static unsafe partial class Runtime
         Occlusion = new(symbols);
         Split = new(symbols);
         Coop = new(symbols, LevelProfile.Start);
+        Actions = Launcher.LyricEvents.Enabled && LyricHooks.Supported(symbols) ? new() : null;
         PhotoCamera.Configure(symbols);
         FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);
@@ -126,6 +135,7 @@ public static unsafe partial class Runtime
         {
             Completion = null;
             Coop = null;
+            Actions = null;
             FrameLimit = null;
             Hub = null;
             Guest.HubReturn = HubRun.DISABLED;

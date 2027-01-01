@@ -158,6 +158,7 @@ internal static unsafe partial class Display
             }
 
             var foreground = MenuStartup.LauncherForeground;
+            Runtime.Actions?.TrackFocus(window, waiting, headless, foreground);
             embeddedInput.Update(foreground);
             performance.Update(foreground);
             _UpdateCoop(waiting, headless);
