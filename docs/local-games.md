@@ -13,7 +13,7 @@ game to see its title screen and press **Start** or **Enter** to play.
 Keep the image and keys available. Shattered Crystal uses `__work__/sc/portable-v1/`.
 Fire & Ice uses `__work__/fi/portable-v2/`. Select **Prepare** once for Fire & Ice
 after upgrading from v0.1.12 or earlier to fix crashes when switching characters.
-For mobile, export and import the game again with the updated launcher.
+On mobile, import the game image directly or create a new desktop export.
 Rise of Lyric uses `__work__/rol/portable-v3/`. After upgrading from an earlier cache,
 select **Prepare** once for Rise of Lyric to rebuild its code. The save
 directory stays the same. Keep all of `__work__` private, including
@@ -22,11 +22,8 @@ Portable builds keep the same save paths and prepare their own cache once.
 No installation of PowerShell, a .NET SDK or a .NET runtime is needed.
 
 On x86 PCs without hardware fused multiply-add (FMA), newly prepared
-Rise of Lyric code can avoid expensive software FMA calls. Existing builds
-still work. To opt in, close the launcher and move just the game's prepared
-folder (`portable-v2` or `portable-v2-v16`) to a private backup location.
-Reopen the launcher and select **Prepare**. Keep the original game source
-available and leave the save folder in place. Source builds can rerun
+Rise of Lyric code can avoid expensive software FMA calls. Preparing the
+new portable cache includes this change. Source builds can rerun
 `scripts/build-game.ps1` for Rise of Lyric.
 
 Enabling **Knuckles Jump Fix** for the base game requires code generated
