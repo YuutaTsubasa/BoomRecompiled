@@ -15,15 +15,26 @@ internal sealed class ShortIndexCache(ShortIndexCache.Upload upload)
     internal static bool Supports(uint count) =>
         count is > SMALL_DRAW_LIMIT and <= CAPACITY && IndexExpansion.CanPack((int)count);
 
+    internal bool TryFind(uint address, ReadOnlySpan<ushort> source, ushort restart, bool swap, out Slice slice)
+    {
+        if (_slices.TryGetValue(new(address, source.Length, restart, swap), out var found) &&
+            source.SequenceEqual(_snapshot.AsSpan(found.ByteOffset / INDEX_BYTES, source.Length)))
+        {
+            slice = found;
+            return true;
+        }
+
+        slice = default;
+        return false;
+    }
+
     internal Slice Get(uint address, ReadOnlySpan<ushort> source, ushort restart, bool swap, Span<ushort> staging)
     {
         if (!Supports((uint)source.Length)) throw new ArgumentOutOfRangeException(nameof(source));
 
         if (staging.Length < source.Length) throw new ArgumentException(nameof(staging));
 
-        var key = new Key(address, source.Length, restart, swap);
-        if (_slices.TryGetValue(key, out var slice) &&
-            source.SequenceEqual(_snapshot.AsSpan(slice.ByteOffset / INDEX_BYTES, source.Length))) return slice;
+        if (TryFind(address, source, restart, swap, out var slice)) return slice;
 
         if (source.Length > CAPACITY - _next)
         {
@@ -38,6 +49,6 @@ internal sealed class ShortIndexCache(ShortIndexCache.Upload upload)
         var offset = _next * INDEX_BYTES;
         upload(offset, packed);
         _next += source.Length;
-        return _slices[key] = new(offset, min, max);
+        return _slices[new(address, source.Length, restart, swap)] = new(offset, min, max);
     }
 }
