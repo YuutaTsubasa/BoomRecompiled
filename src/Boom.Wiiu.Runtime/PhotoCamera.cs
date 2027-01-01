@@ -39,7 +39,7 @@ internal static class PhotoCamera
     private const uint SYSTEM_VIEW = 584, TIMER_FLAG = 552, FOV = 48, WORD = 4, ROW = 16, LAST = 32, OFFSET = 12;
     private const uint FLAG_BYTES = sizeof(byte), PRIMARY = 0, GAME_CLOCK = 0, STOP = 1, RUN = 0, NONE = 0;
     private const int VIEW_SIZE = 560, GETTER_SIZE = 16, RENDER_SIZE = 1060, TIMER_SIZE = 188;
-    private const int INITIAL = 0, FLIGHT_RENDERS = 1, SETTLE = 3;
+    private const int INITIAL = 0, MOTION_RENDERS = 1, SETTLE_RENDERS = 3;
     private const float MIN_FOV = .1f, MAX_FOV = 3;
     private static bool _supported;
     private static volatile uint _timer;
@@ -86,7 +86,14 @@ internal static class PhotoCamera
         if (!Available || (_held == NONE && M.R8(_timer + TIMER_FLAG) != RUN)) return false;
 
         _pose = _pose.Apply(move, delta);
-        _requiredRenders = move == CameraMove.Fly ? FLIGHT_RENDERS : SETTLE;
+        _requiredRenders = move switch
+        {
+            CameraMove.Fly or CameraMove.Left or CameraMove.Right or CameraMove.Lower or CameraMove.Raise or
+            CameraMove.Backward or CameraMove.Forward or CameraMove.TurnLeft or CameraMove.TurnRight or
+            CameraMove.Down or CameraMove.Up or CameraMove.Narrow or CameraMove.Widen or
+            CameraMove.RollLeft or CameraMove.RollRight => MOTION_RENDERS,
+            _ => SETTLE_RENDERS
+        };
         _renders = INITIAL;
         _enabled = true;
         return true;
