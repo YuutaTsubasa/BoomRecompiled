@@ -61,6 +61,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelProfile.cs" Link="LevelProfile.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricPortraits.cs" Link="LyricPortraits.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StoryCoop.cs" Link="StoryCoop.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
@@ -95,6 +96,8 @@
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/LcdPixels.cs" Link="LcdPixels.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/Boom.Launcher/LinkExchange.cs" Link="LinkExchange.cs" />
+    <Compile Include="../../src/WindowIcon.cs" Link="WindowIcon.cs" />
+    <EmbeddedResource Include="../../src/Boom.Launcher/Boom.ico" LogicalName="Boom.ico" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
     <Compile Include="../../src/Boom.Launcher/PhotoImage.cs" Link="PhotoImage.cs" />
     <Compile Include="../../src/Boom.Launcher/PhotoFlight.cs" Link="PhotoFlight.cs" />

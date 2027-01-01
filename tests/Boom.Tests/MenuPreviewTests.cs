@@ -42,7 +42,13 @@ internal static class MenuPreviewTests
             Expect(commands, Notice.Activate);
         }
 
+        var latest = WindowIcon.Round((x, y) => x < y ? top : bottom);
+        Equal(true, client.SendIcon(WindowIcon.LAUNCHER));
+        Equal(true, client.SendIcon(latest));
         CheckPair(pair);
+        Equal(true, latest.Pixels.SequenceEqual(server.TakeIcon()!.Pixels));
+        Equal(true, server.TakeIcon() == null);
+        Equal(true, client.SendIcon(WindowIcon.LAUNCHER));
         CheckPair(MenuPreview.Television(pad => (new[] { pad ? bottom : top }, side, side))!);
         Equal(true, MenuPreview.Television(_ => null) == null);
         Equal(true, MenuPreview.Television(pad => pad ? null : (new[] { top }, side, side)) == null);
@@ -55,6 +61,7 @@ internal static class MenuPreviewTests
         Equal(bottom, split.Pad[^last]);
         Equal(true, client.Send(Notice.Inset));
         Expect(inbox, Notice.Inset);
+        Equal(true, WindowIcon.LAUNCHER.Pixels.SequenceEqual(server.TakeIcon()!.Pixels));
         Equal(true, server.TakePreview() == null);
     }
 }

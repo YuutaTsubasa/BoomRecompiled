@@ -7,6 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>BoomRecompiled</AssemblyName>
+    <ApplicationIcon>Boom.ico</ApplicationIcon>
     <DefineConstants>$(DefineConstants);BOOM_DESKTOP</DefineConstants>
   </PropertyGroup>
 
@@ -20,6 +21,8 @@
     <Compile Include="..\DisplayList.cs" />
     <Compile Include="..\EventPump.cs" />
     <Compile Include="..\MenuPipe.cs" />
+    <Compile Include="..\WindowIcon.cs" />
+    <EmbeddedResource Include="Boom.ico" LogicalName="Boom.ico" />
     <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />

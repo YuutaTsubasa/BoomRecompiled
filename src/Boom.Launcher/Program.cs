@@ -89,6 +89,7 @@ internal static unsafe partial class Program
                 BitHelper.PickerWindow(shot != null));
             if (window == null) return FAILURE;
 
+            WindowIcon.LAUNCHER.Apply(window);
             if (MobileHost.Android && shot != null) return _CapturePicker(window, root, library, shot, message);
 
             var renderer = _CreateRenderer(window, args.Contains(VULKAN_OPTION));

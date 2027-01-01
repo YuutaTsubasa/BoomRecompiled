@@ -255,7 +255,7 @@ internal static partial class ScreenComposition
     private const int GOLD_RED = 175, GOLD_GREEN = 119, GOLD_BLUE = 105, BUTTON_BLUE = 130, BUTTON_RED = 124;
     private const int TIMER_LIGHT = 175;
 
-    internal static void Observe(uint[] top, uint[] bottom, long frame)
+    private static void _ObserveScene(uint[] top, uint[] bottom, long frame)
     {
         if (frame - Interlocked.Read(ref _lastMovie) < MOVIE_LINGER)
         {

@@ -9,6 +9,7 @@ internal static partial class Fs
     private sealed class OpenFile
     {
         public FstFile? Disc;
+        public LyricPortraits.Reader? Portraits;
         public FileStream? Host;
         public long Position;
         public long Size => Disc?.Size ?? Host!.Length;
@@ -180,9 +181,9 @@ internal static partial class Fs
 
             Runtime.Occlusion?.Opened(disc);
             Runtime.Split?.Opened(disc);
-            Runtime.Coop?.Opened(disc);
+            var portraits = Runtime.Coop?.Opened(disc);
             handle = (uint)Interlocked.Increment(ref _nextHandle);
-            FILES[handle] = new OpenFile { Disc = _ResolveFile(f) };
+            FILES[handle] = new OpenFile { Disc = _ResolveFile(f), Portraits = portraits };
             return STATUS_OK;
         }
 
@@ -252,6 +253,7 @@ internal static partial class Fs
         if (f.Disc is { } d)
         {
             var n = _ReadContent(d, position, span);
+            if (f.Portraits?.Read(position, span[..n]) == true) f.Portraits = null;
             if (MenuStartup.Waiting && position == 0 && n >= BINK_HEADER &&
                 d.Path.EndsWith(BOOT_LOGO, StringComparison.OrdinalIgnoreCase) &&
                 span.StartsWith(BINK_MAGIC))

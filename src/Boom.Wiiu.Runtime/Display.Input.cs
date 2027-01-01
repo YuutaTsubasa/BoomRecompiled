@@ -162,7 +162,7 @@ internal static unsafe partial class Display
             EventPump.RunUntil(Drained);
             if (!headless && !waiting && !exited.IsSet)
             {
-                MenuStartup.UpdateTitle(window);
+                MenuStartup.UpdateTitle(window, Runtime.Coop?.Icon ?? Launcher.WindowIcon.LAUNCHER);
                 _ApplyLayout(window);
                 _PollInput(window, players);
             }
