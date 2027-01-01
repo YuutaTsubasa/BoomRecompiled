@@ -9,4 +9,16 @@ internal enum AwardIcon
 }
 
 internal readonly record struct Achievement(int Id, string Category, string Title, string Task,
-    string Speaker, string Scene, AwardIcon Icon);
+    string Speaker, string Scene, AwardIcon Icon)
+{
+    internal static string[] SplitLines(string text)
+    {
+        const int first = 1, halves = 2, none = 0;
+        const char space = ' ';
+        if (text.Length <= first) return [text];
+
+        int cut = Enumerable.Range(first, text.Length - first)
+            .Where(i => text[i] == space).DefaultIfEmpty().MinBy(i => Math.Abs(i - text.Length / halves));
+        return cut == none ? [text] : [text[..cut].TrimEnd(), text[cut..].TrimStart()];
+    }
+}

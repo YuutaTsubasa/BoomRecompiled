@@ -8,29 +8,42 @@ public sealed unsafe partial class TitleScene
 {
     public sealed class LyricHeadings : IDisposable
     {
+        public sealed class Font(ITitleSource source, bool handheld)
+        {
+            private readonly Lazy<Func<string, SurfaceMap?>> _render = new(() => _Load(source, handheld));
+            internal ITitleSource Source => source;
+
+            internal Dictionary<string, SurfaceMap?> Render(string[] captions) =>
+                captions.Distinct().ToDictionary(text => text, _render.Value);
+
+            private static Func<string, SurfaceMap?> _Load(ITitleSource source, bool handheld)
+            {
+                using var disc = GameDisc.Open(source);
+                if (handheld)
+                {
+                    var atlas = HandheldFont.Load(disc, headings: true);
+                    return text => atlas?.Render(text);
+                }
+
+                var font = LyricFont.Load(disc);
+                return text => font?.Render(text, compact: text.Length > MAX_LETTERS);
+            }
+        }
+
         public const int MAX_LETTERS = LyricFont.MAX_LETTERS;
         private readonly Dictionary<string, nint> _textures = [];
         private Task<Dictionary<string, SurfaceMap?>>? _art;
         public ITitleSource Source { get; }
 
+        public bool Ready => _art == null || _art.IsCompleted;
+
         public LyricHeadings(ITitleSource source, string[] labels, bool handheld = false)
-        {
-            Source = source;
-            var captions = labels.Distinct().ToArray();
-            _art = Task.Run(() => _Read(source, captions, handheld));
-        }
+            : this(new Font(source, handheld), labels) { }
 
-        private static Dictionary<string, SurfaceMap?> _Read(ITitleSource source, string[] labels, bool handheld)
+        public LyricHeadings(Font font, string[] labels)
         {
-            using var disc = GameDisc.Open(source);
-            if (handheld)
-            {
-                var atlas = HandheldFont.Load(disc, headings: true);
-                return labels.ToDictionary(text => text, text => atlas?.Render(text));
-            }
-
-            var font = LyricFont.Load(disc);
-            return labels.ToDictionary(text => text, text => font?.Render(text, compact: text.Length > MAX_LETTERS));
+            Source = font.Source;
+            _art = Task.Run(() => font.Render(labels));
         }
 
         public void Update(SDL_Renderer* renderer, bool wait)

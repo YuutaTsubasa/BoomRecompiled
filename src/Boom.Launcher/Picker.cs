@@ -4,9 +4,8 @@ using static SDL.SDL3;
 
 namespace Boom.Launcher;
 
-internal sealed unsafe partial class Picker : IDisposable
+internal sealed unsafe partial class Picker : AwardCanvas, IDisposable
 {
-    private readonly SDL_Renderer* _r;
     private readonly SDL_Texture* _font;
     private readonly SDL_Texture* _canvas;
     private PickerLayout _layout;
@@ -37,10 +36,9 @@ internal sealed unsafe partial class Picker : IDisposable
         _art[index] = null;
     }
 
-    public Picker(SDL_Renderer* renderer)
+    public Picker(SDL_Renderer* renderer) : base(renderer)
     {
         MenuControls = ControlMap.Launcher(Prompts.PlayStation);
-        _r = renderer;
         _Resize();
         var dir = Path.Combine(AppContext.BaseDirectory, FONT_DIRECTORY);
         _metrics = JsonSerializer.Deserialize<UiMetrics>(File.ReadAllText(Path.Combine(dir, FONT_METRICS)))!;
@@ -87,13 +85,6 @@ internal sealed unsafe partial class Picker : IDisposable
         if (_canvas == null) return;
 
         SDL_DestroyTexture(_canvas);
-    }
-
-    private void _Box(float x, float y, float w, float h, uint rgb, byte alpha = OPAQUE)
-    {
-        var rect = new SDL_FRect { x = x, y = y, w = w, h = h };
-        SDL_SetRenderDrawColor(_r, BitHelper.Red(rgb), BitHelper.Green(rgb), (byte)rgb, alpha);
-        SDL_RenderFillRect(_r, &rect);
     }
 
     private float _TextWidth(string text, Face face) => _metrics.Width(text, face);
