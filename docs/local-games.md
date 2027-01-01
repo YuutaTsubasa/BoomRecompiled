@@ -10,7 +10,10 @@ compiles the game offline. This first step can take several minutes.
 Select **Prepare** if you previously linked an image. Select a prepared
 game to see its title screen and press **Start** or **Enter** to play.
 
-Keep the image and keys available. The 3DS games use `__work__/<id>/portable-v1/`.
+Keep the image and keys available. Shattered Crystal uses `__work__/sc/portable-v1/`.
+Fire & Ice uses `__work__/fi/portable-v2/`. Select **Prepare** once for Fire & Ice
+after upgrading from v0.1.12 or earlier to fix crashes when switching characters.
+For mobile, export and import the game again with the updated launcher.
 Rise of Lyric uses `__work__/rol/portable-v3/`. After upgrading from an earlier cache,
 select **Prepare** once for Rise of Lyric to rebuild its code. The save
 directory stays the same. Keep all of `__work__` private, including
@@ -81,9 +84,10 @@ For source checkouts, build the [launcher and tools](building.md#build-the-tools
 For Shattered Crystal or Fire & Ice, select the image in the desktop launcher.
 Select **Prepare** if the image is already linked. Both Debug and Release
 use the built-in compiler when a standalone build is missing. The launcher
-keeps the cache in the checkout's private `__work__/<id>/portable-v1` directory
+uses the private cache directories listed above
 with a version suffix for regional cards. Existing standalone builds take
-precedence, and both paths use the same saves.
+precedence, and both paths use the same saves. Rebuild existing standalone
+Fire & Ice builds to pick up the character switch fix.
 
 For Rise of Lyric or an optional standalone 3DS build, run one command
 below for a game you own. Use PowerShell 7 on Windows or follow
