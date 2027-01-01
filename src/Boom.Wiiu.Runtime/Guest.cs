@@ -84,6 +84,8 @@ public static unsafe class Guest
             return;
         }
 
+        if (target is CraterTalk.SEQUENCE or CraterTalk.DIALOG && CraterTalk.Intercept(c, target)) return;
+
         if (PhotoCamera.Intercept(c, target, index)) return;
 
         _entries[index](c);

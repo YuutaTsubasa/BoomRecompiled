@@ -110,6 +110,7 @@ public static unsafe partial class Runtime
         Coop = new(symbols, LevelProfile.Start);
         Actions = Launcher.LyricEvents.Enabled && LyricHooks.Supported(symbols) ? new() : null;
         PhotoCamera.Configure(symbols);
+        CraterTalk.Configure(symbols);
         FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
