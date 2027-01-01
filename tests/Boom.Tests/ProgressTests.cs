@@ -59,6 +59,9 @@ internal static class ProgressTests
         const int steps = 16, stages = 15, areas = 12, milestones = 13, secrets = 8;
         int[] lengths = [steps, stages, areas, milestones, secrets];
         Equal(true, pages.AwardGroups.Select(group => group.Length).SequenceEqual(lengths));
+        Equal(true, LyricAchievement.All.Select(item => item.Icon).Distinct().Order().SequenceEqual(Enum.GetValues<AwardIcon>()));
+        Equal(true, LyricAchievement.All.All(item =>
+            !string.IsNullOrWhiteSpace(item.Speaker) && !string.IsNullOrWhiteSpace(item.Scene)));
         Equal(lengths[START], pages.Row);
         pages.Scroll(int.MaxValue);
         Equal(total - next, pages.Row);
