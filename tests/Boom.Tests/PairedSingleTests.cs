@@ -12,6 +12,61 @@ internal static class PairedSingleTests
     private const int REGISTER = 2;
     private const double UNIT = 1, FIRST = -2, SECOND = 3;
 
+    private const int FIRST_EXPONENT = 0, EXPONENT_COUNT = 256, DOUBLE_EXPONENTS = 2048;
+    private const uint EXPONENT_STEP = 0x00800000, MAX_FRACTION = 0x007FFFFF, QUIET_BIT = 0x00400000;
+    private const ulong DOUBLE_SIGN = 0x8000000000000000UL, DOUBLE_STEP = 0x0010000000000000UL;
+    private const ulong LAST_DROPPED_BIT = 0x10000000UL, MAX_DOUBLE_FRACTION = DOUBLE_STEP - 1;
+    private const ulong MIN_SUBNORMAL_BITS = 0x36A0000000000000UL, MIN_NORMAL_BITS = 0x3810000000000000UL;
+    private const ulong TOP_BITS = 0xC0000000, LOW_BITS = 0x3FFFFFFF;
+    private const int WORD_BITS = 32, FRACTION_SHIFT = 29;
+
+    private static readonly uint[] SIGNS = [0, SIGN_BIT];
+    private static readonly uint[] FRACTIONS = [0, MIN_SUBNORMAL, QUIET_BIT, MAX_FRACTION];
+    private static readonly ulong[] DOUBLE_SIGNS = [0, DOUBLE_SIGN];
+    private static readonly ulong[] DOUBLE_FRACTIONS = [0, 1, LAST_DROPPED_BIT, MAX_DOUBLE_FRACTION];
+
+    private static uint _ExpectedStore(ulong bits)
+    {
+        var magnitude = BitHelper.Without(bits, DOUBLE_SIGN);
+        if (magnitude is >= MIN_SUBNORMAL_BITS and < MIN_NORMAL_BITS)
+        {
+            var units = BitConverter.UInt64BitsToDouble(magnitude) / BitConverter.UInt64BitsToDouble(MIN_SUBNORMAL_BITS);
+            return (uint)BitHelper.Extract(bits, WORD_BITS, SIGN_BIT) + (uint)units;
+        }
+
+        return (uint)(BitHelper.Extract(bits, WORD_BITS, TOP_BITS) + BitHelper.Extract(bits, FRACTION_SHIFT, LOW_BITS));
+    }
+
+    internal static void SingleLoadBits()
+    {
+        M.Initialize();
+        M.Map(PAGE, LENGTH);
+        var patterns = from sign in SIGNS
+                       from exponent in Enumerable.Range(FIRST_EXPONENT, EXPONENT_COUNT)
+                       from fraction in FRACTIONS
+                       select sign + (uint)exponent * EXPONENT_STEP + fraction;
+        Array.ForEach(patterns.ToArray(), bits =>
+        {
+            M.W32(ADDRESS, bits);
+            Equal(M.SingleBitsToDouble(bits), BitConverter.DoubleToUInt64Bits(M.RF32(ADDRESS)), bits);
+        });
+    }
+
+    internal static void SingleStoreBits()
+    {
+        M.Initialize();
+        M.Map(PAGE, LENGTH);
+        var patterns = from sign in DOUBLE_SIGNS
+                       from exponent in Enumerable.Range(FIRST_EXPONENT, DOUBLE_EXPONENTS)
+                       from fraction in DOUBLE_FRACTIONS
+                       select sign + (ulong)exponent * DOUBLE_STEP + fraction;
+        Array.ForEach(patterns.ToArray(), bits =>
+        {
+            M.WF32D(ADDRESS, BitConverter.UInt64BitsToDouble(bits));
+            Equal(_ExpectedStore(bits), M.R32(ADDRESS), bits);
+        });
+    }
+
     internal static void FloatPairs()
     {
         M.Initialize();
