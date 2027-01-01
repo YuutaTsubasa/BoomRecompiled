@@ -137,7 +137,7 @@ internal static partial class ScreenComposition
             return TOY_SHOP;
 
         if (_scene == ADVENTURE && frame - _lastGallery is >= EMPTY and <= GALLERY_WIPE &&
-            !_ComicControls(bottom)) return ADVENTURE;
+            (!_ComicControls(bottom) || Button(MUSIC))) return ADVENTURE;
 
         return _scene != MENU && _StoryTablet(bottom) && !_StageControls(top, bottom) ? STORY : null;
     }

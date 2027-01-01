@@ -14,6 +14,7 @@ internal static class CrystalGalleryTests
     private static readonly Screens.Rect PLAY = new(76, 80, 40, 32);
     private static readonly Screens.Rect CHOICES = new(0, 80, 320, 80), SIGN = new(0, 0, 320, 46);
     private static readonly Screens.Rect PLANK = new(0, 170, 320, 40), MIDDLE = new(115, 80, 90, 80);
+    private static readonly Screens.Rect SLIDING_EDGE = new(0, 80, 76, 80);
     private const int WIPE = 24, MAP_X = 808;
     private const uint WOOD = 0xa34a16;
 
@@ -32,6 +33,13 @@ internal static class CrystalGalleryTests
             Screens.Mode = ScreenMode.Single;
             Paint(SIGN, WOOD);
             Paint(PLANK, WOOD);
+            Paint(CHOICES, BLUE);
+            Observe();
+            Equal(GRID_X, Screens.Current[^1].Destination.X);
+            Paint(SLIDING_EDGE, WOOD);
+            Paint(PLAY, WHITE);
+            Observe();
+            Equal(GRID_X, Screens.Current[^1].Destination.X);
             Paint(CHOICES, BLUE);
             Paint(MIDDLE, WOOD);
             Observe();
