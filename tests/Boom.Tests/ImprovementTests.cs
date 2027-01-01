@@ -1,4 +1,5 @@
 using Boom.Launcher;
+using Boom.Wiiu;
 using static Boom.Tests.Check;
 
 namespace Boom.Tests;
@@ -32,6 +33,18 @@ internal static class ImprovementTests
             }
 
             var locked = Open();
+            Equal(LyricLanguage.English, locked.Values.Language);
+            Equal(LyricLanguage.English, LyricLanguages.FromArguments([LyricLanguages.OPTION]));
+            const string unsupported = "German";
+            Equal(LyricLanguage.English, LyricLanguages.Parse(unsupported));
+            Equal(LyricLanguage.English, LyricLanguages.FromArguments([]));
+            Array.ForEach(Enum.GetValues<LyricLanguage>(), language =>
+            {
+                Equal(language, Open().Values.Language);
+                Equal(language, LyricLanguages.FromArguments([LyricLanguages.OPTION, language.ToString()]));
+                Change(locked, Improvement.Language, RESET_ONCE);
+            });
+            Equal(LyricLanguage.English, Open().Values.Language);
             Change(locked, Improvement.HubRun, NO_RESET);
             Change(locked, Improvement.StageRun, NO_RESET);
             Equal(true, library.RecordAwards([LyricProgress.Parse(ProgressTests.Sample())]));

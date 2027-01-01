@@ -55,6 +55,56 @@ internal static class ModTests
         finally { temp.Delete(true); }
     }
 
+    internal static void VoiceDub()
+    {
+        const string root = "content/Sonic_Crytek/", cue = root + "French/vo_global.acb";
+        const string bank = root + "French/vo_global.awb", effort = root + "Spanish/exertions/hero.acb";
+        const string intro = root + "Movies/Intro.bk2", notes = "Instructions.txt", duplicate = root + "French/vo_GLOBAL.acb";
+        const string header = "@UTF test", waves = "AFS2 test", video = "KB2i test", name = "Voice Dub - test";
+        const int count = 4, link = (int)FileAttributes.ReparsePoint;
+        var temp = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(temp.FullName, ZIP);
+            var mods = new ModLibrary(Path.Combine(temp.FullName, LYRIC), LYRIC);
+            _Zip(path, (intro, video));
+            _Reject(mods, path);
+            _Zip(path, (cue, DATA));
+            _Reject(mods, path);
+            _Zip(path, (cue, header), (bank, DATA));
+            _Reject(mods, path);
+            _Zip(path, (cue, header), (intro, DATA));
+            _Reject(mods, path);
+            _Zip(path, (cue, header), (duplicate, header));
+            _Reject(mods, path);
+            _Zip(path, (cue, header), (CODE, DATA));
+            _Reject(mods, path);
+            _Zip(path, (cue, header), (TRAVERSAL, DATA));
+            _Reject(mods, path);
+            _Zip(path, (cue, header));
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Update)) zip.Entries.Single().ExternalAttributes = link;
+            _Reject(mods, path);
+            Equal(NONE, mods.List().Count);
+
+            _Zip(path, (notes, DATA), (cue, header), (bank, waves), (intro, video), (effort, header));
+            _Reject(new ModLibrary(Path.Combine(temp.FullName, CRYSTAL), CRYSTAL), path);
+            var id = LyricMusicMod.Install(mods, path);
+            Equal(name, id);
+            Equal(count, mods.List().Single().FileCount);
+            Equal(NONE, mods.Resolve().Count);
+            Equal(false, File.Exists(Path.Combine(mods.Root, id, notes)));
+            mods.Toggle(id);
+            var files = mods.Resolve();
+            Equal(header, File.ReadAllText(files[cue]));
+            Equal(waves, File.ReadAllText(files[bank]));
+            Equal(header, File.ReadAllText(files[effort]));
+            Equal(video, File.ReadAllText(files[intro]));
+            mods.Toggle(id);
+            Equal(NONE, mods.Resolve().Count);
+        }
+        finally { temp.Delete(true); }
+    }
+
     internal static void TitleMusic()
     {
         const string archive = "audio.7z", cue = "Music/music.acb", bank = "Music/music.awb";

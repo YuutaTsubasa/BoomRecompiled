@@ -73,6 +73,7 @@ internal static class BackgroundTests
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.ShadowScale));
                 Equal(!Game.All[index].WiiU, page.Items.Contains(Improvement.Scale));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Completion));
+                Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.Language));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.AddOn));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.HubRun));
                 Equal(Game.All[index].WiiU, page.Items.Contains(Improvement.KnucklesFix));

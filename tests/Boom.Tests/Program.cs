@@ -14,6 +14,7 @@ Action[] tests =
     VolumeTests.Sources,
     ModTests.Packages,
     ModTests.TitleMusic,
+    ModTests.VoiceDub,
     MaterialTests.Overrides,
     MaterialTests.LuminousStyle,
     ModelModTests.ModelPackOverrides,

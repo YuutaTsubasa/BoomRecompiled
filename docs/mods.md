@@ -34,6 +34,15 @@ content/
 - The highest enabled provider wins per path and flag. The loader reads the selected whole level first. A matching binary material takes precedence over an XML edit. A new DDS can be added when a model or geometry from the same mod matches that level. Other missing entries are skipped.
 - Limit each asset to 64 MiB. A model stream, its unpacked assets and the combined active stream overrides each have a 256 MiB limit. Reduce the number of enabled model packs if you exceed it.
 
+### Rise of Lyric voice dubs
+
+1. On the [Forced English Dub Mod page](https://gamebanana.com/mods/306189), use the author's MediaFire link. The small ZIP hosted on GameBanana contains download instructions only.
+2. Choose **Rise of Lyric → Mods → Install mod** and select the full `sonic_boom_wiiu_forced_english_dub_mod.zip`. Allow about 3 GB of free space for installation. Enable **Voice Dub**.
+3. In **Extras → Improvement → Game Language**, select **French** or **Spanish** and launch the game. The game keeps the selected text language and reads the mod’s English voices. English is the default and already uses English voices. This setting applies to the US game on the next launch and leaves the launcher language unchanged.
+4. To compare, disable the mod and relaunch with the same language selected. You don't need to change your game image or install files into an update folder.
+
+The importer accepts this ZIP layout without `mod.json`. Under `content/Sonic_Crytek/`, include at least one voice cue. Put `vo_*.acb` and `vo_*.awb` in the language folders (`French`, `German`, `Italian`, `Spanish`), character banks in their `exertions/` subfolders and optional `.bk2` cutscenes in `Movies/`. A root `Instructions.txt` up to 64 KiB is ignored. The game reads only matching paths. The US release uses English, French and Spanish even when a pack also includes German and Italian files. Movies are shared across languages. Other layouts require a regular mod package.
+
 ### Rise of Lyric title music
 
 Select the original `.7z` from [Green Hill Remix](https://gamebanana.com/sounds/61126) in **Install mod** and enable **Title Music**. The picker reloads the title music when you change the active replacement. Disable the mod to restore the original. If you edit a mod outside the launcher, choose **Refresh list**.

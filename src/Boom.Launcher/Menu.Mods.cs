@@ -60,6 +60,32 @@ internal static unsafe partial class Program
             }
         }
 
+        private string _InstallMod(ModLibrary storage, Game game, string path)
+        {
+            const string installing = "Installing mod. Large packages may take a few minutes.";
+            _message = installing;
+            _Draw();
+            var job = Task.Run(() =>
+            {
+#if BOOM_DESKTOP
+                if (game.WiiU) return LyricMusicMod.Install(storage, path);
+
+#endif
+                return storage.Install(path);
+            });
+            EventPump.RunUntil(() =>
+            {
+                SDL_PumpEvents();
+                if (job.IsCompleted) return true;
+
+                SDL_Delay(PUMP_DELAY_MS);
+                return false;
+            });
+            _FlushInput();
+            _message = EMPTY_MESSAGE;
+            return job.GetAwaiter().GetResult();
+        }
+
         private string? _Command(ModBrowser browser, ModLibrary storage, Game game)
         {
             switch (browser.Command)
@@ -68,11 +94,7 @@ internal static unsafe partial class Program
                     var path = game.WiiU
                         ? _Choose(window, MOD_WII_LABEL, MOD_WII_PATTERN, string.Empty)
                         : _Choose(window, MOD_ZIP_LABEL, MOD_ZIP_PATTERN, string.Empty);
-#if BOOM_DESKTOP
-                    if (path != null && game.WiiU) return LyricMusicMod.Install(storage, path);
-#endif
-
-                    return path == null ? null : storage.Install(path);
+                    return path == null ? null : _InstallMod(storage, game, path);
                 case ModCommand.Folder:
                     Directory.CreateDirectory(storage.Root);
                     if (!SDL_OpenURL(new Uri(storage.Root).AbsoluteUri)) _message = FOLDER_ERROR;

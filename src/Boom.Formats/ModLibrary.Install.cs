@@ -186,6 +186,12 @@ public sealed partial class ModLibrary
             return;
         }
 
+        if (gameId == LYRIC && !files.Any(entry => entry.Name == MANIFEST))
+        {
+            _UnpackDub(files, stage, Path.GetFileNameWithoutExtension(file));
+            return;
+        }
+
         _UnpackFolder(files, stage);
     }
 
