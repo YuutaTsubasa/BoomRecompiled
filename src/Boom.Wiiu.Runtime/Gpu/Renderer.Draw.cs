@@ -179,23 +179,8 @@ internal static unsafe partial class Renderer
     }
 
     private static (uint Low, uint High) _VertexBounds(Attrib[] attribs, int slot, DrawRange range, int instances,
-        int baseVertex, uint stride, uint size)
-    {
-        const int instanceAttribute = 1, minimumDivisor = 1, attributeBytes = 16;
-        uint low = uint.MaxValue, high = EMPTY;
-        var offset = range.Indexed ? baseVertex : EMPTY;
-        Array.ForEach(attribs, a =>
-        {
-            if (a.Buffer != slot) return;
-
-            var perInstance = a.Type == instanceAttribute;
-            var start = perInstance ? DISABLED : (ulong)((long)range.Min + offset);
-            var end = perInstance ? (ulong)(instances - 1) / Math.Max(minimumDivisor, a.Divisor) : (ulong)((long)range.Max + offset);
-            low = (uint)Math.Min(low, Math.Min(start * stride + a.Offset, uint.MaxValue));
-            high = (uint)Math.Max(high, Math.Min(end * stride + a.Offset + attributeBytes, uint.MaxValue));
-        });
-        return low == uint.MaxValue ? (DISABLED, size) : (low, high);
-    }
+        int baseVertex, uint stride, uint size) =>
+        VertexFetch.Range(attribs, slot, range.Min, range.Max, instances, range.Indexed ? baseVertex : EMPTY, stride, size);
 
     private static void _CapturePass(GpuState s, GlProgram prog, uint mode, uint count, bool indexed, uint minIndex, uint maxIndex)
     {
