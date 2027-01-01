@@ -70,6 +70,26 @@ internal static class DrawPacketTests
         Equal(CHANGED, payload.Bytes[FIRST]);
     }
 
+    internal static void CompressedTexture()
+    {
+        const uint bc1 = 0x31, bc3 = 0x33, flat = 0x0DE1, cube = 0x8513, layers = 1, maxElements = 2048;
+        var view = new TextureView(bc1, flat, layers);
+        bool Accept(TextureView requested, uint elements = maxElements, bool written = true, bool dirty = false, bool cached = false) =>
+            view.CanRecordCompressed(requested, elements, written, dirty, cached);
+
+        Equal(true, Accept(view));
+        Equal(false, Accept(view, maxElements + NEXT));
+        Equal(true, Accept(view, maxElements + NEXT, cached: true));
+        Equal(false, Accept(view, maxElements + NEXT, dirty: true, cached: true));
+        Equal(false, Accept(view, maxElements + NEXT, written: false, cached: true));
+        Equal(false, Accept(view with { Format = bc3 }, maxElements + NEXT, cached: true));
+        Equal(false, Accept(view, written: false));
+        Equal(false, Accept(view, dirty: true));
+        Equal(false, Accept(view with { Format = bc3 }));
+        Equal(false, Accept(view with { Target = cube }));
+        Equal(false, Accept(view with { Layers = layers + NEXT }));
+    }
+
     internal static void InFlight()
     {
         var queue = new Queue<List<Action>?>();
@@ -91,6 +111,45 @@ internal static class DrawPacketTests
         Equal(true, queue.Dequeue() == null);
         batch.Complete();
         Equal(true, batch.TryRecord(Capture));
+    }
+
+    private const int DRAW_WINDOW = 16;
+
+    internal static void FullBatchReplay()
+    {
+        var pending = new Queue<List<Action>?>();
+        var batch = new GlCommandBatch<int>((_, commands) => pending.Enqueue(commands));
+        var snapshots = Enumerable.Range(FIRST, DRAW_WINDOW).Select(_ => new DrawPayload()).ToArray();
+        var expected = Enumerable.Range(FIRST, DRAW_WINDOW).Select(slot => (byte)(ORIGINAL + slot)).ToList();
+        var replayed = new List<byte>();
+        byte[] source = [ORIGINAL];
+
+        Action Capture(int slot)
+        {
+            var payload = snapshots[slot];
+            Equal(true, payload.Begin(FIRST));
+            Equal(true, payload.Append(source));
+            return () => replayed.Add(payload.Bytes[FIRST]);
+        }
+
+        expected.ForEach(value =>
+        {
+            source[FIRST] = value;
+            Equal(true, batch.TryRecord(Capture));
+        });
+        source[FIRST] = CHANGED;
+        Equal(false, batch.TryRecord(Capture));
+        Equal(true, batch.TryAppend(() => replayed.Add(CHANGED)));
+        batch.Submit(FIRST);
+        Equal(false, batch.TryRecord(Capture));
+        pending.Dequeue()!.ForEach(command => command());
+        batch.Complete();
+        Equal(true, replayed.SequenceEqual(expected.Append(CHANGED)));
+        Equal(true, batch.TryRecord(Capture));
+        batch.Submit(NEXT);
+        pending.Dequeue()!.ForEach(command => command());
+        batch.Complete();
+        Equal(true, replayed.SequenceEqual(expected.Append(CHANGED).Append(CHANGED)));
     }
 
     internal static void Fences()

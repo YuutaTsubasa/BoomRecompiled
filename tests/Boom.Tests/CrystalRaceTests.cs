@@ -12,9 +12,19 @@ internal static class CrystalRaceTests
     private static readonly Screens.Rect RETRY = new(0, 168, 320, 72);
     private static readonly Screens.Rect ARROW = new(12, 14, 20, 16), TITLE = new(62, 14, 52, 12);
     private static readonly Screens.Rect EXIT = new(264, 190, 52, 46), STAT = new(64, 46, 162, 34);
-    private static readonly Screens.Rect PLAYER = new(90, 76, 9, 3), RIVAL = new(298, 98, 7, 3);
+    private static readonly Screens.Rect PLAYER = new(93, 61, 3, 3), RIVAL = new(300, 114, 3, 3);
     private static readonly Screens.Rect RINGS = new(8, 8, 16, 12), CLOCK = new(188, 4, 12, 8);
     private static readonly Screens.Rect RESULTS = new(48, 384, 432, 324);
+
+    private static readonly Screens.Rect HERO_CROP = new(0, 12, 36, 36);
+    private static readonly Screens.Rect RIVAL_CROP = new(0, 130, 36, 36);
+    private static readonly Screens.Rect HERO_TILE = new(0, 0, 60, 60);
+    private static readonly Screens.Rect RIVAL_TILE = new(0, 118, 60, 60);
+    private static readonly Screens.Rect MAP_TITLE = new(104, 12, 100, 16);
+    private static readonly Screens.Rect CANYON = new(40, 84, 240, 48);
+    private static readonly Screens.Rect LOADING = new(200, 30, 880, 660);
+    private static readonly Screens.Rect SUNLIGHT = new(96, 24, 206, 84);
+    private static readonly Screens.Rect ROCKS = new(35, 104, 330, 55);
 
     internal static void RaceAndResults()
     {
@@ -28,12 +38,16 @@ internal static class CrystalRaceTests
             Screens.Mode = ScreenMode.Single;
             Screens.FireAndIce = false;
             _Track(top, bottom, ref frame);
+            _Portraits(top, bottom, ref frame);
+            frame += timeout;
+            _ClippedHeads(top, bottom, ref frame);
             Array.Clear(bottom);
             frame += timeout;
             Screens.Observe(top, bottom, frame++);
             Equal(false, Screens.Widen);
             _Results(top, bottom, ref frame);
             _RaceSummary(top, bottom, ref frame);
+            _Leave(top, bottom, ref frame);
         }
         finally
         {
@@ -69,6 +83,65 @@ internal static class CrystalRaceTests
         Screens.Mode = ScreenMode.Single;
         Screens.Observe(top, bottom, frame++);
         Equal(track, Screens.Current[panel]);
+    }
+
+    private static void _Portraits(uint[] top, uint[] bottom, ref long frame)
+    {
+        const int player = 2, rival = 3, start = 18, left = 938, half = 24, timeout = 12;
+        const uint red = 0xc80901;
+        var hero = PLAYER with { X = start - 1 };
+        var opponent = RIVAL with { X = start - 1 };
+        _Paint(bottom, TOUCH_WIDTH, hero, BLUE);
+        _Paint(bottom, TOUCH_WIDTH, opponent, red);
+        Screens.Observe(top, bottom, frame++);
+        var first = Screens.Current;
+        Equal(HERO_CROP, first[player].Source);
+        Equal(RIVAL_CROP, first[rival].Source);
+        Equal(left + start, first[player].Destination.X + half);
+        Equal(left + start, first[rival].Destination.X + half);
+        _Paint(bottom, TOUCH_WIDTH, opponent, BLACK);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, ReferenceEquals(first, Screens.Current));
+        frame += timeout;
+        Screens.Observe(top, bottom, frame++);
+        Equal(first[player], Screens.Current[player]);
+        Equal(first[^1], Screens.Current[^1]);
+        Equal(first.Length - 1, Screens.Current.Length);
+        _Paint(bottom, TOUCH_WIDTH, RIVAL, BLUE);
+        Screens.Observe(top, bottom, frame++);
+        var finish = Screens.Current[rival];
+        Equal(Screens.Style.Round, finish.Style);
+        Equal(TOUCH_WIDTH, finish.Source.X + finish.Source.W);
+        Equal(left + RIVAL.X + 1, finish.Destination.X + half);
+    }
+
+    private static void _ClippedHeads(uint[] top, uint[] bottom, ref long frame)
+    {
+        const int hero = 2, rival = 3, center = 80, half = 30, lower = 148, start = 18;
+        const uint red = 0xc80801;
+        Array.Clear(bottom);
+        _Track(top, bottom, ref frame);
+        var first = PLAYER with { X = center - 1 };
+        var second = RIVAL with { X = center - 1 };
+        _Paint(bottom, TOUCH_WIDTH, first, BLUE);
+        _Paint(bottom, TOUCH_WIDTH, second, red);
+        bottom[half * TOUCH_WIDTH + center] = BLUE;
+        bottom[lower * TOUCH_WIDTH + center] = red;
+        Screens.Observe(top, bottom, frame++);
+        bottom[half * TOUCH_WIDTH + center] = BLACK;
+        bottom[lower * TOUCH_WIDTH + center] = BLACK;
+        _Paint(bottom, TOUCH_WIDTH, first, BLACK);
+        _Paint(bottom, TOUCH_WIDTH, second, BLACK);
+        _Paint(bottom, TOUCH_WIDTH, first with { X = start - 1 }, BLUE);
+        _Paint(bottom, TOUCH_WIDTH, RIVAL, red);
+        Screens.Observe(top, bottom, frame++);
+        Equal(HERO_TILE, Screens.Current[hero].Source);
+        Equal(RIVAL_TILE, Screens.Current[rival].Source);
+        var display = Screens.DisplayBottom(bottom);
+        Equal(BLUE, display[half * TOUCH_WIDTH + half]);
+        Equal(red, display[lower * TOUCH_WIDTH + half]);
+        Equal(BLACK, bottom[lower * TOUCH_WIDTH + half]);
+        Equal(WHITE, display[FLAG.Y * TOUCH_WIDTH + FLAG.X]);
     }
 
     private static void _Results(uint[] top, uint[] bottom, ref long frame)
@@ -140,6 +213,30 @@ internal static class CrystalRaceTests
         _Paint(bottom, TOUCH_WIDTH, STAT, BLACK);
         Screens.Observe(top, bottom, frame++);
         Equal(true, ReferenceEquals(bottom, Screens.DisplayBottom(bottom)));
+    }
+
+    private static void _Leave(uint[] top, uint[] bottom, ref long frame)
+    {
+        const int wipe = 88, landing = 420, timeout = 950;
+        const uint orange = 0xffa600, red = 0xe02010;
+        Array.Clear(top);
+        Array.Clear(bottom);
+        _Paint(bottom, TOUCH_WIDTH, MAP_TITLE, orange);
+        _Paint(bottom, TOUCH_WIDTH, CANYON, red);
+        frame += wipe;
+        Screens.Observe(top, bottom, frame++);
+        Equal(LOADING, Screens.Current[^1].Destination);
+        Array.Clear(bottom);
+        _Paint(top, WIDTH, SUNLIGHT, orange);
+        _Paint(top, WIDTH, ROCKS, red);
+        frame += landing;
+        Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.Current.Any(layer => layer.Touch));
+        frame += timeout;
+        Screens.Observe(top, bottom, frame);
+        Equal(true, Screens.Current[^1].Touch);
+        Array.Clear(top);
+        Screens.Observe(top, bottom, frame + wipe);
     }
 
     private static void _Touch(int x, int y, int expectedX, int expectedY)

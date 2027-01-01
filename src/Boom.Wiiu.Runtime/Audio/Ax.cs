@@ -60,7 +60,8 @@ internal static unsafe partial class Ax
     private const string VOICE_STATE = "[ax] voice {0:X8} {1} fmt {2:X} ratio {3:F3} loop {4} {5:X}-{6:X} pos {7:X} data {8:X8} vol {9:F2} mix {10:F2}/{11:F2}";
     private const string MIX_LOG = "[ax] voice {0:X8} mix dev {1}: {2}";
 
-    private const int RATE = 48000, FRAME_SAMPLES = 144;
+    internal const int RATE = 48000;
+    private const int FRAME_SAMPLES = 144;
     private const int IDLE_POLL_MS = 1, MAX_PACED_PROCESSORS = 2;
     private const int RENDERER_RATE = 32000;
     private const uint FORMAT_ADPCM = 0x00, FORMAT_PCM16 = 0x0A, FORMAT_PCM8 = 0x19;
@@ -224,6 +225,7 @@ internal static unsafe partial class Ax
         frames++;
         _MixFrame(c, mix, ref callbackTicks);
         if (GameOverlay.Muted) Array.Clear(mix);
+        else Launcher.AchievementNotice.Sound?.Mix(mix, MasterVolume);
         lock (OUTPUT_GATE)
         {
             if (_stream != null)
@@ -236,7 +238,12 @@ internal static unsafe partial class Ax
     private static void _MixFrame(Cpu c, float[] mix, ref long callbackTicks)
     {
         var t0 = Stopwatch.GetTimestamp();
-        if (_frameCallback != 0) Guest.Call(c, _frameCallback);
+        if (_frameCallback != 0)
+        {
+            Guest.Call(c, _frameCallback);
+            Runtime.Music?.Update(c);
+        }
+
         callbackTicks += Stopwatch.GetTimestamp() - t0;
         Array.Clear(mix);
         lock (GATE)

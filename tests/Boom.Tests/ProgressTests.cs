@@ -39,16 +39,56 @@ internal static class ProgressTests
                 Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Guide, initial);
                 pages.Move(-next, false, true, false);
                 Equal(ExtraSection.Achievements, pages.Current);
-                Equal(false, pages.Actionable);
+                Equal(true, pages.Actionable);
+                Equal(false, pages.CanClear);
                 pages.Move(next, false, false, true);
                 Equal(false, pages.Confirming);
                 Equal(ExtraSection.Achievements, pages.Current);
+                if (Game.All[index].WiiU) _CheckBrowsing(pages);
                 pages.Move(next, false, true, false);
                 Equal(initial, pages.Current);
             });
             Equal(false, root.EnumerateFileSystemInfos().Any());
         }
         finally { root.Delete(true); }
+    }
+
+    private static void _CheckBrowsing(ExtraPages pages)
+    {
+        const int total = 64, next = 1;
+        const int steps = 16, stages = 15, areas = 12, milestones = 13, secrets = 8;
+        int[] lengths = [steps, stages, areas, milestones, secrets];
+        Equal(true, pages.AwardGroups.Select(group => group.Length).SequenceEqual(lengths));
+        Equal(true, LyricAchievement.All.Concat(CrystalAchievement.ALL).Concat(FireAchievement.ALL).Select(item => item.Icon)
+            .Distinct().Order().SequenceEqual(Enum.GetValues<AwardIcon>()));
+        Equal(true, LyricAchievement.All.All(item =>
+            !string.IsNullOrWhiteSpace(item.Speaker) && !string.IsNullOrWhiteSpace(item.Scene)));
+        Equal(lengths[START], pages.Row);
+        pages.Scroll(int.MaxValue);
+        Equal(total - next, pages.Row);
+        pages.Scroll(int.MinValue);
+        Equal(START, pages.Row);
+        Array.ForEach(pages.AwardGroups, group =>
+        {
+            Equal(group, pages.ActiveGroup);
+            Equal(group.Start, pages.Row);
+            Equal(group.Start, pages.ScrollTop);
+            Equal(START, group.Earned);
+            pages.Move(next, false, false, true);
+        });
+        Equal(START, pages.Row);
+        Array.ForEach(Enumerable.Range(START, total).ToArray(), index =>
+        {
+            Equal(index, pages.Row);
+            Equal(index + next, LyricAchievement.All[index].Id);
+            Equal(true, pages.Row >= pages.ScrollTop && pages.Row < pages.ScrollTop + ExtraPages.AWARD_ROWS);
+            Equal(true, pages.ScrollTop >= pages.ActiveGroup.Start);
+            Equal(true, pages.ScrollTop + ExtraPages.AWARD_ROWS <= pages.ActiveGroup.Start + pages.ActiveGroup.Length);
+            pages.Move(next, true, false, false);
+        });
+        Equal(START, pages.Row);
+        pages.Move(-next, true, false, false);
+        Equal(total - next, pages.Row);
     }
 
     internal static byte[] Sample(uint collected = EXTRA, bool finished = true)
@@ -155,16 +195,26 @@ internal static class ProgressTests
             page = Open(ExtraSection.Achievements);
             Equal(LyricAwards.Complete, page.Awards);
             Equal(RunSpeed.X175, page.Values.FasterStage);
+            Equal(false, page.CanClear);
+            Array.ForEach(page.AwardGroups, _ => page.Move(step, false, false, true));
+            Equal(START, page.Row);
+            Equal(false, page.Confirming);
+            page.Move(-step, true, false, false);
             Equal(true, page.CanClear);
             File.Delete(slot);
             Equal(LyricAwards.Complete, Open(ExtraSection.Achievements).Awards);
             page.Move(step, false, false, true);
             Equal(true, page.Confirming);
             Equal(false, page.Accept);
+            page.Scroll(int.MinValue);
+            page.SelectRow(START);
+            page.Select(START);
+            Equal(true, page.CanClear);
             page.Resolve(true);
             Equal(LyricAwards.Complete, library.Awards);
             void Clear()
             {
+                page.SelectRow(LyricAchievement.All.Length);
                 page.Move(step, false, false, true);
                 page.Accept = true;
                 page.Resolve(true);
@@ -177,7 +227,9 @@ internal static class ProgressTests
             Equal(LyricAwards.Story, Open(ExtraSection.Achievements).Awards);
             Clear();
             Equal(LyricAwards.None, library.Awards);
-            Equal(false, page.Actionable);
+            Equal(false, page.HasAwards);
+            Equal(false, page.CanClear);
+            Equal(START, page.Row);
             Equal(RunSpeed.Off, library.Movement.Hub);
             Equal(RunSpeed.Off, library.Movement.Stage);
         }

@@ -16,6 +16,11 @@ FRAMEWORKS = (
     "libSystem.Native", "libSystem.Net.Security.Native", "libSystem.Security.Cryptography.Native.Apple",
 )
 ASSEMBLIES = """
+Boom.Arm Boom.Cli Boom.Compiler Boom.Ppc Microsoft.CodeAnalysis Microsoft.CodeAnalysis.CSharp
+System.Diagnostics.Tracing System.Linq.Expressions System.Reflection.Primitives System.Runtime.Loader
+System.Runtime.Numerics System.Runtime.Serialization.Primitives System.Xml.XPath.XDocument
+System.Formats.Asn1 System.Net.HttpListener System.Net.WebHeaderCollection System.Net.WebSockets
+System.Security.Claims System.Security.Principal.Windows
 Boom.Ctr.Runtime Boom.Formats Boom.Titles Boom.Wiiu.Runtime BoomRecompiled Microsoft.iOS Microsoft.Win32.Primitives SDL3-CS
 ZstdSharp System.Runtime.Intrinsics System.Text.Encoding.CodePages System.Text.Encoding.Extensions
 System.Collections.Concurrent System.Collections.Immutable System.Collections.NonGeneric
@@ -39,9 +44,15 @@ INVENTORY = (EXECUTABLES | FONTS | {"Info.plist", "PkgInfo"} |
              {f"{name}.dll" for name in ASSEMBLIES})
 
 
-def check_file(name, data):
-    if not 0 < len(data) <= 64 * 1024 * 1024:
+def check_size(name, size):
+    ready_to_run = "Frameworks/BoomRecompiled.r2r.framework/BoomRecompiled.r2r"
+    limit_mib = 84 if name == ready_to_run else 64
+    if not 0 < size <= limit_mib * 1024 * 1024:
         raise ValueError(f"Unexpected size for {name}")
+
+
+def check_file(name, data):
+    check_size(name, len(data))
     if re.search(rb"/Users/(?!runner/)|[A-Za-z]:\\Users\\|BEGIN [A-Z ]*PRIVATE KEY", data):
         raise ValueError(f"Local metadata in {name}")
     if name in EXECUTABLES and not data.startswith(b"\xcf\xfa\xed\xfe\x0c\0\0\x01"):
@@ -59,9 +70,9 @@ def check_file(name, data):
         raise ValueError(f"Incorrect device target or executable in {name}")
     if name == "Info.plist" and (
             info["CFBundleIdentifier"] != "org.boomrecompiled.preview" or
-            info["CFBundleShortVersionString"] != "0.1.12" or str(info["CFBundleVersion"]) != "112" or
+            info["CFBundleShortVersionString"] != "0.1.13" or str(info["CFBundleVersion"]) != "113" or
             not info["UIFileSharingEnabled"] or not info["LSSupportsOpeningDocumentsInPlace"]):
-        raise ValueError("Expected the 0.1.12 device preview with Files support")
+        raise ValueError("Expected the 0.1.13 device preview with Files support")
 
 
 def collect(stage):

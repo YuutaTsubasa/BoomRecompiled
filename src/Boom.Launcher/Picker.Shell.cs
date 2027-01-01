@@ -124,7 +124,7 @@ internal sealed unsafe partial class Picker
     {
         if (InGame) return ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME;
 
-        if (MobileHost.Active) return bound ? REFRESH_LABEL : IMPORT_LABEL;
+        if (MobileHost.Active && !bound) return IMPORT_LABEL;
 
         return bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL;
     }
@@ -215,7 +215,7 @@ internal sealed unsafe partial class Picker
 
     private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
-        if (action == MenuAction.Bind && Game.All[selected].WiiU) return SOURCE_NOTE;
+        if (action == MenuAction.Bind) return Game.All[selected].WiiU ? SOURCE_NOTE : GameFiles.CARD_REQUIREMENTS;
 
         if (action == MenuAction.WindowMode) return WINDOW_HINT;
 

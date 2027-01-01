@@ -290,7 +290,10 @@ public static unsafe partial class DspMixer
             M.W16(s + EXTRA_OFFSET, _lastId);
         }
 
-        public void MixInto(int[,] dest, int mix)
+        internal AudioKind Kind { get; private set; }
+        internal bool Speaking => Enabled && Kind == AudioKind.Voice && _gain[MAIN_BUS].Any(level => level > EMPTY);
+
+        public void MixInto(int[,] dest, int mix, float music)
         {
             var gains = _gain[mix];
             if (!Enabled)
@@ -300,12 +303,13 @@ public static unsafe partial class DspMixer
                 return;
             }
 
+            var scale = Kind == AudioKind.Music ? music : ACTIVE;
             var ramp = _rampActive[mix];
             var start = _rampStart[mix];
             IndexRange.Apply(FRAME_SAMPLES, s =>
             {
                 var p = s / (float)(FRAME_SAMPLES - 1);
-                float G(int k) => ramp ? start[k] + (gains[k] - start[k]) * p : gains[k];
+                float G(int k) => scale * (ramp ? start[k] + (gains[k] - start[k]) * p : gains[k]);
                 dest[s, 0] += (int)(G(EMPTY) * _frameL[s]);
                 dest[s, ACTIVE] += (int)(G(ACTIVE) * _frameR[s]);
                 dest[s, SAMPLE_BYTES] += (int)(G(SAMPLE_BYTES) * _frameL[s]);

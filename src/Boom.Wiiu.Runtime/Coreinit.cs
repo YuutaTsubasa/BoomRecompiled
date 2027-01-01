@@ -18,17 +18,14 @@ internal static partial class Coreinit
         }
     }
 
-    private sealed class GuestSemaphore(int count)
-    {
-        public int Count = count;
-    }
-
     private sealed class MessageQueue(uint capacity)
     {
         public readonly uint Capacity = capacity;
         public readonly Queue<byte[]> Messages = new();
     }
 
+    private const int QUARTERS_PER_MS = 4;
+    private const ulong POLL_TICKS = Guest.TIMER_HZ / (MS_PER_SECOND * QUARTERS_PER_MS);
     private const uint FALSE = 0u, TRUE = 1u, MEM1_END = 0xF6000000, MEM1_START = 0xF4000000;
     private const uint CACHE_LINE_MASK = 31u, WORD_MASK = 3u, FILE_LOCK = 0x80000000u;
     private const uint UNSUPPORTED_DATA = 0xBAD10001;

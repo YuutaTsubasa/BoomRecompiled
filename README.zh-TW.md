@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備合法取得且支援的遊戲映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> v0.1.12 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.13 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 從 v0.1.4 開始，啟動器會在每次開啟時向 GitHub 查詢一次新版（含預覽版）。選 **View release notes** 可用瀏覽器開啟發版頁面，選 **Later** 則本次不再提醒。下載和安裝都由你決定，離線也能玩。
 
@@ -24,9 +24,9 @@
 
 [Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 實驗版已內建 MoltenVK，遊戲透過 Metal 顯示。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
 
-**Android APK** 可直接安裝，在手機點 **No File** 選取自己匯出的檔案。Android 和 iOS 都用桌面版 **Settings → Mobile Export** 準備遊戲，詳見[行動版說明](docs/mobile-preview.md)。
-Android 需要 arm64、Android 13 以上與 Vulkan 1.3。iOS 須在本機加入遊戲指紋後自行簽署，
-每次開啟只能執行一款遊戲。尚未驗證真機 iOS 以及行動版實際遊玩。
+自 v0.1.13 起，可在 **Android** 點 **No File** 直接選取自己的 ROM，或在 **iOS** 用「檔案」放進 **Boom/ROMs** 下的對應資料夾。
+Android 需要 arm64、Android 13 以上與 Vulkan 1.3。iOS 仍須自行簽署，每次開啟只能執行一款遊戲，尚未實機驗證。
+v0.1.12 請繼續使用桌面版 **Settings → Mobile Export**，詳見[行動版說明](docs/mobile-preview.md)。
 如需自行建置開發版，請參考 [Android](docs/building.md#android-arm64) 和 [iOS](docs/building.md#ios-arm64)。
 
 v0.1.0 下載包只支援 Windows。
@@ -62,7 +62,7 @@ v0.1.0 下載包只支援 Windows。
 在 **Settings** 裡可以為每款遊戲分別設定。遊戲中修改這兩項設定後，選擇 **Resume** 就會套用。
 
 - **Aspect Ratio → 16:9** 保留原本的畫面配置。選 **Widescreen** 後，支援的關卡會依視窗比例調整 3D 視野。上下兩排 HUD 各自靠左、置中或靠右。建議搭配 Single Screen。選單、影片和獨立觸控畫面保留原比例，Rise of Lyric 左右並排時也保留原配置。原遊戲可能不繪製視野外的物件，因此加寬後邊緣可能出現物件突然冒出的情形。Render Scale 可另外調整。
-- 《Rise of Lyric》原版可在 **Extras → Improvement → Graphics** 開啟 **Native 60 FPS (Experimental)**，讓單人關卡與城鎮以每秒 60 次遊戲更新為目標。預設關閉，遊戲中變更後選 **Resume** 即可套用。開啟期間會暫停插幀，保留原本的插幀設定。實際幀率依場景和硬體而異。若移動、碰撞或音畫同步出現異常，關閉此選項即可恢復原本的幀率上限與插幀設定。
+- 《Rise of Lyric》原版可在 **Extras → Improvement → Graphics** 開啟 **Native 60 FPS (Experimental)**，讓單人關卡與城鎮以每秒 60 次遊戲更新為目標。預設關閉，遊戲中變更後選 **Resume** 即可套用。開啟期間會暫停插幀，保留原本的插幀設定。Sonic 在 Lyric’s Tomb 最後一座彈跳板起跳時，遊戲會短暫恢復原本的 30 FPS 上限，讓他對準管口。實際幀率依場景和硬體而異。若移動、碰撞或音畫同步出現異常，關閉此選項即可恢復原本的幀率上限與插幀設定。
 - **Interpolation → Native** 保留原生幀率。選 **60 FPS** 或 **120 FPS** 後，GPU 會估算前後兩幀的移動並產生中間畫面。遊戲速度和音訊時序維持原樣。補幀會增加約一個來源影格以內的顯示延遲，快速移動或 UI 邊緣可能出現殘影。重視操作反應時可選 Native。
 - 實際輸出取決於 GPU 負載與螢幕更新率。想看到每秒 120 幀，請使用至少 120 Hz 的螢幕。啟動器、執行階段和 Vulkan 模組需一起更新，舊版 Vulkan 模組會退回原生幀率。OpenGL 只對遊戲主畫面補幀，獨立觸控視窗維持原生幀率。
 
@@ -158,13 +158,19 @@ v0.1.0 下載包只支援 Windows。
 從 Launcher 或遊戲中的自製設定選單開啟 **EXTRAS**。左右切換功能，上下選取項目，按確認執行。原本的按鍵對照仍在 **Control Guide**。
 
 - **Completion Tracker** 顯示《Rise of Lyric》各欄位上次存檔時的完成度及七項目標。累計金環以跨關卡收集 25,000 枚為目標，主線以進度節點計算。
-- **Extras → Achievements** 會記錄《Rise of Lyric》的兩項本機成就。任一格存檔完成主線即可解鎖城鎮加速。在同一格存檔達成 Completion Tracker 的全部目標，就能解鎖關卡加速。僅靠四捨五入顯示 100% 不算達標。舊存檔也會計入，開新檔仍保留獎勵。選 **Clear** 並確認後，只會清除成就，存檔與備份都會保留。若仍有達標的存檔，對應成就會立刻重新解鎖。兩款 3DS 遊戲的成就頁仍在施工中。
+- **Extras → Achievements** 收錄《Rise of Lyric》64 項、《Shattered Crystal》50 項和《Fire & Ice》100 項本機成就，各分五類。按上下鍵翻閱、確認鍵跳到下一類，也能用滑鼠點選分類或下方的圓環。
+- 《Fire & Ice》解鎖第 1 至 94 項即可取得第 95 項，另有 5 項選玩彩蛋。各主關須在同一格存檔內收齊 3 個槌子零件、3 個廢料零件及該關挑戰房的卡片。Rival Race 賽道解鎖即算完成。美版和歐版共用清單，遊玩中的動作判定需使用支援的美版遊戲程式與更新過的執行檔。
+- 《Shattered Crystal》解鎖第 1 至 44 項即可取得第 45 項，另有 5 項選玩彩蛋。每個冒險關會分別列出 6 張藍圖碎片和 5 枚水晶碎片的收集進度。各項收集和里程碑須在同一格存檔內達成。美版和歐版共用清單，角色動作與單次挑戰需使用支援的美版遊戲程式。若使用舊版獨立執行檔，請重新建置遊戲。
+- 舊存檔會自動解鎖符合條件的成就，開新檔仍保留已解鎖的項目。解鎖時，右下角的通知卡會顯示成就徽章、角色名牌、分類和標題。通知卡沿用各款遊戲的配色與字型，讀不到遊戲字型時會改用啟動器字型。每張卡出現時會透過遊戲音訊播放該款遊戲檔內的短音效。遊戲靜音或讀不到音效時，通知卡仍會照常顯示。選 **Clear achievements** 並確認後，只會重設所選遊戲的成就和計數器，保留存檔與備份。現有存檔仍符合條件的成就會再度解鎖。
+- 《Rise of Lyric》解鎖第 1 至 55 項即可取得第 56 項，另有 8 項選玩彩蛋。任一格存檔完成主線即可解鎖城鎮加速。同一格存檔達成 Completion Tracker 的全部七項目標，即可解鎖關卡加速。僅靠四捨五入顯示 100% 不算達標。
 - **Save Backups** 在開始和結束遊戲時備份，每個遊戲存檔目錄保留最多五份不同的快照。請先回到三遊戲選單再還原，確認視窗預設選「取消」。還原前會先備份目前的存檔，接著替換**所有存檔欄位**。3DS 美版與歐版各自保留備份。
 - 《Rise of Lyric》可在 **Extras → Improvement → Gameplay** 分別調整 **Faster Hub Movement**（城鎮）和 **Faster Stage Movement**（一般關卡）。按確認鍵依序切換 **OFF、1.25×、1.5×、1.75×、2×**，選 **Resume** 後生效。兩項預設關閉，灰色選項會列出所需成就。先前儲存的倍率會在對應成就解鎖後生效。倍率只影響玩家角色的水平跑步與衝刺，AI 隊友、垂直速度及自動追逐動作維持原速。高速時轉彎較容易跑過頭，助跑起跳也可能跳得更遠。
 - 《Rise of Lyric》未更新版可在 **Extras → Improvement → Gameplay → Knuckles Jump Fix** 修正無限跳。開啟後，Knuckles 在空中攻擊上升時暫停，恢復遊戲會接續原本的動作，無法藉此反覆升高。預設關閉，遊戲中切換後選擇 **Resume** 即可套用。若開啟後桌面版顯示 **Prepare**，請選一次以更新本機建置。
 - 《Rise of Lyric》在 **Extras → Improvement → Gameplay → Luminous Suits DLC** 選擇自己的美版 DLC 展開資料夾（內含 `code`、`content`、`meta`）。若跳出選檔視窗，請選同一份 DLC 的 `title.tik`。啟動器只記住本機路徑。重新進入遊戲、選擇存檔後，在 **Nintendo 3DS Connect** 下方將 **Alternate Outfits** 切為 **On**。選 **Unlink** 會恢復自動偵測遊戲的 `dlc` 資料夾或 WUA。此功能取代原先的自製發光配色。
 - 《Rise of Lyric》可在 **Extras → Improvement → Gameplay → Accurate Completion** 開啟精確完成度，預設關閉。選檔畫面和完成度追蹤會依上次存檔的七項目標計算到小數點後兩位，扣除原版額外加成。未全數達成時最高顯示 99.99%，不會改動存檔或解鎖條件。
 - **Improvement** 以分組清單顯示選項。也可以從 **Settings → Advanced Options** 直接進入，按返回會回到原本的設定列。用上下方向鍵、滑鼠滾輪或右側捲軸瀏覽，按確認或點選項目可變更數值。
+  - **Music → Lower music** 預設關閉，可選對話時（Dialogue）、兩個遊戲視窗都失去焦點時（Background）、兩者任一發生時（Dialogue or background）或全程（Always）。**Reduce by** 可將音樂降低 25%、50%、75% 或 100%。兩種情況同時發生時只降低一次，對話與音效維持原音量。桌面版三款共用這項設定，遊戲中調整後選 **Resume** 套用。
+  - 對話判定依遊戲的語音播放狀態，3DS 也包含角色喊聲。只有可單獨辨識的音樂會降低，影片內已混音的聲音維持原樣。Rise of Lyric 需要支援的遊戲本體音訊分類。
   - **Background** 可在遊戲視窗失去焦點時靜音或暫停。兩項預設都關閉，三款遊戲共用。雙視窗模式下，只要其中一個視窗有焦點就算前景。
   - **Graphics** 與 **Settings** 共用目前遊戲的畫面比例、補幀、解析度設定。《Rise of Lyric》也能調整陰影解析度。
 
@@ -186,6 +192,10 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 3. 等待輸入時可按 **F6** 或點一下滑鼠取消。連按兩次 **R** 會重設目前顯示的設定檔。按 **Esc** 回到設定選單。
 
 編輯器使用固定操作方式。**F1**、**F6**、**F11** 和 **L3 + R3** 暫停組合鍵保留給系統。遊戲暫停期間修改的設定會在繼續遊戲時套用。類比搖桿仍照常運作，也可另設按鈕控制移動。
+
+### Rise of Lyric 遠端同樂（實驗功能）
+
+在桌面版選擇 **Extras → Online Play → Create Room**，分享遊戲視窗後可直接邀請朋友，也能透過自架伺服器使用六位數房號。訪客用瀏覽器操作自己的角色。故事模式支援 P2，Team Challenges 支援 P2–P4。詳見[遠端同樂指南](docs/remote-play.md)。
 
 ### Rise of Lyric 滑鼠操作
 
@@ -230,6 +240,8 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 感謝所有回報問題或提交 PR 的參與者。[@CEOofBoomSonic](https://x.com/CEOofBoomSonic) 提供設定頁設計概念，並建議簡化 Wii U 金鑰輸入、顯示第二個畫面的預覽、使用各遊戲的字型，以及加入滑鼠控制與畫質選項。[@arielxhxrdfg](https://github.com/arielxhxrdfg) 回報《Rise of Lyric》的當機和 GamePad 觸控定位問題，也提供了畫面異常和同伴跟隨問題的截圖，協助我們查出 Crater Lake、Slowpoke Isle 和 Ocean Purification Plant 的問題，也回報了《Shattered Crystal》和《Fire & Ice》的手把輸入問題，並協助我們確認《Shattered Crystal》漫畫、潛水艇與競速關卡的畫面配置。
 
 感謝 [@AtlasRevv](https://github.com/AtlasRevv) 回報《Fire & Ice》的介面問題和《Rise of Lyric》的 WUA 匯入問題，以及 [@jaksonic06-rgb](https://github.com/jaksonic06-rgb) 建議加入自訂模型匯入功能。
+
+感謝 [@marco14qm-byte](https://github.com/marco14qm-byte) 提出在 Android 裝置上直接匯入遊戲的需求、[@AtlasRevv](https://github.com/AtlasRevv) 回報《Fire & Ice》切換角色時的當機問題，以及 [@arielxhxrdfg](https://github.com/arielxhxrdfg) 記錄 Lyric’s Tomb 的管道彈跳問題和《Shattered Crystal》挖掘途中暫停後的地圖異常。
 
 《Sonic Boom》與角色的權利歸各權利人所有。本專案由愛好者獨立製作，與 SEGA 和任天堂無關。啟動器使用依 SIL Open Font License 授權的 [Rubik 字型](src/Boom.Launcher/Fonts/OFL.txt)，並與執行階段一同透過 `ppy.SDL3-CS` 使用 SDL3。
 

@@ -80,6 +80,8 @@ public static unsafe class Guest
     {
         if (target == _introCase && target != 0 && c.R14 == _introCaller && MenuStartup.Waiting)
             _SkipLogoHold(c.R4);
+        CrystalObserver.Current?.Observe(c, target);
+        FireObserver.Current?.Observe(c, target);
         target = MovieSkip.Current.Route(target);
         var i = Array.BinarySearch(_addresses, target);
         if (i < 0 && !HasAny(target, THUMB_FLAG)) i = Array.BinarySearch(_addresses, Combine(target, THUMB_FLAG));

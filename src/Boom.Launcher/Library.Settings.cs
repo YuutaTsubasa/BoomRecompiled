@@ -1,10 +1,10 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Boom.Formats;
 using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
-
-internal enum LyricAwards { None, Story, Complete }
 
 internal sealed partial class Library
 {
@@ -26,36 +26,28 @@ internal sealed partial class Library
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
     internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
 
-    private const string AWARDS_SETTING = "rol.achievements";
+    private const int NO_BOUNCES = 0;
+    private string _awardsPath => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricRecord.FILE_NAME));
+    internal LyricRecord Achievements => LyricRecord.Read(_awardsPath);
+    internal LyricAwards Awards => Achievements.Reward;
 
-    internal LyricAwards Awards => _ReadSetting(AWARDS_SETTING) switch
-    {
-        nameof(LyricAwards.Complete) => LyricAwards.Complete,
-        nameof(LyricAwards.Story) => LyricAwards.Story,
-        _ => LyricAwards.None
-    };
+    internal bool RecordAwards(LyricProgress?[] slots, bool clear = false) =>
+        LyricRecord.Update(_awardsPath, LyricRecord.FromSlots(slots), NO_BOUNCES, clear, out _, out _);
 
-    internal bool RecordAwards(LyricProgress?[] slots, bool clear = false)
-    {
-        var saved = Awards;
-        var earned = slots.Any(slot => slot?.Complete == true)
-            ? LyricAwards.Complete
-            : slots.Any(slot => slot?.StoryFinished == true)
-                ? LyricAwards.Story
-                : LyricAwards.None;
-        if (earned == saved || !clear && earned < saved) return true;
+    private string _RecordPath(HandheldSet set) => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, set.FileName));
 
-        try { _SaveSetting(AWARDS_SETTING, earned.ToString()); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
-
-        return true;
-    }
+    internal bool RecordHandheld(HandheldSet set, int[] earned, bool clear, out HandheldRecord record) =>
+        HandheldRecord.Update(set, _RecordPath(set), earned, clear, out record, out _);
 
     internal void CheckAwards(Game game, int version)
     {
-        if (!game.WiiU || MobileHost.Active || Awards == LyricAwards.Complete) return;
+        if (MobileHost.Active) return;
 
-        RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
+        var folder = SaveFolder(game, version);
+        if (game.WiiU) RecordAwards(LyricProgress.Slots(folder));
+        else if (game.Id == MenuPipe.CRYSTAL)
+            RecordHandheld(HandheldSet.CRYSTAL, CrystalProgress.Awards(folder).Earned, false, out _);
+        else RecordHandheld(HandheldSet.FIRE, FireProgress.Awards(folder).Earned, false, out _);
     }
 
     internal (LyricAwards Awards, RunSpeed Hub, RunSpeed Stage) Movement
@@ -89,6 +81,10 @@ internal sealed partial class Library
         video.Append(args);
     }
 
+    private const string LANGUAGE_SETTING = "rol.language";
+    internal Wiiu.LyricLanguage Language => Wiiu.LyricLanguages.Parse(_ReadSetting(LANGUAGE_SETTING));
+    internal void SaveLanguage(Wiiu.LyricLanguage value) => _SaveSetting(LANGUAGE_SETTING, value.ToString());
+
     private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
     internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
     internal void SaveKnucklesFix(bool value) => _SaveSetting(KNUCKLES_SETTING, value.ToString());
@@ -104,6 +100,13 @@ internal sealed partial class Library
         }
 
         var movement = Movement;
+        var language = Language;
+        if (language != Wiiu.LyricLanguage.English)
+        {
+            args.Add(Wiiu.LyricLanguages.OPTION);
+            args.Add(language.ToString());
+        }
+
         AppendSpeed(LiveOptions.HUB, movement.Hub);
         AppendSpeed(LiveOptions.STAGE, movement.Stage);
         if (version == WiiUContent.BASE_VERSION && KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
@@ -129,6 +132,21 @@ internal sealed partial class Library
     internal void SaveAddOn(string? folder, string? ticket) =>
         _SaveSetting(DLC_SETTING, JsonSerializer.Serialize(new[] { folder, ticket }));
 
+    private const int DUAL_CORE = 2;
+    private const string TIERED_PGO = "DOTNET_TieredPGO", LEGACY_PGO = "COMPlus_TieredPGO", PGO_OFF = "0";
+    private static bool LinuxDesktopX64 => OperatingSystem.IsLinux() && !MobileHost.Active &&
+        RuntimeInformation.ProcessArchitecture == Architecture.X64;
+
+    internal static void ConfigureGameJit(Game game, ProcessStartInfo info, int processors, bool linuxDesktopX64)
+    {
+        if (!linuxDesktopX64 || processors != DUAL_CORE || !game.WiiU || RequestsVulkan(info)) return;
+
+        var environment = info.Environment;
+        if (environment.ContainsKey(LEGACY_PGO) || environment.ContainsKey(MESA_DRIVER)) return;
+
+        environment.TryAdd(TIERED_PGO, PGO_OFF);
+    }
+
     private const int LEVEL_PROFILE_SECONDS = 30;
     private const string PROFILE_DELAY = "DOTNET_MultiCoreJitProfileWriteDelay";
     private const string LEGACY_PROFILE_DELAY = "COMPlus_MultiCoreJitProfileWriteDelay";
@@ -147,6 +165,19 @@ internal sealed partial class Library
         environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         environment[ModLibrary.SETTING] = Mods(game).Root;
         if (game.WiiU) _ConfigureAddOn(environment);
+        if (game.WiiU && !MobileHost.Active)
+        {
+            environment[LyricRecord.SETTING] = _awardsPath;
+            environment[LyricRecord.FONT_ROOT] = AppContext.BaseDirectory;
+        }
+
+        if (!game.WiiU && !MobileHost.Active)
+        {
+            var set = game.Id == MenuPipe.CRYSTAL ? HandheldSet.CRYSTAL : HandheldSet.FIRE;
+            environment[set.Setting] = _RecordPath(set);
+            environment[set.FontRoot] = AppContext.BaseDirectory;
+        }
+
         ConfigureLevelProfile(game, environment);
     }
 
@@ -168,10 +199,24 @@ internal sealed partial class Library
     internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
     internal void SaveFullscreen(bool enabled) => _SaveSetting(WINDOW_SETTING, enabled.ToString());
 
+    internal MusicOptions Music => MusicOptions.Parse(_ReadSetting(MusicOptions.MODE), _ReadSetting(MusicOptions.REDUCTION));
+    internal void SaveMusicMode(MusicMode value) => _SaveSetting(MusicOptions.MODE, value.ToString());
+    internal void SaveReduction(MusicReduction value) => _SaveSetting(MusicOptions.REDUCTION, value.ToString());
     internal bool MuteInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.MUTE), out var mute) && mute;
     internal bool PauseInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.PAUSE), out var pause) && pause;
     internal void SaveMuteInBackground(bool value) => _SaveSetting(BackgroundOptions.MUTE, value.ToString());
     internal void SavePauseInBackground(bool value) => _SaveSetting(BackgroundOptions.PAUSE, value.ToString());
+
+    private const string ROOM_LOGO = "Boom-Logo.png";
+    internal string RoomLogo => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, ROOM_LOGO));
+
+    internal string GuestPage(Stream stream)
+    {
+        const string guest = "Boom-Guest.html";
+        using var reader = new StreamReader(stream);
+        _SaveSetting(guest, reader.ReadToEnd());
+        return new Uri(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, guest))).AbsoluteUri;
+    }
 
     private string? _ReadSetting(Game game, string extension) => _ReadSetting(game.Id + extension);
     private string? _ReadSetting(string name)

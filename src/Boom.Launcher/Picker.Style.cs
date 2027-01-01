@@ -6,11 +6,6 @@ internal sealed unsafe partial class Picker
     public static int Width => WIDTH;
     public static int Height => HEIGHT;
     private const int FOOTER = PickerLayout.FOOTER;
-    private const uint WHITE = 0xfffaf0;
-    private const int ORIGIN = 0, HALVES = 2;
-    private const float CAP_RATIO = .6f, BASELINE_RATIO = .35f;
-    private const char SPACE_GLYPH = ' ';
-    private const int NATURAL_SCALE = 1, TRIANGLE_SIZE = 3, MIDDLE_VERTEX = 1, LAST_VERTEX = 2;
     private const int HALF_SEGMENTS = 6;
     private const float SWEEP = .47f;
     private const int OUTER_RADIUS = 80, INNER_RADIUS = 56, CREST_TOP = 43, CREST_WIDTH = 34, CREST_BASE = 15;
@@ -60,9 +55,7 @@ internal sealed unsafe partial class Picker
     private const int MARKER_WIDTH = 60;
     private const string CANCEL_LABEL = "Cancel", FONT_DIRECTORY = "Fonts", FONT_METRICS = "UiFont.json";
     private const string FONT_IMAGE = "UiFont.png";
-    private const int OPAQUE = 255, TEXT_MARGIN = 60;
-    private const char MISSING_GLYPH = '?';
-    private const float EMPTY_WIDTH = 0f;
+    private const int TEXT_MARGIN = 60;
     private const int LYRIC_INDEX = 0, ICE_INDEX = 2, TAB_MIDLINE = 56;
     private const int TAB_LEFT = 393;
     private const float TAB_SLOPE = .63f;
@@ -72,7 +65,7 @@ internal sealed unsafe partial class Picker
     private const int TITLE_TOLERANCE = 8, SIDE_LEFT = 12, SIDE_RIGHT = 247, SIDE_HEIGHT = 71, FIRST_ROW = 0;
     private const int PREVIOUS_LEFT = 251, PREVIOUS_RIGHT = 315;
     private const int LAYOUT_TOP = 433, LAYOUT_BOTTOM = 523, LAYOUT_STEP = 80;
-    private const int STEP = 1, ROW_WIDTH = 496, MISSING_ROW = -1;
+    private const int ROW_WIDTH = 496, MISSING_ROW = -1;
     private const float ROW_SLOPE = .12f;
     private const int ROW_ORIGIN = 291, ROW_INDENT = 6, BACK_EDGE = 195, TAB_TOP = 31, TAB_BOTTOM = 82;
     private const int MONITOR_HALF = 18, MONITOR_RISE = 14, MONITOR_WIDTH = 36, MONITOR_HEIGHT = 24;
@@ -83,15 +76,7 @@ internal sealed unsafe partial class Picker
     private const float OUTLINE_STROKE = 2.5f;
     private const int ARROW_X = 11, ROW_ICON_ARROW_Y = 7, ARROW_TAIL = 5, DRIVE_RISE = 10, TRAY_HALF = 17;
     private const int TRAY_WIDTH = 34, SLOT_WIDTH = 14, LAMP_SIZE = 2, LYRIC_COLOR = 0xffbc50;
-    private const int CRYSTAL_COLOR = 0x75e0ce, ICE_COLOR = 0xff885f;
-    private const float CHANNEL_MAX = 255f;
-    private const int NO_INDICES = 0, SQUARE_STEPS = 0, MIN_SEGMENTS = 1, CUT_LIMIT = 15;
-    private const float SLICE = .36f, UPPER_REACH = .66f, UPPER_START = .09f, TOP_RISE = .04f;
-    private const float TIP_REACH = .72f, TIP_RISE = .02f, TIP_DROP = .53f;
-    private const int CUT_GAP = 2;
-    private const float LOWER_REACH = .25f, LOWER_RISE = .38f, LOWER_DROP = .42f, LEFT_REACH = .90f;
-    private const float LEFT_RISE = .74f, LEFT_DROP = .31f, BOTTOM_REACH = .44f, BOTTOM_DROP = 1.045f;
-    private const float HALF_WIDTH = .5f;
+    private const int ICE_COLOR = 0xff885f;
     private const int TAIL_OFFSET = 4, ARROW_HALF = 7, TIP_OFFSET = 3;
     private const float ARROW_STROKE = 3.6f;
     private const int EDGE_PADDING = 2;
@@ -114,7 +99,7 @@ internal sealed unsafe partial class Picker
     private const string VULKAN_LABEL = "Vulkan", OPEN_GL_LABEL = "OpenGL";
     private const string NATIVE_NOTE = "Native Vulkan 1.3   /   Experimental";
     private const string SETUP_NOTE = "Vulkan requires a Vulkan 1.3 driver.";
-    private const string TAP = "Tap", IMPORT_LABEL = "Use Import", REFRESH_LABEL = "Reload Import";
+    private const string TAP = "Tap", IMPORT_LABEL = "Import ROM";
     private const string IOS_NOTE = "Vulkan   /   iOS uses one window.";
     private const string ANDROID_NOTE = "Vulkan   /   Android uses one window.";
     private const string LAYOUT_HINT = "Tap a layout to switch.";
@@ -148,7 +133,7 @@ internal sealed unsafe partial class Picker
     private const int LAYOUT_PAD_WIDTH = 400, LAYOUT_PAD_HEIGHT = 225, LAYOUT_TOUCH_X = 916, TOUCH_Y = 448;
     private const uint PAD_COLOR = 0x404540u, MAIN_COLOR = 0x242a29u;
     private const float BAR_X = .15f, BAR_Y = .21f, BAR_GAP = .22f, BAR_FRACTION = .7f;
-    private const float SCREEN_BAR_HEIGHT = .14f, CENTER = .5f, CREST_POSITION = .43f, CREST_RATIO = .0029f;
+    private const float SCREEN_BAR_HEIGHT = .14f, CREST_POSITION = .43f, CREST_RATIO = .0029f;
     private const int SCREEN_TITLE_MARGIN = 4;
     private const float TITLE_POSITION = .73f, TITLE_RATIO = .16f;
     private const int TITLE_MAX = 21;
@@ -209,8 +194,8 @@ internal sealed unsafe partial class Picker
     private const int HEADER_UNDERLINE_Y = 78, PREV_X = 355;
     private float _nextX => _tabs[^STEP].Right + (TAB_LEFT - PREV_X);
     private const int MUTED_LIGHT = 0xbcbeb4, MUTED_SHADE = 0x737d79;
-    private const uint LYRIC_SHADE = 0xc47c38u, CRYSTAL_SHADE = 0x339e9au;
-    private const int ICE_SHADE = 0x9bd3dc, CRYSTAL_LIGHT = 0xd4fff0, SHARD_OFFSET = 24, SHARD_RISE = 50;
+    private const uint LYRIC_SHADE = 0xc47c38u;
+    private const int ICE_SHADE = 0x9bd3dc, SHARD_OFFSET = 24, SHARD_RISE = 50;
     private const int SHARD_BASE = 80, CRYSTAL_SHADOW = 0x236e74, RAIL_LEFT = 8, RAIL_WIDTH = 288;
     private const int RAIL_LEAN = 62, RAIL_ALPHA = 223, RULE_X = 272, RULE_WIDTH = 2, SIDEBAR_RULE_ALPHA = 34;
     private const int ACTIVE_LEFT = 5, ACTIVE_WIDTH = 253, ACTIVE_LEAN = 12, ACTIVE_ALPHA = 116;

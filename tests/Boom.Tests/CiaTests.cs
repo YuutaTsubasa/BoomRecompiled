@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using Boom.Formats.Ctr;
+using Boom.Launcher;
 using static Boom.Tests.Check;
 using static System.Buffers.Binary.BinaryPrimitives;
 
@@ -46,7 +47,39 @@ internal static class CiaTests
         finally { File.Delete(path); }
     }
 
-    private static byte[] _Archive()
+    internal static void WrongGame()
+    {
+        const int european = 2;
+        const string launcher = "launcher", binding = ".json", image = "card.cia", previous = """{"Image":"moved.cci"}""";
+        var root = Directory.CreateTempSubdirectory();
+        try
+        {
+            var library = new Library(root.FullName);
+            var folder = Directory.CreateDirectory(Path.Combine(root.FullName, launcher));
+            var path = Path.Combine(root.FullName, image);
+            var cards = Game.All.Where(game => !game.WiiU).ToArray();
+            Array.ForEach(cards, target =>
+            {
+                var other = cards.Single(game => game != target);
+                var link = Path.Combine(folder.FullName, target.Id + binding);
+                Equal(false, library.HasBinding(target));
+                File.WriteAllText(link, previous);
+                Equal(true, library.HasBinding(target));
+                Equal(true, library.Load(target) == null);
+                Array.ForEach(new[] { other.ProgramId, CardProfile.Get(other.Id, european).Program }, id =>
+                {
+                    File.WriteAllBytes(path, _Archive(id));
+                    var message = _Reject(() => library.Bind(target, new GameFiles(path)));
+                    Equal(true, message.Contains(other.Name));
+                    Equal(true, message.Contains(target.Name));
+                    Equal(previous, File.ReadAllText(link));
+                });
+            });
+        }
+        finally { root.Delete(true); }
+    }
+
+    private static byte[] _Archive(ulong program = GAME)
     {
         const int certSize = 1, ticketSize = 15, records = 2, manual = 1;
         const byte contents = 0xC0, plain = 4;
@@ -59,14 +92,14 @@ internal static class CiaTests
         WriteInt64LittleEndian(bytes.AsSpan(TOTAL), APP_SIZE + EXTRA);
         bytes[BITMAP] = contents;
         WriteUInt32BigEndian(bytes.AsSpan(TMD), signature);
-        WriteUInt64BigEndian(bytes.AsSpan(TITLE), GAME);
+        WriteUInt64BigEndian(bytes.AsSpan(TITLE), program);
         WriteUInt16BigEndian(bytes.AsSpan(COUNT), records);
         WriteUInt64BigEndian(bytes.AsSpan(FIRST + SIZE), APP_SIZE);
         WriteUInt16BigEndian(bytes.AsSpan(NEXT + INDEX), manual);
         WriteUInt64BigEndian(bytes.AsSpan(NEXT + SIZE), EXTRA);
         SIGNATURE.CopyTo(bytes.AsSpan(MAGIC));
         WriteUInt32LittleEndian(bytes.AsSpan(BLOCKS), APP_SIZE / BLOCK);
-        WriteUInt64LittleEndian(bytes.AsSpan(PROGRAM), GAME);
+        WriteUInt64LittleEndian(bytes.AsSpan(PROGRAM), program);
         bytes[FLAGS] = plain;
         return bytes;
     }
@@ -101,12 +134,13 @@ internal static class CiaTests
         _Reject(() => new Ncsd(path).Dispose());
     }
 
-    private static void _Reject(Action action)
+    private static string _Reject(Action action)
     {
-        var rejected = false;
+        string? message = null;
         try { action(); }
-        catch (InvalidDataException) { rejected = true; }
+        catch (InvalidDataException error) { message = error.Message; }
 
-        Equal(true, rejected);
+        Equal(true, message != null);
+        return message!;
     }
 }

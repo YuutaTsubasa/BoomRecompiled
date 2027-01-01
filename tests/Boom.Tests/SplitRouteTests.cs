@@ -8,6 +8,7 @@ internal static class SplitRouteTests
 {
     private const string PLANT = "/content/sonic_crytek/levels/level06_oceanwaterfall.wiiu.stream";
     private const string PIT = "/content/sonic_crytek/levels/level04_lyricsdigsite.wiiu.stream";
+    private const string TOMB = "/content/sonic_crytek/levels/level01_lyricstomb.wiiu.stream";
     private const uint KNUCKLES = ACTOR + 2 * STRIDE, PIT_SONIC = 0x1094B440, PIT_KNUCKLES = PIT_SONIC + 2 * STEP;
     private const uint PIT_PAGE = 0x10940000, DYING = 10;
     private const float BRIDGE_X = 411.1f, BRIDGE_Y = 891, BRIDGE_Z = 247.4f, PLATFORM_Z = 272;
@@ -190,6 +191,47 @@ internal static class SplitRouteTests
         fix.OnInput();
         Equal(FREE, M.R32(SONIC + LOCK));
         _Fall(fix, KNUCKLES, FREE);
+    }
+
+    internal static void TombTube()
+    {
+        const float approach = 1111.2f, lane = 799.84f, floor = 74.8f, pad = 1114.43f, bounce = 78.17f;
+        const float start = 1108.17f, transport = 81.08f;
+        M.Initialize();
+        M.Map(TABLE_PAGE, PAGE);
+        M.Map(ACTOR, PAGE);
+        M.Map(ENTITY_PAGE, PAGE);
+        _Reset();
+        _Relocate(SONIC, POSITION, approach, lane, floor);
+        var unsupported = new SplitRoute(SYMBOLS[..^1]);
+        unsupported.Opened(TOMB);
+        Equal(false, unsupported.AtTombTube());
+        var fix = new SplitRoute(SYMBOLS);
+        Equal(false, fix.AtTombTube());
+        fix.Opened(TOMB.ToUpperInvariant());
+        Equal(true, fix.AtTombTube());
+        _Relocate(SONIC, POSITION, pad, lane, bounce);
+        Equal(true, fix.AtTombTube());
+        _Relocate(SONIC, POSITION, pad, lane, transport);
+        Equal(false, fix.AtTombTube());
+        _Relocate(SONIC, POSITION, start, lane, floor);
+        Equal(false, fix.AtTombTube());
+        _Relocate(SONIC, POSITION, pad, OUTSIDE, floor);
+        Equal(false, fix.AtTombTube());
+        _Relocate(SONIC, POSITION, pad, lane, floor);
+        M.W8(SONIC + HUMAN, BOT);
+        Equal(false, fix.AtTombTube());
+        M.W8(SONIC + HUMAN, PLAYER);
+        M.W32(SONIC + LOCK, FREE);
+        Equal(false, fix.AtTombTube());
+        M.W32(SONIC + LOCK, STOP);
+        fix.Opened(OTHER);
+        Equal(false, fix.AtTombTube());
+        fix.Opened(TOMB);
+        M.W32(SONIC + ENTITY, UNMAPPED_PAGE);
+        Equal(false, fix.AtTombTube());
+        M.W32(ROSTER, uint.MaxValue);
+        Equal(false, fix.AtTombTube());
     }
 
     internal static void WaterPlant()

@@ -12,7 +12,7 @@ internal static class Misc
     private const int TOUCH_X = 0x52, TOUCH_Y = 0x54, AVAILABLE = 1, PRESSED = 0x56;
     private const int DEVICE_STATUS = 0xC0, HEADPHONES = 0xA0, SAMPLE_COUNT = 1, TOUCH_BYTES = 8;
     private const int WORD_BYTES = 4, HANDLE = 1, SETTING_BYTES = 0x54;
-    private const int KEY_LENGTH = 64, SETTING_SIZE = 0x4C, SETTING_DATA = 0x50, ENGLISH = 1;
+    private const int KEY_LENGTH = 64, SETTING_SIZE = 0x4C, SETTING_DATA = 0x50;
     private const int US_REGION = 49, SETUP_DONE = 2, UNSET = 0, SHORT_BYTES = 2, BYTE_SIZE = 1;
     private const int SETTING_ERROR = 0x48, LOG_LIMIT = 30, PRODUCT_SIZE = 0x46, USA = 2;
     private const int PRODUCT_AREA = 0x00, GAME_REGION = 0x08, VIDEO_FORMAT = 0x10, LOCAL_SLOT = 1;
@@ -63,7 +63,12 @@ internal static class Misc
     {
 
         var status = c.r4;
-        if (c.r5 == 0 || status == 0) { c.r3 = NO_SAMPLES; return; }
+        if (c.r5 == 0 || status == 0)
+        {
+            ReplayProbe.ACTIVE?.Read(false, c.r3, NO_SAMPLES, []);
+            c.r3 = NO_SAMPLES;
+            return;
+        }
 
         M.Span(status, STATUS_SIZE).Clear();
         Runtime.Occlusion?.OnInput();
@@ -89,6 +94,7 @@ internal static class Misc
         if (touch.Pressed) M.W16(status + PRESSED, AVAILABLE);
 
         M.W8(status + HEADPHONES, DEVICE_STATUS);
+        ReplayProbe.ACTIVE?.Read(false, c.r3, SAMPLE_COUNT, M.Span(status, STATUS_SIZE));
         if (c.r6 != 0) M.W32(c.r6, SUCCESS);
         c.r3 = SAMPLE_COUNT;
     }
@@ -127,6 +133,7 @@ internal static class Misc
     {
         var valid = c.r5 != 0 && c.r4 != 0 && M.IsMapped(c.r4, Kpad.STATUS_SIZE);
         var result = EXTRA_PADS.Read(c.r3, valid ? M.Span(c.r4, Kpad.STATUS_SIZE) : Span<byte>.Empty, MOUSE);
+        ReplayProbe.ACTIVE?.Read(true, c.r3, result, result == SUCCESS ? M.Span(c.r4, Kpad.STATUS_SIZE) : []);
         if (c.r6 != 0) M.W32(c.r6, unchecked((uint)result));
         c.r3 = result == SUCCESS ? (uint)SAMPLE_COUNT : NO_SAMPLES;
     }
@@ -196,7 +203,7 @@ internal static class Misc
             var data = M.R32(e + SETTING_DATA);
             uint value = name switch
             {
-                LANGUAGE => ENGLISH,
+                LANGUAGE => (uint)LyricLanguages.FromArguments(GameLaunch.Arguments),
                 REGION => US_REGION,
                 INITIAL_LAUNCH => SETUP_DONE,
                 _ => UNSET,

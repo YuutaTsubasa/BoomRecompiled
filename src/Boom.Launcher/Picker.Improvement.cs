@@ -6,8 +6,15 @@ namespace Boom.Launcher;
 internal sealed unsafe partial class Picker
 {
     private const string IMPROVEMENT_LABEL = "Improvement", TOGGLE_LABEL = "Toggle", CYCLE_VALUE = "Change";
+    private const string MUSIC_GROUP = "MUSIC", MUSIC_MODE = "Lower music", MUSIC_AMOUNT = "Reduce by";
+    private const string MUSIC_HINT = "Choose when to lower music. Dialogue and sound effects keep their volume.";
+    private const string AMOUNT_HINT = "Reduce music by this amount when the selected condition applies.";
+    private const string TALKING = "Dialogue", AWAY = "Background", EITHER = "Dialogue or background", ALWAYS = "Always";
+    private const string QUARTER = "25%", HALF_MUSIC = "50%", MOST = "75%", ALL_MUSIC = "100%";
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
+    private const string LANGUAGE_LABEL = "Game Language";
+    private const string LANGUAGE_HINT = "Changes game text and voices on the next launch. Voice mods can replace the audio.";
     private const string DLC_LABEL = "Luminous Suits DLC", AUTO_DLC = "Auto", LINKED_DLC = "Linked";
     private const string NATIVE_60_LABEL = "Native 60 FPS (Experimental)";
     private const string NATIVE_60_HINT = "Solo only. Pauses interpolation and may affect game timing.";
@@ -43,13 +50,17 @@ internal sealed unsafe partial class Picker
 
     private static string _ExtraAction(ExtraPages extra)
     {
-        if (extra.CanClear) return CLEAR_AWARDS;
+        if (extra.Current == ExtraSection.Online) return CONFIRM_LABEL;
+
+        if (extra.Browsing) return extra.CanClear ? CLEAR_AWARDS : AWARD_NEXT;
 
         if (extra.CanRestore) return RESTORE_LABEL;
 
         if (extra.Item == Improvement.AddOn) return extra.AddOn ? UNLINK_DLC : SELECT_DLC;
 
-        return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun or Improvement.StageRun
+        return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun
+            or Improvement.StageRun or Improvement.Language
+            or Improvement.Music or Improvement.Reduction
             ? CYCLE_VALUE : TOGGLE_LABEL;
     }
 
@@ -65,8 +76,10 @@ internal sealed unsafe partial class Picker
 
     private static string _Group(Improvement item) => item switch
     {
-        Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.AddOn or Improvement.KnucklesFix => GAMEPLAY_GROUP,
+        Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.Language
+            or Improvement.AddOn or Improvement.KnucklesFix => GAMEPLAY_GROUP,
         Improvement.Link => LINK_GROUP,
+        Improvement.Music or Improvement.Reduction => MUSIC_GROUP,
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
         _ => GRAPHICS_GROUP
     };
@@ -94,12 +107,15 @@ internal sealed unsafe partial class Picker
 
         return page.Item switch
         {
+            Improvement.Language => LANGUAGE_HINT,
             Improvement.AddOn => page.AddOn ? UNLINK_HINT : DLC_HINT,
             Improvement.Native60 => InGame ? NATIVE_60_RESUME : NATIVE_60_HINT,
             Improvement.KnucklesFix when NeedsBuild[LYRIC_INDEX] => PREPARE_FIX,
             Improvement.KnucklesFix => InGame ? ON_RESUME : KNUCKLES_HINT,
             Improvement.Completion => COMPLETION_HINT,
             Improvement.Link => LINK_HINT,
+            Improvement.Music => MUSIC_HINT,
+            Improvement.Reduction => AMOUNT_HINT,
             Improvement.Mute => MUTE_HINT,
             Improvement.Pause => PAUSE_HINT,
             _ => _GraphicsNote(_GraphicsAction(page.Item))
@@ -118,9 +134,11 @@ internal sealed unsafe partial class Picker
     private static bool _InList(float x, float y) =>
         x is >= GUIDE_X and < GUIDE_X + GUIDE_WIDTH && y is >= LIST_TOP and < LIST_BOTTOM;
 
-    internal bool ScrollImprovements(float x, float y, int lines)
+    internal bool ScrollExtras(float x, float y, int lines)
     {
-        if (Extras is not { Current: ExtraSection.Improvement, CanScroll: true } page || !_InList(x, y) || lines == ORIGIN) return false;
+        if (Extras is not { Confirming: false } page || !_InList(x, y) || lines == ORIGIN) return false;
+
+        if (!page.Browsing && page is not { Current: ExtraSection.Improvement, CanScroll: true }) return false;
 
         page.Scroll(lines);
         return true;
@@ -160,6 +178,7 @@ internal sealed unsafe partial class Picker
 
     private (string Label, string Value) _ImprovementValue(ExtraPages page, Improvement item, int scale) => item switch
     {
+        Improvement.Language => (LANGUAGE_LABEL, page.Values.Language.ToString()),
         Improvement.AddOn => (DLC_LABEL, page.AddOn ? LINKED_DLC : AUTO_DLC),
         Improvement.HubRun => (MovementReward.HUB.Label, page.Values.FasterHub.Label()),
         Improvement.StageRun => (MovementReward.STAGE.Label, page.Values.FasterStage.Label()),
@@ -167,6 +186,21 @@ internal sealed unsafe partial class Picker
         Improvement.KnucklesFix => (KNUCKLES_LABEL, _ToggleState(page.Values.KnucklesFix)),
         Improvement.Completion => (COMPLETION_LABEL, _ToggleState(page.Values.Accurate)),
         Improvement.Link => (LINK_MODE, page.Values.Quick ? QUICK : LIVE),
+        Improvement.Music => (MUSIC_MODE, page.Values.Music.Mode switch
+        {
+            MusicMode.Dialogue => TALKING,
+            MusicMode.Background => AWAY,
+            MusicMode.Both => EITHER,
+            MusicMode.Always => ALWAYS,
+            _ => MOD_OFF
+        }),
+        Improvement.Reduction => (MUSIC_AMOUNT, page.Values.Music.Reduction switch
+        {
+            MusicReduction.Quarter => QUARTER,
+            MusicReduction.ThreeQuarters => MOST,
+            MusicReduction.Full => ALL_MUSIC,
+            _ => HALF_MUSIC
+        }),
         Improvement.Mute => (MUTE_BACKGROUND, _ToggleState(page.Values.Muted)),
         Improvement.Pause => (PAUSE_BACKGROUND, _ToggleState(page.Values.Paused)),
         _ => _GraphicsValue(_GraphicsAction(item), scale)
@@ -198,7 +232,7 @@ internal sealed unsafe partial class Picker
     private static string _Scope(string group) => group switch
     {
         LINK_GROUP => LINK_SCOPE,
-        BACKGROUND_GROUP => GLOBAL_SCOPE,
+        BACKGROUND_GROUP or MUSIC_GROUP => GLOBAL_SCOPE,
         _ => TITLE_SCOPE
     };
 

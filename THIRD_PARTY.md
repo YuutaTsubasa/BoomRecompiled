@@ -12,6 +12,11 @@ and companion issues in *Rise of Lyric* and single-screen layout issues in
 Thanks to [@AtlasRevv](https://github.com/AtlasRevv) for the *Fire & Ice* HUD
 and WUA reports and [@jaksonic06-rgb](https://github.com/jaksonic06-rgb) for
 suggesting custom model imports.
+Thanks to [@marco14qm-byte](https://github.com/marco14qm-byte) for requesting
+direct game imports on Android, [@AtlasRevv](https://github.com/AtlasRevv)
+for the character switching crash report in *Fire & Ice*, and
+[@arielxhxrdfg](https://github.com/arielxhxrdfg) for documenting the Lyric's
+Tomb tube launch and the digging map issue in *Shattered Crystal*.
 
 - [SharpCompress](https://github.com/adamhathcock/sharpcompress) 0.50.12, MIT,
   reads 7z title music mods in the desktop launcher.
@@ -32,7 +37,7 @@ suggesting custom model imports.
 
 Self-contained desktop previews bundle the .NET 11 runtime and the
 [Roslyn C# compiler](https://github.com/dotnet/roslyn/blob/main/License.txt)
-from the build SDK on Windows and macOS. Linux previews use the portable
+from the build SDK on Windows and macOS. Linux and mobile previews use the portable
 Microsoft.CodeAnalysis.CSharp 5.12.0 package from NuGet to avoid loading
 Windows-native SDK images. Both use the MIT license, copyright .NET Foundation
 and Contributors. See `notices/dotnet/LICENSE.TXT` for the shared license

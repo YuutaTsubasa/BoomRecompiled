@@ -39,13 +39,22 @@ public static unsafe partial class Runtime
     public static RpxImage Image { get; private set; } = null!;
     internal static LevelOcclusion? Occlusion { get; private set; }
     internal static SplitRoute? Split { get; private set; }
+    internal static Audio.MusicCategory? Music { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
     internal static NativeFrameLimit? FrameLimit { get; private set; }
     internal static HubRun? Hub { get; private set; }
     public const string FASTER_HUB = LiveOptions.HUB;
     public const string KNUCKLES_FIX = LiveOptions.KNUCKLES;
-    public static bool KeepKnucklesAttack(uint actor, uint caller) =>
-        LiveOptions.Current.KnucklesFix && Coop?.KeepKnucklesAttack(actor, caller) == true;
+    internal static LyricActions? Actions { get; private set; }
+    public static void ObserveLyric(Cpu cpu, uint pc) => Actions?.Observe(cpu, pc);
+    public static bool KeepKnucklesAttack(uint actor, uint caller)
+    {
+        bool fix = LiveOptions.Current.KnucklesFix;
+        if ((!fix && Actions == null) || Coop?.KeepKnucklesAttack(actor, caller) != true) return false;
+
+        if (!fix) Actions?.Cancelled(actor);
+        return fix;
+    }
     internal static SlotCompletion? Completion { get; private set; }
     internal static uint RoadNormalCopy { get; private set; }
     private const int MAX_PACED_PROCESSORS = 2;
@@ -97,8 +106,11 @@ public static unsafe partial class Runtime
         Guest.SlotElement = Completion?.Element ?? SlotCompletion.UNKNOWN;
         Occlusion = new(symbols);
         Split = new(symbols);
+        Music = Audio.MusicCategory.Create(symbols);
         Coop = new(symbols, LevelProfile.Start);
+        Actions = Launcher.LyricEvents.Enabled && LyricHooks.Supported(symbols) ? new() : null;
         PhotoCamera.Configure(symbols);
+        CraterTalk.Configure(symbols);
         FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
@@ -121,11 +133,12 @@ public static unsafe partial class Runtime
 
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
-        try { return Threads.RunMain(Image.Rpl.Entry); }
+        try { return Threads.RunMain(Image.Rpl.Entry, Launcher.LyricEvents.Enabled ? cpu => Launcher.LyricEvents.LoadSound(cpu, symbols) : null); }
         finally
         {
             Completion = null;
             Coop = null;
+            Actions = null;
             FrameLimit = null;
             Hub = null;
             Guest.HubReturn = HubRun.DISABLED;

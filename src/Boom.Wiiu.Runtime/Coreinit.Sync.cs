@@ -233,6 +233,7 @@ internal static partial class Coreinit
         lock (s)
         {
             var previous = s.Count;
+            if (SemaphorePoll.ENABLED) c.SemaphorePoll.Observe(s, previous);
             if (s.Count > 0) s.Count--;
             M.W32(c.r3 + SEMAPHORE_COUNT, (uint)s.Count);
             c.r3 = (uint)previous;

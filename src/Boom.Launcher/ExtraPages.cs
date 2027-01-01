@@ -2,12 +2,16 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
+internal enum RoomAction { Local, Create, Join }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
+internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements, Online }
+
+internal enum Improvement { Mute, Pause, Music, Reduction, Completion, HubRun, StageRun, Language, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
+    internal readonly record struct AwardGroup(string Name, int Start, int Length, int Earned);
+
     private const int FIRST = 0, STEP = 1;
     private const string RESTORED = "Save data restored.";
     internal const int VISIBLE_ROWS = 5;
@@ -21,10 +25,11 @@ internal sealed class ExtraPages
     private const string DLC_UNLINKED = "Folder unlinked. Automatic detection resumes next launch.";
     private const string AWARDS_CLEARED = "Achievements cleared. Your saves and backups are unchanged.";
     private const string AWARDS_EARNED = "Achievements earned by existing saves have been unlocked again.";
+    internal const int AWARD_ROWS = 4;
     private static readonly Improvement[] WII_U_OPTIONS =
     [
         Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion,
-        Improvement.HubRun, Improvement.StageRun, Improvement.AddOn
+        Improvement.HubRun, Improvement.StageRun, Improvement.Language, Improvement.AddOn
     ];
     private static readonly Improvement[] HANDHELD_OPTIONS = [Improvement.Scale];
     private static readonly Improvement[] NATIVE_OPTION = [Improvement.Native60];
@@ -55,8 +60,26 @@ internal sealed class ExtraPages
     internal bool AddOn { get; private set; }
     internal ImprovementValues Values { get; private set; }
     internal LyricAwards Awards { get; private set; }
-    internal bool CanClear => Current == ExtraSection.Achievements && Awards != LyricAwards.None;
-    internal bool Actionable => CanRestore || CanClear || Current == ExtraSection.Improvement && !Locked(Item);
+    internal AwardGroup[] AwardGroups { get; private set; } = [];
+    internal string[] AwardDetails { get; private set; } = [];
+    internal Achievement[] Catalog { get; private set; } = [];
+    internal bool Handheld => !Game.All[GameIndex].WiiU;
+    internal bool Fire => Handheld && !Crystal;
+    internal bool Crystal => Game.All[GameIndex].Id == MenuPipe.CRYSTAL;
+    internal int EarnedCount { get; private set; }
+    internal bool[] Earned { get; private set; } = [];
+    private bool _hasCounters;
+    internal bool Browsing => Current == ExtraSection.Achievements && Catalog.Length > FIRST;
+    internal bool HasAwards => _awardError || EarnedCount > FIRST || _hasCounters;
+    internal bool CanClear => Browsing && HasAwards && Row == Catalog.Length;
+    private int _awardLength => Catalog.Length + (HasAwards ? STEP : FIRST);
+    internal AwardGroup ActiveGroup => AwardGroups.Last(group => group.Start <= ScrollTop);
+    internal static readonly RoomAction[] ROOM_ACTIONS = Enum.GetValues<RoomAction>();
+    internal RoomAction Room => ROOM_ACTIONS[Row];
+    internal bool Actionable => Current == ExtraSection.Online
+        ? CanPlay(Room)
+        : CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
+    internal bool CanPlay(RoomAction room) => room == RoomAction.Join || Bound;
     internal bool Locked(Improvement item) => item == Improvement.Interpolation
         ? Values.Native60
         : MovementReward.For(item)?.Locked(Awards) == true;
@@ -64,7 +87,7 @@ internal sealed class ExtraPages
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
     internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library,
-        int version = WiiUContent.BASE_VERSION)
+        int version = WiiUContent.BASE_VERSION, bool inGame = false)
     {
         GameIndex = gameIndex;
         _library = library;
@@ -75,11 +98,12 @@ internal sealed class ExtraPages
         var original = game.WiiU && version == WiiUContent.BASE_VERSION;
         AddOn = game.WiiU && library.AddOn.Folder != null;
         Values = new(Accurate: game.WiiU && library.AccurateCompletion, KnucklesFix: original && library.KnucklesFix,
-            Native60: original && library.Native60);
+            Native60: original && library.Native60, Language: game.WiiU ? library.Language : Wiiu.LyricLanguage.English);
         Items = _Items(game, original);
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
+        ExtraSection[] online = inGame || MobileHost.Active ? [] : [ExtraSection.Online];
         Sections = game.WiiU
-            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
+            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, .. online, ExtraSection.Achievements]
             : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
         _Read();
         _Reset();
@@ -90,7 +114,8 @@ internal sealed class ExtraPages
         var link = OperatingSystem.IsWindows() && game.Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL;
         return
         [
-            Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
+            Improvement.Mute, Improvement.Pause, Improvement.Music, Improvement.Reduction,
+            Improvement.Aspect, Improvement.Interpolation,
             .. original ? NATIVE_OPTION : [],
             .. game.WiiU ? WII_U_OPTIONS : HANDHELD_OPTIONS,
             .. original ? BASE_GAME_FIXES : [],
@@ -100,13 +125,48 @@ internal sealed class ExtraPages
 
     private void _Read(bool clear = false)
     {
-        if (!Game.All[GameIndex].WiiU) return;
+        if (Handheld)
+        {
+            if (Fire)
+            {
+                var data = FireProgress.Awards(_folder);
+                _ReadHandheld(HandheldSet.FIRE, data.Earned, data.Details, clear);
+            }
+            else
+            {
+                var data = CrystalProgress.Awards(_folder);
+                _ReadHandheld(HandheldSet.CRYSTAL, data.Earned, data.Details, clear);
+            }
+
+            return;
+        }
 
         Progress = LyricProgress.Slots(_folder);
         _awardError = !_library.RecordAwards(Progress, clear);
+        var lyric = _library.Achievements;
+        _hasCounters = lyric.Bounces > FIRST;
+        AwardDetails = LyricAchievement.All.Select(a => lyric.Detail(a.Id, Progress)).ToArray();
+        _LoadAchievements(LyricAchievement.All, lyric.Has);
         var movement = _library.Movement;
         Awards = movement.Awards;
         Values = Values with { FasterHub = movement.Hub, FasterStage = movement.Stage };
+    }
+
+    private void _ReadHandheld(HandheldSet set, int[] earned, string[] details, bool clear)
+    {
+        _awardError = !_library.RecordHandheld(set, earned, clear, out var record);
+        AwardDetails = details;
+        AwardDetails[set.Completion - STEP] = record.Progress;
+        _LoadAchievements(set.Items, record.Has);
+    }
+
+    private void _LoadAchievements(Achievement[] items, Func<int, bool> has)
+    {
+        Catalog = items;
+        Earned = items.Select(a => has(a.Id)).ToArray();
+        EarnedCount = Earned.Count(value => value);
+        AwardGroups = items.GroupBy(a => a.Category).Select(group =>
+            new AwardGroup(group.Key, group.First().Id - STEP, group.Count(), group.Count(a => has(a.Id)))).ToArray();
     }
 
     private void _Reset()
@@ -121,6 +181,7 @@ internal sealed class ExtraPages
             Values = Values with
             {
                 Quick = _library.QuickLink,
+                Music = _library.Music,
                 Muted = _library.MuteInBackground,
                 Paused = _library.PauseInBackground
             };
@@ -171,21 +232,54 @@ internal sealed class ExtraPages
             if (changed == Values) return;
 
             Values = changed;
-            if (Item is Improvement.HubRun or Improvement.StageRun or Improvement.Completion or Improvement.KnucklesFix or Improvement.Native60)
+            if (Item is Improvement.Language or Improvement.HubRun or Improvement.StageRun
+                or Improvement.Completion or Improvement.KnucklesFix or Improvement.Native60)
                 _reset?.Invoke();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
     }
 
+    internal bool ConfigureRoom(IDictionary<string, string?> environment)
+    {
+        const string setting = "BOOM_REMOTE_PLAY", open = "BOOM_REMOTE_OPEN", port = "7845", enabled = "1";
+        if (Current != ExtraSection.Online || Room == RoomAction.Join || !Actionable) return false;
+
+        if (Room == RoomAction.Local)
+        {
+            environment.Remove(open);
+            return environment.Remove(setting);
+        }
+
+        environment[setting] = port;
+        environment[open] = enabled;
+        return true;
+    }
+
     internal void Select(int index)
     {
+        if (Confirming) return;
+
         Section = index;
         _Reset();
     }
 
     internal void SelectRow(int row)
     {
+        if (Confirming) return;
+
         Row = row;
+        if (Browsing)
+        {
+            if (!_awardError) Message = null;
+            if (CanClear) return;
+
+            var group = AwardGroups.Last(item => item.Start <= Row);
+            int first = Math.Max(group.Start, Row - AWARD_ROWS + STEP);
+            int last = Math.Min(Row, group.Start + group.Length - AWARD_ROWS);
+            ScrollTop = Math.Clamp(ScrollTop, first, last);
+            return;
+        }
+
         if (Current != ExtraSection.Improvement) return;
 
         Message = null;
@@ -194,6 +288,14 @@ internal sealed class ExtraPages
 
     internal void Scroll(int lines)
     {
+        if (Confirming) return;
+
+        if (Browsing)
+        {
+            SelectRow(Row + Math.Clamp(lines, -Row, _awardLength - STEP - Row));
+            return;
+        }
+
         if (Current != ExtraSection.Improvement || !CanScroll) return;
 
         ScrollTop += Math.Clamp(lines, -ScrollTop, Items.Length - VISIBLE_ROWS - ScrollTop);
@@ -209,12 +311,13 @@ internal sealed class ExtraPages
         if (CanClear)
         {
             _Read(clear: true);
+            SelectRow(FIRST);
             if (!_awardError) _reset?.Invoke();
             Message = _awardError
                 ? WRITE_ERROR
-                : Awards == LyricAwards.None
-                    ? AWARDS_CLEARED
-                    : AWARDS_EARNED;
+                : HasAwards
+                    ? AWARDS_EARNED
+                    : AWARDS_CLEARED;
             return;
         }
 
@@ -234,6 +337,8 @@ internal sealed class ExtraPages
             ExtraSection.Progress => Progress.Length,
             ExtraSection.Backups => Backups.Length,
             ExtraSection.Improvement => Items.Length,
+            ExtraSection.Achievements when Browsing => _awardLength,
+            ExtraSection.Online => ROOM_ACTIONS.Length,
             _ => FIRST
         };
         if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);
@@ -243,6 +348,11 @@ internal sealed class ExtraPages
         {
             Accept = false;
             Confirming = true;
+        }
+        else if (confirm && Browsing)
+        {
+            var group = ActiveGroup;
+            SelectRow((group.Start + group.Length) % Catalog.Length);
         }
     }
 }

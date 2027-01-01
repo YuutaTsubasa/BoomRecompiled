@@ -36,12 +36,13 @@ internal static unsafe partial class Renderer
 
             if (program.Vs.VertexBuffers.Any(slot => (uint)slot >= VERTEX_SLOTS)) return null;
 
+            _args = args;
+            _range = _FindBatchIndices(s, args);
             _textures.Clear();
             if (!_Textures(s.PsTex, s.PsSampler, program.Ps.Textures, EMPTY) ||
                 !_Textures(s.VsTex, s.VsSampler, program.Vs.Textures, ShaderDecompiler.VS_TEXTURE_BASE)) return null;
 
             _program = program;
-            _args = args;
             _instances = (int)Math.Max(ENABLED, args.Instances);
             _bindings.Clear();
             if (!_Indices(s) || !_Uniforms(s) || !_Vertices(s)) return null;
@@ -83,7 +84,7 @@ internal static unsafe partial class Renderer
             {
                 var (unit, kind) = binding;
                 var t = addresses[unit];
-                if (!Surfaces.CachedTexture(t, out var surface)) return false;
+                if (!Surfaces.CachedTexture(t, _args.Count, _range.CacheOffset.HasValue, out var surface)) return false;
 
                 var swizzle = surface == null ? DISABLED : M.R32(t + COMPONENT_OFFSET);
                 var words = samplers[unit];
@@ -92,10 +93,24 @@ internal static unsafe partial class Renderer
             });
         }
 
+        private static DrawRange _FindBatchIndices(GpuState state, DrawArgs args)
+        {
+            var (mode, count, _, _, type, indices, _) = args;
+            if (indices == 0 || mode == QUADS || type is not (U16_BE or U16_LE) || _shortIndices is not { } cache ||
+                !ShortIndexCache.Supports(count) || !M.IsMapped(indices, count * HALF_BYTES)) return default;
+
+            var source = new ReadOnlySpan<ushort>(M.Base + indices, (int)count);
+            return cache.TryFind(indices, source, (ushort)state.RestartIndex, type == U16_BE, out var entry)
+                ? _CachedRange(entry, count)
+                : default;
+        }
+
         private bool _Indices(GpuState s)
         {
             var (mode, count, first, _, type, indices, _) = _args;
             _indexBytes = EMPTY;
+            if (_range.CacheOffset.HasValue) return _payload.Begin(EMPTY);
+
             if (indices == 0 && mode != QUADS)
             {
                 _range = new(false, first, first + count - ENABLED, count);
@@ -198,7 +213,7 @@ internal static unsafe partial class Renderer
             Gl.UseProgram(_program.Id);
             fixed (byte* data = _payload.Bytes)
             {
-                if (_range.Indexed) Gl.NamedBufferData(_indexBuffer, _indexBytes, data, Gl.STREAM_DRAW);
+                if (_range.Indexed && !_range.CacheOffset.HasValue) Gl.NamedBufferData(_indexBuffer, _indexBytes, data, Gl.STREAM_DRAW);
                 var source = (nint)data;
                 _bindings.ForEach(binding => _UploadBinding(binding, (byte*)source));
             }

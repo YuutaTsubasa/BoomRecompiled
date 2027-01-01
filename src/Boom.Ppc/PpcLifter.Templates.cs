@@ -145,10 +145,10 @@ public static partial class PpcLifter
     private const string SQRT = "System.Math.Sqrt({0})";
     private const string RECIPROCAL = "1.0 / {0}";
     private const string PRODUCT = "{0} * {1}";
-    private const string FUSED_SUBTRACT = "System.Math.FusedMultiplyAdd({0}, {1}, -{2})";
-    private const string FUSED_ADD = "System.Math.FusedMultiplyAdd({0}, {1}, {2})";
-    private const string NEGATED_FUSED_SUBTRACT = "-System.Math.FusedMultiplyAdd({0}, {1}, -{2})";
-    private const string NEGATED_FUSED_ADD = "-System.Math.FusedMultiplyAdd({0}, {1}, {2})";
+    private const string FUSED_SUBTRACT = "Ppc.FusedMultiplyAdd({0}, {1}, -{2})";
+    private const string FUSED_ADD = "Ppc.FusedMultiplyAdd({0}, {1}, {2})";
+    private const string NEGATED_FUSED_SUBTRACT = "-Ppc.FusedMultiplyAdd({0}, {1}, -{2})";
+    private const string NEGATED_FUSED_ADD = "-Ppc.FusedMultiplyAdd({0}, {1}, {2})";
     private const string SET_DOUBLE = "{{ double r = {0}; {1} = r;{2} }}";
     private const string SELECT_SIGN = "({0} >= 0.0 ? {1} : {2})";
     private const string RECIPROCAL_SQRT = "1.0 / System.Math.Sqrt({0})";

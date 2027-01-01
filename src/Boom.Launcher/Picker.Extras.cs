@@ -28,6 +28,7 @@ internal sealed unsafe partial class Picker
         ExtraSection.Achievements => ACHIEVEMENTS_LABEL,
         ExtraSection.Backups => BACKUPS_LABEL,
         ExtraSection.Improvement => IMPROVEMENT_LABEL,
+        ExtraSection.Online => ONLINE_LABEL,
         _ => GUIDE
     };
 
@@ -49,6 +50,7 @@ internal sealed unsafe partial class Picker
         else if (extra.Current == ExtraSection.Achievements) _DrawAchievements(extra, accent);
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
         else if (extra.Current == ExtraSection.Improvement) _DrawImprovements(extra, accent, scale);
+        else if (extra.Current == ExtraSection.Online) _DrawOnline(extra, accent);
         else _Controls(selected, controller);
     }
 
@@ -108,6 +110,8 @@ internal sealed unsafe partial class Picker
         if (y >= SECTION_Y && y < SECTION_Y + SECTION_H && x < GUIDE_X + cell * extra.Sections.Length)
             extra.Select((int)(x - GUIDE_X) / cell);
         else if (extra.Current == ExtraSection.Improvement) return _ClickImprovement(extra, x, y);
+        else if (extra.Current == ExtraSection.Achievements) return _ClickAchievement(extra, x, y);
+        else if (extra.Current == ExtraSection.Online) return _ClickOnline(extra, x, y);
         else if (extra.Current == ExtraSection.Backups && x < GUIDE_X + GUIDE_WIDTH && y >= HISTORY_Y)
             return _ClickHistory(extra, x, y);
 

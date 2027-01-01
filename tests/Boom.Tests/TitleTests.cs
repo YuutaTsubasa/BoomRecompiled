@@ -151,6 +151,7 @@ internal static class TitleTests
 
     internal static void DesktopCardPreparation()
     {
+        const string fire = "fi", fireCache = "portable-v2", crystalCache = "portable-v1";
         const string entry = "Program.cs", body = "return 0;", image = "card.3ds", bin = "bin";
         const string code = "code.bin", header = "exheader.bin", run = "--run-local";
         const int original = 0, alternate = 1;
@@ -167,6 +168,7 @@ internal static class TitleTests
             {
                 Equal(true, LocalBuild.CanPrepare(game));
                 var cache = library.PreparedDirectory(game, original);
+                Equal(game.Id == fire ? fireCache : crystalCache, Path.GetFileName(cache));
                 Equal(false, cache == library.BuildDirectory(game));
                 Equal(Path.GetDirectoryName(cache), Path.GetDirectoryName(library.Scratch(game, Guid.NewGuid())));
                 Compiler.GameCompiler.Compile(source.FullName, Path.Combine(cache, bin), game.Assembly);

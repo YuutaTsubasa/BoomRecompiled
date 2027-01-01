@@ -67,12 +67,15 @@ internal static unsafe partial class Renderer
     }
 
     private const int PROGRAM_PHASE = 0, STATE_PHASE = 1, VERTEX_PHASE = 2, TEXTURE_PHASE = 3;
-    private const int U32_LE = 1, U16_BE = 4, U32_BE = 9;
+    private const int U16_LE = 0, U32_LE = 1, U16_BE = 4, U32_BE = 9;
     private const int QUAD_VERTICES = 4, QUAD_INDICES = 6;
 
     private static DrawRange _PrepareIndices(GpuState state, uint mode, uint count, uint first, uint type, uint indices)
     {
         if (indices == 0 && mode != QUADS) return new(false, first, first + count - 1, count);
+
+        if (GpuThread.BATCH_COMMANDS && mode != QUADS && type is U16_LE or U16_BE && ShortIndexCache.Supports(count))
+            return _CachedIndices(state, count, type, indices);
 
         var size = mode == QUADS ? count / QUAD_VERTICES * QUAD_INDICES : count;
         var bytes = checked((int)size * WORD_BYTES);
@@ -83,6 +86,35 @@ internal static unsafe partial class Renderer
             Gl.NamedBufferData(_indexBuffer, bytes, address, Gl.STREAM_DRAW);
             return range;
         }
+    }
+
+    private static ShortIndexCache? _shortIndices;
+    private static uint _shortBuffer;
+
+    private static DrawRange _CachedIndices(GpuState state, uint count, uint type, uint indices)
+    {
+        var cache = _shortIndices ??= new(_UploadIndices);
+        var source = new ReadOnlySpan<ushort>(M.Base + indices, (int)count);
+        var staging = MemoryMarshal.Cast<byte, ushort>(_Staging(source.Length * HALF_BYTES));
+        var entry = cache.Get(indices, source, (ushort)state.RestartIndex, type == U16_BE, staging);
+        return _CachedRange(entry, count);
+    }
+
+    private static DrawRange _CachedRange(ShortIndexCache.Slice entry, uint count) =>
+        new(true, entry.Min > entry.Max ? DISABLED : entry.Min, entry.Max, count, entry.ByteOffset);
+
+    private static void _UploadIndices(int offset, ReadOnlySpan<ushort> data)
+    {
+        if (_shortBuffer == 0)
+        {
+            uint buffer;
+            Gl.CreateBuffers(ENABLED, &buffer);
+            _shortBuffer = buffer;
+        }
+
+        if (offset == 0) Gl.NamedBufferData(_shortBuffer, ShortIndexCache.CAPACITY_BYTES, null, Gl.STREAM_DRAW);
+        fixed (ushort* source = data)
+            Gl.NamedBufferSubData(_shortBuffer, offset, data.Length * HALF_BYTES, source);
     }
 
     private static DrawRange _ExpandIndices(GpuState state, uint mode, uint count, uint first, uint type, uint indices, uint size, byte* address)
@@ -200,7 +232,14 @@ internal static unsafe partial class Renderer
             Gl.PrimitiveRestartIndex(indexType is U32_LE or U32_BE ? s.RestartIndex : Mask(s.RestartIndex, HALF_MASK));
         }
 
-        Gl.DrawElementsInstancedBaseVertex(prim, (int)range.Count, Gl.UNSIGNED_INT, null, inst, indices == 0 ? EMPTY : baseVertex);
+        if (range.CacheOffset is { } offset)
+        {
+            Gl.VertexArrayElementBuffer(_vao, _shortBuffer);
+            Gl.DrawElementsInstancedBaseVertex(prim, (int)range.Count, Gl.UNSIGNED_SHORT, (void*)offset, inst, baseVertex);
+            Gl.VertexArrayElementBuffer(_vao, _indexBuffer);
+        }
+        else Gl.DrawElementsInstancedBaseVertex(prim, (int)range.Count, Gl.UNSIGNED_INT, null, inst, indices == 0 ? EMPTY : baseVertex);
+
         if (!restart) return;
 
         Gl.Disable(Gl.PRIMITIVE_RESTART);

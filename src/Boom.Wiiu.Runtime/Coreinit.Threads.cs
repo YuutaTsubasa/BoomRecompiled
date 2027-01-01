@@ -6,6 +6,11 @@ namespace Boom.Wiiu;
 
 internal static partial class Coreinit
 {
+    private const int MAX_PACED_PROCESSORS = 2;
+    private const ulong TRUNCATED_MILLISECOND = Guest.TIMER_HZ / MS_PER_SECOND;
+    private static readonly bool PACE_TRUNCATED_SLEEP = OperatingSystem.IsLinux() && !OperatingSystem.IsAndroid()
+        && Environment.ProcessorCount <= MAX_PACED_PROCESSORS;
+
     [Export("coreinit", "OSCreateThread")]
     public static void OsCreateThread(Cpu c)
     {
@@ -97,7 +102,10 @@ internal static partial class Coreinit
     public static void OsSleepTicks(Cpu c)
     {
         var ticks = Combine(ShiftLeft((ulong)c.r3, WORD_BITS), c.r4);
+        if (SemaphorePoll.ENABLED && c.SemaphorePoll.TryParkUntilRetry(ticks == POLL_TICKS)) return;
+
         var ms = (double)ticks * MS_PER_SECOND / Guest.TIMER_HZ;
+        if (PACE_TRUNCATED_SLEEP && ticks == TRUNCATED_MILLISECOND) ms = MIN_SLEEP;
         if (ms >= MIN_SLEEP) Threads.Sleep(TimeSpan.FromMilliseconds(ms));
         else Thread.Yield();
     }

@@ -9,8 +9,11 @@
     <Compile Include="../../src/LyricMusicMod.cs" />
     <Compile Include="../../src/Boom.Launcher/ReleaseCheck.cs" Link="ReleaseCheck.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotRaceService*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/FireActions.cs" Link="FireActions.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/CrystalActions.cs" Link="CrystalActions.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/Pica.TargetPair.cs" Link="Pica.TargetPair.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotWire.cs" Link="BotWire.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/BotNetwork.cs" Link="BotNetwork.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotLobby.cs" Link="BotLobby.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/SurfaceClear.cs" Link="SurfaceClear.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/LcdShaders.cs" Link="LcdShaders.cs" />
@@ -37,6 +40,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/StageWrites.cs" Link="Gpu/StageWrites.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/GfdVariants*.cs" Link="Gpu/%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/SubtitleBatch.cs" Link="Gpu/SubtitleBatch.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/ShortIndexCache.cs" Link="Gpu/ShortIndexCache.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/IndexExpansion.cs" Link="Gpu/IndexExpansion.cs" />
   </ItemGroup>
 
@@ -52,12 +56,16 @@
     <Compile Include="../../src/DisplayPair.cs" Link="DisplayPair.cs" />
     <Compile Include="../../src/GameMenu.cs" Link="GameMenu.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/BlockingWorkerPoll.cs" Link="BlockingWorkerPoll.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/SemaphorePoll.cs" Link="SemaphorePoll.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StepFile.cs" Link="StepFile.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/TitleAdvance.cs" Link="TitleAdvance.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PhotoView.cs" Link="PhotoView.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelOcclusion.cs" Link="LevelOcclusion.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/CraterTalk.cs" Link="CraterTalk.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LairVisibility.cs" Link="LairVisibility.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SlotCompletion.cs" Link="SlotCompletion.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricRoute.cs" Link="LyricRoute.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricActions.cs" Link="LyricActions.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelProfile.cs" Link="LevelProfile.cs" />
@@ -66,6 +74,8 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PadStep.cs" Link="PadStep.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/RemotePlay.cs" Link="RemotePlay.cs" />
+    <EmbeddedResource Include="../../tools/remote-play.html" LogicalName="Boom.Remote.html" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Kpad.cs" Link="Kpad.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/MouseInput.cs" Link="MouseInput.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPointer.cs" Link="EmbeddedPointer.cs" />
@@ -83,6 +93,7 @@
     <Compile Include="../../src/VideoOptions.cs" Link="VideoOptions.cs" />
     <Compile Include="../../src/FramePacer.cs" Link="FramePacer.cs" />
     <Compile Include="../../src/IndexRange.cs" Link="IndexRange.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/AudioBanks.cs" Link="AudioBanks.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/TunnelCue.cs" Link="TunnelCue.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />
@@ -105,6 +116,8 @@
     <Compile Include="../../src/MenuPreview.cs" Link="MenuPreview.cs" />
     <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
     <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
+    <Compile Include="../../src/Boom.Launcher/MobilePreparation.cs" Link="MobilePreparation.cs" />
+    <ProjectReference Include="../../src/Boom.Cli/Boom.Cli.csproj" />
     <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
     <Compile Include="../../src/Boom.Launcher/AndroidExport.cs" Link="AndroidExport.cs" />
     <Compile Include="../../src/Boom.Launcher/IosTransfer*.cs" Link="%(Filename)%(Extension)" />
@@ -118,8 +131,16 @@
     <Compile Include="../../src/Boom.Launcher/ExtraPages.cs" Link="ExtraPages.cs" />
     <Compile Include="../../src/Boom.Launcher/ImprovementValues.cs" Link="ImprovementValues.cs" />
     <Compile Include="../../src/Boom.Launcher/MovementReward.cs" Link="MovementReward.cs" />
-    <Compile Include="../../src/Boom.Launcher/CrystalProgress.cs" Link="CrystalProgress.cs" />
+    <Compile Include="../../src/Boom.Launcher/Achievement.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalAchievement.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/HandheldRecord.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/FireAchievement.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/FireProgress*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalLinkProgress.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalProgress*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/LyricProgress.cs" Link="LyricProgress.cs" />
+    <Compile Include="../../src/Boom.Launcher/LyricAchievement.cs" Link="LyricAchievement.cs" />
+    <Compile Include="../../src/Boom.Launcher/LyricRecord.cs" Link="LyricRecord.cs" />
     <Compile Include="../../src/Boom.Launcher/SaveBackups.cs" Link="SaveBackups.cs" />
     <Compile Include="../../src/Boom.Launcher/KeyImport.cs" Link="KeyImport.cs" />
     <Compile Include="../../src/Boom.Launcher/LocalBuild.cs" Link="LocalBuild.cs" />

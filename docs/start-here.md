@@ -9,13 +9,18 @@ separate SDK is needed. This preview contains no games or keys.
    run chmod +x BoomRecompiled. Windows and Linux use OpenGL 4.5 by default.
    Windows includes optional Vulkan. Mac uses the included MoltenVK backend.
 2. Choose No File and select your own supported copy. Shattered Crystal
-   and Fire & Ice use decrypted US or European .cci or .3ds images.
-   Use Change ROM to switch copies. European saves are separate.
+   and Fire & Ice accept decrypted US or European .cci and .3ds images
+   or a matching decrypted base-game .cia. Use Choose Again if you select
+   the wrong game. To replace a linked file, use Settings > Change ROM.
+   If you moved the file, select Relink ROM and choose its new location.
+   Keep the same region to use your saves. US and European saves are separate.
    For the US version of Rise of Lyric,
    choose a decrypted folder containing code, content and meta, a WUA
    containing the base game, or a WUX with both keys. Keep your source
    available. Mobile Export still needs WUX and both keys for Rise of Lyric.
 3. Keep the launcher open while it verifies and prepares your game locally.
+   If verification fails, use Settings > Change ROM. If the build fails,
+   check free space and memory, then select Prepare again.
    The first build may take several minutes. Select the prepared panel again,
    then press Enter or Start. Save before using F1 and Return to Games.
 
@@ -38,11 +43,14 @@ the project page for the Files transfer and signing requirements.
 
 1. Windows 執行 BoomRecompiled.exe。Linux x64 與 Apple Silicon 執行 ./BoomRecompiled。
    Windows 和 Linux 預設使用 OpenGL 4.5。Windows 可選 Vulkan，Mac 已附 MoltenVK。
-2. 選 No File，指定自己持有的遊戲。SC 和 FI 需要已解密的美版或歐版 .cci 或 .3ds。
-   可用 Change ROM 切換版本，歐版存檔獨立保存。
+2. 選 No File，指定自己持有的遊戲。SC 和 FI 支援已解密的美版或歐版 .cci、.3ds，
+   或內容相符的已解密 .cia 遊戲本體。選錯遊戲時按 Choose Again 重選。
+   已連結的遊戲可以從 Settings > Change ROM 換檔。搬移檔案後選 Relink ROM，
+   再指定新位置。美版與歐版存檔分開，請選相同區域以沿用原存檔。
    美版 RoL 可選已解密的遊戲資料夾（含 code、content 和 meta）、含本體的 .wua，
    或 .wux 加兩把金鑰。遊玩時請保留原檔。行動版匯出仍需 .wux 和兩把金鑰。
-3. 等待首次驗證及建置，完成後再選遊戲，按 Enter 或 Start 進入原作選單。
+3. 驗證失敗時從 Settings > Change ROM 重選。建置失敗時請檢查剩餘磁碟空間和
+   記憶體，再選 Prepare 重試。建置完成後再選遊戲，按 Enter 或 Start 進入原作選單。
    返回前請先存檔，再按 F1 選 Return to Games。
 
 行動版匯出

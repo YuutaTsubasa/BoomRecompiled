@@ -15,6 +15,9 @@ Use `--vulkan` for a prepared Vulkan build, `--binding PATH` for another
 local rol.json or `--resume DIRECTORY` to copy File 1 from a previous test
 into the new run. A resumed run counts as a checkpoint test only.
 
+Use [the replay probe](netplay-replay.md) to compare controller reads and
+sampled guest state across two noninteractive runs of the same route.
+
 ## OpenGL timing
 
 Run `python tools/rol-gl-stats.py $run --first 1 --last 900` on a local
@@ -115,6 +118,38 @@ Exit 2 indicates a read or format error. Exit 0 means no matching intervals
 were found. Sparse sampling and moving effects can hide a stall, and a
 static menu or repeated camera position can trigger a match. Check the
 original frames before reporting a regression.
+
+## Lyric’s Tomb checkpoint and tube (#261)
+
+Use **Save + Quit** after the fight outside the tomb, while Sonic is still
+on the first solo route. Keep a copy of File 1 for a second run with
+`--resume`. Completion percentage alone cannot identify a checkpoint.
+Record the game version, renderer and movement settings. Record
+**Native 60 FPS (Experimental)** separately from the interpolation rate.
+
+1. Load File 1 from the title screen. Repeat in a fresh process from the
+   same save. Look for Knuckles with the whole team at the entrance to
+   the round room. Capture the starting view before moving the camera.
+2. Hold the left stick straight ahead **past the middle of the round floor**
+   toward the far arch. The screen should fade and the camera should show
+   a crystal with beams of light. This sequence runs in the level. The
+   earlier `L01-04.bk2` movie can be absent on reload. Check the picture
+   and verify that control passes to Sonic at the first spin ramp.
+3. At the last blue bounce pad below the gold tube, start on the flat
+   platform to its left. Hold right without jumping. Look for a blue trail
+   into the tube, then verify that Sonic reaches the platform with a beam
+   of light and can move there. Capture the approach, launch, tube entry
+   and landing separately.
+4. Repeat the approach with **Native 60 FPS (Experimental)** enabled.
+   The game should use its original 30 FPS cap just before the bounce
+   and resume targeting 60 once Sonic enters the tube. The title bar
+   averages a full second and may miss this brief change. Check the
+   sequence of game frame limits when investigating timing.
+
+Keep the two outcomes separate. Record whether the scene starts after
+walking across the room and whether Sonic enters the tube. For a missed
+launch, record the direction held and the timing of any jump relative to
+contact with the pad. Save a successful attempt for comparison.
 
 ## Evidence
 

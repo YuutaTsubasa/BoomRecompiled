@@ -149,6 +149,23 @@ internal sealed class StoryCoop
         return players;
     }
 
+    internal uint[]? ReplayHeroes()
+    {
+        const uint state = 0x1B48, speed = 0x161C, missing = uint.MaxValue, actorBytes = HUMAN + sizeof(byte);
+        if (!_supported || _area == Area.Other) return null;
+
+        static uint[] Sample(uint slot)
+        {
+            var actor = M.R32(slot);
+            if (_Human(actor) is not { } human || !M.IsMapped(actor, actorBytes))
+                return [missing, missing, missing];
+
+            return [(uint)human, M.R32(actor + state), M.R32(actor + speed)];
+        }
+
+        return [.. Sample(ROSTER), .. Sample(TAILS), .. Sample(KNUCKLES), .. Sample(AMY)];
+    }
+
     private static int? _Human(uint actor)
     {
         if (actor < Runtime.DEFAULT_HEAP_START || actor >= Runtime.DEFAULT_HEAP_END - HUMAN ||

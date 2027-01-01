@@ -14,7 +14,12 @@ internal static unsafe partial class Surfaces
             GPU_WRITTEN_AT.Find(d.Image, d.Width, d.Height) == s;
     }
 
-    internal static bool CachedTexture(uint texture, out GlSurface? surface)
+    private static bool _CanRecordWriter(GlSurface gpu, SurfaceDesc d, uint elements, bool cachedIndices) =>
+        gpu.Fmt.Compressed
+            ? gpu.Address == d.Image && _View(gpu).CanRecordCompressed(_View(d), elements, gpu.GpuWritten, gpu.Dirty, cachedIndices)
+            : gpu.Format == d.Format;
+
+    internal static bool CachedTexture(uint texture, uint elements, bool cachedIndices, out GlSurface? surface)
     {
         surface = null;
         if (texture == 0) return true;
@@ -25,7 +30,7 @@ internal static unsafe partial class Surfaces
 
         if (GPU_WRITTEN_AT.Find(d.Image, d.Width, d.Height) is { } gpu)
         {
-            if (gpu.Fmt.Compressed || gpu.Format != d.Format) return false;
+            if (!_CanRecordWriter(gpu, d, elements, cachedIndices)) return false;
 
             surface = gpu;
             return true;

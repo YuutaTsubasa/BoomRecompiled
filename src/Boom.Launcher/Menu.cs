@@ -11,7 +11,7 @@ internal static unsafe partial class Program
         private const int SCALE_COUNT = 4;
         private const string SETTINGS_ERROR = "Cannot save display settings.", IMAGE_DIRECTORY = "__ROMs__";
         private const string IMAGE_ERROR = "Cannot open the game. Check the image, keys and file permissions.";
-        private const string EMPTY_MESSAGE = "", INCOMPLETE = "Game build incomplete. See START-HERE.txt.";
+        private const string EMPTY_MESSAGE = "", INCOMPLETE = "Build incomplete. Select Prepare again or see START-HERE.txt.";
         private const string FAILURE_SEPARATOR = " - ";
         private const int FRAME_DELAY_MS = 6;
 
@@ -43,6 +43,7 @@ internal static unsafe partial class Program
 
         public void LoadPreviews() => Array.ForEach(Game.Indices, i =>
         {
+            view.Relink[i] = !MobileHost.Active && !Game.All[i].WiiU && _files[i] == null && library.HasBinding(Game.All[i]);
             if (_files[i] == null) return;
 
             view.NeedsBuild[i] = !MobileHost.Active && !library.HasBuild(Game.All[i], _files[i]!.Version);
@@ -52,7 +53,7 @@ internal static unsafe partial class Program
         public bool Frame()
         {
             _PollBuild();
-            _PollAndroid();
+            _PollImport();
 #if BOOM_PORTABLE
             _PollExport();
 #endif
@@ -113,7 +114,7 @@ internal static unsafe partial class Program
                 view.BuildIndex = index;
                 view.BuildStage = _build.Stage;
             }
-            catch (InvalidOperationException ex) { _message = ex.Message; }
+            catch (InvalidOperationException ex) { _message = Game.All[index].Name + FAILURE_SEPARATOR + ex.Message; }
         }
 
         private void _Built(int index)
@@ -139,6 +140,7 @@ internal static unsafe partial class Program
         private void _Draw()
         {
             _SyncExtras();
+            if (view.Extras is { Current: ExtraSection.Improvement } page) view.MusicSetting = page.Values.Music;
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             view.Video = _video[_selected];
             view.Native60 = _Native60(_selected);
@@ -286,81 +288,35 @@ internal static unsafe partial class Program
             try
             {
                 var current = _files[_selected];
-                if (!replace && current != null)
-                {
-                    try { current.Validate(game); }
-                    catch { preloads.Reset(_selected); _files[_selected] = null; view.Open(Page.Games); throw; }
-                }
+                if (!replace && current != null) _ValidateLink(game, current);
 
                 if (replace || current == null) _BindGame(game, replace);
                 else if (view.NeedsBuild[_selected]) _Prepare(game);
                 else if (view.Page == Page.Games) view.Open(Page.Title);
                 else _StartGame(game, current);
             }
-            catch (Exception ex)
-            {
-                _message = ex is InvalidDataException or InvalidOperationException ? ex.Message :
-                    IMAGE_ERROR;
-            }
+            catch (Exception ex) { _OpenError(game, replace, ex); }
         }
 
-        private void _BindGame(Game game, bool replace)
+        private void _OpenError(Game game, bool replace, Exception error)
         {
-            if (AndroidHost.HasPicker && (replace || !library.HasBuild(game)))
-            {
-                _PickAndroid(game);
-                return;
-            }
-
-            view.Pause();
-            if (MobileHost.Active) _AcceptFiles(game, library.Import(game));
-            else _ChooseFiles(game);
+            if (!game.WiiU && !MobileHost.Active && (replace || _files[_selected] == null))
+                view.CardError(game, error);
+            else _message = error is InvalidDataException or InvalidOperationException ? error.Message : IMAGE_ERROR;
         }
 
-        private void _AcceptFiles(Game game, GameFiles current)
+        private void _ValidateLink(Game game, GameFiles files)
         {
-            library.Bind(game, current);
-            _keys.Keep();
-            preloads.Reset(_selected);
-            _files[_selected] = current;
-            view.Rebind(_selected);
-            if (MobileHost.Active) view.LoadPreview(_selected, library.Preview(game, current.Version));
-            view.Open(Page.Games);
-            if (MobileHost.Active) return;
-
-            if (!LocalBuild.CanPrepare(game))
+            try { files.Validate(game); }
+            catch
             {
-                view.NeedsBuild[_selected] = !library.HasBuild(game, current.Version);
-                return;
-            }
-
-            _Prepare(game);
-        }
-
-        private void _StartGame(Game game, GameFiles current)
-        {
-            var info = library.Start(game, current);
-            if (MobileHost.Active)
-            {
-                if (MobileHost.Ios) QueueGame(info);
-                view.Loading(_selected, false);
-                view.Pause(release: true);
-                if (MobileHost.Ios) return;
-
-                _suspended = AndroidHost.Launch(game, info);
-                if (!_suspended) _message = STARTUP_ERROR;
+                preloads.Reset(_selected);
+                _files[_selected] = null;
+                view.Relink[_selected] = !game.WiiU && !MobileHost.Active;
+                view.Rebind(_selected);
                 view.Open(Page.Games);
-                return;
+                throw;
             }
-
-            var backups = library.Backups(game, current.Version);
-            _message = backups.Play(() => _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected)));
-            library.CheckAwards(game, current.Version);
-            _controls.Reset();
-            _displays[_selected] = library.Displays(game);
-            view.RefreshDisplays();
-            view.Open(Page.Games);
-            view.LoadPreview(_selected, library.Preview(game, _files[_selected]!.Version));
         }
     }
 }

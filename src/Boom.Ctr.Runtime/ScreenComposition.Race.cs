@@ -5,14 +5,17 @@ internal static partial class ScreenComposition
     private static class RaceLayout
     {
         internal const int LEFT = 938, TRACK_Y = 60, PORTRAIT_SIZE = 48, HEAD_SIZE = 60;
-        internal const int PLAYER_ROW = 77, RIVAL_ROW = 99, RIVAL_HEAD = 118, RIVAL_Y = 108;
+        internal const int PLAYER_STEM = 62, RIVAL_STEM = 115, RIVAL_HEAD = 118, RIVAL_Y = 108;
         internal static readonly Layer LANES = new(true, new(5, 64, 310, 49), new(LEFT + 5, TRACK_Y, 310, 49), Style.Tile);
         internal static readonly Layer[] STRIP = [WIDE, LANES, CRYSTAL[^1]];
         internal static Layer[] Track = STRIP;
+        internal static (int X, long Frame) Player = (NO_MASK, NO_SCENE), Rival = (NO_MASK, NO_SCENE);
         internal const int HUD_HEIGHT = 40, FINISH_X = 297, FINISH_TIMEOUT = 900;
-        internal static uint[] Display = [];
+        internal static uint[] Display = [], Hud = [];
+        internal static readonly int[] HEAD_ROWS = Enumerable.Range(EMPTY, HEAD_SIZE).ToArray();
+        internal static bool HeroReady, RivalReady;
         internal static readonly int[] ROWS = Enumerable.Range(EMPTY, HUD_HEIGHT).ToArray();
-        internal static long Finish = NO_SCENE;
+        internal static long Finish = NO_SCENE, Results = NO_SCENE;
         internal static readonly Layer[] RETRY = [
             BACKDROP, PANORAMA, new(true, new(0, 168, 320, 72), new(48, 611, 432, 97), Style.Card)];
         internal static readonly Layer[] SUMMARY = [
@@ -42,44 +45,76 @@ internal static partial class ScreenComposition
                Count(bottom, BOTTOM.W, RACE_LANE, static p => !BitHelper.HasAny(p, DARK_MASK)) >= LANE_SAMPLES;
     }
 
-    private static int _Marker(uint[] bottom, int y, Predicate<uint> match)
+    private static (int X, long Frame) _Marker(uint[] bottom, int y, long frame, (int X, long Frame) previous)
     {
+        const int light = 128, stemWidth = 6, margin = 12;
+        static bool Lit(uint p) => _Red(p) > light || _Green(p) > light || _BlueChannel(p) > light;
         int offset = y * BOTTOM.W;
-        int first = Array.FindIndex(bottom, offset, BOTTOM.W, match);
-        if (first < EMPTY) return NO_MASK;
+        int width = BOTTOM.W - margin * PORTRAIT_SCALE;
+        int first = Array.FindIndex(bottom, offset + margin, width, Lit);
+        int last = Array.FindLastIndex(bottom, offset + margin + width - 1, width, Lit);
+        if (first >= EMPTY && last - first <= stemWidth) return ((first + last + 1) / PORTRAIT_SCALE - offset, frame);
 
-        int last = Array.FindLastIndex(bottom, offset + BOTTOM.W - 1, BOTTOM.W, match);
-        return (first + last + 1) / PORTRAIT_SCALE - offset;
+        return _scene == RaceLayout.Track && frame - previous.Frame is >= EMPTY and <= STAGE_LINGER
+            ? previous : (NO_MASK, NO_SCENE);
     }
 
-    private static Layer _Racer(int x, int sourceY, int y)
+    private static void _PortraitTile(uint[] bottom, int x, int y, ref bool ready)
     {
-        const int head = RaceLayout.HEAD_SIZE, size = RaceLayout.PORTRAIT_SIZE;
-        int left = Math.Clamp(x - head / PORTRAIT_SCALE, EMPTY, BOTTOM.W - head);
-        return new(true, new(left, sourceY, head, head),
+        const int head = RaceLayout.HEAD_SIZE, radius = head / PORTRAIT_SCALE;
+        if (x < radius || x > BOTTOM.W - radius)
+        {
+            if (!ready) Array.Copy(bottom, y * BOTTOM.W, RaceLayout.Hud, y * BOTTOM.W, head * BOTTOM.W);
+            return;
+        }
+
+        Array.ForEach(RaceLayout.HEAD_ROWS, row =>
+        {
+            int start = (y + row) * BOTTOM.W;
+            Array.Copy(bottom, start + x - radius, RaceLayout.Hud, start, head);
+        });
+        ready = true;
+    }
+
+    private static Layer _Racer(int x, int sourceY, int y, bool ready)
+    {
+        const int radius = RaceLayout.HEAD_SIZE / PORTRAIT_SCALE, size = RaceLayout.PORTRAIT_SIZE;
+        int half = ready ? radius : Math.Min(x, BOTTOM.W - x);
+        int side = half * PORTRAIT_SCALE;
+        return new(true, new(ready ? EMPTY : x - half, sourceY + radius - half, side, side),
             new(RaceLayout.LEFT + x - size / PORTRAIT_SCALE, y, size, size), Style.Round);
     }
 
     private static Layer[] _RaceHud(uint[] top, uint[] bottom, long frame)
     {
-        int player = _Marker(bottom, RaceLayout.PLAYER_ROW, _Blue);
-        int rival = _Marker(bottom, RaceLayout.RIVAL_ROW, _Gold);
-        if (rival < RaceLayout.FINISH_X) RaceLayout.Finish = NO_SCENE;
+        var player = _Marker(bottom, RaceLayout.PLAYER_STEM, frame, RaceLayout.Player);
+        var rival = _Marker(bottom, RaceLayout.RIVAL_STEM, frame, RaceLayout.Rival);
+        if (rival.X < RaceLayout.FINISH_X) RaceLayout.Finish = NO_SCENE;
         else if (_StageVisible(top))
         {
             _RememberCounters(top);
             RaceLayout.Finish = frame;
         }
 
-        if (player < EMPTY || rival < EMPTY) return RaceLayout.STRIP;
+        if (RaceLayout.Hud.Length == EMPTY) RaceLayout.Hud = new uint[BOTTOM.W * BOTTOM.H];
+        if (_scene != RaceLayout.Track) RaceLayout.HeroReady = RaceLayout.RivalReady = false;
+        if (player.Frame == frame) _PortraitTile(bottom, player.X, EMPTY, ref RaceLayout.HeroReady);
+        if (rival.Frame == frame) _PortraitTile(bottom, rival.X, RaceLayout.RIVAL_HEAD, ref RaceLayout.RivalReady);
+        bool moved = _scene != RaceLayout.Track || player.X != RaceLayout.Player.X || rival.X != RaceLayout.Rival.X;
+        (RaceLayout.Player, RaceLayout.Rival) = (player, rival);
+        if (!moved) return RaceLayout.Track;
 
-        const int playerY = 12, playerIndex = 2, rivalIndex = 3;
-        var hero = _Racer(player, EMPTY, playerY);
-        var opponent = _Racer(rival, RaceLayout.RIVAL_HEAD, RaceLayout.RIVAL_Y);
-        var track = RaceLayout.Track;
-        if (track == RaceLayout.STRIP || track[playerIndex] != hero || track[rivalIndex] != opponent)
-            RaceLayout.Track = [WIDE, RaceLayout.LANES, hero, opponent, CRYSTAL[^1]];
+        if (player.X < EMPTY && rival.X < EMPTY)
+        {
+            RaceLayout.Track = RaceLayout.STRIP;
+            return RaceLayout.Track;
+        }
 
+        const int playerY = 12;
+        List<Layer> layers = [WIDE, RaceLayout.LANES];
+        if (player.X >= EMPTY) layers.Add(_Racer(player.X, EMPTY, playerY, RaceLayout.HeroReady));
+        if (rival.X >= EMPTY) layers.Add(_Racer(rival.X, RaceLayout.RIVAL_HEAD, RaceLayout.RIVAL_Y, RaceLayout.RivalReady));
+        RaceLayout.Track = [.. layers, CRYSTAL[^1]];
         return RaceLayout.Track;
     }
 
@@ -92,11 +127,34 @@ internal static partial class ScreenComposition
 
     internal static uint[] DisplayBottom(uint[] bottom)
     {
+        if (Current == RaceLayout.Track)
+        {
+            int lanes = RaceLayout.LANES.Source.Y * BOTTOM.W;
+            int button = CRYSTAL[^1].Source.Y * BOTTOM.W;
+            Array.Copy(bottom, lanes, RaceLayout.Hud, lanes, RaceLayout.LANES.Source.H * BOTTOM.W);
+            Array.Copy(bottom, button, RaceLayout.Hud, button, bottom.Length - button);
+            return RaceLayout.Hud;
+        }
+
         if (Current != RaceLayout.SUMMARY) return bottom;
 
         int start = RaceLayout.HUD_HEIGHT * BOTTOM.W;
         Array.Copy(bottom, start, RaceLayout.Display, start, bottom.Length - start);
         return RaceLayout.Display;
+    }
+
+    private static Layer[]? _AfterResults(uint[] top, uint[] bottom, long frame)
+    {
+        if (RaceLayout.Results == NO_SCENE) return null;
+
+        bool leaving = _scene == RaceLayout.SUMMARY || _scene == RaceLayout.RETRY || _scene == RaceLayout.RESULTS ||
+                       _scene == LOADING || _scene == TRANSITION;
+        if (leaving && frame - RaceLayout.Results is >= EMPTY and <= RaceLayout.FINISH_TIMEOUT &&
+            !_CrystalOverworld(top) && !_StageVisible(top))
+            return _LoadingCard(bottom) ? LOADING : TRANSITION;
+
+        RaceLayout.Results = NO_SCENE;
+        return null;
     }
 
     private static Layer[]? _CrystalResults(uint[] top, uint[] bottom, long frame)

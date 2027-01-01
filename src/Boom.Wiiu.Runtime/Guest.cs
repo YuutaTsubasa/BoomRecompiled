@@ -79,9 +79,12 @@ public static unsafe class Guest
         if (Runtime.FrameLimit is { } limiter && limiter.Matches(c.lr, target))
         {
             _entries[index](c);
-            c.r3 = limiter.Apply(c.r3, LiveOptions.Current.Native60 && PhotoCamera.GameClockRunning);
+            c.r3 = limiter.Apply(c.r3, LiveOptions.Current.Native60 && PhotoCamera.GameClockRunning &&
+                Runtime.Split?.AtTombTube() != true);
             return;
         }
+
+        if (target is CraterTalk.SEQUENCE or CraterTalk.DIALOG && CraterTalk.Intercept(c, target)) return;
 
         if (PhotoCamera.Intercept(c, target, index)) return;
 

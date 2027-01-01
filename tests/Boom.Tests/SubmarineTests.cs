@@ -16,6 +16,9 @@ internal static class SubmarineTests
     private static readonly Screens.Rect BASE = new(370, 30, 14, 3);
 
     private static readonly Screens.Rect RING = new(8, 8, 16, 12);
+    private static readonly Screens.Rect GRID = new(64, 40, 192, 144);
+    private static readonly Screens.Rect STAGE_MAP = new(936, 24, 320, 240);
+    private const uint WATER = 0x0056cb;
     private static readonly Screens.Rect START = new(102, 212, 116, 10);
     private static readonly Screens.Rect FAINT_FINISH = new(150, 18, 20, 4);
     private static readonly Screens.Rect LEFT_RAIL = new(117, 126, 4, 22);
@@ -57,7 +60,16 @@ internal static class SubmarineTests
             Equal(true, Screens.Map(touchX, touchY, out var x, out var y));
             Equal((middleX, middleY), (x, y));
 
+            _Paint(bottom, GRID, WATER);
+            Screens.Observe(top, bottom, frame++);
+            Equal(MAP, Screens.Current.Single(layer => layer.Touch).Destination);
+            Equal(false, Screens.Widen);
             _Paint(top, RING, GOLD);
+            Screens.Observe(top, bottom, frame++);
+            Equal(STAGE_MAP, Screens.Current.Single(layer => layer.Touch).Destination);
+            Equal(true, Screens.Widen);
+
+            Array.Fill(bottom, DARK);
             _Paint(bottom, START);
             _Paint(bottom, FAINT_FINISH);
             _Paint(bottom, LEFT_RAIL);

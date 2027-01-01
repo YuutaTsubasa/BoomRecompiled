@@ -10,13 +10,21 @@ compiles the game offline. This first step can take several minutes.
 Select **Prepare** if you previously linked an image. Select a prepared
 game to see its title screen and press **Start** or **Enter** to play.
 
-Keep the image and keys available. The 3DS games use `__work__/<id>/portable-v1/`.
-Rise of Lyric uses `__work__/rol/portable-v2/`. After upgrading from v0.1.2,
+Keep the image and keys available. Shattered Crystal uses `__work__/sc/portable-v1/`.
+Fire & Ice uses `__work__/fi/portable-v2/`. Select **Prepare** once for Fire & Ice
+after upgrading from v0.1.12 or earlier to fix crashes when switching characters.
+On mobile, import the game image directly or create a new desktop export.
+Rise of Lyric uses `__work__/rol/portable-v3/`. After upgrading from an earlier cache,
 select **Prepare** once for Rise of Lyric to rebuild its code. The save
 directory stays the same. Keep all of `__work__` private, including
 the settings, saves and generated game code. Back up saves before upgrading.
 Portable builds keep the same save paths and prepare their own cache once.
 No installation of PowerShell, a .NET SDK or a .NET runtime is needed.
+
+On x86 PCs without hardware fused multiply-add (FMA), newly prepared
+Rise of Lyric code can avoid expensive software FMA calls. Preparing the
+new portable cache includes this change. Source builds can rerun
+`scripts/build-game.ps1` for Rise of Lyric.
 
 Enabling **Knuckles Jump Fix** for the base game requires code generated
 with the HUD pause guard. Portable builds offer **Prepare** once if the
@@ -55,7 +63,7 @@ Only known RPX fingerprints are accepted. The v16 candidate comes from
 [the reference project's RPX checksum](https://github.com/Kaito-Shirakumo/Project-Boom-Boom-Boom-Recompiled/blob/111a17cd2126cae061dd9252c452cc2a0b483412/sdk/sonic/rpx.sha256).
 It has not been confirmed against a US v16 copy or tested in gameplay.
 An unrecognized executable stops preparation. Use the supported US base
-game in that case. The v16 portable cache is `__work__/rol/portable-v2-v16/`.
+game in that case. The v16 portable cache is `__work__/rol/portable-v3-v16/`.
 Source builds use `__work__/rol-v16/`. Both versions share the save directory.
 
 ### Rise of Lyric add-ons
@@ -73,9 +81,10 @@ For source checkouts, build the [launcher and tools](building.md#build-the-tools
 For Shattered Crystal or Fire & Ice, select the image in the desktop launcher.
 Select **Prepare** if the image is already linked. Both Debug and Release
 use the built-in compiler when a standalone build is missing. The launcher
-keeps the cache in the checkout's private `__work__/<id>/portable-v1` directory
+uses the private cache directories listed above
 with a version suffix for regional cards. Existing standalone builds take
-precedence, and both paths use the same saves.
+precedence, and both paths use the same saves. Rebuild existing standalone
+Fire & Ice builds to pick up the character switch fix.
 
 For Rise of Lyric or an optional standalone 3DS build, run one command
 below for a game you own. Use PowerShell 7 on Windows or follow
@@ -107,6 +116,8 @@ original image available and choose that same file in the launcher.
 
 ### Fire & Ice Bot Racing test
 
+For two separate computers, see the [private LAN experiment](bot-network.md).
+
 This is an experimental two-process test for [#171](https://github.com/YuutaTsubasa/BoomRecompiled/issues/171). A Windows test with two US copies reached the results screen on both sides after one racer completed three laps of Boulder Speedway. The test used scripted input. Separate controller assignments are still pending.
 
 Use two local instances of the same standalone FI build under the same OS account. Start from a disposable copy of your run directory with Thunder Island and a Bot Racer available. Append `--fi-host <guid>` to the game arguments for one instance and `--fi-guest <guid>` for the other. Use the same new GUID for both (PowerShell can generate one with `[guid]::NewGuid()`). Start the second process within one minute. Pass these arguments directly to the game runtime. The launcher has no pairing option yet.
@@ -135,7 +146,12 @@ revisions are unsupported. Changing the filename extension will not change
 the format or region. A CIA and its matching card use the same compiled
 files and saves.
 
-Use **Settings → Change ROM** to switch copies or retry a rejected image.
+On desktop, highlight **Shattered Crystal** or **Fire & Ice** to see the accepted formats. Select **Choose ROM** to link that game. If you pick the other title, select **Choose Again** to retry or **Cancel** to keep the existing link. After preparation, select the game and press **Enter** or **Start** to reach **Load Game**.
+
+If verification fails, use **Settings → Change ROM** to select a supported copy. If preparation fails, check free space and available memory, then select **Prepare** on the game panel to retry.
+
+If you move the image, restart the launcher and select the panel marked **Relink ROM**. Choose the same game at its new location. Keep the original region and the launcher's `__work__` folder to continue with your saves. Each title has its own game link and save directory.
+
 The launcher uses separate compiled files for each supported image. The
 two US formats share saves. European saves are stored in a separate
 `play-eu` directory. Switching back restores the original region's saves.

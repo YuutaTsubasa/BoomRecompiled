@@ -2,8 +2,7 @@ namespace Boom.Launcher;
 
 internal sealed class MovementReward
 {
-    private const string SYNERGY_TITLE = "And this is where the Synergy started";
-    private const string HEROES_TITLE = "The real heroes are the friends we make along the way.";
+    private const string SYNERGY_TITLE = LyricAchievement.SYNERGY, HEROES_TITLE = LyricAchievement.HEROES;
     private const string STORY_TASK = "Finish the story.", FULL_TASK = "Finish the game with 100% completion.";
     private const string HUB_LABEL = "Faster Hub Movement", STAGE_LABEL = "Faster Stage Movement";
     private const string HUB_HINT = "Increase the running speed of player-controlled heroes in hubs.";

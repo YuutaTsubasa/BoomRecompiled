@@ -7,10 +7,10 @@ internal sealed class LocalBuild : IDisposable
 {
     private const string SCRIPT = "build-game.ps1", SCRIPTS = "scripts", START = "START-HERE.txt";
     internal const string PREPARE = "--prepare-local", RUN = "--run-local";
-    internal const string CACHE = "portable-v1", PPC_CACHE = "portable-v2";
-    private const string START_FAILED = "Could not start game preparation. Extract the full ZIP to a writable folder.";
+    private const string FIRE = "fi", CARD_CACHE = "portable-v1", FIRE_CACHE = "portable-v2", PPC_CACHE = "portable-v3";
+    private const string START_FAILED = "Extract the full ZIP to a writable folder, then retry Prepare.";
     private const string FAILED = "Preparation failed. Check free space and memory, then select Prepare.";
-    private const string IMAGE = "Image verification failed. Select Change ROM and try a supported copy.";
+    private const string IMAGE = "Verification failed. Use Settings > Change ROM to try another copy.";
     private const string MANUAL = "Build this game first with scripts/build-game.ps1, then select it again.";
     private const string VERIFIED = "Verified ", MISMATCH = "SHA-256 mismatch", SIZE = "Unexpected image size";
     private const string VERIFYING = "Verifying", BUILDING = "Building";
@@ -33,6 +33,12 @@ internal sealed class LocalBuild : IDisposable
     internal static bool Portable => false;
 #endif
     internal static bool CanPrepare(Game game) => !MobileHost.Active && (Portable || !game.WiiU);
+
+    internal static string Cache(Game game) => game.WiiU
+        ? PPC_CACHE
+        : game.Id == FIRE
+            ? FIRE_CACHE
+            : CARD_CACHE;
 
     internal static string Host => Environment.ProcessPath ?? throw new InvalidOperationException(START_FAILED);
 

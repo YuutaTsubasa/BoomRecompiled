@@ -12,6 +12,7 @@
     <Compile Include="../../src/FramePacer.cs" />
     <Compile Include="../../src/ScreenLayout.cs" />
     <Compile Include="../../src/Boom.Vulkan/VulkanInterpolation.cs" />
+    <Compile Include="../../src/BitHelper.cs" />
     <Compile Include="../../src/BitHelper.Sdl.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/Gl.cs" />
     <Compile Include="../../src/Boom.$(Backend).Runtime/Gpu/Gl.Vulkan.cs" />

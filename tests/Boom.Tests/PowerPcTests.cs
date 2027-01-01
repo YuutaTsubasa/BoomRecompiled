@@ -8,6 +8,38 @@ namespace Boom.Tests;
 internal static class PowerPcTests
 {
     private const uint START = 0x10000;
+    private const uint FMADD = 0xFC00003A, FMADDS = 0xEC00003A, PS_MADD = 0x1000003A, PS_MADDS0 = 0x1000001C;
+    private const uint FMSUB = 0xFC000038, FNMADD = 0xFC00003E, FNMSUB = 0xFC00003C;
+    private const string FUSED_CALL = "Ppc.FusedMultiplyAdd(";
+    private const double UNIT = 1d, MIN_NORMAL_SINGLE = 1.17549435E-38f;
+    private static readonly double[] OPERANDS =
+    [
+        0d, -0d, UNIT, -UNIT, float.BitIncrement(1f), -float.MaxValue, float.MaxValue,
+        MIN_NORMAL_SINGLE, -MIN_NORMAL_SINGLE, float.Epsilon, double.Epsilon, double.MaxValue,
+        double.BitIncrement(UNIT), double.BitDecrement(UNIT), double.PositiveInfinity, double.NegativeInfinity, double.NaN
+    ];
+
+    internal static void FusedOperations()
+    {
+        var image = _Image();
+        uint[] opcodes = [FMADD, FMADDS, PS_MADD, PS_MADDS0, FMSUB, FNMADD, FNMSUB];
+        Array.ForEach(opcodes, opcode => Equal(true, _Decode(image, opcode).Code.Contains(FUSED_CALL), opcode));
+    }
+
+    internal static void FusedResults()
+    {
+        var cases = from left in OPERANDS
+                    from right in OPERANDS
+                    from addend in OPERANDS
+                    select (left, right, addend);
+        Array.ForEach(cases.ToArray(), item =>
+        {
+            var (left, right, addend) = item;
+            var expected = Math.FusedMultiplyAdd(left, right, addend);
+            var actual = Boom.Wiiu.Ppc.FusedMultiplyAdd(left, right, addend);
+            Equal(BitConverter.DoubleToUInt64Bits(expected), BitConverter.DoubleToUInt64Bits(actual), item);
+        });
+    }
 
     private static RpxImage _Image(int functions = 0, params string[] functionNames)
     {

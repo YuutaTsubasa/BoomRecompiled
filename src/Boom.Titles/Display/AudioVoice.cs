@@ -53,6 +53,8 @@ public sealed unsafe class AudioVoice : IDisposable
             throw new InvalidDataException("Invalid title music loop bounds.");
     }
 
+    public void SetGain(float gain) => SDL_SetAudioStreamGain(Stream, gain);
+
     public void Loop()
     {
         const int PIECES_PER_SECOND = 4;

@@ -18,7 +18,7 @@ internal static unsafe partial class Program
     private const string PRELOAD_OPTION = "--no-preload";
     private const string VULKAN_OPTION = "--vulkan-launcher", VULKAN_DRIVER = "vulkan";
     private const int NO_PARENT = 0, SUCCESS = 0;
-    private const string WII_FILTER = "Rise of Lyric (WUX, WUA or WiiULauncher.rpx)", CTR_FILTER = "Decrypted 3DS image";
+    private const string WII_FILTER = "Rise of Lyric (WUX, WUA or WiiULauncher.rpx)", CTR_FILTER = "{0} - decrypted US or EU game (.cci, .3ds, .cia)";
     private const string WII_PATTERN = "wux;wua;rpx", CTR_PATTERN = "cci;3ds;cia";
     private const string EXPORT_FILTER = "Rise of Lyric mobile export (WUX only)", EXPORT_PATTERN = "wux";
     private const string DISC_FILTER = "Wii U disc key (16 bytes)", DISC_PATTERN = "disckey;key;bin";
@@ -123,7 +123,7 @@ internal static unsafe partial class Program
     private static int _RunPicker(SDL_Window* window, SDL_Renderer* renderer, string root,
         Library library, string? shot, string message, bool noPreload)
     {
-        using var view = new Picker(renderer);
+        using var view = new Picker(renderer) { MusicSetting = library.Music };
         if (!MobileHost.Active) view.LoadControls(library);
         var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
         var disabled = MobileHost.Active || noPreload || parent == NO_PARENT && !MenuPipe.UseForLauncher;

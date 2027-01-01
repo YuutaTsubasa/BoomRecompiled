@@ -123,6 +123,7 @@ public static unsafe partial class Display
     private static void _ProcessEvents(ManualResetEventSlim exited, SDL_Window* window, bool headless, bool waiting,
         EventWaitHandle? cancel)
     {
+        using var awards = Launcher.HandheldEvents.Notice(headless);
         using var pads = new HandheldGamepads();
         var mouseDown = false;
         var deadline = SDL_GetTicks() + TIMEOUT_MS;
@@ -141,6 +142,7 @@ public static unsafe partial class Display
             }
 
             var foreground = MenuStartup.LauncherForeground;
+            awards?.Update(window, waiting, headless, foreground);
             pads.Update(waiting, headless, foreground);
             EventPump.RunUntil(drained);
             if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads.Handles, foreground, ref mouseDown);

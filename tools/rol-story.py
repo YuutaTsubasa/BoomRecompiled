@@ -54,7 +54,7 @@ def play(args):
     version = files.get("Version", 0)
     if version not in (0, 16):
         raise ValueError("Unsupported game version.")
-    cache = "portable-v2-v16" if version else "portable-v2"
+    cache = "portable-v3-v16" if version else "portable-v3"
     rpx = root / "rol" / cache / "code/WiiULauncher.rpx"
     if not rpx.is_file() or not args.app.is_file():
         raise ValueError("Prepare the game in this portable launcher first.")
@@ -79,9 +79,13 @@ def play(args):
         cmd.extend(["--disc-key", files["DiscKey"], "--common-key", files["CommonKey"]])
     if args.vulkan:
         cmd.append("--vulkan-wiiu")
+    if args.replay_probe:
+        cmd.append("--replay-probe")
     if args.interactive:
         cmd.append("--retry-step-input")
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    if args.replay_probe:
+        env.pop("BOOM_REMOTE_PLAY", None)
     env.pop("BOOM_LAUNCHER_HWND", None)
     flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0
     with (folder / "stderr.log").open("wb") as err:
@@ -398,6 +402,7 @@ def main():
     start.add_argument("--binding", type=Path)
     start.add_argument("--resume", type=Path, help="Previous isolated run containing save/game_01.sav")
     start.add_argument("--interactive", action="store_true")
+    start.add_argument("--replay-probe", action="store_true", help="Log per-swap replay fingerprints")
     start.add_argument("--vulkan", action="store_true")
     start.add_argument("--seconds", type=int, default=1800)
     start.set_defaults(action=play)

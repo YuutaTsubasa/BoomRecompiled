@@ -12,6 +12,9 @@ internal static unsafe class GameOverlay
     private static readonly SettingsShortcut SHORTCUT = new();
     private const ulong NO_TIMESTAMP = 0;
     private static readonly BackgroundPlayback PLAYBACK = new(MenuStartup.PauseGame);
+    internal static bool DialogueEnabled => PLAYBACK.Options.Music.Mode is MusicMode.Dialogue or MusicMode.Both;
+    internal static bool MusicEnabled => PLAYBACK.Options.Music.Mode != MusicMode.Off;
+    internal static float MusicGain(bool dialogue) => PLAYBACK.MusicGain(dialogue);
     internal static bool Muted => _open || PLAYBACK.Muted;
     private static int _cameraMove;
     internal static bool InSettings => _open;

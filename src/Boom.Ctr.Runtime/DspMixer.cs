@@ -8,6 +8,7 @@ namespace Boom.Ctr;
 
 public static unsafe partial class DspMixer
 {
+    internal static AudioBanks Banks { get; set; } = new();
     private const int MAIN_BUS = 0, AUX_A = 1, AUX_B = 2;
     private const int CLEAR_QUEUE_BIT = 4, ENABLE_BIT = 16, COEFFICIENT_BIT = 2;
     private const int ACTIVE = 1;
@@ -213,13 +214,14 @@ public static unsafe partial class DspMixer
         });
 
         _tunnelPair?.Process();
+        var music = GameOverlay.MusicGain(GameOverlay.DialogueEnabled && VOICES.Any(static voice => voice.Speaking));
         IndexRange.Apply(SOURCES, i =>
         {
             var v = VOICES[i];
             v.WriteStatus(write + SOURCE_STATUSES + (uint)i * BLOCK_BYTES);
-            v.MixInto(MIXES[MAIN_BUS], MAIN_BUS);
-            v.MixInto(MIXES[AUX_A], AUX_A);
-            v.MixInto(MIXES[AUX_B], AUX_B);
+            v.MixInto(MIXES[MAIN_BUS], MAIN_BUS, music);
+            v.MixInto(MIXES[AUX_A], AUX_A, music);
+            v.MixInto(MIXES[AUX_B], AUX_B, music);
         });
 
         _ParseDspConfig(read + DSP_CONFIG);
@@ -324,6 +326,7 @@ public static unsafe partial class DspMixer
         if (SDL_GetAudioStreamQueued(_stream) >= RATE * CHANNELS / queueDivisor) return;
 
         if (GameOverlay.Muted) Array.Clear(FINAL);
+        else Launcher.AchievementNotice.Sound?.Mix(FINAL, MIX_VOLUME[MAIN_BUS], _outputFormat == EMPTY);
         fixed (short* p = FINAL) SDL_PutAudioStreamData(_stream, (nint)p, FINAL.Length * SAMPLE_BYTES);
     }
 

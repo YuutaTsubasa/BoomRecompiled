@@ -21,7 +21,7 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > You need a legally obtained copy of each game you want to play.
 > No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.12 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.13 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
@@ -47,11 +47,11 @@ hides when the game opens and reappears when you close the game window.
 experimental portable build with bundled MoltenVK. The launcher and synthetic graphics
 tests have run on M1. Gameplay on macOS is unverified.
 
-Install the **Android APK** directly, then pick your own exported file.
-For Android and the **unsigned iOS IPA**, choose **Settings → Mobile Export**
-in the desktop launcher. See the [mobile guide](docs/mobile-preview.md). Android
-requires arm64, Android 13 and Vulkan 1.3. On iOS, personalize and sign
-the app locally. Gameplay and physical iOS devices remain unverified.
+Starting with v0.1.13, the mobile previews accept your own ROM via **No File** on Android
+or the **Boom/ROMs** folders in Files on iOS. Android requires arm64, Android 13
+and Vulkan 1.3. You still need to sign the iOS app locally. Physical iOS devices
+remain unverified. For v0.1.12 use **Settings → Mobile Export** on desktop.
+See the [mobile guide](docs/mobile-preview.md) for both workflows.
 The [Android](docs/building.md#android-arm64) and
 [iOS](docs/building.md#ios-arm64) developer builds are separate.
 
@@ -136,7 +136,9 @@ in-game menu take effect when you select **Resume**.
   single-player stages and hubs in the base version of *Rise of Lyric*.
   Find it under **Extras → Improvement → Graphics**. It defaults to **Off**.
   Choose **Resume** to apply a change made during play. While enabled, it
-  suspends interpolation without erasing your preferred rate. Performance
+  suspends interpolation without erasing your preferred rate. Sonic’s
+  final bounce into the tube in Lyric’s Tomb briefly uses the original
+  30 FPS cap to keep the launch aligned. Performance
   depends on the scene and your hardware. If movement, collisions or audio
   timing feel wrong, turn it off to restore the original cap and interpolation
   setting.
@@ -288,13 +290,20 @@ In Quick mode the launcher reads the selected slot when starting *Rise of Lyric*
 Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act. The **Control Guide** still lists your bindings.
 
 - **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
-- **Extras → Achievements** tracks two local *Rise of Lyric* rewards. Finish the story in any slot to unlock **Faster Hub Movement**. Complete every goal in the Completion Tracker in one slot to unlock **Faster Stage Movement**. A rounded 100% alone does not count. Existing saves count, and rewards stay unlocked across new games. **Clear** resets achievements after confirmation and leaves saves and backups untouched. Any qualifying saves immediately unlock their rewards again. The 3DS achievement pages are still under construction.
+- **Extras → Achievements** tracks 64 local achievements in *Rise of Lyric*, 50 in *Shattered Crystal* and 100 in *Fire & Ice*. Each game has five groups. Use Up and Down to browse, Confirm to jump to the next group, or click a group or ring.
+- In *Fire & Ice*, earn #1–94 to unlock #95. The five Secrets are optional. For Stage Mastery, collect three Hammer Parts, three Junk Parts and the Challenge Room card for each main stage in one save slot. Rival Race tracks count when unlocked. US and European saves share the list. Live actions require the supported US game code and an up-to-date executable.
+- In *Shattered Crystal*, earn #1–44 to unlock #45. The five Secrets are optional. Stage Mastery tracks six Blueprint Fragments and five Crystal Shards per adventure. The game checks each collection and milestone within a single save slot. US and European saves share the list. Hero actions and run-specific challenges require the supported US game code. Rebuild older standalone game executables to enable them.
+- Existing saves unlock eligible goals automatically. Unlocks carry over across slots and new games. During play, each unlock appears briefly in the lower right with its badge, speaker, category and title. The cards use the game's colors and font, with the launcher font as a fallback. Each card plays a short sound from your game files through the game audio output. If the sound is unavailable or the game is muted, the card appears silently. **Clear achievements** resets only the selected game's list and counters after confirmation. Saves and backups stay intact, so qualifying saves unlock their goals again.
+- In *Rise of Lyric*, earn #1–55 for the main set award. The eight Secrets are optional. Finish the story to unlock **Faster Hub Movement**. Complete all seven Completion Tracker goals in one slot to unlock **Faster Stage Movement**. A rounded 100% alone does not count. Both rewards carry over from older versions.
+- Select **Prepare** once to update an older portable *Rise of Lyric* build. For source builds, run the [local build steps](docs/local-games.md) again. Hero actions and timed challenges require the supported US base game code. Updated versions still earn save-based goals and share the same achievement list.
 - **Save Backups** keeps up to five distinct snapshots per game and save location, taken before and after play. Return to Games to restore one. The confirmation defaults to Cancel. Restoring replaces **all slots** in that save location and backs up current saves first. US and European 3DS saves have separate histories.
 - In *Rise of Lyric*, open **Extras → Improvement → Gameplay** to set **Faster Hub Movement** and **Faster Stage Movement** separately. Press Confirm to cycle through **OFF**, **1.25×**, **1.5×**, **1.75×** and **2×**. Select **Resume** to apply both settings. Both default to OFF. Locked rows show the required achievement. Saved speeds only apply after unlocking the corresponding reward. The multipliers affect player-controlled running and sprinting. AI teammates, vertical speed and scripted chase movement stay unchanged. Higher speed can carry you farther when jumping or cause you to overshoot a turn.
 - **Extras → Improvement → Gameplay → Knuckles Jump Fix** is off by default for the base version of *Rise of Lyric*. Enable it to resume Knuckles’ rising air attack after a pause, preventing repeated jumps before landing. Select **Resume** to apply changes during play. If the desktop launcher shows **Prepare** after you enable the fix, select it once to update the local build.
 - In **Extras → Improvement → Gameplay → Luminous Suits DLC**, select your extracted US DLC folder containing `code`, `content` and `meta`. If prompted, choose the matching `title.tik` from your own DLC dump. The launcher saves only local paths. Relaunch, select a save, then set **Alternate Outfits** to **On** below **Nintendo 3DS Connect**. **Unlink** restores automatic detection of the game’s `dlc` folder or WUA. This replaces the fan-made glow setting.
 - **Extras → Improvement → Gameplay → Accurate Completion** is optional for *Rise of Lyric*. File Select and Completion Tracker show two decimal places based on the seven saved goals, without the original bonus. Incomplete files stop at 99.99% even when rounding would show 100.00%. This leaves saves and unlocks unchanged. Turn it off to restore the original display.
 - **Improvement** groups options in a scrolling list. Open it directly with **Settings → Advanced Options**. Back returns to that row when you use this shortcut. Use Up and Down, the mouse wheel, or the scroll bar. Press Confirm or click a row to change its value.
+  - **Music → Lower music** is off by default. Choose **Dialogue**, **Background** (neither game window has focus), **Dialogue or background**, or **Always**. **Reduce by** sets a single reduction of 25%, 50%, 75% or 100%. Overlapping triggers use the same reduction. Dialogue and effects keep their own levels. The desktop launcher shares these settings across all games. Select **Resume** after changing them in play.
+  - Dialogue follows the game's voice cues, including character exclamations on 3DS. Only separately identified music can be lowered. Audio mixed into a movie stays unchanged. Rise of Lyric requires the supported base game audio categories.
   - **Background** can mute or pause gameplay when neither game window has focus. Both options are off by default and apply to all three games.
   - **Graphics** shares the current game's aspect ratio, interpolation and resolution options with **Settings**, including shadow resolution for *Rise of Lyric*.
 
@@ -343,6 +352,10 @@ or device path, check their order after restarting the game.
   Unrecognized game builds keep manual layout controls.
 - **Team Challenges** supports up to four players. At **Select Hero**, press
   the mapped **A** button on each extra device to join, then choose a hero.
+
+Open **Extras → Online Play → Create Room** on desktop to try
+[remote play](docs/remote-play.md). Invite friends through their browsers
+using a direct invitation or a private room server. Local play stays the default.
 
 ### Mouse camera and combat
 
@@ -449,6 +462,13 @@ Thank you to everyone who has opened an issue or submitted a pull request.
 - [@AtlasRevv](https://github.com/AtlasRevv) reported a *Fire & Ice* HUD issue
   and a WUA import error. [@jaksonic06-rgb](https://github.com/jaksonic06-rgb)
   suggested support for importing custom models.
+- [@marco14qm-byte](https://github.com/marco14qm-byte) asked for a way to
+  import games on Android without a PC.
+- Thanks to [@AtlasRevv](https://github.com/AtlasRevv) for reporting a crash
+  when switching characters in *Fire & Ice* and to
+  [@arielxhxrdfg](https://github.com/arielxhxrdfg) for documenting the tube
+  launch in Lyric's Tomb and the map issue after pausing while digging in
+  *Shattered Crystal*.
 
 *Sonic Boom* and its characters belong to their respective owners. This is
 an independent fan project with no affiliation with SEGA or Nintendo.

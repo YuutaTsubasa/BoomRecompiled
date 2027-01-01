@@ -1,11 +1,10 @@
 using System.Buffers.Binary;
-using Boom.Formats.Ctr;
 
 namespace Boom.Launcher;
 
-internal static class CrystalProgress
+internal static partial class CrystalProgress
 {
-    private const string FILE_NAME = "game_save.dat";
+    internal const string FILE_NAME = "game_save.dat";
     private const int CHECKSUM_SIZE = sizeof(uint), HEADER = 8, SLOT_SIZE = 0x1480, SLOTS = 3, FIRST = 0, CREATED = 0x1478;
     private const int LENGTH = HEADER + SLOT_SIZE * SLOTS, EMPTY = 0, SET = 1, NO_WINS = 0;
     private const int UNIQUE_MATCH = 1;
@@ -16,12 +15,6 @@ internal static class CrystalProgress
     private const int BYTE_VALUES = 256, BYTE_BITS = 8;
     private static readonly uint[] TABLE = Enumerable.Range(FIRST, BYTE_VALUES)
         .Select(value => Enumerable.Range(FIRST, BYTE_BITS).Aggregate((uint)value, _CrcBit)).ToArray();
-
-    internal static int? Linked(string run)
-    {
-        string folder = Path.Combine(run, SaveBackups.FOLDER);
-        return CrystalSlot.Selected(run) is { } slot ? Read(folder, slot) : Read(folder);
-    }
 
     internal static int? Read(string folder, int slot) =>
         slot is >= FIRST and < SLOTS && _Open(folder) is { } data ? _Tier(data, slot) : null;
