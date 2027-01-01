@@ -14,12 +14,20 @@ internal sealed class DrawPayload
         return true;
     }
 
+    public bool Reserve(int size)
+    {
+        if ((uint)size > CAPACITY - Length) return false;
+
+        Length += size;
+        return true;
+    }
+
     public bool Append(ReadOnlySpan<byte> data)
     {
-        if (data.Length > CAPACITY - Length) return false;
+        var offset = Length;
+        if (!Reserve(data.Length)) return false;
 
-        data.CopyTo(Bytes.AsSpan(Length));
-        Length += data.Length;
+        data.CopyTo(Bytes.AsSpan(offset));
         return true;
     }
 }

@@ -34,6 +34,7 @@ internal static unsafe partial class Renderer
         private const int SIZE = 0x4000000;
         private static readonly uint[] BUFS = new uint[2];
         private static int _cur, _offset = SIZE;
+        internal static long Generation { get; private set; }
 
         public static (uint Buf, nint Offset) Push(void* data, int length)
         {
@@ -44,6 +45,7 @@ internal static unsafe partial class Renderer
                 if (BUFS[_cur] == 0) { uint b; Gl.CreateBuffers(ENABLED, &b); BUFS[_cur] = b; }
 
                 Gl.NamedBufferData(BUFS[_cur], SIZE, null, Gl.STREAM_DRAW);
+                Generation++;
                 aligned = EMPTY;
             }
 
@@ -209,6 +211,7 @@ internal static unsafe partial class Renderer
         _indexBuffer = v;
         _shortBuffer = DISABLED;
         _shortIndices = null;
+        _vertexSnapshots = null;
         Gl.VertexArrayElementBuffer(_vao, _indexBuffer);
         Gl.CreateFramebuffers(ENABLED, &v); _readFbo = v;
         Gl.CreateFramebuffers(ENABLED, &v); _drawFbo = v;
