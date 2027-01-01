@@ -10,6 +10,7 @@ internal static class CrystalHudTests
     private static readonly Screens.Rect RIGHT = new(248, 188, 60, 48);
     private static readonly Screens.Rect MARKER = new(36, 178, 60, 60);
     private static readonly Screens.Rect MOVED = new(36, 62, 60, 60);
+    private static readonly Screens.Rect RING_COUNTER = new(8, 10, 118, 12);
 
     private static readonly Screens.Rect GRID = new(64, 40, 192, 144);
     private static readonly Screens.Rect HEADER = new(0, 0, 320, 40);
@@ -29,6 +30,9 @@ internal static class CrystalHudTests
         var bottom = new uint[bottomWidth * height];
         void Paint(Screens.Rect r, uint color) =>
             Array.ForEach(Enumerable.Range(r.Y, r.H).ToArray(), row => Array.Fill(bottom, color, row * bottomWidth + r.X, r.W));
+        void PaintCounter(uint color) =>
+            Array.ForEach(Enumerable.Range(RING_COUNTER.Y, RING_COUNTER.H).ToArray(),
+                row => Array.Fill(top, color, row * topWidth + RING_COUNTER.X, RING_COUNTER.W));
 
         Array.Fill(top, white, clock, clockWidth);
         Array.Fill(top, gold, rings, ringWidth);
@@ -58,6 +62,17 @@ internal static class CrystalHudTests
         Equal(true, Screens.Map(tunnel[track].Destination.X + trackX, tunnel[track].Destination.Y + trackY, out x, out y));
         Equal(tunnel[track].Source.X + trackX, (int)x);
         Equal(trackY, (int)y);
+        PaintCounter(white);
+        Screens.Observe(top, bottom, frame++);
+        Equal(tunnel, Screens.Current);
+        Equal(true, Screens.HighResolution);
+        Paint(FINISH, black);
+        Screens.Observe(top, bottom, frame++);
+        Equal(false, Screens.HighResolution);
+        PaintCounter(black);
+        Paint(FINISH, white);
+        Screens.Observe(top, bottom, frame++);
+        Equal(tunnel, Screens.Current);
         Array.Clear(bottom);
         Array.Clear(top);
         Paint(FINISH, white);

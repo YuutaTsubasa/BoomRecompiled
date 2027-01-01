@@ -159,7 +159,7 @@ internal static partial class ScreenComposition
 
     private static Layer[]? _CrystalResults(uint[] top, uint[] bottom, long frame)
     {
-        if (!_ResultsHeading(top)) return null;
+        if (!_ResultsHeading(top) || InTunnel && _TunnelTrack(bottom)) return null;
 
         if (Count(bottom, BOTTOM.W, GRID, _Blue, COARSE) >= GRID_BLUE ||
             Count(bottom, BOTTOM.W, GRID, _White) >= TEXT_PIXELS)
