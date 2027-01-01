@@ -74,7 +74,9 @@ public sealed class Fs() : Service(PORT)
             Guest.FIRE_ID or Guest.FIRE_EU_ID => ModLibrary.Active(fire),
             _ => null
         };
-        _romfs = partition.OpenRomFs(replacements).Level3;
+        var rom = partition.OpenRomFs(replacements);
+        _romfs = rom.Level3;
+        CrystalObserver.Current?.Index(rom.Files, _romfs);
         return _romfs;
     }
 
@@ -230,6 +232,7 @@ public sealed class FsFile(Stream stream) : Service(PORT)
                         read = stream.Read(M.Span(dst, size));
                     }
 
+                    if (stream is SubStream) CrystalObserver.Current?.Read(offset, read);
                     r.Ok((uint)read);
                     break;
                 }
