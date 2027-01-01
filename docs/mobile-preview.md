@@ -9,6 +9,8 @@ first import can take several minutes and several GB of RAM. Leave room for
 a private copy, temporary compiler files and any existing installation.
 Wait for a successful launch before removing your original from device
 storage. Keep a backup elsewhere. Uninstalling removes imports and saves.
+On an AYN Thor, initial preparation took about 1–2 minutes per 3DS game
+and about 6 minutes for Rise of Lyric. Subsequent launches reuse the build.
 
 | Game | Image | iOS folder under Boom/ROMs |
 | --- | --- | --- |
@@ -92,7 +94,8 @@ gamepad or Wii U title movie. Never share a personalized IPA or import.
 `sc`、`fi` 或 `rol`。WUX 旁須放同名的 `.disckey` 和 `wiiu-common.key`。回到 App 點選遊戲。
 
 首次準備可能需要數分鐘與數 GB 記憶體，請保持 App 開啟，並預留遊戲副本和暫存檔的空間。
-準備好後再點遊戲啟動。可從設定更換 ROM。確認能啟動且已有備份後，可移除裝置上原先的匯入來源。
+AYN Thor 實測每款 3DS 遊戲約 1 至 2 分鐘，Rise of Lyric 約 6 分鐘，之後可直接啟動。
+可從設定更換 ROM。確認能啟動且已有備份後，可移除裝置上原先的匯入來源。
 
 ### 桌面版匯出（v0.1.12 必須使用，新版仍可選用）
 

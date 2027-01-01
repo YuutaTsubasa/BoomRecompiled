@@ -144,8 +144,8 @@ needs a separate desktop process.
 
 Testing on an AYN Thor covered touch navigation, Android Back, the private
 transfer with synthetic data, guest memory, GPU readback, presentation and
-return from both synthetic game processes. Direct CCI imports and game
-startup were also checked on Thor. Full gameplay, audio, controllers and
+return from both synthetic game processes. Direct CCI and WUA imports and
+game startup were also checked on Thor. Full gameplay, audio, controllers and
 other Android GPUs are unverified.
 
 ## iOS arm64
