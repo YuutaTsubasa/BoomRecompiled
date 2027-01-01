@@ -10,6 +10,11 @@ internal static unsafe partial class Renderer
     {
         private readonly record struct Binding(uint Unit, int Offset, int Size, uint Buffer, bool Projection);
         private readonly record struct Texture(uint Unit, TexKind Kind, GlSurface? Surface, uint Swizzle, uint WordA, uint WordB, uint WordC);
+        private readonly ref struct BindingUploads(List<Binding> bindings, byte* data) : IPixelVisitor
+        {
+            public void Visit(int index) => _UploadBinding(bindings[index], data);
+        }
+
         private static readonly byte[] EMPTY_UNIFORM = new byte[EMPTY_UNIFORM_BYTES];
         private readonly GpuState _state = new();
         private readonly DrawPayload _payload = new();
@@ -17,6 +22,7 @@ internal static unsafe partial class Renderer
         private readonly List<Binding> _bindings = [];
         private readonly List<Texture> _textures = [];
         private GlProgram _program = null!;
+        private Action? _replay;
         private DrawArgs _args;
         private DrawRange _range;
         private int _instances, _indexBytes;
@@ -48,7 +54,7 @@ internal static unsafe partial class Renderer
             if (!_Indices(s) || !_Uniforms(s) || !_Vertices(s)) return null;
 
             _state.CopyRasterState(s);
-            return _Replay;
+            return _replay ??= _Replay;
         }
 
         private static bool _TargetsReady(GpuState s, GlProgram program, bool large)
@@ -214,8 +220,8 @@ internal static unsafe partial class Renderer
             fixed (byte* data = _payload.Bytes)
             {
                 if (_range.Indexed && !_range.CacheOffset.HasValue) Gl.NamedBufferData(_indexBuffer, _indexBytes, data, Gl.STREAM_DRAW);
-                var source = (nint)data;
-                _bindings.ForEach(binding => _UploadBinding(binding, (byte*)source));
+                var uploads = new BindingUploads(_bindings, data);
+                PixelTraversal.Apply(ref uploads, EMPTY, _bindings.Count);
             }
 
             if (_program.Vs.UsesRegs) _BindRegs(ShaderDecompiler.VS_REG_BINDING, _state.VsRegs);
