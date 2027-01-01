@@ -268,6 +268,7 @@ internal static class Gx2
     {
         var n = Interlocked.Increment(ref _swaps);
         var draws = Interlocked.Exchange(ref Gpu.Gx2Draw.DrawsThisFrame, RESET_COUNTER);
+        ReplayProbe.ACTIVE?.Swap(n, c, draws);
         if (n <= INTRO_FRAMES || n % REPORT_INTERVAL == 0) Log.Write(string.Format(SWAP_LOG, n, draws));
         Gpu.GpuThread.Invoke(Gpu.Renderer.Present);
         if (n % REPORT_INTERVAL == 0) Log.Write(string.Format(RENDER_STATS, Gpu.Renderer.Stats.Draws, Gpu.Renderer.Stats.Skipped, Gpu.Renderer.Stats.Programs, Gpu.Renderer.Stats.Uploads));
