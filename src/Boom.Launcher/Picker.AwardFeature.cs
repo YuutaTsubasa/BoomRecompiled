@@ -15,13 +15,16 @@ internal sealed unsafe partial class Picker
     private const int QUOTE_SIZE = 31, QUOTE_Y = 42, BIG_LINE = 35, SINGLE_Y = 54, LINE_H = 31;
     private const int TASK_Y = 112, TASK_SIZE = 18, TASK_LINE = 21, SIMPLE_Y = 119;
     private const int DETAIL_Y = 144, DETAIL_SIZE = 16, ITEM_LEFT = AWARD_LEFT + 11, NUM_Y = 6, NUM_H = 23;
-    private const uint STATUS_TEXT = 0x126044, META_INK = 0x49515d, QUOTE_INK = 0x102034, SHEET = 0xfff9e6;
+    private const uint STATUS_TEXT = 0x126044, META_INK = 0x49515d;
     private const uint STATUS_GREEN = 0xb9f1ca, STATUS_GREY = 0xe2dfd6;
-    private const uint CRYSTAL_PAPER = 0xf0faff, CRYSTAL_INK = 0x172657, CRYSTAL_LOCK = 0xd8e4fa;
-    private bool _fireMenu => Extras?.Fire == true;
-    private bool _crystalMenu => Extras?.Crystal == true;
+    private const uint CRYSTAL_LOCK = 0xd8e4fa;
+    protected override AwardTheme Theme => Extras switch
+    {
+        { Fire: true } => AwardTheme.Fire,
+        { Crystal: true } => AwardTheme.Crystal,
+        _ => AwardTheme.Lyric
+    };
     private const string REWARD_PREFIX = "REWARD   /   ";
-    private const char SPACE = ' ';
     private const float FIT_RATIO = 1.07f, TYPE_INK = .84f, TYPE_OFFSET = .17f;
 
     private TitleScene.LyricHeadings? _awardHeadings;
@@ -81,7 +84,7 @@ internal sealed unsafe partial class Picker
     private void _Feature(Achievement item, int y, bool earned, string progress)
     {
         var paint = _Paint(item.Speaker);
-        uint paper = _AwardColor(SHEET, CRYSTAL_PAPER, FROST_PAPER);
+        uint paper = _paper;
         _Splash(AWARD_LEFT, y, paint, item, earned);
         _Plate(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, paper, _AwardColor(PAPER, CRYSTAL_PAPER, FROST_TEXT), PAGE_CUT);
         _Box(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, paper);
@@ -130,9 +133,7 @@ internal sealed unsafe partial class Picker
         bool fits = face != Face.BlackItalic || text.Length <= TitleScene.LyricHeadings.MAX_LETTERS;
         if (fits && _TextWidth(text, face) * size / _metrics.Em <= FEATURE_W * FIT_RATIO) return [text];
 
-        int cut = Enumerable.Range(STEP, text.Length - STEP)
-            .Where(i => text[i] == SPACE).DefaultIfEmpty().MinBy(i => Math.Abs(i - text.Length / HALVES));
-        return cut == ORIGIN ? [text] : [text[..cut], text[(cut + STEP)..]];
+        return Achievement.SplitLines(text);
     }
 
     private void _Headline(string title, int y)
@@ -144,7 +145,7 @@ internal sealed unsafe partial class Picker
         int line = y + (single ? SINGLE_Y : QUOTE_Y);
         Array.ForEach(lines, text =>
         {
-            _AwardHeading(FEATURE_X, line, size, text, _AwardColor(QUOTE_INK, CRYSTAL_INK, FROST_INK), FEATURE_W, scale);
+            _AwardHeading(FEATURE_X, line, size, text, _titleInk, FEATURE_W, scale);
             line += LINE_H;
         });
     }

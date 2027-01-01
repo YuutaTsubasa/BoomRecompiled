@@ -23,8 +23,11 @@ internal static class LyricEvents
 
     internal static AchievementNotice? Notice()
     {
-        const uint gold = 0xffd044;
-        return Enabled ? new(LyricAchievement.All, LyricRecord.FONT_ROOT, Poll, Log.Write, gold) : null;
+        if (!Enabled) return null;
+
+        var options = Runtime.Options;
+        var source = new NoticeSource(options.WuxPath, options.DiscKeyPath, options.CommonKeyPath);
+        return new(LyricAchievement.All, LyricRecord.FONT_ROOT, Poll, Log.Write, AwardTheme.Lyric, source);
     }
 
     internal static void Closed(string path, bool written)
