@@ -123,9 +123,7 @@ public static unsafe partial class Display
     private static void _ProcessEvents(ManualResetEventSlim exited, SDL_Window* window, bool headless, bool waiting,
         EventWaitHandle? cancel)
     {
-        const uint mint = 0x75e0ce;
-        using var awards = Launcher.CrystalEvents.Enabled ? new Launcher.AchievementNotice(Launcher.CrystalAchievement.ALL,
-            Launcher.CrystalRecord.FONT_ROOT, Launcher.CrystalEvents.Poll, Runtime.Log, mint) : null;
+        using var awards = Launcher.HandheldEvents.Notice();
         using var pads = new HandheldGamepads();
         var mouseDown = false;
         var deadline = SDL_GetTicks() + TIMEOUT_MS;

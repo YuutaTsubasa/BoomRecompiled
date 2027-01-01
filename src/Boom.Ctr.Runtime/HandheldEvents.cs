@@ -2,27 +2,38 @@ using Boom.Ctr;
 
 namespace Boom.Launcher;
 
-internal static class CrystalEvents
+internal static class HandheldEvents
 {
     private const int FIRST = 0, STEP = 1;
     private const long INTERVAL = 200, RETRY = 3000;
     private const string UNLOCK = "[achievement] {0}: {1}", FAILED = "[achievement] Cannot save progress. Will retry.";
     private static readonly Lock GATE = new();
     private static readonly HashSet<int> PENDING = [];
-    private static readonly string? PATH = Environment.GetEnvironmentVariable(CrystalRecord.SETTING);
+    private static HandheldSet _set = HandheldSet.CRYSTAL;
+    private static string? _path;
+    private static bool _fire => _set == HandheldSet.FIRE;
     private static volatile CrystalAwards? _active;
-    private static CrystalRecord? _stored;
+    private static HandheldRecord? _stored;
     private static bool _changed, _retrying, _paused;
     private static long _next;
     internal static bool Enabled { get; private set; }
 
     internal static void Start(ulong id)
     {
-        Enabled = id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID && !string.IsNullOrWhiteSpace(PATH);
+        _set = id is Guest.FIRE_ID or Guest.FIRE_EU_ID ? HandheldSet.FIRE : HandheldSet.CRYSTAL;
+        _path = Environment.GetEnvironmentVariable(_set.Setting);
+        Enabled = (_fire || id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID) && !string.IsNullOrWhiteSpace(_path);
         if (!Enabled) return;
 
-        _active = CrystalProgress.Awards(Hle.SaveDir);
-        CrystalRecord.Update(PATH!, _active.Earned, false, out _stored, out _);
+        _active = _fire ? null : CrystalProgress.Awards(Hle.SaveDir);
+        int[] ids = _active?.Earned ?? FireProgress.Awards(Hle.SaveDir).Earned;
+        HandheldRecord.Update(_set, _path!, ids, false, out _stored, out _);
+    }
+
+    internal static AchievementNotice? Notice()
+    {
+        const uint mint = 0x75e0ce, flame = 0xff9036;
+        return Enabled ? new(_set.Items, _set.FontRoot, Poll, Runtime.Log, _fire ? flame : mint) : null;
     }
 
     internal static bool ClearedBeach(int slot) =>
@@ -30,7 +41,8 @@ internal static class CrystalEvents
 
     internal static void Closed(string path)
     {
-        if (!Enabled || !Path.GetFileName(path).Equals(CrystalProgress.FILE_NAME, StringComparison.OrdinalIgnoreCase)) return;
+        if (!Enabled || !Path.GetFileName(path).Equals(_fire ? FireProgress.FILE_NAME : CrystalProgress.FILE_NAME,
+            StringComparison.OrdinalIgnoreCase)) return;
 
         lock (GATE) _changed = true;
     }
@@ -53,7 +65,7 @@ internal static class CrystalEvents
 
         if (_paused && !paused)
         {
-            lock (GATE) CrystalRecord.Update(PATH!, [], false, out _stored, out _);
+            lock (GATE) HandheldRecord.Update(_set, _path!, [], false, out _stored, out _);
         }
 
         _paused = paused;
@@ -65,6 +77,12 @@ internal static class CrystalEvents
     private static void _Refresh()
     {
         _changed = false;
+        if (_fire)
+        {
+            PENDING.UnionWith(FireProgress.Awards(Hle.SaveDir).Earned);
+            return;
+        }
+
         if (CrystalProgress.ReadAwards(Hle.SaveDir) is not { } current) return;
 
         if (_active != null && current.Improved(_active)) PENDING.Add(CrystalAchievement.BEST_TIME);
@@ -81,7 +99,7 @@ internal static class CrystalEvents
             if (_changed) _Refresh();
             if (PENDING.Count == FIRST) return [];
 
-            if (!CrystalRecord.Update(PATH!, PENDING.ToArray(), false, out var current, out var added))
+            if (!HandheldRecord.Update(_set, _path!, PENDING.ToArray(), false, out var current, out var added))
             {
                 if (!_retrying) Runtime.Log(FAILED);
                 _retrying = true;
@@ -91,7 +109,7 @@ internal static class CrystalEvents
             _retrying = false;
             _stored = current;
             PENDING.Clear();
-            Array.ForEach(added, id => Runtime.Log(string.Format(UNLOCK, id, CrystalAchievement.ALL[id - STEP].Title)));
+            Array.ForEach(added, id => Runtime.Log(string.Format(UNLOCK, id, _set.Items[id - STEP].Title)));
             return added;
         }
     }

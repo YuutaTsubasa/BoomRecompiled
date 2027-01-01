@@ -32,20 +32,36 @@ internal sealed unsafe partial class Picker
     private static readonly Paint SC_SHADOW_PAINT = new(0xb33c7a, 0x3c174e);
     private static readonly Paint SC_TEAM_PAINT = new(0x9280ff, 0x492ba8);
 
+    private static readonly Paint FI_SONIC_PAINT = new(0x1494ff, 0x003b92);
+    private static readonly Paint FI_AMY_PAINT = new(0xff6d90, 0xab2046);
+    private static readonly Paint FI_TAILS_PAINT = new(FIRE_GOLD, 0x954109);
+    private static readonly Paint FI_KNUCKLES_PAINT = new(0xf7452e, 0x9a142b);
+    private static readonly Paint FI_STICKS_PAINT = new(0xff9842, 0x713716);
+    private static readonly Paint FI_EGGMAN_PAINT = new(0xd5342b, 0x5f2035);
+    private static readonly Paint FI_TEAM_PAINT = new(0x38e1ff, FROST_INK);
+
+    private Paint _Palette(Paint lyric, Paint crystal, Paint fire)
+    {
+        if (_fireMenu) return fire;
+
+        return _crystalMenu ? crystal : lyric;
+    }
+
     private Paint _Paint(string speaker)
     {
         const string sonic = "Sonic", amy = "Amy", tails = "Tails", knuckles = "Knuckles", sticks = "Sticks";
-        const string fan = "Fan Challenge", shadow = "Shadow";
+        const string fan = "Fan Challenge", shadow = "Shadow", eggman = "Eggman";
         return speaker switch
         {
-            sonic => _crystalMenu ? SC_SONIC_PAINT : SONIC_PAINT,
-            amy => _crystalMenu ? SC_AMY_PAINT : AMY_PAINT,
-            tails => _crystalMenu ? SC_TAILS_PAINT : TAILS_PAINT,
-            knuckles => _crystalMenu ? SC_KNUCKLES_PAINT : KNUCKLES_PAINT,
-            sticks => _crystalMenu ? SC_STICKS_PAINT : STICKS_PAINT,
+            sonic => _Palette(SONIC_PAINT, SC_SONIC_PAINT, FI_SONIC_PAINT),
+            amy => _Palette(AMY_PAINT, SC_AMY_PAINT, FI_AMY_PAINT),
+            tails => _Palette(TAILS_PAINT, SC_TAILS_PAINT, FI_TAILS_PAINT),
+            knuckles => _Palette(KNUCKLES_PAINT, SC_KNUCKLES_PAINT, FI_KNUCKLES_PAINT),
+            sticks => _Palette(STICKS_PAINT, SC_STICKS_PAINT, FI_STICKS_PAINT),
             fan => _crystalMenu ? SC_SONIC_PAINT : KNUCKLES_PAINT,
             shadow when _crystalMenu => SC_SHADOW_PAINT,
-            _ => _crystalMenu ? SC_TEAM_PAINT : TEAM_PAINT
+            eggman when _fireMenu => FI_EGGMAN_PAINT,
+            _ => _Palette(TEAM_PAINT, SC_TEAM_PAINT, FI_TEAM_PAINT)
         };
     }
 
@@ -109,12 +125,22 @@ internal sealed unsafe partial class Picker
         });
     }
 
+    private void _ElementBurst(int x, int y)
+    {
+        const int width = 205, height = 180, peak = 142, foot = 48;
+        _Plate(x, y, width, height, FIRE_EDGE, CHERRY);
+        _Triangle(BLUE, x + peak, y, x + width, y, x + width, y + height);
+        _Triangle(SEA, x + peak, y, x + width, y + height, x + foot, y + height);
+        _Stroke(x + peak, y, x + foot, y + height, TAIL, WHITE);
+    }
+
     private void _Splash(int x, int y, Paint paint, Achievement item, bool earned)
     {
         const int width = 205, artX = 94, artY = 89, motion = 9;
         const int size = 180, reach = 71, rayY = 52, rayBack = 21, rayLow = 152;
         const byte tint = 96, glint = 174;
-        _Plate(x, y, width, size, paint.Sky, paint.Shadow);
+        if (_fireMenu) _ElementBurst(x, y);
+        else _Plate(x, y, width, size, paint.Sky, paint.Shadow);
         Array.ForEach(RAYS, ray => _Triangle(WHITE, x + artX, y + artY, x + ray.Ax, y + ray.Ay,
             x + ray.Bx, y + ray.By, tint));
         _Triangle(FOAM, x, y + rayY, x + reach, y + artY, x, y + rayY + motion, glint);

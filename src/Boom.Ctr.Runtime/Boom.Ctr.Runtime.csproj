@@ -18,8 +18,10 @@
     <Compile Include="../AchievementNotice.cs" />
     <Compile Include="../Boom.Launcher/Achievement.cs" />
     <Compile Include="../Boom.Launcher/CrystalAchievement.cs" />
-    <Compile Include="../Boom.Launcher/CrystalRecord.cs" />
+    <Compile Include="../Boom.Launcher/HandheldRecord.cs" />
     <Compile Include="../Boom.Launcher/CrystalProgress*.cs" />
+    <Compile Include="../Boom.Launcher/FireAchievement.cs" />
+    <Compile Include="../Boom.Launcher/FireProgress*.cs" />
     <Compile Include="../Boom.Launcher/UiMetrics.cs" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\LiveLink.cs" />

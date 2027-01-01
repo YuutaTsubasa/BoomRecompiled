@@ -5,14 +5,12 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    private const string ACHIEVEMENTS_LABEL = "Achievements", CONSTRUCTION_LABEL = "UNDER CONSTRUCTION";
-    private const int SIGN_Y = 308, SIGN_HEIGHT = 176, SIGN_TITLE_Y = 375, SIGN_SIZE = 36;
-    private const int STRIPE_WIDTH = 14, STRIPE_GAP = 11, STRIPE_HEIGHT = 10, STRIPE_COUNT = 7, STRIPE_LEAN = -7;
-    private const int STRIPE_TOP = 340, STRIPE_BOTTOM = 443;
+    private const string ACHIEVEMENTS_LABEL = "Achievements";
 
     private const string CLEAR_AWARDS = "Clear", CLEAR_TITLE = "Clear achievements?";
     private const string CLEAR_SCOPE = "Reset Rise of Lyric achievements and counters? Saves and backups stay intact.";
     private const string CLEAR_CRYSTAL = "Reset Shattered Crystal achievements? Saves and backups stay intact.";
+    private const string CLEAR_FIRE = "Reset Fire & Ice achievements? Saves and backups stay intact.";
     private const string CLEAR_WARNING = "Goals met by existing saves will unlock again.";
     private const string AWARD_NEXT = "Next group", AWARD_COUNT = "{0}/{1}", AWARD_ID = "#{0:00}";
     private const string AWARD_TOTAL = "{0} / {1} UNLOCKED", CLEAR_LIST = "Clear achievements";
@@ -30,7 +28,7 @@ internal sealed unsafe partial class Picker
     private const int AWARD_END = AWARD_LEFT + AWARD_WIDTH, AWARD_TEXT = AWARD_LEFT + 101, AWARD_TITLE = AWARD_WIDTH - 164;
     private const int AWARD_SUM_X = 1111, AWARD_BADGE_X = 950, AWARD_BADGE_Y = 190;
     private const int AWARD_ICON = AWARD_LEFT + 31, AWARD_NUM = AWARD_LEFT + 74, AWARD_NUM_W = 40;
-    private const float CRYSTAL_NUMBER_DROP = 1.5f;
+    private const float HANDHELD_NUMBER_DROP = 1.5f;
     private const int AWARD_CENTER = AWARD_HEIGHT / HALVES, AWARD_STATUS_X = AWARD_END - 27;
     private const uint AWARD_BG = 0x202c32, AWARD_COLLECTED = 0x243239, AWARD_MUTED = 0xafbdc3;
     private const uint AWARD_INACTIVE = 0x172024, AWARD_SELECTED = 0xffca50, AWARD_EDGE = 0x415157;
@@ -42,31 +40,34 @@ internal sealed unsafe partial class Picker
     private const int CUP_RIM = 18, CUP_TOP = 23, CUP_BOWL = 20, CUP_ROUND = 6, CUP_TIP = 8, CUP_BASE_Y = 19;
     private const int CUP_FOOT = 15, CUP_WEIGHT = 5, CUP_HANDLE = 29, CUP_FLARE = 15, CUP_DIP = 10;
     private const int CUP_GRIP = 20, CUP_BEND = 14, CUP_ELBOW = 26, CUP_JOIN = 6, CUP_LINE = 4;
-    private const int SIGN_CENTER = GUIDE_X + GUIDE_WIDTH / HALVES, STRIPE_PITCH = STRIPE_WIDTH + STRIPE_GAP;
-    private const int STRIPE_START = SIGN_CENTER - (STRIPE_COUNT * STRIPE_PITCH - STRIPE_GAP) / HALVES;
-    private static readonly int[] STRIPES = Enumerable.Range(ORIGIN, STRIPE_COUNT).ToArray();
 
     private const uint CRYSTAL_ROW = 0x27335a, CRYSTAL_BACK = 0x111931, CRYSTAL_WON = 0x343565;
     private const uint CRYSTAL_LABEL = 0xb8c9ed, CRYSTAL_TAB = 0x99f6ea;
-    private uint _awardFace => _crystalMenu ? CRYSTAL_ROW : AWARD_BG;
-    private uint _awardBase => _crystalMenu ? CRYSTAL_BACK : AWARD_INACTIVE;
-    private uint _awardWon => _crystalMenu ? CRYSTAL_WON : AWARD_COLLECTED;
-    private uint _awardActive => _crystalMenu ? CRYSTAL_TAB : AWARD_SELECTED;
-    private uint _awardHighlight => _crystalMenu ? CRYSTAL_LIGHT : SUN;
-    private uint _awardShadow => _crystalMenu ? CRYSTAL_SHADE : BRONZE;
-    private uint _awardStripe => _crystalMenu ? CRYSTAL_COLOR : GOLD;
-    private static string _ClearScope(ExtraPages page) => page.Crystal ? CLEAR_CRYSTAL : CLEAR_SCOPE;
+    private const uint FIRE_ROW = 0x17437b, FIRE_BACK = 0x061d48, FIRE_WON = 0x2454b3;
+    private const uint FIRE_GOLD = 0xffd133, FIRE_GLOW = 0xfff8df, FIRE_COPPER = 0xbe5b19, FIRE_EDGE = 0xff791b;
+    private const uint FROST = 0x7bf0f0, FROST_INK = 0x001e5a, FROST_TEXT = 0xc6e8fa, FROST_PAPER = 0xecfbff;
+
+    private uint _AwardColor(uint lyric, uint crystal, uint fire)
+    {
+        if (_fireMenu) return fire;
+
+        return _crystalMenu ? crystal : lyric;
+    }
+
+    private uint _awardFace => _AwardColor(AWARD_BG, CRYSTAL_ROW, FIRE_ROW);
+    private uint _awardBase => _AwardColor(AWARD_INACTIVE, CRYSTAL_BACK, FIRE_BACK);
+    private uint _awardWon => _AwardColor(AWARD_COLLECTED, CRYSTAL_WON, FIRE_WON);
+    private uint _awardActive => _AwardColor(AWARD_SELECTED, CRYSTAL_TAB, FIRE_GOLD);
+    private uint _awardHighlight => _AwardColor(SUN, CRYSTAL_LIGHT, FIRE_GLOW);
+    private uint _awardShadow => _AwardColor(BRONZE, CRYSTAL_SHADE, FIRE_COPPER);
+    private uint _awardStripe => _AwardColor(GOLD, CRYSTAL_COLOR, FIRE_EDGE);
+    private static string _ClearScope(ExtraPages page) =>
+        page switch { { Fire: true } => CLEAR_FIRE, { Crystal: true } => CLEAR_CRYSTAL, _ => CLEAR_SCOPE };
 
     private void _DrawAchievements(ExtraPages page, uint accent)
     {
-        if (!page.Browsing)
-        {
-            _Construction(accent);
-            return;
-        }
-
         _AwardScore(page, accent);
-        _AwardCategories(page, accent);
+        _AwardCategories(page, page.Fire ? FROST : accent);
         Array.ForEach(AWARD_OFFSETS, offset => _AwardRow(page, offset));
         var shown = page.ActiveGroup;
         var step = TRACK_H / (float)shown.Length;
@@ -81,11 +82,11 @@ internal sealed unsafe partial class Picker
         Array.ForEach(AWARD_BARS, i =>
         {
             int x = AWARD_BARS_X + i * AWARD_BAR_STEP;
-            _Plate(x, AWARD_BARS_Y, AWARD_BAR_WIDTH, AWARD_BAR_HEIGHT, AWARD_EDGE, AWARD_EDGE, AWARD_TILT);
+            _Plate(x, AWARD_BARS_Y, AWARD_BAR_WIDTH, AWARD_BAR_HEIGHT, page.Fire ? FIRE_ROW : AWARD_EDGE, AWARD_EDGE, AWARD_TILT);
             if (i < filled) _Plate(x, AWARD_BARS_Y, Math.Min(filled - i, STEP) * AWARD_BAR_WIDTH,
-                AWARD_BAR_HEIGHT, _awardHighlight, accent, AWARD_TILT);
+                AWARD_BAR_HEIGHT, page.Fire ? FIRE_GOLD : _awardHighlight, accent, AWARD_TILT);
         });
-        _Cup(AWARD_BADGE_X, AWARD_BADGE_Y, accent);
+        _Cup(AWARD_BADGE_X, AWARD_BADGE_Y, page.Fire ? FIRE_GOLD : accent);
         _Text(AWARD_SUM_X, SUBTITLE_Y + STEP, HEADING_SIZE, string.Format(AWARD_TOTAL, page.EarnedCount, page.Catalog.Length),
             WHITE, AWARD_SUM_W, Face.BlackItalic);
     }
@@ -143,20 +144,22 @@ internal sealed unsafe partial class Picker
 
             int index = group.Start + offset;
             var x = AWARD_LEFT + (offset + CENTER) * spacing;
-            _TrailRing(x, page.Earned[index], index == page.Row);
+            _TrailRing(x, page.Earned[index], index == page.Row, spacing);
             Point(offset + STEP);
         }
 
         Point(ORIGIN);
     }
 
-    private void _TrailRing(float x, bool earned, bool active)
+    private void _TrailRing(float x, bool earned, bool active, float spacing)
     {
-        var radius = active || earned ? TRAIL_R : TRAIL_SMALL;
+        const int gap = 2;
+        var limit = MathF.Floor(spacing * CENTER) - gap;
+        var radius = Math.Min(active || earned ? TRAIL_R : TRAIL_SMALL, limit + (active ? gap : ORIGIN));
         uint rim = active ? WHITE : PIN_STEEL;
         _Plate(x - radius, TRAIL_Y - radius, radius * HALVES, radius * HALVES,
             earned ? _awardHighlight : rim, earned ? _awardShadow : rim, radius: radius);
-        var inner = radius - TRAIL_HOLE;
+        var inner = Math.Max(STEP, radius - TRAIL_HOLE);
         _Plate(x - inner, TRAIL_Y - inner, inner * HALVES, inner * HALVES, PIN_INK, INK, radius: inner);
         if (!active) return;
 
@@ -190,12 +193,12 @@ internal sealed unsafe partial class Picker
             return;
         }
 
-        var muted = page.Crystal ? CRYSTAL_LABEL : AWARD_MUTED;
+        var muted = _AwardColor(AWARD_MUTED, CRYSTAL_LABEL, FROST_TEXT);
         var fill = earned ? _awardWon : _awardFace;
         _Plate(AWARD_LEFT, top, AWARD_WIDTH, AWARD_HEIGHT, fill, _awardBase, AWARD_TILT);
         _Box(AWARD_LEFT, top, SECTION_GAP, AWARD_HEIGHT, earned ? _awardStripe : AWARD_EDGE);
         _Medallion(AWARD_ICON, top + AWARD_CENTER, item.Icon, earned, THUMB, false);
-        var numberY = _AwardTextTop(top, AWARD_HEIGHT, SECTION_SIZE) + (page.Crystal ? CRYSTAL_NUMBER_DROP : ORIGIN);
+        var numberY = _AwardTextTop(top, AWARD_HEIGHT, SECTION_SIZE) + (page.Handheld ? HANDHELD_NUMBER_DROP : ORIGIN);
         _AwardHeading(AWARD_NUM, numberY, SECTION_SIZE,
             string.Format(AWARD_ID, item.Id), earned ? _awardActive : muted, AWARD_NUM_W, centered: true);
         _AwardHeading(AWARD_TEXT, _AwardTextTop(top, AWARD_HEIGHT, HISTORY_SIZE), HISTORY_SIZE, item.Title,
@@ -283,17 +286,5 @@ internal sealed unsafe partial class Picker
         _Triangle(color, x - CUP_RIM, y - CUP_DIP, x + CUP_RIM, y - CUP_DIP, x, y + CUP_TIP);
         _Stroke(x, y, x, y + CUP_BASE_Y, CUP_WEIGHT, color);
         _Stroke(x - CUP_FOOT, y + CUP_BASE_Y, x + CUP_FOOT, y + CUP_BASE_Y, CUP_WEIGHT, color);
-    }
-
-    private void _Construction(uint accent)
-    {
-        _Box(GUIDE_X, SIGN_Y, GUIDE_WIDTH, SIGN_HEIGHT, INK, PANEL_ALPHA);
-        Array.ForEach(STRIPES, i =>
-        {
-            var x = STRIPE_START + STRIPE_PITCH * i;
-            _Plate(x, STRIPE_TOP, STRIPE_WIDTH, STRIPE_HEIGHT, accent, accent, STRIPE_LEAN);
-            _Plate(x, STRIPE_BOTTOM, STRIPE_WIDTH, STRIPE_HEIGHT, accent, accent, STRIPE_LEAN);
-        });
-        _Text(SIGN_CENTER, SIGN_TITLE_Y, SIGN_SIZE, CONSTRUCTION_LABEL, PAPER, GUIDE_WIDTH, Face.BlackItalic);
     }
 }
