@@ -422,7 +422,10 @@ async function request(session,op,extra={}) {
   const {server,key,id,code} = session;
   const response = await fetch(server+'/v1',{method:'POST',credentials:'omit',redirect:'error',
     headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(6000),
-    keepalive:op==='close'||op==='leave',body:JSON.stringify({op,key,id,code,...extra})});
+    keepalive:op==='close'||op==='leave',body:JSON.stringify({op,key,id,code,...extra})}).catch(error => {
+      if (error instanceof TypeError) throw Error('Cannot reach the room server. Check its address or use Direct Invite.');
+      throw error;
+    });
   const data = await response.json();
   if (!response.ok) throw Object.assign(Error(data.error || 'Room request failed'),{rejected:true});
   return data;
@@ -540,7 +543,7 @@ function setupRooms() {
     byId('roomTitle').textContent='Private room';
     byId('enter').textContent='Create Room';
     byId('exitRoom').textContent='Close room';
-    byId('hint').textContent='Use a trusted room server for short codes or skip this section for manual invitations.';
+    byId('hint').textContent='Room codes need a running Boom room server. No public server is provided. Use Direct Invite without one.';
   }
   byId('enter').onclick=enterRoom;
   byId('exitRoom').onclick=()=>leaveRoom('Room closed.');
@@ -664,6 +667,14 @@ function controller(seat) {
     const active = () => current === client;
     const end = message => { if (active()) interrupted(message); };
     pc.onconnectionstatechange = () => {
+      if (!active()) return;
+      if (!binding && !client.connected) {
+        if (pc.connectionState === 'disconnected') return;
+        if (pc.connectionState === 'failed') {
+          end('Could not reach the other player. Check Connection Settings and use a fresh invitation.');
+          return;
+        }
+      }
       if (['failed','closed','disconnected'].includes(pc.connectionState)) end('Peer disconnected.');
     };
     leave.hidden = false;
@@ -731,7 +742,7 @@ function controller(seat) {
       if (code) await client.pc.setRemoteDescription({type:code.type,sdp:code.sdp});
       if (start || !hosting) {
         const value = await gather(client.pc, seat);
-        if (client !== current) return;
+        if (client !== current || client.connected) return;
         outgoing.value = value;
         ui('.send').hidden = false;
         notice(hosting ? 'Send this invitation. Paste the answer below.' : 'Send this answer back to the host.');

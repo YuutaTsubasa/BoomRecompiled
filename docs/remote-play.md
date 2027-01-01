@@ -17,6 +17,8 @@ Use this on a trusted LAN without a room service. For other networks each player
 2. The host chooses **Invite** beside a player and sends the code to that guest. The guest pastes it in **Host invitation**, chooses **Create answer** and sends the reply back.
 3. Paste the reply into **Guest answer** for the same slot and choose **Accept guest**. Repeat for each player. Codes contain network information. Use a fresh invitation after a disconnect.
 
+Keep both tabs open while exchanging codes. The guest page waits up to 90 seconds after generating an answer. A brief interruption during setup no longer clears the answer. The browser can still report a permanent failure earlier if it cannot reach the other player. If that happens across different networks, check **Connection Settings** on both sides and create a new invitation. Some networks require a TURN relay.
+
 ### Room Code
 
 Use a [trusted room server](#run-a-room-server). The project does not provide a public server.
