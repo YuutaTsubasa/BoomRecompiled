@@ -42,7 +42,7 @@ public static unsafe partial class Pica
     private static readonly HashSet<string> WARNED = new();
 
     private static uint _vao, _vertexBuffer, _indexBuffer, _vsUbo, _fsUbo, _lightUbo, _lutTex, _emptyTex, _emptyCube;
-    private static readonly Dictionary<(ulong, string), uint> PROGRAMS = new();
+    private static readonly Dictionary<(ulong, PicaFragment.Signature), uint> PROGRAMS = new();
     private static readonly Dictionary<ulong, string> VS_SOURCES = new();
 
     public static void Warn(string what)

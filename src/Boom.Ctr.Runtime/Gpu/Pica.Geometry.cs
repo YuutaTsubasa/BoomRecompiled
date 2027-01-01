@@ -73,6 +73,8 @@ public static unsafe partial class Pica
 
     private static bool _TraceEnabled() => TRACE_FRAME > 0 && Frame >= TRACE_FRAME && _traceLines++ < TRACE_LIMIT;
 
+    private static readonly int[] INDEX_SCRATCH = new int[MAX_VERTICES];
+
     private static (int[]? Data, int Min, int Max) _Indices(bool indexed, uint baseAddress, int count)
     {
         if (!indexed)
@@ -84,7 +86,7 @@ public static unsafe partial class Pica
         var info = REGS[INDEX_BUFFER];
         var at = ToVirtual(baseAddress + Mask(info, ADDRESS_MASK));
         var wide = ShiftRight(info, HIGH_BIT) != 0;
-        var indices = new int[count];
+        var indices = (uint)count <= INDEX_SCRATCH.Length ? INDEX_SCRATCH : new int[count];
         var range = new Indices(at, wide, indices);
         PixelTraversal.Apply(ref range, FIRST, count);
         return (indices, range.Min, range.Max);

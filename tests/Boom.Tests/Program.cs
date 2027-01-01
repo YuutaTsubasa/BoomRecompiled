@@ -6,6 +6,7 @@ Action[] tests =
 [
     MenuTimeoutTests.ColdStartup,
     LcdPixelTests.Transfers,
+    PicaSignatureTests.Programs,
     ReleaseCheckTests.PublishedReleases,
     ReleaseCheckTests.Unavailable,
     FunctionIndexTests.DispatchLookup,

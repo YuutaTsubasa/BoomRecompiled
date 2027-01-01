@@ -5,6 +5,22 @@ namespace Boom.Ctr.Gpu;
 
 public static partial class PicaLighting
 {
+    public readonly record struct Signature(uint LastSlot, uint ConfigA, uint ConfigB, uint Absolute,
+        uint Input, uint Factor, uint Permutation, uint Flags);
+
+    private struct LightFlags(uint[] registers) : IPixelVisitor
+    {
+        public uint Value;
+
+        public void Visit(int slot)
+        {
+            var shift = slot * SLOT_BITS;
+            var light = Extract(registers[PERMUTATION], shift, LIGHT_MASK);
+            var flags = Mask(registers[FLAG_BASE + light * LIGHT_STRIDE], CONFIG_MASK);
+            Value = Combine(Value, ShiftLeft(flags, shift));
+        }
+    }
+
     private readonly struct LightUpload(uint[] r) : IPixelVisitor
     {
         public void Visit(int n)
@@ -120,6 +136,16 @@ public static partial class PicaLighting
         var lights = new LightUpload(r);
         PixelTraversal.Apply(ref lights, FIRST, LIGHT_COUNT);
         _Color(r[AMBIENT_INDEX], DATA.AsSpan(LIGHT_COUNT * LIGHT_VECTORS * COMPONENTS, COMPONENTS));
+    }
+
+    internal static Signature? Capture(uint[] r)
+    {
+        if (!Enabled(r)) return null;
+
+        var last = Mask(r[COUNT_REG], LIGHT_MASK);
+        var flags = new LightFlags(r);
+        PixelTraversal.Apply(ref flags, FIRST, (int)last + 1);
+        return new(last, r[CONFIG_A], r[CONFIG_B], r[LUT_ABSOLUTE], r[LUT_INPUT], r[LUT_FACTOR], r[PERMUTATION], flags.Value);
     }
 
     public static string Key(uint[] r)
