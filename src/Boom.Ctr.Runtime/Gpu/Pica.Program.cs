@@ -85,7 +85,7 @@ public static unsafe partial class Pica
         var outputs = _Outputs();
         var vsKey = Xor(Xor(_codeHash, (ulong)entry * ENTRY_MIX), _Hash(MemoryMarshal.Cast<byte, uint>(outputs)) * OUTPUT_MIX);
         _lastVsKey = vsKey;
-        var fsKey = PicaFragment.Key(REGS);
+        var fsKey = PicaFragment.Capture(REGS);
         if (PROGRAMS.TryGetValue((vsKey, fsKey), out var program)) return program;
 
         if (!VS_SOURCES.TryGetValue(vsKey, out var vsSource))
@@ -102,7 +102,7 @@ public static unsafe partial class Pica
         if (DUMP_SHADERS)
         {
             Directory.CreateDirectory(SHADER_DIRECTORY);
-            File.WriteAllText(string.Format(FRAGMENT_DUMP, PROGRAMS.Count), string.Format(FRAGMENT_HEADER, fsKey, Frame, fsSource));
+            File.WriteAllText(string.Format(FRAGMENT_DUMP, PROGRAMS.Count), string.Format(FRAGMENT_HEADER, PicaFragment.Key(REGS), Frame, fsSource));
         }
 
         var vs = Gl.Compile(Gl.VERTEX_SHADER, vsSource, out var log1);
@@ -120,14 +120,16 @@ public static unsafe partial class Pica
         return program;
     }
 
+    private static readonly byte[] OUTPUTS = new byte[OUTPUT_SLOTS];
+
     private static byte[] _Outputs()
     {
-        var result = Enumerable.Repeat((byte)SEMANTIC_MASK, OUTPUT_SLOTS).ToArray();
+        Array.Fill(OUTPUTS, (byte)SEMANTIC_MASK);
         var mask = Mask(REGS[OUTPUT_MASK], HALF_MASK);
-        var map = new OutputMap(result, mask);
+        var map = new OutputMap(OUTPUTS, mask);
         PixelTraversal.Apply(ref map, FIRST, REGISTER_COUNT);
 
-        return result;
+        return OUTPUTS;
     }
 
     private static readonly float[] VS_DATA = new float[(96 + 4 + 1 + 1) * 4];

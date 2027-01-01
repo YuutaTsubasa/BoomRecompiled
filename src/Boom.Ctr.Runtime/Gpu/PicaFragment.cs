@@ -5,6 +5,10 @@ namespace Boom.Ctr.Gpu;
 
 public static partial class PicaFragment
 {
+    public readonly record struct Stage(uint Source, uint Operand, uint Mode, uint Scale);
+    public readonly record struct Signature(Stage First, Stage Second, Stage Third, Stage Fourth, Stage Fifth, Stage Sixth,
+        uint Buffer, uint Textures, uint TypeA, uint TypeB, uint TypeC, uint Alpha, PicaLighting.Signature? Lights);
+
     private const int BUFFER_MASK = 0xFF0F, CONFIG_MASK = 0x2007, TEX_B_REG = 0x93, TEX_C_REG = 0x9B;
     private const int TEST_MASK = 0x71, TEX_CONFIG = 0x80, TEX_A_REG = 0x83, TYPE_SHIFT = 28, TYPE_MASK = 7;
     private const int ENABLE_A = 1, CUBE = 1, PROJECTED = 3, ENABLE_B = 2, ENABLE_C = 4;
@@ -23,6 +27,18 @@ public static partial class PicaFragment
     private const int OP_ADD_MULTIPLY = 9, B = 1, C = 2;
 
     public static readonly int[] STAGE_BASE = [0xC0, 0xC8, 0xD0, 0xD8, 0xF0, 0xF8];
+
+    public static Signature Capture(uint[] r)
+    {
+        Stage Read(int b) => new(r[b], r[b + 1], r[b + MODE_REG], r[b + SCALE_REG]);
+
+        if (STAGE_BASE is not [var a, var b, var c, var d, var e, var f]) throw new InvalidOperationException();
+
+        return new(Read(a), Read(b), Read(c), Read(d), Read(e), Read(f),
+            Mask(r[BUFFER_REG], BUFFER_MASK), Mask(r[TEX_CONFIG], CONFIG_MASK), ShiftRight(r[TEX_A_REG], TYPE_SHIFT),
+            ShiftRight(r[TEX_B_REG], TYPE_SHIFT), ShiftRight(r[TEX_C_REG], TYPE_SHIFT), Mask(r[ALPHA_TEST], TEST_MASK),
+            PicaLighting.Capture(r));
+    }
 
     public static string Key(uint[] r)
     {
