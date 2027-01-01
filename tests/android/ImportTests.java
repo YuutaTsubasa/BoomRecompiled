@@ -104,6 +104,8 @@ public final class ImportTests {
         File active = new File(imports, "active");
         byte[] marker = Files.readAllBytes(active.toPath());
         File slot = new File(imports, marker[0] == 'a' ? "b" : "a");
+        File pending = new File(imports, "pending");
+        Files.write(pending.toPath(), new byte[]{1});
         String image = kind == ImportFiles.Kind.WUX ? "image.wux" :
                        kind == ImportFiles.Kind.WUA ? "image.wua" : "image.cci";
         byte[] data = new byte[200000];
@@ -147,6 +149,7 @@ public final class ImportTests {
                     });
                 throw new AssertionError("Accepted " + mode);
             } catch (IOException expected) {
+                if (pending.exists()) throw new AssertionError("Stale pending marker on " + mode);
                 if (slot.exists() || !Arrays.equals(marker, Files.readAllBytes(active.toPath())))
                     throw new AssertionError("Lost existing install on " + mode);
             }

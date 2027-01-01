@@ -117,15 +117,19 @@ final class ImportPicker {
             inputs[index] = uri;
             if (index == 0) {
                 new Thread(() -> {
+                    ImportFiles.Kind choice;
                     try (InputStream input = open(0)) {
-                        ImportFiles.Kind choice = new ImportFiles(host.getFilesDir(), game).identify(input);
-                        host.runOnUiThread(() -> {
-                            if (host.isDestroyed()) return;
-                            kind = choice;
-                            if (kind == ImportFiles.Kind.PACKAGE) askForCode();
-                            else nextInput();
-                        });
-                    } catch (IOException | RuntimeException error) { status = FAILED; }
+                        choice = new ImportFiles(host.getFilesDir(), game).identify(input);
+                    } catch (IOException | RuntimeException error) {
+                        status = FAILED;
+                        return;
+                    }
+                    host.runOnUiThread(() -> {
+                        if (host.isDestroyed() || host.isFinishing()) return;
+                        kind = choice;
+                        if (kind == ImportFiles.Kind.PACKAGE) askForCode();
+                        else nextInput();
+                    });
                 }, "BoomIdentify").start();
             } else nextInput();
         }

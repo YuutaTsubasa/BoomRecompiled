@@ -187,6 +187,7 @@ final class ImportFiles {
         if (active.exists() && !current.startsWith("a:") && !current.startsWith("b:"))
             throw new IOException("Invalid active marker");
         File incoming = new File(root, current.startsWith("a:") ? "b" : "a");
+        Files.deleteIfExists(new File(root, "pending").toPath());
         clearSlot(incoming);
         Files.createDirectories(incoming.toPath());
         return incoming;
@@ -194,10 +195,15 @@ final class ImportFiles {
 
     private void publish(File incoming, String token, BooleanSupplier cancelled) throws IOException {
         String slot = incoming.getName();
-        File temp = new File(root, "pending");
-        Files.write(temp.toPath(), (slot + ":" + token).getBytes(StandardCharsets.UTF_8));
-        if (cancelled.getAsBoolean()) throw new IOException("Cancelled");
-        Files.move(temp.toPath(), active.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        Path temp = new File(root, "pending").toPath();
+        try {
+            Files.write(temp, (slot + ":" + token).getBytes(StandardCharsets.UTF_8));
+            if (cancelled.getAsBoolean()) throw new IOException("Cancelled");
+            Files.move(temp, active.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException | RuntimeException failed) {
+            Files.deleteIfExists(temp);
+            throw failed;
+        }
         discard(new File(root, slot.equals("a") ? "b" : "a"));
     }
 
