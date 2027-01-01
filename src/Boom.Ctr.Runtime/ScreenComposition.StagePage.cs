@@ -67,7 +67,10 @@ internal static partial class ScreenComposition
         _Red(p) < WATER_RED && _Green(p) is >= WATER_GREEN_MIN and <= WATER_GREEN_MAX && _BlueChannel(p) is >= WATER_BLUE_MIN and <= WATER_BLUE_MAX ||
         _Red(p) is >= LAND_RED_MIN and <= LAND_RED_MAX && _Green(p) > LAND_GREEN && _BlueChannel(p) > LAND_BLUE;
 
-    private static bool _TunnelWipe(uint[] pixels, Rect screen)
+    private static bool _ClosingWipe(uint[] top, uint[] bottom) =>
+        _BlackWipe(top, TOP) && _BlackWipe(bottom, BOTTOM);
+
+    private static bool _BlackWipe(uint[] pixels, Rect screen)
     {
         var samples = _Samples(screen.W, WIPE_SAMPLE_STEP) * _Samples(screen.H, WIPE_SAMPLE_STEP);
         return Count(pixels, screen.W, screen, static p => !BitHelper.HasAny(p, RGB_MASK), WIPE_SAMPLE_STEP) >= samples / WIPE_FRACTION;
@@ -80,7 +83,7 @@ internal static partial class ScreenComposition
 
         if (!_TunnelTrack(bottom))
             return inTunnel && !stage && frame - _lastLevel is >= EMPTY and <= RETRY_FRAMES &&
-                _TunnelWipe(top, TOP) && _TunnelWipe(bottom, BOTTOM);
+                _ClosingWipe(top, bottom);
 
         _lastLevel = frame;
         _scene = StageHud.TUNNEL;

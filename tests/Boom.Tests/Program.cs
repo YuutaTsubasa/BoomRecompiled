@@ -187,6 +187,7 @@ Action[] tests =
     DisplayTests.CrystalStoryAndToys,
     CrystalDialogueTests.ReplayExit,
     CrystalGalleryTests.UnlockedGrid,
+    CrystalCanyonTests.CanyonTransitions,
     HostTests.LyricJit,
     HostTests.LevelProfileDelay,
     PlatformTests.PerGameDisplays,

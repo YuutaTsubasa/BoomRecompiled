@@ -96,7 +96,7 @@ internal static partial class ScreenComposition
     private const int COG_GREEN = 78, COG_COLOR_PIXELS = 26, COG_WHITE_PIXELS = 24, SHARD_RED = 170;
     private const int SHARD_BLUE = 160, SHARD_GREEN = 160, SHARD_PIXELS = 20, MAP_RED = 150, MAP_BLUE = 166;
     private const int MAP_GREEN = 160, MAP_PIXELS = 20, TITLE_GOLD_PIXELS = 880, TITLE_RED_MIN = 182;
-    private const int TITLE_GREEN_MAX = 95, TITLE_BLUE_MAX = 64, TITLE_RED_PIXELS = 220, TIMER_MIN = 9;
+    private const int TITLE_GREEN_MAX = 95, TITLE_BLUE_MAX = 64, FIRE_RED_PIXELS = 220, CRYSTAL_RED_PIXELS = 720, TIMER_MIN = 9;
     private const int TIMER_MAX = 95, RING_MIN = 9, FIRE_BUTTON_MIN = 36, CRYSTAL_RIGHT_MIN = 100;
     private const int CRYSTAL_LEFT_MIN = 35, EXIT_BLUE_MIN = 90, BUBBLE_RED = 170, BUBBLE_GREEN = 125;
     private const int BUBBLE_BLUE = 110, BUBBLE_WARMTH = 12, BUBBLE_PIXELS = 310, TEXT_PIXELS = 16;
@@ -222,8 +222,7 @@ internal static partial class ScreenComposition
     private static readonly Rect SIGN = new(0, 0, 320, 46);
     private static readonly Rect COG = new(126, 4, 26, 26);
     private static readonly Rect SHARD = new(40, 0, 34, 32);
-    private static readonly Rect TITLE_GOLD = new(96, 24, 206, 84);
-    private static readonly Rect TITLE_RED = new(35, 104, 330, 55);
+    private static readonly Rect TITLE_GOLD = new(96, 24, 206, 84), TITLE_RED = new(35, 104, 330, 55);
     private static readonly Rect TIMER = new(180, 0, 40, 17);
     private static readonly Rect RING = new(5, 2, 35, 35);
     private static readonly Rect CRYSTAL_RING_EDGE = new(41, 8, 8, 24);
@@ -311,9 +310,10 @@ internal static partial class ScreenComposition
 
     private static bool _TitleVisible(uint[] top, uint[] bottom, long frame)
     {
+        var redPixels = FireAndIce ? FIRE_RED_PIXELS : CRYSTAL_RED_PIXELS;
         if (Count(top, TOP.W, TITLE_GOLD, _Gold) > TITLE_GOLD_PIXELS &&
             Count(top, TOP.W, TITLE_RED, static p =>
-                _Red(p) > TITLE_RED_MIN && _Green(p) < TITLE_GREEN_MAX && _BlueChannel(p) < TITLE_BLUE_MAX) > TITLE_RED_PIXELS)
+                _Red(p) > TITLE_RED_MIN && _Green(p) < TITLE_GREEN_MAX && _BlueChannel(p) < TITLE_BLUE_MAX) > redPixels)
             _lastMenu = frame;
         if (frame - _lastMenu > MENU_LINGER) return false;
 
@@ -382,10 +382,10 @@ internal static partial class ScreenComposition
         if (sign >= SIGN_THRESHOLD)
             return FireAndIce ? FIRE_MAP : _CrystalBuilding(bottom);
 
-        if (Samples(bottom, BOTTOM.W, BOTTOM, Cloud) < CLOUD_MIN || (FireAndIce && controls))
-            return TRANSITION;
+        if (Samples(bottom, BOTTOM.W, BOTTOM, Cloud) < CLOUD_MIN) return TRANSITION;
 
-        return ADVENTURE;
+        var leaving = FireAndIce ? controls : Widen && _ClosingWipe(top, bottom);
+        return leaving ? TRANSITION : ADVENTURE;
     }
 
     internal static bool Map(float x, float y, out ushort tx, out ushort ty, bool lower = false)
