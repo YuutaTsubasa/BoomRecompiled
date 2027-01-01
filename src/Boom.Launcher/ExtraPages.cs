@@ -62,7 +62,7 @@ internal sealed class ExtraPages
     internal string[] AwardDetails { get; private set; } = [];
     internal LyricRecord? Record { get; private set; }
     internal bool Browsing => Current == ExtraSection.Achievements && Record != null;
-    internal bool HasAwards => Record is { Count: > FIRST } or { Bounces: > FIRST };
+    internal bool HasAwards => _awardError || Record is { Count: > FIRST } or { Bounces: > FIRST };
     internal bool CanClear => Browsing && HasAwards && Row == LyricAchievement.All.Length;
     internal bool Actionable => CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
     private int _awardLength => LyricAchievement.All.Length + (HasAwards ? STEP : FIRST);

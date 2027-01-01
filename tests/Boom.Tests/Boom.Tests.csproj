@@ -58,6 +58,8 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelOcclusion.cs" Link="LevelOcclusion.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LairVisibility.cs" Link="LairVisibility.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SlotCompletion.cs" Link="SlotCompletion.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricRoute.cs" Link="LyricRoute.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricActions.cs" Link="LyricActions.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelProfile.cs" Link="LevelProfile.cs" />

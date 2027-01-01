@@ -40,6 +40,23 @@ internal static class LyricRecordTests
         finally { root.Delete(true); }
     }
 
+    internal static void Transitions()
+    {
+        const string levels = "/content/sonic_crytek/levels/", movies = "/content/sonic_crytek/movies/";
+        const string sky = levels + "level09_cloudcity.wiiu.stream", escape = movies + "L09-04.bk2";
+        const string menu = movies + "ui/start_press_a_view_bg.bk2", road = levels + "road_h1-r4.wiiu.stream";
+        const string pit = levels + "level04_lyricsdigsite.wiiu.stream", sub = levels + "vehicle_06-su.wiiu.stream";
+        const string plant = levels + "level06_oceanwaterfall.wiiu.stream";
+        const int speed = 11, ocean = 25, citadel = 29;
+        var route = new Wiiu.LyricRoute();
+        var ids = new List<int>();
+        void Open(string path) => route.Opened(path, ids.Add);
+        Array.ForEach(new[] { escape, sky, menu, escape, road, plant, pit, sub }, Open);
+        Equal(NONE, ids.Count);
+        Array.ForEach(new[] { road, road, pit, plant, sub, sky, escape, escape }, Open);
+        Equal(true, ids.SequenceEqual([speed, ocean, citadel]));
+    }
+
     internal static void Recovery()
     {
         var root = Directory.CreateTempSubdirectory();

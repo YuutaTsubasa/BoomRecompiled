@@ -61,11 +61,21 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
                     || path.StartsWith(ROAD, comparison) => Area.Story,
                 _ => Area.Other
             };
-            _awarded.Clear();
-            _rest = _hover = NONE;
-            _thrower = _projectile = NONE;
-            _ResetKnuckles();
+            _ResetActions();
         }
+    }
+
+    internal void ResetAwards()
+    {
+        lock (_gate) _ResetActions();
+    }
+
+    private void _ResetActions()
+    {
+        _awarded.Clear();
+        _rest = _hover = NONE;
+        _thrower = _projectile = NONE;
+        _ResetKnuckles();
     }
 
     private void _ResetKnuckles()

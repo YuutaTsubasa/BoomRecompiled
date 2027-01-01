@@ -174,6 +174,7 @@ internal static partial class Fs
             Runtime.Split?.Opened(disc);
             Runtime.Coop?.Opened(disc);
             Runtime.Actions?.Opened(disc);
+            Launcher.LyricEvents.Route?.Opened(disc, Launcher.LyricEvents.Earn);
             handle = (uint)Interlocked.Increment(ref _nextHandle);
             FILES[handle] = new OpenFile { Disc = _ResolveFile(f) };
             return STATUS_OK;

@@ -8,6 +8,8 @@ internal static class LyricEvents
     private const long INTERVAL = 200, RETRY = 3000;
     private const string UNLOCK = "[achievement] {0}: {1}", FAILED = "[achievement] Cannot save progress. Will retry.";
     private static readonly string? PATH = Environment.GetEnvironmentVariable(LyricRecord.SETTING);
+    private static readonly LyricRoute? ROUTE = Enabled ? new() : null;
+    internal static LyricRoute? Route => ROUTE;
     private static readonly Lock GATE = new();
     private static readonly HashSet<int> PENDING = [];
     private static LyricRecord? _stored;
@@ -61,7 +63,15 @@ internal static class LyricEvents
         bool paused = GameOverlay.InSettings;
         if (now < _next && _paused == paused) return [];
 
-        if (_paused && !paused) _stored = null;
+        if (_paused && !paused)
+        {
+            var record = LyricRecord.Read(PATH!);
+            bool cleared = _stored != null && (record.Bounces < _stored.Bounces ||
+                LyricAchievement.All.Any(item => _stored.Has(item.Id) && !record.Has(item.Id)));
+            if (cleared) Runtime.Actions?.ResetAwards();
+            lock (GATE) _stored = record;
+        }
+
         _paused = paused;
         var added = Flush();
         _next = now + (_retrying ? RETRY : INTERVAL);
