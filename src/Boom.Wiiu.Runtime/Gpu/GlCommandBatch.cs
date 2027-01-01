@@ -2,7 +2,7 @@ namespace Boom.Wiiu.Gpu;
 
 internal sealed class GlCommandBatch<T>(Action<T, List<Action>?> enqueue)
 {
-    internal const int CAPACITY = 32, MAX_DRAWS = 8;
+    internal const int CAPACITY = 32, MAX_DRAWS = 16;
     private const int IDLE = 0;
     private readonly Lock _gate = new();
     private List<Action>? _pending;
