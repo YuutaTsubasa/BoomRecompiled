@@ -13,16 +13,22 @@ public sealed unsafe partial class TitleScene
         private Task<Dictionary<string, SurfaceMap?>>? _art;
         public ITitleSource Source { get; }
 
-        public LyricHeadings(ITitleSource source, string[] labels)
+        public LyricHeadings(ITitleSource source, string[] labels, bool handheld = false)
         {
             Source = source;
             var captions = labels.Distinct().ToArray();
-            _art = Task.Run(() => _Read(source, captions));
+            _art = Task.Run(() => _Read(source, captions, handheld));
         }
 
-        private static Dictionary<string, SurfaceMap?> _Read(ITitleSource source, string[] labels)
+        private static Dictionary<string, SurfaceMap?> _Read(ITitleSource source, string[] labels, bool handheld)
         {
             using var disc = GameDisc.Open(source);
+            if (handheld)
+            {
+                var atlas = HandheldFont.Load(disc, headings: true);
+                return labels.ToDictionary(text => text, text => atlas?.Render(text));
+            }
+
             var font = LyricFont.Load(disc);
             return labels.ToDictionary(text => text, text => font?.Render(text, compact: text.Length > MAX_LETTERS));
         }
