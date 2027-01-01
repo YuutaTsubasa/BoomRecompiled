@@ -15,6 +15,12 @@
     <Compile Include="../../tests/vulkan/LcdReplay.cs;../../tests/vulkan/LcdRenderer.Replay.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="../../tests/vulkan/LcdTransfer.cs;../../tests/vulkan/LcdHistory.cs;../../tests/vulkan/Pica.Transfer.cs;../../tests/vulkan/Display.Transfer.cs" Link="Gpu/%(Filename)%(Extension)" Condition="'$(BoomPicaReplay)' == 'true'" />
     <Compile Include="../VulkanWindow.cs" />
+    <Compile Include="../AchievementNotice.cs" />
+    <Compile Include="../Boom.Launcher/Achievement.cs" />
+    <Compile Include="../Boom.Launcher/CrystalAchievement.cs" />
+    <Compile Include="../Boom.Launcher/CrystalRecord.cs" />
+    <Compile Include="../Boom.Launcher/CrystalProgress*.cs" />
+    <Compile Include="../Boom.Launcher/UiMetrics.cs" />
     <Compile Include="..\MenuStartup.cs" />
     <Compile Include="..\LiveLink.cs" />
     <Compile Include="..\BackgroundPlayback.cs" />

@@ -32,11 +32,16 @@ internal sealed partial class Library
     internal bool RecordAwards(LyricProgress?[] slots, bool clear = false) =>
         LyricRecord.Update(_awardsPath, LyricRecord.FromSlots(slots), NO_BOUNCES, clear, out _, out _);
 
+    private string _crystalPath => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, CrystalRecord.FILE_NAME));
+    internal bool RecordCrystal(CrystalAwards data, bool clear, out CrystalRecord record) =>
+        CrystalRecord.Update(_crystalPath, data.Earned, clear, out record, out _);
+
     internal void CheckAwards(Game game, int version)
     {
-        if (!game.WiiU || MobileHost.Active) return;
+        if (MobileHost.Active) return;
 
-        RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
+        if (game.WiiU) RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
+        else if (game.Id == MenuPipe.CRYSTAL) RecordCrystal(CrystalProgress.Awards(SaveFolder(game, version)), false, out _);
     }
 
     internal (LyricAwards Awards, RunSpeed Hub, RunSpeed Stage) Movement
@@ -132,6 +137,12 @@ internal sealed partial class Library
         {
             environment[LyricRecord.SETTING] = _awardsPath;
             environment[LyricRecord.FONT_ROOT] = AppContext.BaseDirectory;
+        }
+
+        if (game.Id == MenuPipe.CRYSTAL && !MobileHost.Active)
+        {
+            environment[CrystalRecord.SETTING] = _crystalPath;
+            environment[CrystalRecord.FONT_ROOT] = AppContext.BaseDirectory;
         }
 
         ConfigureLevelProfile(game, environment);

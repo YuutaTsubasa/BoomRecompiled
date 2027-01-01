@@ -124,11 +124,14 @@ internal static partial class CrystalProgress
     private static readonly uint[] RACE_KEYS = [STICKS, SHADOW, METAL_SONIC];
     private static readonly uint[] TUBE_KEYS = [0x9423EB85, 0x9423EB86, 0x9423EB87, 0x9423EB88, 0x9423EB89, 0x9423EB8A];
 
-    internal static CrystalAwards Awards(string? folder)
+    internal static CrystalAwards Awards(string? folder) => ReadAwards(folder) ?? new AwardList().Build();
+
+    internal static CrystalAwards? ReadAwards(string? folder)
     {
+        if (folder == null || _Open(folder) is not { } data) return null;
+
         var awards = new AwardList();
-        if (folder != null && _Open(folder) is { } data)
-            Array.ForEach(Enumerable.Range(FIRST, SLOTS).ToArray(), slot => awards.Read(data, slot));
+        Array.ForEach(Enumerable.Range(FIRST, SLOTS).ToArray(), slot => awards.Read(data, slot));
 
         return awards.Build();
     }

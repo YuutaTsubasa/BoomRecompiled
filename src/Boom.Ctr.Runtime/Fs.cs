@@ -202,6 +202,18 @@ public sealed class FsFile(Stream stream) : Service(PORT)
     private const int SET_SIZE = 0x0805;
     private const int CLOSE = 0x0808;
     private const int FLUSH = 0x0809;
+    private bool _written;
+
+    private void _Close()
+    {
+        if (stream is not FileStream file) return;
+
+        file.Dispose();
+        if (!_written) return;
+
+        Launcher.CrystalEvents.Closed(file.Name);
+    }
+
     public override void Handle(IpcRequest r)
     {
         switch (r.Command)
@@ -229,6 +241,7 @@ public sealed class FsFile(Stream stream) : Service(PORT)
                     {
                         stream.Position = offset;
                         stream.Write(M.Span(r[IpcRequest.PARAM_6], size));
+                        _written = true;
                     }
 
                     r.Ok((uint)size);
@@ -236,7 +249,7 @@ public sealed class FsFile(Stream stream) : Service(PORT)
                 }
             case GET_SIZE: { var len = stream.Length; r.Ok((uint)len, (uint)ShiftRight(len, HIGH_SHIFT)); break; }
             case SET_SIZE: stream.SetLength(Combine(ShiftLeft((long)r[IpcRequest.PARAM_2], HIGH_SHIFT), r[IpcRequest.PARAM_1])); r.Ok(); break;
-            case CLOSE: if (stream is FileStream) stream.Dispose(); r.Ok(); break;
+            case CLOSE: _Close(); r.Ok(); break;
             case FLUSH: stream.Flush(); r.Ok(); break;
             default: Unknown(r); break;
         }

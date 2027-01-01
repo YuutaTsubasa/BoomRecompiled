@@ -123,6 +123,9 @@ public static unsafe partial class Display
     private static void _ProcessEvents(ManualResetEventSlim exited, SDL_Window* window, bool headless, bool waiting,
         EventWaitHandle? cancel)
     {
+        const uint mint = 0x75e0ce;
+        using var awards = Launcher.CrystalEvents.Enabled ? new Launcher.AchievementNotice(Launcher.CrystalAchievement.ALL,
+            Launcher.CrystalRecord.FONT_ROOT, Launcher.CrystalEvents.Poll, Runtime.Log, mint) : null;
         using var pads = new HandheldGamepads();
         var mouseDown = false;
         var deadline = SDL_GetTicks() + TIMEOUT_MS;
@@ -141,6 +144,7 @@ public static unsafe partial class Display
             }
 
             var foreground = MenuStartup.LauncherForeground;
+            awards?.Update(window, waiting, headless, foreground);
             pads.Update(waiting, headless, foreground);
             EventPump.RunUntil(drained);
             if (!headless && !waiting && !exited.IsSet) _PollInput(window, pads.Handles, foreground, ref mouseDown);

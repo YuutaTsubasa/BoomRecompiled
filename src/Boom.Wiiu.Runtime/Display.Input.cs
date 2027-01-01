@@ -124,7 +124,7 @@ internal static unsafe partial class Display
     {
         GameOverlay.Configure(tv: true);
         _coopLayout = new(Environment.GetEnvironmentVariable(ControlMap.SETTING));
-        using var awards = new AchievementNotice();
+        using var awards = Launcher.LyricEvents.Notice();
         using var players = new LocalPlayers(window);
         using var embeddedInput = new EmbeddedGamepadInput();
         using var performance = new EmbeddedPerformance();
@@ -163,7 +163,7 @@ internal static unsafe partial class Display
             performance.Update(foreground);
             _UpdateCoop(waiting, headless);
             EventPump.RunUntil(Drained);
-            awards.Update(window, waiting, headless, foreground);
+            awards?.Update(window, waiting, headless, foreground);
             if (!headless && !waiting && !exited.IsSet)
             {
                 MenuStartup.UpdateTitle(window);

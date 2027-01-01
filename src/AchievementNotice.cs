@@ -1,15 +1,16 @@
 using System.Text.Json;
-using Boom.Launcher;
 using SDL;
 using static SDL.SDL3;
 
-namespace Boom.Wiiu;
+namespace Boom.Launcher;
 
-internal sealed unsafe class AchievementNotice : IDisposable
+internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fontRoot, Func<int[]> poll,
+    Action<string> log, uint accent) : IDisposable
 {
     private const int WIDTH = 458, HEIGHT = 86, MARGIN = 18, STRIPE = 6, INSET = 22, LINE = WIDTH - INSET * 2;
     private const int STEP = 1, ORIGIN = 0, HEADING_SIZE = 15, TITLE_SIZE = 24, HEADER_Y = 13, TITLE_Y = 39;
-    private const byte RED = 16, GREEN = 34, BLUE = 59, GOLD = 208, HONEY = 68, FULL = 255;
+    private const byte RED = 16, GREEN = 34, BLUE = 59, FULL = 255;
+    private const int RED_SHIFT = 16, GREEN_SHIFT = 8;
     private const long DURATION = 3900;
     private const string HEADING = "ACHIEVEMENT UNLOCKED    /    ", FOLDER = "Fonts", IMAGE = "UiFont.png", DATA = "UiFont.json";
     private const string ERROR = "[achievement] Notification unavailable: ";
@@ -19,9 +20,9 @@ internal sealed unsafe class AchievementNotice : IDisposable
 
     internal void Update(SDL_Window* parent, bool waiting, bool headless, bool foreground)
     {
-        if (waiting || !LyricEvents.Enabled) return;
+        if (waiting) return;
 
-        var added = LyricEvents.Poll();
+        var added = poll();
         if (headless) return;
 
         Array.ForEach(added, _queue.Enqueue);
@@ -31,24 +32,24 @@ internal sealed unsafe class AchievementNotice : IDisposable
         if (!visible || _popup != null || !_queue.TryDequeue(out int id)) return;
 
         _until = now + DURATION;
-        var achievement = LyricAchievement.All[id - STEP];
+        var achievement = catalog[id - STEP];
         try
         {
             if (_Open(parent, achievement)) return;
 
-            Log.Write(ERROR + SDL_GetError());
+            log(ERROR + SDL_GetError());
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            Log.Write(ERROR + error.Message);
+            log(ERROR + error.Message);
         }
 
         Dispose();
     }
 
-    private bool _Open(SDL_Window* parent, LyricAchievement achievement)
+    private bool _Open(SDL_Window* parent, Achievement achievement)
     {
-        var root = Environment.GetEnvironmentVariable(LyricRecord.FONT_ROOT) ?? AppContext.BaseDirectory;
+        var root = Environment.GetEnvironmentVariable(fontRoot) ?? AppContext.BaseDirectory;
         var dir = Path.Combine(root, FOLDER);
         var metrics = JsonSerializer.Deserialize<UiMetrics>(File.ReadAllText(Path.Combine(dir, DATA)));
         int width, height;
@@ -67,7 +68,7 @@ internal sealed unsafe class AchievementNotice : IDisposable
         finally { SDL_DestroyRenderer(renderer); }
     }
 
-    private static bool _Render(SDL_Renderer* renderer, LyricAchievement item, UiMetrics metrics, string dir)
+    private bool _Render(SDL_Renderer* renderer, Achievement item, UiMetrics metrics, string dir)
     {
         var image = SDL_LoadPNG(Path.Combine(dir, IMAGE));
         if (image == null) return false;
@@ -78,10 +79,12 @@ internal sealed unsafe class AchievementNotice : IDisposable
 
         SDL_SetRenderDrawColor(renderer, RED, GREEN, BLUE, FULL);
         SDL_RenderClear(renderer);
-        SDL_SetRenderDrawColor(renderer, FULL, GOLD, HONEY, FULL);
+        var red = (byte)BitHelper.Extract(accent, RED_SHIFT, FULL);
+        var green = (byte)BitHelper.Extract(accent, GREEN_SHIFT, FULL);
+        SDL_SetRenderDrawColor(renderer, red, green, (byte)accent, FULL);
         var bar = new SDL_FRect { w = STRIPE, h = HEIGHT };
         SDL_RenderFillRect(renderer, &bar);
-        SDL_SetTextureColorMod(font, FULL, GOLD, HONEY);
+        SDL_SetTextureColorMod(font, red, green, (byte)accent);
         metrics.Draw(renderer, font, INSET, HEADER_Y, HEADING_SIZE, HEADING + item.Category.ToUpperInvariant(),
             LINE, Face.ExtraBold, true);
         SDL_SetTextureColorMod(font, FULL, FULL, FULL);
