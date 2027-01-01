@@ -26,7 +26,7 @@ internal static class LyricActionTests
     private const uint SONIC = 0, TAILS = 1, KNUCKLES = 2, AMY = 3, STOMP = 4;
     private const uint IDLE = 1, JUMP = 4, GLIDE = 5, FALL = 6, ATTACK = 7;
     private const uint PAD = 0x03280C04, REPEAT = 0x03281FB0, DASH = 0x9FEE5DCB;
-    private const uint RISE = 0x9970D617, BURROW = 0x0AA688D1, UPPERCUT = 0xD2416870;
+    private const uint RISE = 0x9970D617, BURROW = 0x0AA688D1, DIVE = 0xF0098E9A, UPPERCUT = 0xD2416870;
     private const int FIRST = 0, ONCE = 1, SECOND = 4, MINUTE = SECOND * 60;
     private const byte OFF = 0, ON = 1;
     private const double STEP = 0.25;
@@ -74,6 +74,13 @@ internal static class LyricActionTests
         var actions = new LyricActions(awards.Add, () => bounces++, () => false, () => false);
         Cpu cpu = _Prepare();
         void Observe(uint pc) => actions.Observe(cpu, pc);
+        void Attack(uint move)
+        {
+            M.W32(STATE, ATTACK);
+            M.W32(MOVE, move);
+            Observe(LyricHooks.UPDATE);
+        }
+
         cpu.lr = PAD;
         actions.Opened(TEAM);
         Observe(LyricHooks.LAUNCH);
@@ -97,11 +104,18 @@ internal static class LyricActionTests
         awards.Clear();
 
         M.W32(TYPE, KNUCKLES);
-        M.W32(STATE, ATTACK);
-        M.W32(MOVE, BURROW);
+        M.W32(STATE, JUMP);
         Observe(LyricHooks.UPDATE);
-        M.W32(MOVE, UPPERCUT);
+        Attack(RISE);
+        Attack(DIVE);
+        Attack(UPPERCUT);
+        Equal(false, awards.Any());
+
+        M.W32(STATE, FALL);
         Observe(LyricHooks.UPDATE);
+        Attack(BURROW);
+        Attack(UPPERCUT);
+        Equal(true, awards is [DIG]);
         M.W32(MOVE, RISE);
         actions.Cancelled(ACTOR);
         Observe(LyricHooks.UPDATE);

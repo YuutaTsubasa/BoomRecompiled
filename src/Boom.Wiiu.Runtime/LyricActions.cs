@@ -22,7 +22,7 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
     private const uint DAMAGE_OWNER = 0xC, DAMAGE_TYPE = 0x14, BUTT_STOMP = 8;
     private const uint STATE = 0x1B48, TYPE = 0x2074, CUTSCENE = 0x20CE;
     private const uint IDLE = 1, JUMP = 4, GLIDE = 5, FALL = 6, ATTACK = 7;
-    private const uint RISE = 0x9970D617, BURROW = 0x0AA688D1, DIVE = 0xF0098E9A, UPPERCUT = 0xD2416870;
+    private const uint RISE = 0x9970D617, BURROW = 0x0AA688D1, UPPERCUT = 0xD2416870;
     private const uint STOMP_IMPACT = 0x19DA0A41, HOMING = 0xE91DE0A7, AIR_DASH = 0x9FEE5DCB;
     private const uint HOMING_HIT = 0x82040870, HOMING_FOLLOW = 0x25079C73;
     private const uint PAD_START = 0x03280C04, ROAD_START = 0x032806A0;
@@ -310,7 +310,7 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
         }
 
         uint move = state == ATTACK ? _Move(actor) : NONE;
-        if (move == UPPERCUT && _previous is BURROW or DIVE) _Earn(DIG);
+        if (move == UPPERCUT && _previous == BURROW) _Earn(DIG);
         if (state != FALL && !(state == ATTACK && (_Move(actor, TAG) == STOMP || move == STOMP_IMPACT)))
             _dropped = false;
         if (_cancelled == actor) _CheckRise(state, move, dt);
