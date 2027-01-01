@@ -225,10 +225,12 @@ internal static class StoryCoopTests
         var coop = new StoryCoop(SYMBOLS);
         coop.Opened(STAGE);
         _Check(coop, false);
+        Equal(true, coop.SoloScene);
         M.W8(PARTNER + HUMAN, PLAYER);
         coop.OnInput();
         Equal(false, coop.Active);
         _Check(coop, true);
+        Equal(false, coop.SoloScene);
 
         coop.Opened(HUB);
         M.W32(SLOT, MISSING);
@@ -253,5 +255,6 @@ internal static class StoryCoopTests
         var unsupported = new StoryCoop(SYMBOLS[..^1]);
         unsupported.Opened(STAGE);
         _Check(unsupported, false);
+        Equal(false, unsupported.SoloScene);
     }
 }

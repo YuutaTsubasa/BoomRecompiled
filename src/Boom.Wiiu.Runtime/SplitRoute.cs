@@ -4,12 +4,13 @@ namespace Boom.Wiiu;
 
 internal sealed class SplitRoute
 {
-    private enum Route { None, Plant, Pit }
+    private enum Route { None, Plant, Pit, Tomb }
     private readonly record struct Pair(uint Sonic, uint Partner, uint SonicEntity, uint PartnerEntity);
 
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string PLANT = LEVELS + "level06_oceanwaterfall" + STREAM;
     private const string PIT = LEVELS + "level04_lyricsdigsite" + STREAM;
+    private const string TOMB = LEVELS + "level01_lyricstomb" + STREAM;
     private const string HUMAN_COUNT = "GetHumanCount__15CBrbAICompanionSFv";
     private const string CLEAR = "Cleanup_FollowCount__15CBrbAICompanionFv";
     private const string DEATH = "StateEnter_Death__15CBrbAICompanionF17BRBCharacterState";
@@ -23,6 +24,7 @@ internal sealed class SplitRoute
     private const uint RESPAWNING = 11, STOP = 1, FREE = 0;
     private const int ONE_PLAYER = 1;
     private const float LEVER_X = 1118, LEVER_Y = 616, FLOOR = 68, REACH = 12, HEIGHT = 3;
+    private const float TUBE_X = 1114, TUBE_Y = 800, TUBE_Z = 77, TUBE_REACH = 3, LANE = 1;
     private readonly bool _supported;
     private readonly Lock _gate = new();
     private volatile Route _route;
@@ -44,11 +46,14 @@ internal sealed class SplitRoute
         lock (_gate)
         {
             _Reset();
-            _route = path.Equals(PLANT, StringComparison.OrdinalIgnoreCase)
-                ? Route.Plant
-                : path.Equals(PIT, StringComparison.OrdinalIgnoreCase)
-                    ? Route.Pit
-                    : Route.None;
+            const StringComparison match = StringComparison.OrdinalIgnoreCase;
+            _route = path switch
+            {
+                _ when path.Equals(PLANT, match) => Route.Plant,
+                _ when path.Equals(PIT, match) => Route.Pit,
+                _ when path.Equals(TOMB, match) => Route.Tomb,
+                _ => Route.None
+            };
         }
     }
 
@@ -98,13 +103,25 @@ internal sealed class SplitRoute
         M.W32(actor + LOCK, STOP);
     }
 
+    internal bool AtTombTube()
+    {
+        if (_route != Route.Tomb || !M.IsMapped(ROSTER, WORD)) return false;
+
+        var sonic = M.R32(ROSTER);
+        if (!_ValidActor(sonic) || M.R8(sonic + HUMAN) != ONE_PLAYER || M.R32(sonic + LOCK) != STOP) return false;
+
+        var entity = M.R32(sonic + ENTITY);
+        return _ValidEntity(entity) && Math.Abs(M.RF32(entity + X) - TUBE_X) <= TUBE_REACH &&
+            Math.Abs(M.RF32(entity + Y) - TUBE_Y) <= LANE && Math.Abs(M.RF32(entity + Z) - TUBE_Z) <= TUBE_REACH;
+    }
+
     internal void OnInput()
     {
-        if (_route == Route.None) return;
+        if (_route is not (Route.Plant or Route.Pit)) return;
 
         lock (_gate)
         {
-            if (_route != Route.None) _Update(_route == Route.Pit);
+            if (_route is Route.Plant or Route.Pit) _Update(_route == Route.Pit);
         }
     }
 

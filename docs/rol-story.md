@@ -137,6 +137,11 @@ Record the game version, renderer and movement settings. Record
    into the tube, then verify that Sonic reaches the platform with a beam
    of light and can move there. Capture the approach, launch, tube entry
    and landing separately.
+4. Repeat the approach with **Native 60 FPS (Experimental)** enabled.
+   The game should use its original 30 FPS cap just before the bounce
+   and resume targeting 60 once Sonic enters the tube. The title bar
+   averages a full second and may miss this brief change. Check the
+   sequence of game frame limits when investigating timing.
 
 Keep the two outcomes separate. Record whether the scene starts after
 walking across the room and whether Sonic enters the tube. For a missed
