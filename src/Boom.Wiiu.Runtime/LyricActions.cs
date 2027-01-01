@@ -1,11 +1,10 @@
 using Boom.Formats.Wiiu;
 using System.Numerics;
 using static BitHelper;
-using static Boom.Launcher.LyricEvents;
 
 namespace Boom.Wiiu;
 
-internal sealed class LyricActions(Action<int> earn, Action bounce)
+internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func<bool> chefComplete, Func<bool> townRepaired)
 {
     private enum Area { Other, Story, Excavation, Village, Facility }
     private enum Hero : uint { Sonic, Tails, Knuckles, Amy }
@@ -44,11 +43,6 @@ internal sealed class LyricActions(Action<int> earn, Action bounce)
     private uint _previous, _cancelled, _thrower, _projectile;
     private bool _dropped;
     internal volatile bool Focused;
-
-    internal LyricActions() : this(Earn, Bounce) { }
-
-    internal unsafe void TrackFocus(SDL.SDL_Window* window, bool waiting, bool headless, bool foreground) =>
-        Focused = !waiting && !headless && (MenuStartup.Embedded ? foreground : SDL.SDL3.SDL_GetKeyboardFocus() == window);
 
     internal void Opened(string path)
     {
@@ -272,7 +266,7 @@ internal sealed class LyricActions(Action<int> earn, Action bounce)
 
     private void _Sonic(uint actor, uint state, double dt)
     {
-        if (_area == Area.Excavation && Vector3.Distance(_Position(actor), WOODY) <= TALK_RADIUS && ChefComplete)
+        if (_area == Area.Excavation && Vector3.Distance(_Position(actor), WOODY) <= TALK_RADIUS && chefComplete())
             _Earn(CHEF);
         if (_area != Area.Village || !Focused) return;
 
@@ -301,7 +295,7 @@ internal sealed class LyricActions(Action<int> earn, Action bounce)
         {
             Vector3 position = _Position(actor);
             if ((Vector3.Distance(position, FINK) <= TALK_RADIUS || Vector3.Distance(position, FINK_GATE) <= TALK_RADIUS) &&
-                TownRepaired) _Earn(MAYOR);
+                townRepaired()) _Earn(MAYOR);
         }
 
         uint move = state == ATTACK ? _Move(actor) : NONE;
