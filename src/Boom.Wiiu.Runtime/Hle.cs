@@ -87,10 +87,27 @@ public static class Hle
         }
 
         if (HeapCheck != 0) _CheckGhsHeap(c, id, BEFORE);
-        _handlers[id](c);
+        var handler = _handlers[id];
+        if (SemaphorePoll.ENABLED && c.SemaphorePoll.Expected != SemaphorePoll.Step.Idle)
+        {
+            c.SemaphorePoll.BeforeImport(_PollStep(handler));
+        }
+
+        handler(c);
         if (HeapCheck == 0) return;
 
         _CheckGhsHeap(c, id, AFTER);
+    }
+
+    private static SemaphorePoll.Step _PollStep(Action<Cpu> handler)
+    {
+        if (handler == Coreinit.OsGetTick) return SemaphorePoll.Step.Tick;
+
+        if (handler == Coreinit.OsGetSystemInfo) return SemaphorePoll.Step.SystemInfo;
+
+        if (handler == Coreinit.OsSleepTicks) return SemaphorePoll.Step.Sleep;
+
+        return handler == Coreinit.OsTryWaitSemaphore ? SemaphorePoll.Step.Retry : SemaphorePoll.Step.Idle;
     }
 
     public static uint HeapCheck;
