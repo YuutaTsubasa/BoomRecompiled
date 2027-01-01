@@ -209,7 +209,7 @@ internal static unsafe partial class Surfaces
 
         if (fmt.Compressed && s.Layers == SINGLE_LAYER && d.ImageSize >= MIN_BYTES)
         {
-            s.WriteBackSize = d.ImageSize;
+            RANGES.RecordWriteBack(s, d.ImageSize);
             s.ContentHash = _SampleHash(d);
         }
 
