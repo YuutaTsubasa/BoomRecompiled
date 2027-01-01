@@ -11,6 +11,7 @@ Action[] tests =
     FunctionIndexTests.DispatchLookup,
     FunctionIndexTests.SparseLookup,
     WuaTests.Archive,
+    WuaTests.RepeatedFiles,
     VolumeTests.Sources,
     ModTests.Packages,
     ModTests.TitleMusic,

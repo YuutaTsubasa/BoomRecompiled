@@ -46,12 +46,13 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
     private const string CONTROL_NAME = "WUA name contains a control character.";
     private const string SEPARATOR_NAME = "WUA name contains a path separator.";
     private const string COLON_NAME = "WUA name contains a colon.";
-    private const string DUPLICATE_PATH = "WUA contains a duplicate path.";
+    private const string DUPLICATE_PATH = "WUA contains a duplicate path involving a directory.";
+    private const string CONFLICT = "WUA contains conflicting file ranges for one path.";
     private const string CASE_CONFLICT = "Two WUA paths differ only in case.";
     private const string PATH_SEPARATOR = "/", DOT = ".", PARENT = "..", SEPARATORS = "/\\";
     private const char COLON = ':';
     private static readonly Encoding NAME_ENCODING = CodePagesEncodingProvider.Instance.GetEncoding(CP1252)!;
-    private readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (string Path, Section? Range)> _paths = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool[] _seen = new bool[nodes.Length / NODE_BYTES];
     private readonly List<FstFile> _files = [];
     private int _remaining = MAX_PATHS;
@@ -147,12 +148,13 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
             var size = ReadUInt16BigEndian(node[sizeHigh..]) * highUnit + second;
             if (offset > capacity - size) throw new InvalidDataException(BAD_RANGE);
 
-            _files.Add(new FstFile(path, offset, size, section, flags));
+            if (_Register(path, new Section(offset, size))) _files.Add(new FstFile(path, offset, size, section, flags));
             return;
         }
 
         if ((long)first + second > _seen.Length || second > _remainingChildren) throw new InvalidDataException(BAD_TREE);
 
+        if (index != ROOT) _Register(path, null);
         _remainingChildren -= (int)second;
         Enumerable.Range((int)first, (int)second).ToList().ForEach(child => _Visit(child, path, depth + 1));
     }
@@ -194,13 +196,21 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
         _remaining -= pathLength;
         var name = NAME_ENCODING.GetString(names, offset, length);
         _ValidateName(name);
-        var path = parent + PATH_SEPARATOR + name;
-        if (!_paths.Add(path))
-        {
-            _paths.TryGetValue(path, out var existing);
-            throw new InvalidDataException(existing == path ? DUPLICATE_PATH : CASE_CONFLICT);
-        }
+        return parent + PATH_SEPARATOR + name;
+    }
 
-        return path;
+    private bool _Register(string path, Section? range)
+    {
+        if (_paths.TryAdd(path, (path, range))) return true;
+
+        var existing = _paths[path];
+        if (existing.Path != path) throw new InvalidDataException(CASE_CONFLICT);
+
+        if (existing.Range is not { } first || range is not { } next) throw new InvalidDataException(DUPLICATE_PATH);
+
+        if (first.Size != next.Size || first.Size != 0 && first.Start != next.Start)
+            throw new InvalidDataException(CONFLICT);
+
+        return false;
     }
 }
