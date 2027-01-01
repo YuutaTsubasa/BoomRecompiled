@@ -388,6 +388,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         }
 
         ConfigureRenderer(game, info);
+        ConfigureGameJit(game, info, Environment.ProcessorCount, LinuxDesktopX64);
         info.ArgumentList.Add(PREVIEW_OPTION);
         info.ArgumentList.Add(LOG_OPTION);
         info.ArgumentList.Add(LOG_FILE);

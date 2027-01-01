@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Boom.Launcher;
 using LauncherProgram = Boom.Launcher.Program;
 using static Boom.Tests.Check;
@@ -9,6 +10,42 @@ internal static class HostTests
     private const string PROFILE_DELAY = "DOTNET_MultiCoreJitProfileWriteDelay";
     private const string LEGACY_DELAY = "COMPlus_MultiCoreJitProfileWriteDelay";
     private const string CUSTOM_DELAY = "10", EXPECTED_DELAY = "1E";
+
+    private const string PGO = "DOTNET_TieredPGO", LEGACY_PGO = "COMPlus_TieredPGO", MESA_OVERRIDE = "MESA_LOADER_DRIVER_OVERRIDE";
+    private const string DISABLED = "0", ENABLED = "1", ZINK = "zink";
+    private const int DUAL_CORE = 2, SINGLE_CORE = 1, QUAD_CORE = 4;
+
+    internal static void LyricJit()
+    {
+        var game = Game.All.Single(g => g.WiiU);
+        var info = new ProcessStartInfo();
+        var environment = info.Environment;
+        environment.Clear();
+        Library.ConfigureGameJit(Game.All.First(g => !g.WiiU), info, DUAL_CORE, true);
+        Library.ConfigureGameJit(game, info, DUAL_CORE, false);
+        Library.ConfigureGameJit(game, info, SINGLE_CORE, true);
+        Library.ConfigureGameJit(game, info, QUAD_CORE, true);
+        info.ArgumentList.Add(game.VulkanOption);
+        Library.ConfigureGameJit(game, info, DUAL_CORE, true);
+        Equal(false, environment.Any());
+
+        info.ArgumentList.Clear();
+        environment[MESA_OVERRIDE] = ZINK;
+        Library.ConfigureGameJit(game, info, DUAL_CORE, true);
+        Equal(false, environment.ContainsKey(PGO));
+        environment.Clear();
+        environment[LEGACY_PGO] = ENABLED;
+        Library.ConfigureGameJit(game, info, DUAL_CORE, true);
+        Equal(false, environment.ContainsKey(PGO));
+        Equal(ENABLED, environment[LEGACY_PGO]);
+
+        environment.Clear();
+        Library.ConfigureGameJit(game, info, DUAL_CORE, true);
+        Equal(DISABLED, environment[PGO]);
+        environment[PGO] = ENABLED;
+        Library.ConfigureGameJit(game, info, DUAL_CORE, true);
+        Equal(ENABLED, environment[PGO]);
+    }
 
     internal static void LevelProfileDelay()
     {
