@@ -17,7 +17,7 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
     private const uint NONE = 0, ROSTER = 0x114707A4, SLOTS = 4, WORD = sizeof(uint), UI_BLOCK = 0x1066CBB0;
     private const uint BYTE = sizeof(byte);
     private const uint ENTITY = 8, ENTITY_ID = 8, X = 0x5C, Y = 0x6C, Z = 0x7C;
-    private const uint THIRD_JUMP = 0x153C, CURRENT_MOVE = 0x17EC, TAG = 0x18, STOMP = 4;
+    private const uint GROUNDED = 0x1534, THIRD_JUMP = 0x153C, CURRENT_MOVE = 0x17EC, TAG = 0x18, STOMP = 4;
     private const uint FLAGS = 0x1A34, KILL = 0x4000, SOURCE = 0x1A5C, DAMAGE_FLAGS = 0x1A78, THROWN = 0x10000;
     private const uint DAMAGE_OWNER = 0xC, STATE = 0x1B48, TYPE = 0x2074, CUTSCENE = 0x20CE;
     private const uint IDLE = 1, JUMP = 4, GLIDE = 5, FALL = 6, ATTACK = 7;
@@ -309,7 +309,8 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
     private void _CheckRise(uint state, uint move, double dt)
     {
         _cancel -= dt;
-        if (_cancel <= NONE || state is not (ATTACK or FALL or IDLE)) _cancelled = NONE;
+        if (_cancel <= NONE || state is not (ATTACK or FALL or IDLE) || M.R8(_cancelled + GROUNDED) != NONE)
+            _cancelled = NONE;
         else if (move == RISE && _previous != RISE)
         {
             _Earn(GLITCH);

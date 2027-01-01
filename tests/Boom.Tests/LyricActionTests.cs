@@ -19,6 +19,7 @@ internal static class LyricActionTests
     private const uint HUMAN = ACTOR + 0x1C10, TYPE = ACTOR + 0x2074, STATE = ACTOR + 0x1B48;
     private const uint MOVE_PTR = ACTOR + 0x17EC, TAG = MOVE + 0x18, JUMPS = ACTOR + 0x153C;
     private const uint SCENE = ACTOR + 0x20CE, FLAGS = ACTOR + 0x1A34, HIT_FLAGS = ENEMY + 0x1A78;
+    private const uint GROUNDED = ACTOR + 0x1534;
     private const uint OWNER = ENEMY + 0x1A5C, POINTER = 8, SOURCE = 0xC, HERO_ID = 126, ENEMY_ID = 214;
     private const uint PROJECTILE = 182, KILL = 0x4000, TOSSED = 0x10000;
     private const uint SONIC = 0, TAILS = 1, KNUCKLES = 2, AMY = 3, STOMP = 4;
@@ -53,6 +54,7 @@ internal static class LyricActionTests
         M.W32(TAG, OFF);
         M.W8(HUMAN, ON);
         M.W8(SCENE, OFF);
+        M.W8(GROUNDED, OFF);
         M.W8(PAUSE, OFF);
         M.W32(TYPE, SONIC);
         M.W32(STATE, IDLE);
@@ -102,7 +104,14 @@ internal static class LyricActionTests
         M.W32(MOVE, RISE);
         actions.Cancelled(ACTOR);
         Observe(LyricHooks.UPDATE);
+        M.W32(STATE, IDLE);
+        M.W8(GROUNDED, ON);
+        Observe(LyricHooks.UPDATE);
+        M.W8(GROUNDED, OFF);
+        M.W32(STATE, ATTACK);
+        Observe(LyricHooks.UPDATE);
         Equal(true, awards is [DIG]);
+        actions.Cancelled(ACTOR);
         M.W32(STATE, FALL);
         Observe(LyricHooks.UPDATE);
         M.W32(STATE, ATTACK);
