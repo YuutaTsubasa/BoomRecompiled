@@ -1,4 +1,5 @@
 using Boom.Formats.Wiiu;
+using Boom.Launcher;
 using Boom.Wiiu;
 using static Boom.Tests.Check;
 
@@ -225,8 +226,21 @@ internal static class StoryCoopTests
         var coop = new StoryCoop(SYMBOLS);
         coop.Opened(STAGE);
         _Check(coop, false);
+        Equal(true, coop.Icon == WindowIcon.SONIC);
+        M.W8(ACTOR + HUMAN, BOT);
+        coop.OnInput();
+        Equal(true, coop.Icon == WindowIcon.LAUNCHER);
         M.W8(PARTNER + HUMAN, PLAYER);
         coop.OnInput();
+        Equal(true, coop.Icon == WindowIcon.TAILS);
+        const uint managerPage = 0x10680000, manager = 0x106814B4, input = 0x1AD4, first = 12;
+        M.Map(managerPage, PAGE);
+        M.W32(manager, managerPage);
+        M.W32(managerPage + first, PARTNER);
+        M.W32(PARTNER + input, PARTNER);
+        M.W8(ACTOR + HUMAN, PLAYER);
+        coop.OnInput();
+        Equal(true, coop.Icon == WindowIcon.TAILS);
         Equal(false, coop.Active);
         _Check(coop, true);
 
@@ -249,6 +263,7 @@ internal static class StoryCoopTests
         _Check(coop, true);
         coop.Opened(TITLE);
         _Check(coop, false);
+        Equal(true, coop.Icon == WindowIcon.LAUNCHER);
 
         var unsupported = new StoryCoop(SYMBOLS[..^1]);
         unsupported.Opened(STAGE);

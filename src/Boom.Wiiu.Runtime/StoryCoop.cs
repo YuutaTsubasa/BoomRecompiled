@@ -1,4 +1,5 @@
 using Boom.Formats.Wiiu;
+using Boom.Launcher;
 
 namespace Boom.Wiiu;
 
@@ -25,6 +26,7 @@ internal sealed class StoryCoop
 
     internal bool Excavating => _area == Area.Excavation;
     internal bool Active => _active;
+    internal volatile WindowIcon Icon = WindowIcon.LAUNCHER;
     internal bool SoloScene => _supported && !_active && _area != Area.Other;
     internal RunSpeed Speed => _area switch
     {
@@ -51,6 +53,7 @@ internal sealed class StoryCoop
         Action<string>? notify = null;
         lock (_gate)
         {
+            Icon = WindowIcon.LAUNCHER;
             _area = path switch
             {
                 _ when path.Equals(EXCAVATION, comparison) => Area.Excavation,
@@ -108,12 +111,46 @@ internal sealed class StoryCoop
         return M.IsMapped(move, WORD) && M.R32(move) == risingAttack;
     }
 
-    private static int? _PlayerControlled(uint slot) => _Human(M.R32(slot));
+    private static uint _FirstPad()
+    {
+        const uint manager = 0x106814B4, first = 12;
+        if (!M.IsMapped(manager, WORD)) return NONE;
+
+        var address = M.R32(manager);
+        return address != NONE && M.IsMapped(address, first + WORD) ? M.R32(address + first) : NONE;
+    }
+
+    private int? _Players()
+    {
+        const uint input = 0x1AD4;
+        var pad = _FirstPad();
+        WindowIcon? primary = null, single = null;
+        int humans = NONE;
+        int? Read(uint slot, WindowIcon icon)
+        {
+            var actor = M.R32(slot);
+            var human = _Human(actor);
+            if (human != SOLO) return human;
+
+            humans++;
+            single = icon;
+            if (pad != NONE && M.IsMapped(actor + input, WORD) && M.R32(actor + input) == pad) primary = icon;
+            return human;
+        }
+
+        var players = Read(ROSTER, WindowIcon.SONIC) + Read(TAILS, WindowIcon.TAILS) +
+            Read(KNUCKLES, WindowIcon.KNUCKLES) + Read(AMY, WindowIcon.AMY);
+        Icon = (humans == SOLO ? single : primary) ?? WindowIcon.LAUNCHER;
+        return players;
+    }
 
     private static int? _Human(uint actor)
     {
         if (actor < Runtime.DEFAULT_HEAP_START || actor >= Runtime.DEFAULT_HEAP_END - HUMAN ||
             actor % WORD != NONE) return null;
+
+        const uint flagSize = sizeof(byte);
+        if (!M.IsMapped(actor + HUMAN, flagSize)) return null;
 
         var human = M.R8(actor + HUMAN);
         return human <= SOLO ? human : null;
@@ -127,8 +164,7 @@ internal sealed class StoryCoop
         {
             if (_area == Area.Other) return;
 
-            var players = _PlayerControlled(ROSTER) + _PlayerControlled(TAILS) +
-                _PlayerControlled(KNUCKLES) + _PlayerControlled(AMY);
+            var players = _Players();
             if (players != (_active ? SOLO : PAIR)) _changes = NONE;
             else if (++_changes >= STABLE_POLLS)
             {

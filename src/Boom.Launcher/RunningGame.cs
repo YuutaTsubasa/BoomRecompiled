@@ -63,6 +63,7 @@ internal static unsafe partial class Program
             if (_playing)
             {
                 _CheckLink();
+                session.TakeIcon()?.Apply(window);
                 var rate = session.TakeRate();
                 if (rate >= 0)
                 {
@@ -152,6 +153,7 @@ internal static unsafe partial class Program
         public void RestoreWindow()
         {
             SDL_SetWindowTitle(window, TITLE);
+            WindowIcon.LAUNCHER.Apply(window);
             _RestorePosition();
             menu.ApplyFullscreen(menu.Fullscreen);
         }

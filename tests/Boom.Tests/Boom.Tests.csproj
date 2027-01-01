@@ -95,6 +95,7 @@
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/LcdPixels.cs" Link="LcdPixels.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/GpuQueue.cs" Link="GpuQueue.cs" />
     <Compile Include="../../src/Boom.Launcher/LinkExchange.cs" Link="LinkExchange.cs" />
+    <Compile Include="../../src/WindowIcon.cs" Link="WindowIcon.cs" />
     <Compile Include="../../src/MenuPipe.cs" Link="MenuPipe.cs" />
     <Compile Include="../../src/Boom.Launcher/PhotoImage.cs" Link="PhotoImage.cs" />
     <Compile Include="../../src/Boom.Launcher/PhotoFlight.cs" Link="PhotoFlight.cs" />

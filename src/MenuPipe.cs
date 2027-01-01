@@ -150,6 +150,10 @@ internal sealed class MenuPipe : IDisposable
     private const int HEADER_BYTES = FLAGS_OFFSET + sizeof(byte), PIXEL_BYTES = sizeof(uint), CHUNK_BYTES = 65536;
     private const string BAD_PHOTO = "Invalid photo preview.";
     private readonly byte[] _chunk = new byte[CHUNK_BYTES];
+    private const byte ICON = 4;
+    private WindowIcon? _icon;
+    internal WindowIcon? TakeIcon() => Interlocked.Exchange(ref _icon, null);
+
     private MenuPreview? _preview;
     internal MenuPreview? TakePreview() => Interlocked.Exchange(ref _preview, null);
 
@@ -262,8 +266,18 @@ internal sealed class MenuPipe : IDisposable
         if (notice == GAME_TO_LAUNCHER_PREVIEW && _pipe is NamedPipeServerStream)
         {
             await _pipe.ReadExactlyAsync(buffer, token).ConfigureAwait(false);
-            var preview = await _ReadPreview(buffer[SIGNAL_INDEX], token).ConfigureAwait(false);
-            Interlocked.Exchange(ref _preview, preview);
+            if (buffer[SIGNAL_INDEX] == ICON)
+            {
+                var icon = new WindowIcon();
+                await _ReadPixels(icon.Pixels, token).ConfigureAwait(false);
+                Interlocked.Exchange(ref _icon, icon);
+            }
+            else
+            {
+                var preview = await _ReadPreview(buffer[SIGNAL_INDEX], token).ConfigureAwait(false);
+                Interlocked.Exchange(ref _preview, preview);
+            }
+
             return false;
         }
 
@@ -324,17 +338,32 @@ internal sealed class MenuPipe : IDisposable
         _pipe.Write(flight.Encode());
     }
 
-    public bool Send(Notice notice, MenuPreview? preview = null, CameraDelta flight = default)
+    internal bool SendIcon(WindowIcon icon) => _Send(GAME_TO_LAUNCHER_PREVIEW, null, default, icon);
+
+    public bool Send(Notice notice, MenuPreview? preview = null, CameraDelta flight = default) =>
+        _Send(notice, preview, flight, null);
+
+    private void _WriteMessage(Notice notice, MenuPreview? preview, CameraDelta flight, WindowIcon? icon)
+    {
+        if (icon != null)
+        {
+            _pipe.WriteByte((byte)GAME_TO_LAUNCHER_PREVIEW);
+            _pipe.WriteByte(ICON);
+            _WritePixels(icon.Pixels);
+            return;
+        }
+
+        _WritePreview(preview);
+        _WriteNotice(notice, flight);
+    }
+
+    private bool _Send(Notice notice, MenuPreview? preview, CameraDelta flight, WindowIcon? icon)
     {
         try
         {
             lock (_writeLock)
             {
-                if (_connection.IsCompletedSuccessfully)
-                {
-                    _WritePreview(preview);
-                    _WriteNotice(notice, flight);
-                }
+                if (_connection.IsCompletedSuccessfully) _WriteMessage(notice, preview, flight, icon);
                 else if (notice == Notice.Cancel) _cancelPending = true;
                 else return false;
             }

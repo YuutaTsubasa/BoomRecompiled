@@ -43,6 +43,7 @@ internal sealed class GameSession : IDisposable
 
         _pipe.Send(fullscreen ? MenuPipe.Notice.Fullscreen : MenuPipe.Notice.Windowed);
     }
+    internal WindowIcon? TakeIcon() => _pipe.TakeIcon();
     internal MenuPreview? TakePreview() => _pipe.TakePreview();
     internal bool SettingsRequested(out MenuPipe.Request request) => MenuPipe.TryRequest(_request, out request);
     internal void Resume(ScreenMode mode, LiveOptions options)
@@ -84,6 +85,7 @@ internal sealed class GameSession : IDisposable
             info.Environment[MenuPipe.SETTINGS] = name;
             info.Environment[MenuPreview.SETTING] = MenuPreview.VERSION;
             info.Environment[MenuPreview.PHOTO_SETTING] = MenuPreview.VERSION;
+            info.Environment[WindowIcon.SETTING] = MenuPreview.VERSION;
             if (!MenuPipe.UseForLauncher) info.Environment[PARENT_HANDLE] = parent.ToString();
             info.ArgumentList.Add(CANCEL_OPTION);
             info.ArgumentList.Add(name);

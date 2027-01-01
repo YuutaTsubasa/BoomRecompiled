@@ -152,7 +152,7 @@ public static unsafe partial class Display
 
     private static void _PollInput(SDL_Window* window, List<nint> pads, bool foreground, ref bool mouseDown)
     {
-        MenuStartup.UpdateTitle(window, CADENCE.Updates);
+        MenuStartup.UpdateTitle(window, ScreenComposition.Icon, CADENCE.Updates);
         ScreenComposition.Linked = LiveLink.Split;
         ScreenComposition.Mode = TouchWindow.Apply(window, ScreenComposition.Mode, handheld: true,
             openGl: !Gpu.Vulkan.Requested, dualVulkan: Gpu.Vulkan.DualOutput);

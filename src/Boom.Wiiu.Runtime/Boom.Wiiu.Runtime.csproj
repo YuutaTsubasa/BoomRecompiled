@@ -17,6 +17,7 @@
     <Compile Include="..\GameOverlay.cs" />
     <Compile Include="..\GameScreenshot.cs" />
     <Compile Include="..\MenuPipe.cs" />
+    <Compile Include="..\WindowIcon.cs" />
     <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />

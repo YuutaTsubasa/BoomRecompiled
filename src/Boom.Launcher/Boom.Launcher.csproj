@@ -20,6 +20,7 @@
     <Compile Include="..\DisplayList.cs" />
     <Compile Include="..\EventPump.cs" />
     <Compile Include="..\MenuPipe.cs" />
+    <Compile Include="..\WindowIcon.cs" />
     <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GameMenu.cs" />
     <Compile Include="..\ControlMap.cs" />
