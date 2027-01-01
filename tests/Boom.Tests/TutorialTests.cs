@@ -6,13 +6,15 @@ namespace Boom.Tests;
 internal static class TutorialTests
 {
     private const int TOP_WIDTH = 400, WIDTH = 320, HEIGHT = 240, START = 700, BUTTON_Y = 644, STRIP = 1;
-    private const uint WHITE = 0xffffff, GOLD = 0xffb000, BLUE = 0x0055ff, TAN = 0xe8ccaa;
+    private const uint EMPTY = 0, WHITE = 0xffffff, GOLD = 0xffb000, BLUE = 0x0055ff, TAN = 0xe8ccaa;
     private static readonly Screens.Rect TIMER = new(180, 0, 40, 1), RING = new(5, 2, 35, 1);
     private static readonly Screens.Rect FRAME = new(306, 76, 8, 52), TEXT = new(100, 80, 80, 16);
     private static readonly Screens.Rect EXIT = new(260, 184, 60, 56), PAPER = new(106, 90, 206, 68);
-    private static readonly Screens.Rect HEADING = new(126, 32, 60, 18);
+    private static readonly Screens.Rect HEADING = new(126, 32, 60, 18), FIRE_HEADING = new(130, 32, 60, 18);
     private static readonly Screens.Rect HEADER_ART = new(270, 22, 24, 24), HIGHLIGHT = new(285, 24, 8, 8);
     private static readonly Screens.Rect FIRE_LINE = new(104, 124, 60, 10), FIRE_LAST = new(104, 155, 60, 10);
+    private static readonly Screens.Rect GOGGLES = new(56, 49, 8, 8), TAIL = new(84, 114, 18, 43);
+    private static readonly Screens.Rect FOREGROUND_ART = new(175, 177, 12, 8);
     private const int ULTRAWIDE = 1720;
     private const int BADGE_X = 685, PORTRAIT_X = 114, BADGE_LAYERS = 3, BADGE_INDEX = 2;
 
@@ -65,14 +67,24 @@ internal static class TutorialTests
             Array.Clear(bottom);
             Paint(FRAME, GOLD);
             Paint(TEXT, WHITE);
-            Paint(HEADING, GOLD);
+            Paint(FIRE_HEADING, GOLD);
             Observe();
             var brief = Screens.Current[STRIP];
             Equal(Screens.Style.FireHint, brief.Style);
+            Paint(GOGGLES, GOLD);
+            Paint(TAIL, WHITE);
+            Observe();
+            Equal(brief, Screens.Current[STRIP]);
+            Paint(GOGGLES, EMPTY);
+            Paint(TAIL, EMPTY);
             Paint(FIRE_LINE, WHITE);
             Observe();
             var medium = Screens.Current[STRIP].Destination;
             Equal(true, medium.H > brief.Destination.H);
+            Paint(FOREGROUND_ART, WHITE);
+            Observe();
+            Equal(medium, Screens.Current[STRIP].Destination);
+            Paint(FOREGROUND_ART, EMPTY);
             Paint(FIRE_LAST, WHITE);
             Observe();
             Equal(true, Screens.Current[STRIP].Destination.H > medium.H);

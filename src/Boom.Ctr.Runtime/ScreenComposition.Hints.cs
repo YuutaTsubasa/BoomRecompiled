@@ -25,11 +25,12 @@ internal static partial class ScreenComposition
     private static readonly Rect ART_CENTER = new(260, 17, 40, 36);
     private static readonly Rect DIALOG_LEFT = new(32, 76, 26, 60), DIALOG_RIGHT = new(262, 76, 26, 60);
     private const int DIALOG_GOLD = 34;
-    private static readonly Rect FIRE_EXTRA = new(84, 114, 204, 23);
+    private const int FIRE_TEXT_LEFT = 108, FIRE_TEXT_WIDTH = 180;
+    private static readonly Rect FIRE_EXTRA = new(FIRE_TEXT_LEFT, 116, FIRE_TEXT_WIDTH, 21);
     private const int ART_INK = 72, ART_TINT = 22, ART_PIXELS = 48, ART_MIN_LIGHT = 16;
     private const int BADGE_SIZE = 72, BADGE_X = 550, BADGE_GAP = 8;
     private const int FIRE_THIRD_SPACE = 56, FIRE_EXTRA_SPACE = 94;
-    private static readonly Rect FIRE_LOWER = new(84, 137, 204, 49);
+    private static readonly Rect FIRE_LOWER = new(FIRE_TEXT_LEFT, 137, FIRE_TEXT_WIDTH, 34);
     private static readonly Rect FIRE_FRAME = new(306, 76, 8, 52), CRYSTAL_PAPER = new(302, 134, 10, 20);
     private const int COLUMN_WIDTH = 1, TITLE_PAD = 2, BANNER_INDEX = 1, BAR_TOP = 64, BAR_LEFT = 132, BAR_INSET = 7;
     private static readonly Rect THIRD_LINE = new(108, 107, 194, 21), LOWER_LINES = new(108, 128, 194, 30);
@@ -95,7 +96,10 @@ internal static partial class ScreenComposition
         PixelTraversal.Apply(ref heading, FIRST_SAMPLE, area.W);
         if (heading.Right <= heading.Left) return null;
 
-        return new Rect(heading.Left - TITLE_PAD, area.Y, heading.Right - heading.Left + COLUMN_WIDTH + TITLE_PAD + TITLE_PAD, area.H);
+        var mirroredLeft = BOTTOM.W - heading.Right - COLUMN_WIDTH;
+        var left = FireAndIce && mirroredLeft < heading.Right ? mirroredLeft : heading.Left;
+
+        return new Rect(left - TITLE_PAD, area.Y, heading.Right - left + COLUMN_WIDTH + TITLE_PAD + TITLE_PAD, area.H);
     }
 
     private static Layer[] _Hint(uint[] bottom)

@@ -92,12 +92,34 @@ internal static class LcdShaders
             return c;
         }
 
+        const vec2 fireBody=vec2(180.,73.),crystalBody=vec2(205.,63.);
+        const float fireHalfWidth=110.,firePortraitEdge=108.;
+        const float crystalHandEdge=134.,threeLineHeight=200.,thirdLineEnd=124.,fifthLineEnd=162.;
+
+        const float fireLineHeight=19.,fireFirstLine=78.,fireLineCenter=88.,fireTextPadding=7.,sampleStride=2.,rowStride=4.;
+
+        bool fireTextMargin(vec2 pos){
+            float row=fireLineCenter+max(0.,floor((pos.y-fireFirstLine)/fireLineHeight))*fireLineHeight;
+            float mirror=2.*fireBody.x-pos.x-fireTextPadding;
+            for(float x=fireBody.x+fireHalfWidth-sampleStride;x>=mirror;x-=sampleStride){
+                for(float y=row-rowStride;y<=row+rowStride;y+=rowStride){
+                    if(hintSample(vec2(x,y)).g>.5) return false;
+                }
+            }
+            return true;
+        }
+
         vec3 hintInstruction(vec2 pos,bool fire,vec3 paper){
             vec3 c=hintSample(pos);
-            if(fire) return mix(paper,c,smoothstep(.12,.32,max(max(c.r,c.g),c.b)));
+            if(fire){
+                float ink=max(max(c.r,c.g),c.b);
+                if(pos.x<firePortraitEdge && ink>.12 && fireTextMargin(pos)) return paper;
+                return mix(paper,c,smoothstep(.12,.32,ink));
+            }
             bool blue=c.b>.46 && c.b>c.r+.12;
             bool shine=c.b>.9 && c.b>=max(c.r,c.g);
             if(blue || shine) return c;
+            if(pos.x<crystalHandEdge && pos.y>=(height>threeLineHeight ? fifthLineEnd : thirdLineEnd)) return paper;
             return mix(paper,vec3(1.,.98,.93),1.-smoothstep(.08,.54,c.r));
         }
 
@@ -131,8 +153,7 @@ internal static class LcdShaders
             const float scale=1.32,shortHeight=168.,halfBody=22.;
             float halfText=halfBody+(height-shortHeight)*.5/scale;
             vec2 body=(p-vec2(411.,center))/scale;
-            if(abs(body.x)>(fire ? 105. : 103.) || abs(body.y)>halfText) return paper;
-            const vec2 fireBody=vec2(185.,73.),crystalBody=vec2(205.,63.);
+            if(abs(body.x)>(fire ? fireHalfWidth : 103.) || abs(body.y)>halfText) return paper;
             vec2 origin=(fire ? fireBody : crystalBody)+vec2(0.,halfText);
             return hintInstruction(body+origin,fire,paper);
         }
