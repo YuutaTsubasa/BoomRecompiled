@@ -18,6 +18,14 @@ the settings, saves and generated game code. Back up saves before upgrading.
 Portable builds keep the same save paths and prepare their own cache once.
 No installation of PowerShell, a .NET SDK or a .NET runtime is needed.
 
+On x86 PCs without hardware fused multiply-add (FMA), newly prepared
+Rise of Lyric code can avoid expensive software FMA calls. Existing builds
+still work. To opt in, close the launcher and move just the game's prepared
+folder (`portable-v2` or `portable-v2-v16`) to a private backup location.
+Reopen the launcher and select **Prepare**. Keep the original game source
+available and leave the save folder in place. Source builds can rerun
+`scripts/build-game.ps1` for Rise of Lyric.
+
 Enabling **Knuckles Jump Fix** for the base game requires code generated
 with the HUD pause guard. Portable builds offer **Prepare** once if the
 existing cache predates this change. Source builds should rerun

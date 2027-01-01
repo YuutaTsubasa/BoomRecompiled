@@ -1,10 +1,13 @@
 using static BitHelper;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics.X86;
 
 namespace Boom.Wiiu;
 
 public static class Ppc
 {
+    private const ulong MIN_SINGLE_NORMAL = 0x3810000000000000UL, ABOVE_SINGLE_RANGE = 0x47F0000000000000UL;
+    private const ulong EXTRA_FRACTION_BITS = 0x1FFFFFFFUL;
     private const int FIELD_BITS = 4, FIRST_FIELD = 28, FIELD_BITS_MASK = 0xF;
     private const uint OVERFLOW = 1u;
     private const ulong NO_FIELDS = 0;
@@ -17,6 +20,25 @@ public static class Ppc
     private const uint SUMMARY_OVERFLOW = 0x80000000u;
     private const ulong FP_RESULT_MASK = 0xF000UL, INTEGER_RESULT_TAG = 0xFFF8000000000000UL;
     private const ulong FP_FIELD_MASK = 0xFUL;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static double FusedMultiplyAdd(double left, double right, double addend)
+    {
+        if (!X86Base.IsSupported || Fma.IsSupported)
+            return Math.FusedMultiplyAdd(left, right, addend);
+
+        return _IsNormalSingleOrZero(left) && _IsNormalSingleOrZero(right) && double.IsFinite(addend)
+            ? left * right + addend
+            : Math.FusedMultiplyAdd(left, right, addend);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool _IsNormalSingleOrZero(double value)
+    {
+        var bits = BitConverter.DoubleToUInt64Bits(Math.Abs(value));
+        return bits == 0 ||
+            bits is >= MIN_SINGLE_NORMAL and < ABOVE_SINGLE_RANGE && Mask(bits, EXTRA_FRACTION_BITS) == 0;
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static void SetCrField(Cpu c, int field, uint value)
