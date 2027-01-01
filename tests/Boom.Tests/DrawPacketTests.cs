@@ -70,6 +70,26 @@ internal static class DrawPacketTests
         Equal(CHANGED, payload.Bytes[FIRST]);
     }
 
+    internal static void CompressedTexture()
+    {
+        const uint bc1 = 0x31, bc3 = 0x33, flat = 0x0DE1, cube = 0x8513, layers = 1, maxElements = 2048;
+        var view = new TextureView(bc1, flat, layers);
+        bool Accept(TextureView requested, uint elements = maxElements, bool written = true, bool dirty = false, bool cached = false) =>
+            view.CanRecordCompressed(requested, elements, written, dirty, cached);
+
+        Equal(true, Accept(view));
+        Equal(false, Accept(view, maxElements + NEXT));
+        Equal(true, Accept(view, maxElements + NEXT, cached: true));
+        Equal(false, Accept(view, maxElements + NEXT, dirty: true, cached: true));
+        Equal(false, Accept(view, maxElements + NEXT, written: false, cached: true));
+        Equal(false, Accept(view with { Format = bc3 }, maxElements + NEXT, cached: true));
+        Equal(false, Accept(view, written: false));
+        Equal(false, Accept(view, dirty: true));
+        Equal(false, Accept(view with { Format = bc3 }));
+        Equal(false, Accept(view with { Target = cube }));
+        Equal(false, Accept(view with { Layers = layers + NEXT }));
+    }
+
     internal static void InFlight()
     {
         var queue = new Queue<List<Action>?>();

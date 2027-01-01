@@ -97,8 +97,11 @@ internal static unsafe partial class Renderer
         var source = new ReadOnlySpan<ushort>(M.Base + indices, (int)count);
         var staging = MemoryMarshal.Cast<byte, ushort>(_Staging(source.Length * HALF_BYTES));
         var entry = cache.Get(indices, source, (ushort)state.RestartIndex, type == U16_BE, staging);
-        return new(true, entry.Min > entry.Max ? DISABLED : entry.Min, entry.Max, count, entry.ByteOffset);
+        return _CachedRange(entry, count);
     }
+
+    private static DrawRange _CachedRange(ShortIndexCache.Slice entry, uint count) =>
+        new(true, entry.Min > entry.Max ? DISABLED : entry.Min, entry.Max, count, entry.ByteOffset);
 
     private static void _UploadIndices(int offset, ReadOnlySpan<ushort> data)
     {
