@@ -23,7 +23,7 @@ internal static class WuaTests
     private const string CODE = "/base/code/a", EMPTY = "/empty";
     private const int VERSION_FROM_END = 8, LENGTH_FROM_END = 16;
     private const string FOOTER_ERROR = "footer", VERSION_ERROR = "version", LENGTH_ERROR = "size";
-    private const string SECTION_ERROR = "section", OFFSET_ERROR = "block table", NAME_ERROR = "name";
+    private const string SECTION_ERROR = "section", OFFSET_ERROR = "block table";
     private const string TREE_ERROR = "directory", RANGE_ERROR = "file range", DATA_ERROR = "compressed block";
     private const char SEPARATOR = '/';
 
@@ -92,7 +92,7 @@ internal static class WuaTests
             }
             catch (InvalidDataException error) { message = error.Message; }
 
-            Equal(true, message.Contains(detail, StringComparison.OrdinalIgnoreCase), message);
+            Equal(true, message.Contains(detail, StringComparison.OrdinalIgnoreCase), (detail, message));
         }
 
         Reject(FOOTER_ERROR, data => data[^1]++);
@@ -100,10 +100,43 @@ internal static class WuaTests
         Reject(LENGTH_ERROR, data => data[^LENGTH_FROM_END]++);
         Reject(SECTION_ERROR, data => data[footer + records] = byte.MaxValue);
         Reject(OFFSET_ERROR, data => data[Start(records)]++);
-        Reject(NAME_ERROR, data => data[Start(names) + 1] = (byte)SEPARATOR);
+        _NameErrors(Start(names), tree, Reject);
         Reject(TREE_ERROR, data => WriteInt32BigEndian(data.AsSpan(tree + firstChild), root));
         Reject(RANGE_ERROR, data => data[tree + emptyFile * nodeBytes + sizeHigh] = byte.MaxValue);
         Reject(DATA_ERROR, data => data[START]++);
+    }
+
+    private static void _NameErrors(int names, int tree, Action<string, Action<byte[]>> reject)
+    {
+        const int nodeBytes = 16, prefixBytes = 1;
+        const byte emptyLength = 0, oneCharacter = 1, extended = 128;
+        const byte control = 9, dot = (byte)'.', colon = (byte)':';
+        const string offset = "name offset", length = "name length", empty = "empty name", truncated = "truncated name";
+        const string dots = "dot entry", nonprinting = "control character", separator = "path separator", drive = "colon";
+        const string repeated = "duplicate path", caseOnly = "differ only in case";
+        var first = names + prefixBytes;
+        var last = tree - names - prefixBytes;
+        void Reference(byte[] data, int index) => WriteInt32BigEndian(data.AsSpan(tree + nodeBytes), index);
+        void Duplicate(byte[] data, bool changeCase)
+        {
+            var bytes = prefixBytes + data[names];
+            var second = names + bytes;
+            data.AsSpan(names, bytes).CopyTo(data.AsSpan(second));
+            if (!changeCase) return;
+
+            data[second + prefixBytes] = (byte)char.ToUpperInvariant((char)data[first]);
+        }
+
+        reject(offset, data => Reference(data, tree - names));
+        reject(length, data => { Reference(data, last); data[names + last] = extended; });
+        reject(empty, data => data[names] = emptyLength);
+        reject(truncated, data => { Reference(data, last); data[names + last] = oneCharacter; });
+        reject(dots, data => { data[names] = oneCharacter; data[first] = dot; });
+        reject(nonprinting, data => data[first] = control);
+        reject(separator, data => data[first] = (byte)SEPARATOR);
+        reject(drive, data => data[first] = colon);
+        reject(repeated, data => Duplicate(data, false));
+        reject(caseOnly, data => Duplicate(data, true));
     }
 
     internal static void Write(string path, params (string Path, byte[] Data)[] entries)

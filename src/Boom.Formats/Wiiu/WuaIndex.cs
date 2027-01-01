@@ -36,8 +36,20 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
     private const string BAD_OFFSETS = "Invalid WUA block table. Re-export the archive.";
     private const string BAD_TREE = "Invalid WUA directory. Re-export the archive.";
     private const string BAD_RANGE = "Invalid WUA file range. Check the file copy.";
-    private const string BAD_NAME = "Invalid or duplicate WUA name. Check the export.";
-    private const string PATH_SEPARATOR = "/", DOT = ".", PARENT = "..", INVALID_CHARS = "/\\:";
+    private const string NAME_OFFSET = "WUA name offset is out of range. Check the export.";
+    private const string NAME_LENGTH = "WUA name length is incomplete. Check the export.";
+    private const string EMPTY_NAME = "WUA contains an empty name. Check the export.";
+    private const string SHORT_NAME = "WUA contains a truncated name. Check the export.";
+    private const string LONG_PATH = "A WUA path exceeds the length limit.";
+    private const string TOTAL_PATHS = "Combined WUA paths exceed the total length limit.";
+    private const string DOT_NAME = "WUA contains a dot entry (. or ..).";
+    private const string CONTROL_NAME = "WUA name contains a control character.";
+    private const string SEPARATOR_NAME = "WUA name contains a path separator.";
+    private const string COLON_NAME = "WUA name contains a colon.";
+    private const string DUPLICATE_PATH = "WUA contains a duplicate path.";
+    private const string CASE_CONFLICT = "Two WUA paths differ only in case.";
+    private const string PATH_SEPARATOR = "/", DOT = ".", PARENT = "..", SEPARATORS = "/\\";
+    private const char COLON = ':';
     private static readonly Encoding NAME_ENCODING = CodePagesEncodingProvider.Instance.GetEncoding(CP1252)!;
     private readonly HashSet<string> _paths = new(StringComparer.OrdinalIgnoreCase);
     private readonly bool[] _seen = new bool[nodes.Length / NODE_BYTES];
@@ -145,31 +157,49 @@ internal sealed class WuaIndex(byte[] names, byte[] nodes, long capacity)
         Enumerable.Range((int)first, (int)second).ToList().ForEach(child => _Visit(child, path, depth + 1));
     }
 
+    private static void _ValidateName(string name)
+    {
+        if (name is DOT or PARENT) throw new InvalidDataException(DOT_NAME);
+
+        if (name.Any(char.IsControl)) throw new InvalidDataException(CONTROL_NAME);
+
+        if (name.AsSpan().ContainsAny(SEPARATORS)) throw new InvalidDataException(SEPARATOR_NAME);
+
+        if (name.Contains(COLON)) throw new InvalidDataException(COLON_NAME);
+    }
+
     private string _Path(string parent, int offset)
     {
         const int extended = 128;
-        if (offset >= names.Length) throw new InvalidDataException(BAD_NAME);
+        if (offset >= names.Length) throw new InvalidDataException(NAME_OFFSET);
 
         var prefix = names[offset++];
         var length = prefix % extended;
         if (prefix >= extended)
         {
-            if (offset >= names.Length) throw new InvalidDataException(BAD_NAME);
+            if (offset >= names.Length) throw new InvalidDataException(NAME_LENGTH);
 
             length += names[offset++] * extended;
         }
 
+        if (length == 0) throw new InvalidDataException(EMPTY_NAME);
+
+        if (offset > names.Length - length) throw new InvalidDataException(SHORT_NAME);
+
         var pathLength = parent.Length + PATH_SEPARATOR.Length + length;
-        if (length == 0 || offset > names.Length - length || pathLength > MAX_PATH || pathLength > _remaining)
-            throw new InvalidDataException(BAD_NAME);
+        if (pathLength > MAX_PATH) throw new InvalidDataException(LONG_PATH);
+
+        if (pathLength > _remaining) throw new InvalidDataException(TOTAL_PATHS);
 
         _remaining -= pathLength;
         var name = NAME_ENCODING.GetString(names, offset, length);
-        if (name is DOT or PARENT || name.Any(char.IsControl) || name.AsSpan().ContainsAny(INVALID_CHARS))
-            throw new InvalidDataException(BAD_NAME);
-
+        _ValidateName(name);
         var path = parent + PATH_SEPARATOR + name;
-        if (!_paths.Add(path)) throw new InvalidDataException(BAD_NAME);
+        if (!_paths.Add(path))
+        {
+            _paths.TryGetValue(path, out var existing);
+            throw new InvalidDataException(existing == path ? DUPLICATE_PATH : CASE_CONFLICT);
+        }
 
         return path;
     }
