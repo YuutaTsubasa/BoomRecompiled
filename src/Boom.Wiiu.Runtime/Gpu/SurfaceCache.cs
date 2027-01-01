@@ -7,8 +7,8 @@ internal readonly record struct TextureView(uint Format, uint Target, uint Layer
 {
     private const uint MAX_COMPRESSED_DRAW_ELEMENTS = 2048;
 
-    public bool CanRecordCompressed(TextureView requested, uint elements, bool gpuWritten, bool dirty) =>
-        elements <= MAX_COMPRESSED_DRAW_ELEMENTS && gpuWritten && !dirty && this == requested;
+    public bool CanRecordCompressed(TextureView requested, uint elements, bool gpuWritten, bool dirty, bool cachedIndices) =>
+        (cachedIndices || elements <= MAX_COMPRESSED_DRAW_ELEMENTS) && gpuWritten && !dirty && this == requested;
 }
 
 internal sealed class SurfaceWriters<T> where T : class

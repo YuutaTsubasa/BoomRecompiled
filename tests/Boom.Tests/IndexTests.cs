@@ -71,13 +71,22 @@ internal static class IndexTests
         Throws<ArgumentException>(() => cache.Get(address, input, marker, false, []));
         Throws<ArgumentException>(() => Wiiu.Gpu.IndexExpansion.Pack(input, input, marker, true));
         input[^next] = original;
+        Equal(false, cache.TryFind(address, input, marker, false, out _));
         var saved = cache.Get(address, input, marker, false, scratch);
+        Equal(true, cache.TryFind(address, input, marker, false, out var found));
+        Equal(saved, found);
+        Equal(false, cache.TryFind(address, input, marker, true, out _));
+        Equal(false, cache.TryFind(address, input, changed, false, out _));
+        Equal(false, cache.TryFind(address + next, input, marker, false, out _));
+        Equal(false, cache.TryFind(address, input.AsSpan(next), marker, false, out _));
         Equal((first, original), writes.Single());
         Equal((uint)original, saved.Min);
         Equal(saved.Min, saved.Max);
         Equal(saved, cache.Get(address, input, marker, false, scratch));
         Equal(next, writes.Count);
         input[^next] = changed;
+        Equal(false, cache.TryFind(address, input, marker, false, out _));
+        Equal(next, writes.Count);
         var replacement = cache.Get(address, input, marker, false, scratch);
         Equal((count * indexBytes, changed), writes[^next]);
         Equal((uint)changed, replacement.Max);
@@ -90,5 +99,6 @@ internal static class IndexTests
         Equal((first, changed), writes[^next]);
         Equal(first, cache.Get(address, full, marker, false, scratch).ByteOffset);
         Equal((first, (ushort)first), writes[^next]);
+        Equal(false, cache.TryFind(address, input, marker, false, out _));
     }
 }
