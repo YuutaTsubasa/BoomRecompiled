@@ -1,4 +1,7 @@
+using Boom.Formats.Wiiu;
 using Boom.Wiiu;
+using Boom.Wiiu.Audio;
+using Boom.Titles;
 
 namespace Boom.Launcher;
 
@@ -10,6 +13,7 @@ internal static class LyricEvents
     private static readonly string? PATH = Environment.GetEnvironmentVariable(LyricRecord.SETTING);
     private static readonly LyricRoute? ROUTE = Enabled ? new() : null;
     internal static LyricRoute? Route => ROUTE;
+    private static readonly TaskCompletionSource<UnlockSound?> SOUND = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private static readonly Lock GATE = new();
     private static readonly HashSet<int> PENDING = [];
     private static LyricRecord? _stored;
@@ -21,14 +25,23 @@ internal static class LyricEvents
     internal static bool ChefComplete => _active?.ChefComplete == true;
     internal static bool TownRepaired => _active?.TownRepaired == true;
 
-    internal static AchievementNotice? Notice()
+    private static NoticeSource _Source()
     {
-        if (!Enabled) return null;
-
         var options = Runtime.Options;
-        var source = new NoticeSource(options.WuxPath, options.DiscKeyPath, options.CommonKeyPath);
-        return new(LyricAchievement.All, LyricRecord.FONT_ROOT, Poll, Log.Write, AwardTheme.Lyric, source);
+        return new(options.WuxPath, options.DiscKeyPath, options.CommonKeyPath);
     }
+
+    internal static void LoadSound(Cpu cpu, IEnumerable<RplSymbol> symbols)
+    {
+        const string decoder = "HCADecoder_";
+        var audio = symbols.Where(symbol => symbol.Name.StartsWith(decoder, StringComparison.Ordinal))
+            .DistinctBy(symbol => symbol.Name).ToDictionary(symbol => symbol.Name, symbol => symbol.Value);
+        SOUND.TrySetResult(AchievementNotice.LoadSound(() => UnlockSound.Lyric(_Source(), Ax.RATE,
+            data => TitleAudio.Decode(cpu, audio, data.Span)), Log.Write));
+    }
+
+    internal static AchievementNotice? Notice() =>
+        Enabled ? new(LyricAchievement.All, LyricRecord.FONT_ROOT, Poll, Log.Write, AwardTheme.Lyric, _Source(), SOUND.Task) : null;
 
     internal static void Closed(string path, bool written)
     {

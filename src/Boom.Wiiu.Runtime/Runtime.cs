@@ -130,7 +130,7 @@ public static unsafe partial class Runtime
 
         GameLaunch.OptionIndices(args).ToList().ForEach(i => _Configure(args, i));
         Threads.StartWatchdog(WATCHDOG_SECONDS);
-        try { return Threads.RunMain(Image.Rpl.Entry); }
+        try { return Threads.RunMain(Image.Rpl.Entry, Launcher.LyricEvents.Enabled ? cpu => Launcher.LyricEvents.LoadSound(cpu, symbols) : null); }
         finally
         {
             Completion = null;

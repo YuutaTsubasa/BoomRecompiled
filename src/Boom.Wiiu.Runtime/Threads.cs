@@ -155,14 +155,27 @@ internal static class Threads
         return _current.Cpu = _NewCpu(_current, MAIN_CORE);
     }
 
-    public static int RunMain(uint entry)
+    public static int RunMain(uint entry, Action<Cpu>? prepare)
     {
         var t = _MainThread(entry);
-        var host = new Thread(() => _Body(t, MAIN_CORE), HOST_STACK_SIZE) { Name = HOST_MAIN_THREAD, IsBackground = true };
+        bool headless = GameLaunch.Arguments.Contains(HEADLESS);
+        void StartMain()
+        {
+            if (!headless && prepare != null)
+            {
+                _current = t;
+                t.Cpu = _NewCpu(t, MAIN_CORE);
+                prepare(t.Cpu);
+            }
+
+            _Body(t, MAIN_CORE);
+        }
+
+        var host = new Thread(StartMain, HOST_STACK_SIZE) { Name = HOST_MAIN_THREAD, IsBackground = true };
         t.Host = host;
         host.Start();
 
-        Display.Run(EXITED, GameLaunch.Arguments.Contains(HEADLESS));
+        Display.Run(EXITED, headless);
         EXITED.Wait();
         return ExitCode;
     }
