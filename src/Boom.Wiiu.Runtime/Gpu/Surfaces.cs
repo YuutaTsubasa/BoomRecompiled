@@ -2,48 +2,25 @@ using static BitHelper;
 
 namespace Boom.Wiiu.Gpu;
 
-internal sealed class GlSurface
+internal sealed class GlSurface(uint address, uint minimumBytes) : SurfaceMemory(address, minimumBytes)
 {
     private const int UNCHECKED_FRAME = -1;
 
     public uint Tex;
     public uint Target;
-    public uint Address, Width, Height, Layers, Format;
+    public uint Width, Height, Layers, Format;
     public int Scale = RenderQuality.NATIVE;
     internal int RenderWidth => (int)Width * Scale;
     internal int RenderHeight => (int)Height * Scale;
     public bool IsDepth;
     public GlFormat Fmt;
-    public bool GpuWritten;
     public uint WriterTileMode;
-    public bool Dirty = true;
-    public uint ByteSize, WriteBackSize, MipAddress, MipBytes;
     public long LastUse, CheckedFrame = UNCHECKED_FRAME;
     public ulong ContentHash;
 }
 
 internal static unsafe partial class Surfaces
 {
-    private struct Invalidation(uint address, uint size, bool all) : IPixelVisitor
-    {
-        private Dictionary<SurfaceKey, GlSurface>.ValueCollection.Enumerator _entries = CACHE.Values.GetEnumerator();
-
-        public void Visit(int index)
-        {
-            if (!_entries.MoveNext()) return;
-
-            var surface = _entries.Current;
-            if (surface.GpuWritten && surface.WriteBackSize == EMPTY_RANGE) return;
-
-            var bytes = surface.GpuWritten ? surface.WriteBackSize : Math.Max(surface.ByteSize, surface.Width * surface.Height * (uint)surface.Fmt.Bits / BITS_PER_BYTE);
-            var end = (ulong)surface.Address + bytes;
-            var mipOverlap = surface.MipBytes != 0 && address < (ulong)surface.MipAddress + surface.MipBytes && (ulong)address + size > surface.MipAddress;
-            if (!all && !mipOverlap && (address >= end || (ulong)address + size <= surface.Address)) return;
-
-            surface.Dirty = true;
-        }
-    }
-
     private struct TextureSamples(byte* data, uint size, ulong seed) : IPixelVisitor
     {
         public ulong Hash = seed;
@@ -62,7 +39,6 @@ internal static unsafe partial class Surfaces
     private const int FORMAT_MASK = 0x3F, PITCH_SHIFT = 8, SWIZZLE_SHIFT = 24;
     private const uint MIN_BYTES = 8u, ALIGNMENT_MASK = 7u;
     private const int FIRST_SAMPLE = 0, SAMPLE_BYTES = 8, BITS_PER_BYTE = 8, NO_ADDRESS = 0, EMPTY_RANGE = 0;
-    private const int FIRST_ENTRY = 0;
 
     private const int SAMPLE_COUNT = 256;
     private const ulong HASH_BASIS = 0xCBF29CE484222325ul, HASH_PRIME = 0x100000001B3ul;
@@ -77,6 +53,7 @@ internal static unsafe partial class Surfaces
     private const string TEXTURE_FORMAT = "unsupported texture format 0x{0:X}";
     private const string TILE_MODE = "texture tile mode {0} treated as 2D thin1";
 
+    private static readonly SurfaceRanges RANGES = new();
     private static readonly Dictionary<SurfaceKey, GlSurface> CACHE = new();
     private static readonly HashSet<string> WARNED = new();
     private static readonly SurfaceWriters<GlSurface> GPU_WRITTEN_AT = new();
@@ -113,7 +90,7 @@ internal static unsafe partial class Surfaces
 
     private static GlSurface _Create(uint addr, uint w, uint h, uint layers, uint dim, uint format, bool depth, GlFormat fmt, int levels = MIP_LEVELS, int scale = RenderQuality.NATIVE)
     {
-        var s = new GlSurface { Address = addr, Width = w, Height = h, Layers = layers, Format = format, IsDepth = depth, Fmt = fmt, Target = _GlTarget(dim) };
+        var s = new GlSurface(addr, w * h * (uint)fmt.Bits / BITS_PER_BYTE) { Width = w, Height = h, Layers = layers, Format = format, IsDepth = depth, Fmt = fmt, Target = _GlTarget(dim) };
         uint tex;
         Gl.CreateTextures(s.Target, TEXTURE_COUNT, &tex);
         s.Tex = tex;
@@ -140,6 +117,7 @@ internal static unsafe partial class Surfaces
         {
             s = _Create(addr, w, h, layers, d.Dim, d.Format, t.IsDepth, fmt.Value, scale: scale);
             CACHE[key] = s;
+            RANGES.Add(s, hasMips: false);
             if (d.TileMode <= LINEAR_ALIGNED) Log.Write(string.Format(LINEAR_TARGET, addr, w, h, d.Format, (t.IsDepth ? DEPTH_LABEL : string.Empty)));
         }
 
@@ -246,6 +224,7 @@ internal static unsafe partial class Surfaces
         {
             s = _Create(d.Image, d.Width, d.Height, layers, d.Dim, d.Format, false, fmt.Value, levels);
             CACHE[tkey] = s;
+            RANGES.Add(s, levels > MIP_LEVELS);
         }
 
         s.LastUse = Frame;
@@ -265,7 +244,7 @@ internal static unsafe partial class Surfaces
 
         if (s.Dirty && !s.GpuWritten)
         {
-            s.ByteSize = d.ImageSize;
+            RANGES.RecordUpload(s, d.ImageSize);
             _Upload(s, d, BASE_MIP);
             if (levels > MIP_LEVELS) _UploadCubeMips(s, mips[..levels], MIP_LEVELS);
             s.Dirty = false;
@@ -296,15 +275,7 @@ internal static unsafe partial class Surfaces
         return null;
     }
 
-    public static void Invalidate(uint addr, uint size)
-    {
-        var affected = new Invalidation(addr, size, false);
-        PixelTraversal.Apply(ref affected, FIRST_ENTRY, CACHE.Count);
-    }
+    public static void Invalidate(uint addr, uint size) => RANGES.Invalidate(addr, size);
 
-    public static void InvalidateAll()
-    {
-        var affected = new Invalidation(NO_ADDRESS, EMPTY_RANGE, true);
-        PixelTraversal.Apply(ref affected, FIRST_ENTRY, CACHE.Count);
-    }
+    public static void InvalidateAll() => RANGES.InvalidateAll();
 }
