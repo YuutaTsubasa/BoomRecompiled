@@ -111,6 +111,7 @@ Action[] tests =
     CoopLayoutTests.Requests,
     StoryCoopTests.FirstLevelProfile,
     StoryCoopTests.LevelProfileStorage,
+    LyricPortraitTests.LevelPortraits,
     StoryCoopTests.StoryPlayers,
     NativeFrameLimitTests.LimitScope,
     NativeFrameLimitTests.RateChanges,

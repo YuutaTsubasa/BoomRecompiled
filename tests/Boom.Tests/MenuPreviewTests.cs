@@ -42,10 +42,11 @@ internal static class MenuPreviewTests
             Expect(commands, Notice.Activate);
         }
 
-        Equal(true, client.SendIcon(WindowIcon.SONIC));
-        Equal(true, client.SendIcon(WindowIcon.AMY));
+        var latest = WindowIcon.Round((x, y) => x < y ? top : bottom);
+        Equal(true, client.SendIcon(WindowIcon.LAUNCHER));
+        Equal(true, client.SendIcon(latest));
         CheckPair(pair);
-        Equal(true, WindowIcon.AMY.Pixels.SequenceEqual(server.TakeIcon()!.Pixels));
+        Equal(true, latest.Pixels.SequenceEqual(server.TakeIcon()!.Pixels));
         Equal(true, server.TakeIcon() == null);
         Equal(true, client.SendIcon(WindowIcon.LAUNCHER));
         CheckPair(MenuPreview.Television(pad => (new[] { pad ? bottom : top }, side, side))!);

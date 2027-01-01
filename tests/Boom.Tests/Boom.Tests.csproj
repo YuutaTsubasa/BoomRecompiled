@@ -61,6 +61,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/RoadNormal.cs" Link="RoadNormal.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/SplitRoute.cs" Link="SplitRoute.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LevelProfile.cs" Link="LevelProfile.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LyricPortraits.cs" Link="LyricPortraits.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/StoryCoop.cs" Link="StoryCoop.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />

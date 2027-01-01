@@ -13,15 +13,11 @@ internal sealed class WindowIcon
 
     internal const string SETTING = "BOOM_WINDOW_ICON";
     internal const int SIDE = 64;
-    private const int CENTER = SIDE / 2, FIRST = 0, RIM = 3;
+    private const int FIRST = 0, RIM = 3;
     private const uint CLEAR = 0, NAVY = 0xff102343, WHITE = 0xffffffff;
     internal readonly uint[] Pixels = new uint[SIDE * SIDE];
 
     internal static readonly WindowIcon LAUNCHER = _Launcher();
-    internal static readonly WindowIcon SONIC = _Badge(0xff459cff, ".####" + "##..." + "##..." + ".###." + "...##" + "...##" + "####.");
-    internal static readonly WindowIcon TAILS = _Badge(0xffffaa17, "#####" + "#####" + "..#.." + "..#.." + "..#.." + "..#.." + ".###.");
-    internal static readonly WindowIcon KNUCKLES = _Badge(0xfffa4c48, "##..#" + "##.#." + "###.." + "###.." + "###.." + "##.#." + "##..#");
-    internal static readonly WindowIcon AMY = _Badge(0xfff25997, ".###." + "##..#" + "##..#" + "#####" + "##..#" + "##..#" + "##..#");
 
     private static WindowIcon _Launcher()
     {
@@ -48,20 +44,6 @@ internal sealed class WindowIcon
         Array.ForEach(Enumerable.Range(FIRST, SIDE).Reverse().ToArray(), y =>
             stream.ReadExactly(MemoryMarshal.AsBytes(icon.Pixels.AsSpan(y * SIDE, SIDE))));
         return icon;
-    }
-
-    private static WindowIcon _Badge(uint color, string glyph)
-    {
-        const int cell = 6, columns = 5, left = 17, top = 11, slant = 5, height = 42;
-        const char ink = '#';
-        return Round((x, y) =>
-        {
-            var u = x - left + (y - CENTER) / slant;
-            var v = y - top;
-            if (u < FIRST || u >= columns * cell || v < FIRST || v >= height) return color;
-
-            return glyph[v / cell * columns + u / cell] == ink ? NAVY : color;
-        });
     }
 
     internal static WindowIcon Round(Func<int, int, uint> pixel)

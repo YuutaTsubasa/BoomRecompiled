@@ -224,15 +224,18 @@ internal static class StoryCoopTests
         });
 
         var coop = new StoryCoop(SYMBOLS);
-        coop.Opened(STAGE);
+        var reader = coop.Opened(STAGE)!;
         _Check(coop, false);
-        Equal(true, coop.Icon == WindowIcon.SONIC);
+        Equal(true, coop.Icon == WindowIcon.LAUNCHER);
+        LyricPortraitTests.Load(reader);
+        coop.OnInput();
+        Equal(LyricPortraitTests.SONIC, LyricPortraitTests.Center(coop.Icon));
         M.W8(ACTOR + HUMAN, BOT);
         coop.OnInput();
         Equal(true, coop.Icon == WindowIcon.LAUNCHER);
         M.W8(PARTNER + HUMAN, PLAYER);
         coop.OnInput();
-        Equal(true, coop.Icon == WindowIcon.TAILS);
+        Equal(LyricPortraitTests.TAILS, LyricPortraitTests.Center(coop.Icon));
         const uint managerPage = 0x10680000, manager = 0x106814B4, input = 0x1AD4, first = 12;
         M.Map(managerPage, PAGE);
         M.W32(manager, managerPage);
@@ -240,11 +243,11 @@ internal static class StoryCoopTests
         M.W32(PARTNER + input, PARTNER);
         M.W8(ACTOR + HUMAN, PLAYER);
         coop.OnInput();
-        Equal(true, coop.Icon == WindowIcon.TAILS);
+        Equal(LyricPortraitTests.TAILS, LyricPortraitTests.Center(coop.Icon));
         Equal(false, coop.Active);
         _Check(coop, true);
 
-        coop.Opened(HUB);
+        Equal(true, coop.Opened(HUB) == null);
         M.W32(SLOT, MISSING);
         _Check(coop, true);
         M.W32(SLOT, uint.MaxValue);

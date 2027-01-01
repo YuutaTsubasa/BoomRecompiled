@@ -22,6 +22,7 @@ internal sealed class StoryCoop
     private readonly Lock _gate = new();
     private volatile bool _active;
     private volatile Area _area;
+    private volatile LyricPortraits? _portraits;
     private int _changes;
 
     internal bool Excavating => _area == Area.Excavation;
@@ -42,13 +43,13 @@ internal sealed class StoryCoop
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
     }
 
-    internal void Opened(string path)
+    internal LyricPortraits.Reader? Opened(string path)
     {
-        if (!_supported) return;
+        if (!_supported) return null;
 
         const StringComparison comparison = StringComparison.OrdinalIgnoreCase;
         if (!path.Equals(TITLE, comparison) &&
-            !(path.StartsWith(LEVELS, comparison) && path.EndsWith(STREAM, comparison))) return;
+            !(path.StartsWith(LEVELS, comparison) && path.EndsWith(STREAM, comparison))) return null;
 
         Action<string>? notify = null;
         lock (_gate)
@@ -71,6 +72,9 @@ internal sealed class StoryCoop
         }
 
         notify?.Invoke(path);
+        if (_area == Area.Other || _portraits != null || OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) return null;
+
+        return new(icons => _portraits = icons);
     }
 
     internal static bool HiddenInPhoto(uint entity, Launcher.HiddenHero hidden)
@@ -123,10 +127,11 @@ internal sealed class StoryCoop
     private int? _Players()
     {
         const uint input = 0x1AD4;
-        var pad = _FirstPad();
+        var portraits = _portraits;
+        var pad = portraits == null ? NONE : _FirstPad();
         WindowIcon? primary = null, single = null;
         int humans = NONE;
-        int? Read(uint slot, WindowIcon icon)
+        int? Read(uint slot, WindowIcon? icon)
         {
             var actor = M.R32(slot);
             var human = _Human(actor);
@@ -138,8 +143,8 @@ internal sealed class StoryCoop
             return human;
         }
 
-        var players = Read(ROSTER, WindowIcon.SONIC) + Read(TAILS, WindowIcon.TAILS) +
-            Read(KNUCKLES, WindowIcon.KNUCKLES) + Read(AMY, WindowIcon.AMY);
+        var players = Read(ROSTER, portraits?.Sonic) + Read(TAILS, portraits?.Tails) +
+            Read(KNUCKLES, portraits?.Knuckles) + Read(AMY, portraits?.Amy);
         Icon = (humans == SOLO ? single : primary) ?? WindowIcon.LAUNCHER;
         return players;
     }
