@@ -10,7 +10,7 @@
 
 > [!IMPORTANT]
 > 請自行準備合法取得且支援的遊戲映像檔。專案不含 ROM、金鑰、遊戲素材或從遊戲轉譯出的程式碼。
-> v0.1.12 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
+> v0.1.13 桌面免安裝版已內建 .NET 和編譯器。完整解壓縮到可寫入的本機資料夾後，Windows x64 執行 `BoomRecompiled.exe`，Linux x64 和 Apple Silicon 執行 `./BoomRecompiled`，無須另裝 PowerShell、.NET SDK 或執行環境。選取映像檔後，等候 **Verifying** 和 **Building** 完成。已選過檔案時可按 **Prepare**。v0.1.1 等舊版請參考[本機建置步驟](docs/local-games.md)。
 
 從 v0.1.4 開始，啟動器會在每次開啟時向 GitHub 查詢一次新版（含預覽版）。選 **View release notes** 可用瀏覽器開啟發版頁面，選 **Later** 則本次不再提醒。下載和安裝都由你決定，離線也能玩。
 
@@ -24,7 +24,7 @@
 
 [Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 實驗版已內建 MoltenVK，遊戲透過 Metal 顯示。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
 
-支援裝置端準備的新版本可在 **Android** 點 **No File** 直接選取自己的 ROM，或在 **iOS** 用「檔案」放進 **Boom/ROMs** 下的對應資料夾。
+自 v0.1.13 起，可在 **Android** 點 **No File** 直接選取自己的 ROM，或在 **iOS** 用「檔案」放進 **Boom/ROMs** 下的對應資料夾。
 Android 需要 arm64、Android 13 以上與 Vulkan 1.3。iOS 仍須自行簽署，每次開啟只能執行一款遊戲，尚未實機驗證。
 v0.1.12 請繼續使用桌面版 **Settings → Mobile Export**，詳見[行動版說明](docs/mobile-preview.md)。
 如需自行建置開發版，請參考 [Android](docs/building.md#android-arm64) 和 [iOS](docs/building.md#ios-arm64)。
@@ -240,6 +240,8 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 感謝所有回報問題或提交 PR 的參與者。[@CEOofBoomSonic](https://x.com/CEOofBoomSonic) 提供設定頁設計概念，並建議簡化 Wii U 金鑰輸入、顯示第二個畫面的預覽、使用各遊戲的字型，以及加入滑鼠控制與畫質選項。[@arielxhxrdfg](https://github.com/arielxhxrdfg) 回報《Rise of Lyric》的當機和 GamePad 觸控定位問題，也提供了畫面異常和同伴跟隨問題的截圖，協助我們查出 Crater Lake、Slowpoke Isle 和 Ocean Purification Plant 的問題，也回報了《Shattered Crystal》和《Fire & Ice》的手把輸入問題，並協助我們確認《Shattered Crystal》漫畫、潛水艇與競速關卡的畫面配置。
 
 感謝 [@AtlasRevv](https://github.com/AtlasRevv) 回報《Fire & Ice》的介面問題和《Rise of Lyric》的 WUA 匯入問題，以及 [@jaksonic06-rgb](https://github.com/jaksonic06-rgb) 建議加入自訂模型匯入功能。
+
+感謝 [@marco14qm-byte](https://github.com/marco14qm-byte) 提出在 Android 裝置上直接匯入遊戲的需求、[@AtlasRevv](https://github.com/AtlasRevv) 回報《Fire & Ice》切換角色時的當機問題，以及 [@arielxhxrdfg](https://github.com/arielxhxrdfg) 記錄 Lyric’s Tomb 的管道彈跳問題和《Shattered Crystal》挖掘途中暫停後的地圖異常。
 
 《Sonic Boom》與角色的權利歸各權利人所有。本專案由愛好者獨立製作，與 SEGA 和任天堂無關。啟動器使用依 SIL Open Font License 授權的 [Rubik 字型](src/Boom.Launcher/Fonts/OFL.txt)，並與執行階段一同透過 `ppy.SDL3-CS` 使用 SDL3。
 

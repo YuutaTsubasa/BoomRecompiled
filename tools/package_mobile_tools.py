@@ -10,8 +10,8 @@ import zipfile
 
 from ios_preview import NAME, ROOT, digest, local_only
 
-APK = "BoomRecompiled-0.1.12-android-arm64.apk"
-TOOLS = "BoomRecompiled-0.1.12-mobile-tools.zip"
+APK = "BoomRecompiled-0.1.13-android-arm64.apk"
+TOOLS = "BoomRecompiled-0.1.13-mobile-tools.zip"
 
 
 def git(*args):

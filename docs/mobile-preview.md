@@ -2,7 +2,7 @@
 
 Starting with v0.1.4, the launcher checks GitHub for new releases, including pre-releases, once at startup. Choose **View release notes** to open the release page in your browser or **Later** to dismiss the notice for this session. Downloads and installation remain manual. You can still play offline.
 
-## Direct ROM import (new builds after v0.1.12)
+## Direct ROM import (v0.1.13 and later)
 
 Use your own supported images. Keep the app open during preparation. The
 first import can take several minutes and several GB of RAM. Leave room for
@@ -32,7 +32,7 @@ Open the app once. In Files, go to **On My iPhone (or iPad) → Boom Recompiled
 Tap the game to prepare it or use Settings to replace a previous import.
 Reopen the app before starting another game.
 
-## Desktop export (required for v0.1.12, optional for new builds)
+## Desktop export (required for v0.1.12, optional for v0.1.13)
 
 Download the matching Windows x64, Linux x64 or Apple Silicon desktop ZIP.
 Extract it to a writable local folder. Use **Settings → Mobile Export** in
@@ -83,7 +83,7 @@ gamepad or Wii U title movie. Never share a personalized IPA or import.
 
 ## 繁體中文
 
-### 直接匯入 ROM（v0.1.12 之後支援此功能的版本）
+### 直接匯入 ROM（v0.1.13 起）
 
 **Android** 點遊戲的 **No File**，從系統選檔器選自己的 ROM。3DS 支援已解密的
 `.cci`、`.3ds` 或 `.cia`，Wii U 支援 `.wua` 或 `.wux`。選 WUX 後，依序選擇
@@ -97,7 +97,7 @@ gamepad or Wii U title movie. Never share a personalized IPA or import.
 AYN Thor 實測每款 3DS 遊戲約 1 至 2 分鐘，Rise of Lyric 約 6 分鐘，之後可直接啟動。
 可從設定更換 ROM。確認能啟動且已有備份後，可移除裝置上原先的匯入來源。
 
-### 桌面版匯出（v0.1.12 必須使用，新版仍可選用）
+### 桌面版匯出（v0.1.12 必須使用，v0.1.13 可選用）
 
 在電腦解壓同版 Windows、Linux 或 Mac 桌面包。先選遊戲，在 **Settings → Mobile Export**
 用左右鍵切換目標，按 Enter 或點選中間的值叫出選檔視窗。請用自己持有的美版映像檔和金鑰。

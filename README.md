@@ -21,7 +21,7 @@ Fullscreen on desktop.
 > [!IMPORTANT]
 > You need a legally obtained copy of each game you want to play.
 > No ROMs, keys, game assets or translated game code are included.
-> Extract the complete v0.1.12 desktop ZIP to a writable local folder. Run
+> Extract the complete v0.1.13 desktop ZIP to a writable local folder. Run
 > `BoomRecompiled.exe` on Windows x64 or `./BoomRecompiled` on Linux x64
 > and Apple Silicon. Each includes .NET, the compiler and SDL3.
 > You can play without installing PowerShell, the .NET SDK or a separate runtime.
@@ -47,7 +47,7 @@ hides when the game opens and reappears when you close the game window.
 experimental portable build with bundled MoltenVK. The launcher and synthetic graphics
 tests have run on M1. Gameplay on macOS is unverified.
 
-Builds with on-device preparation accept your own ROM via **No File** on Android
+Starting with v0.1.13, the mobile previews accept your own ROM via **No File** on Android
 or the **Boom/ROMs** folders in Files on iOS. Android requires arm64, Android 13
 and Vulkan 1.3. You still need to sign the iOS app locally. Physical iOS devices
 remain unverified. For v0.1.12 use **Settings → Mobile Export** on desktop.
@@ -462,6 +462,13 @@ Thank you to everyone who has opened an issue or submitted a pull request.
 - [@AtlasRevv](https://github.com/AtlasRevv) reported a *Fire & Ice* HUD issue
   and a WUA import error. [@jaksonic06-rgb](https://github.com/jaksonic06-rgb)
   suggested support for importing custom models.
+- [@marco14qm-byte](https://github.com/marco14qm-byte) asked for a way to
+  import games on Android without a PC.
+- Thanks to [@AtlasRevv](https://github.com/AtlasRevv) for reporting a crash
+  when switching characters in *Fire & Ice* and to
+  [@arielxhxrdfg](https://github.com/arielxhxrdfg) for documenting the tube
+  launch in Lyric's Tomb and the map issue after pausing while digging in
+  *Shattered Crystal*.
 
 *Sonic Boom* and its characters belong to their respective owners. This is
 an independent fan project with no affiliation with SEGA or Nintendo.
