@@ -20,6 +20,7 @@ Action[] tests =
     ModelModTests.ModelPackPriority,
     ModelModTests.InvalidModelPacks,
     BotRaceTests.Pair,
+    BotRaceTests.PrivateRace,
     BotRaceTests.Session,
     BotRaceTests.Saves,
     BotRaceTests.Discovery,
