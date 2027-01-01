@@ -104,6 +104,7 @@ Action[] tests =
     CiaTests.Archives,
     ProgressTests.Goals,
     CrystalAwardTests.Run,
+    CrystalActionTests.Run,
     CrystalRecordTests.Catalog,
     CrystalRecordTests.Persistence,
     LyricAwardTests.Run,
