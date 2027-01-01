@@ -36,12 +36,12 @@ internal static unsafe partial class Renderer
 
             if (program.Vs.VertexBuffers.Any(slot => (uint)slot >= VERTEX_SLOTS)) return null;
 
+            _args = args;
             _textures.Clear();
             if (!_Textures(s.PsTex, s.PsSampler, program.Ps.Textures, EMPTY) ||
                 !_Textures(s.VsTex, s.VsSampler, program.Vs.Textures, ShaderDecompiler.VS_TEXTURE_BASE)) return null;
 
             _program = program;
-            _args = args;
             _instances = (int)Math.Max(ENABLED, args.Instances);
             _bindings.Clear();
             if (!_Indices(s) || !_Uniforms(s) || !_Vertices(s)) return null;
@@ -83,7 +83,7 @@ internal static unsafe partial class Renderer
             {
                 var (unit, kind) = binding;
                 var t = addresses[unit];
-                if (!Surfaces.CachedTexture(t, out var surface)) return false;
+                if (!Surfaces.CachedTexture(t, _args.Count, out var surface)) return false;
 
                 var swizzle = surface == null ? DISABLED : M.R32(t + COMPONENT_OFFSET);
                 var words = samplers[unit];
