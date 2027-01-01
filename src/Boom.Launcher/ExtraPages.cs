@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, Language, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -27,7 +27,7 @@ internal sealed class ExtraPages
     private static readonly Improvement[] WII_U_OPTIONS =
     [
         Improvement.TvScale, Improvement.ShadowScale, Improvement.Completion,
-        Improvement.HubRun, Improvement.StageRun, Improvement.AddOn
+        Improvement.HubRun, Improvement.StageRun, Improvement.Language, Improvement.AddOn
     ];
     private static readonly Improvement[] HANDHELD_OPTIONS = [Improvement.Scale];
     private static readonly Improvement[] NATIVE_OPTION = [Improvement.Native60];
@@ -91,7 +91,7 @@ internal sealed class ExtraPages
         var original = game.WiiU && version == WiiUContent.BASE_VERSION;
         AddOn = game.WiiU && library.AddOn.Folder != null;
         Values = new(Accurate: game.WiiU && library.AccurateCompletion, KnucklesFix: original && library.KnucklesFix,
-            Native60: original && library.Native60);
+            Native60: original && library.Native60, Language: game.WiiU ? library.Language : Wiiu.LyricLanguage.English);
         Items = _Items(game, original);
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
         Sections = game.WiiU
@@ -222,7 +222,8 @@ internal sealed class ExtraPages
             if (changed == Values) return;
 
             Values = changed;
-            if (Item is Improvement.HubRun or Improvement.StageRun or Improvement.Completion or Improvement.KnucklesFix or Improvement.Native60)
+            if (Item is Improvement.Language or Improvement.HubRun or Improvement.StageRun
+                or Improvement.Completion or Improvement.KnucklesFix or Improvement.Native60)
                 _reset?.Invoke();
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }

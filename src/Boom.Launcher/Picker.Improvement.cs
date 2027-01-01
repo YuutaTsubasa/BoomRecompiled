@@ -8,6 +8,8 @@ internal sealed unsafe partial class Picker
     private const string IMPROVEMENT_LABEL = "Improvement", TOGGLE_LABEL = "Toggle", CYCLE_VALUE = "Change";
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
+    private const string LANGUAGE_LABEL = "Game Language";
+    private const string LANGUAGE_HINT = "Changes game text and voices on the next launch. Voice mods can replace the audio.";
     private const string DLC_LABEL = "Luminous Suits DLC", AUTO_DLC = "Auto", LINKED_DLC = "Linked";
     private const string NATIVE_60_LABEL = "Native 60 FPS (Experimental)";
     private const string NATIVE_60_HINT = "Solo only. Pauses interpolation and may affect game timing.";
@@ -49,7 +51,8 @@ internal sealed unsafe partial class Picker
 
         if (extra.Item == Improvement.AddOn) return extra.AddOn ? UNLINK_DLC : SELECT_DLC;
 
-        return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun or Improvement.StageRun
+        return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun
+            or Improvement.StageRun or Improvement.Language
             ? CYCLE_VALUE : TOGGLE_LABEL;
     }
 
@@ -65,7 +68,8 @@ internal sealed unsafe partial class Picker
 
     private static string _Group(Improvement item) => item switch
     {
-        Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.AddOn or Improvement.KnucklesFix => GAMEPLAY_GROUP,
+        Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.Language
+            or Improvement.AddOn or Improvement.KnucklesFix => GAMEPLAY_GROUP,
         Improvement.Link => LINK_GROUP,
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
         _ => GRAPHICS_GROUP
@@ -94,6 +98,7 @@ internal sealed unsafe partial class Picker
 
         return page.Item switch
         {
+            Improvement.Language => LANGUAGE_HINT,
             Improvement.AddOn => page.AddOn ? UNLINK_HINT : DLC_HINT,
             Improvement.Native60 => InGame ? NATIVE_60_RESUME : NATIVE_60_HINT,
             Improvement.KnucklesFix when NeedsBuild[LYRIC_INDEX] => PREPARE_FIX,
@@ -162,6 +167,7 @@ internal sealed unsafe partial class Picker
 
     private (string Label, string Value) _ImprovementValue(ExtraPages page, Improvement item, int scale) => item switch
     {
+        Improvement.Language => (LANGUAGE_LABEL, page.Values.Language.ToString()),
         Improvement.AddOn => (DLC_LABEL, page.AddOn ? LINKED_DLC : AUTO_DLC),
         Improvement.HubRun => (MovementReward.HUB.Label, page.Values.FasterHub.Label()),
         Improvement.StageRun => (MovementReward.STAGE.Label, page.Values.FasterStage.Label()),

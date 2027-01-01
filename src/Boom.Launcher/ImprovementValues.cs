@@ -1,10 +1,14 @@
+using Boom.Wiiu;
+
 namespace Boom.Launcher;
 
 internal readonly record struct ImprovementValues(bool Accurate, bool KnucklesFix, RunSpeed FasterHub = RunSpeed.Off,
-    RunSpeed FasterStage = RunSpeed.Off, bool Quick = false, bool Muted = false, bool Paused = false, bool Native60 = false)
+    RunSpeed FasterStage = RunSpeed.Off, bool Quick = false, bool Muted = false, bool Paused = false, bool Native60 = false,
+    LyricLanguage Language = LyricLanguage.English)
 {
     internal ImprovementValues Apply(Improvement item, Library library) => item switch
     {
+        Improvement.Language => this with { Language = _Save(Language.Next(), library.SaveLanguage) },
         Improvement.HubRun => this with { FasterHub = _Save(FasterHub.Next(), library.SaveFasterHub) },
         Improvement.StageRun => this with { FasterStage = _Save(FasterStage.Next(), library.SaveFasterStage) },
         Improvement.Native60 => this with { Native60 = _Save(!Native60, library.SaveNative60) },

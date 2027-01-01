@@ -81,6 +81,10 @@ internal sealed partial class Library
         video.Append(args);
     }
 
+    private const string LANGUAGE_SETTING = "rol.language";
+    internal Wiiu.LyricLanguage Language => Wiiu.LyricLanguages.Parse(_ReadSetting(LANGUAGE_SETTING));
+    internal void SaveLanguage(Wiiu.LyricLanguage value) => _SaveSetting(LANGUAGE_SETTING, value.ToString());
+
     private const string KNUCKLES_SETTING = "rol.knuckles-jump-fix";
     internal bool KnucklesFix => bool.TryParse(_ReadSetting(KNUCKLES_SETTING), out var enabled) && enabled;
     internal void SaveKnucklesFix(bool value) => _SaveSetting(KNUCKLES_SETTING, value.ToString());
@@ -96,6 +100,13 @@ internal sealed partial class Library
         }
 
         var movement = Movement;
+        var language = Language;
+        if (language != Wiiu.LyricLanguage.English)
+        {
+            args.Add(Wiiu.LyricLanguages.OPTION);
+            args.Add(language.ToString());
+        }
+
         AppendSpeed(LiveOptions.HUB, movement.Hub);
         AppendSpeed(LiveOptions.STAGE, movement.Stage);
         if (version == WiiUContent.BASE_VERSION && KnucklesFix) args.Add(Wiiu.Runtime.KNUCKLES_FIX);
