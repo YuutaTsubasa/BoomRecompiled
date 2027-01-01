@@ -18,6 +18,7 @@
     <Compile Include="..\GameScreenshot.cs" />
     <Compile Include="..\MenuPipe.cs" />
     <Compile Include="..\WindowIcon.cs" />
+    <EmbeddedResource Include="..\Boom.Launcher\Boom.ico" LogicalName="Boom.ico" />
     <Compile Include="..\MenuPreview.cs" />
     <Compile Include="..\GuestMemory.cs" />
     <Compile Include="..\ScreenLayout.cs" />

@@ -14,8 +14,9 @@ FONT_BLOBS = {
     FONT + "UiFont.json": "b5cead8c6d7fd5c66204b243f22a3f966d277e33",
 }
 TEXT = {".cs", ".csproj", ".targets", ".props", ".slnx", ".md", ".ps1", ".py", ".sh", ".c", ".h"}
-# Only individually reviewed captures of the launcher with no game data loaded.
+# Original launcher artwork and individually reviewed captures without game data.
 LAUNCHER_IMAGES = {
+    "src/Boom.Launcher/Boom.ico": "bac3a08d0c62a86531dfec1b703f82862021af0c",
     "docs/images/prepare.png": "1d408b3d82a2977e41dff0c73f8c5d66e352b3e5",
     "docs/images/fullscreen.png": "4faf9b26c764b7c903f07ec5721f80a13438d757",
     "docs/images/remap.png": "a854849283739d457be331f27c475c4e81f93b9c",
@@ -137,7 +138,7 @@ def check_path(path, mode):
 def check_blob(path, oid, data):
     if path in LAUNCHER_IMAGES:
         if oid != LAUNCHER_IMAGES[path]:
-            raise ValueError("review the launcher screenshot and update its pinned blob ID")
+            raise ValueError("review the launcher image and update its pinned blob ID")
         return
     if path in FONT_BLOBS:
         if oid != FONT_BLOBS[path]:

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using SDL;
 using static SDL.SDL3;
 
@@ -13,14 +14,41 @@ internal sealed class WindowIcon
     internal const string SETTING = "BOOM_WINDOW_ICON";
     internal const int SIDE = 64;
     private const int CENTER = SIDE / 2, FIRST = 0, RIM = 3;
-    private const uint CLEAR = 0, GOLD = 0xffffc235, NAVY = 0xff102343, WHITE = 0xffffffff;
+    private const uint CLEAR = 0, NAVY = 0xff102343, WHITE = 0xffffffff;
     internal readonly uint[] Pixels = new uint[SIDE * SIDE];
 
-    internal static readonly WindowIcon LAUNCHER = _Badge(GOLD, "####." + "##..#" + "##..#" + "####." + "##..#" + "##..#" + "####.");
+    internal static readonly WindowIcon LAUNCHER = _Launcher();
     internal static readonly WindowIcon SONIC = _Badge(0xff459cff, ".####" + "##..." + "##..." + ".###." + "...##" + "...##" + "####.");
     internal static readonly WindowIcon TAILS = _Badge(0xffffaa17, "#####" + "#####" + "..#.." + "..#.." + "..#.." + "..#.." + ".###.");
     internal static readonly WindowIcon KNUCKLES = _Badge(0xfffa4c48, "##..#" + "##.#." + "###.." + "###.." + "###.." + "##.#." + "##..#");
     internal static readonly WindowIcon AMY = _Badge(0xfff25997, ".###." + "##..#" + "##..#" + "#####" + "##..#" + "##..#" + "##..#");
+
+    private static WindowIcon _Launcher()
+    {
+        const string resource = "Boom.ico";
+        const int countOffset = 4, directory = 6, entry = 16, imageOffset = 12, bitmapHeader = 40;
+        if (OperatingSystem.IsAndroid() || OperatingSystem.IsIOS()) return new();
+
+        using var stream = typeof(WindowIcon).Assembly.GetManifestResourceStream(resource) ?? throw new InvalidDataException(resource);
+        using var reader = new BinaryReader(stream);
+        stream.Position = countOffset;
+        var count = reader.ReadUInt16();
+        var offset = Enumerable.Range(FIRST, count).Select(i => directory + i * entry).First(position =>
+        {
+            stream.Position = position;
+            return reader.ReadByte() == SIDE && reader.ReadByte() == SIDE;
+        });
+        stream.Position = offset + imageOffset;
+        var bitmap = reader.ReadUInt32();
+        stream.Position = bitmap;
+        if (reader.ReadUInt32() != bitmapHeader) throw new InvalidDataException(resource);
+
+        stream.Position = bitmap + bitmapHeader;
+        var icon = new WindowIcon();
+        Array.ForEach(Enumerable.Range(FIRST, SIDE).Reverse().ToArray(), y =>
+            stream.ReadExactly(MemoryMarshal.AsBytes(icon.Pixels.AsSpan(y * SIDE, SIDE))));
+        return icon;
+    }
 
     private static WindowIcon _Badge(uint color, string glyph)
     {
