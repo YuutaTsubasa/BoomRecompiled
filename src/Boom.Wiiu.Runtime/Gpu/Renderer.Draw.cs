@@ -11,6 +11,40 @@ namespace Boom.Wiiu.Gpu;
 
 internal static unsafe partial class Renderer
 {
+    private readonly struct VertexUniforms(GpuState state, GlProgram program) : IPixelVisitor
+    {
+        public void Visit(int index)
+        {
+            var bank = program.Vs.UniformBanks[index];
+            _BindUniforms((uint)(ShaderDecompiler.VS_UNIFORM_BASE + bank), state.VsUbAddr[bank], state.VsUbSize[bank],
+                bank == program.ProjectionBank && _TvViewport(state));
+        }
+    }
+
+    private readonly struct PixelUniforms(GpuState state, GlProgram program) : IPixelVisitor
+    {
+        public void Visit(int index)
+        {
+            var bank = program.Ps.UniformBanks[index];
+            _BindUniforms((uint)(ShaderDecompiler.PS_UNIFORM_BASE + bank), state.PsUbAddr[bank], state.PsUbSize[bank]);
+        }
+    }
+
+    private readonly ref struct VertexBindings(GpuState state, GlProgram program, DrawRange range, int instances,
+        int baseVertex, Span<int> bases) : IPixelVisitor
+    {
+        private readonly Span<int> _bases = bases;
+
+        public void Visit(int index)
+        {
+            var slot = program.Vs.VertexBuffers[index];
+            var size = state.VbSize[slot];
+            var (low, high) = _VertexBounds(program.Attribs, slot, range, instances, baseVertex, state.VbStride[slot], size);
+            _bases[slot] = _BindVertexBuffer((uint)(ShaderDecompiler.VERTEX_BUFFER_BASE + slot), state.VbAddr[slot],
+                size, Without(low, WORD_MASK), high);
+        }
+    }
+
     public static void Draw(GpuState s, uint mode, uint count, uint first, uint instances, uint indexType, uint indices, int baseVertex)
     {
         Stats.Draws++;
@@ -142,8 +176,10 @@ internal static unsafe partial class Renderer
 
     private static void _BindShaderResources(GpuState s, GlProgram prog)
     {
-        Array.ForEach(prog.Vs.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.VS_UNIFORM_BASE + b), s.VsUbAddr[b], s.VsUbSize[b], b == prog.ProjectionBank && _TvViewport(s)));
-        Array.ForEach(prog.Ps.UniformBanks, b => _BindUniforms((uint)(ShaderDecompiler.PS_UNIFORM_BASE + b), s.PsUbAddr[b], s.PsUbSize[b]));
+        var vertex = new VertexUniforms(s, prog);
+        var pixel = new PixelUniforms(s, prog);
+        PixelTraversal.Apply(ref vertex, EMPTY, prog.Vs.UniformBanks.Length);
+        PixelTraversal.Apply(ref pixel, EMPTY, prog.Ps.UniformBanks.Length);
         if (prog.Vs.UsesRegs) _BindRegs(ShaderDecompiler.VS_REG_BINDING, s.VsRegs);
         if (!prog.Ps.UsesRegs) return;
 
@@ -154,15 +190,11 @@ internal static unsafe partial class Renderer
     {
         var strides = stackalloc int[VERTEX_SLOTS];
         var bases = stackalloc int[VERTEX_SLOTS];
-        new Span<int>(bases, VERTEX_SLOTS).Clear();
+        var offsets = new Span<int>(bases, VERTEX_SLOTS);
+        offsets.Clear();
         s.VbStride.AsSpan().CopyTo(new Span<uint>(strides, VERTEX_SLOTS));
-        var attribs = prog.Attribs;
-        Array.ForEach(prog.Vs.VertexBuffers, slot =>
-        {
-            var (low, high) = _VertexBounds(attribs, slot, range, instances, baseVertex, s.VbStride[slot], s.VbSize[slot]);
-            bases[slot] = _BindVertexBuffer((uint)(ShaderDecompiler.VERTEX_BUFFER_BASE + slot), s.VbAddr[slot],
-                s.VbSize[slot], Without(low, WORD_MASK), high);
-        });
+        var bindings = new VertexBindings(s, prog, range, instances, baseVertex, offsets);
+        PixelTraversal.Apply(ref bindings, EMPTY, prog.Vs.VertexBuffers.Length);
 
         _SetView(s, prog, range, strides, bases);
         _SetVertexParameters(s, prog, strides, bases);
