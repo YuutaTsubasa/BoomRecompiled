@@ -9,6 +9,7 @@
     <Compile Include="../../src/LyricMusicMod.cs" />
     <Compile Include="../../src/Boom.Launcher/ReleaseCheck.cs" Link="ReleaseCheck.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotRaceService*.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/CrystalActions.cs" Link="CrystalActions.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/Gpu/Pica.TargetPair.cs" Link="Pica.TargetPair.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotWire.cs" Link="BotWire.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/BotLobby.cs" Link="BotLobby.cs" />
@@ -117,7 +118,11 @@
     <Compile Include="../../src/Boom.Launcher/ExtraPages.cs" Link="ExtraPages.cs" />
     <Compile Include="../../src/Boom.Launcher/ImprovementValues.cs" Link="ImprovementValues.cs" />
     <Compile Include="../../src/Boom.Launcher/MovementReward.cs" Link="MovementReward.cs" />
-    <Compile Include="../../src/Boom.Launcher/CrystalProgress.cs" Link="CrystalProgress.cs" />
+    <Compile Include="../../src/Boom.Launcher/Achievement.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalAchievement.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalRecord.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalLinkProgress.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/CrystalProgress*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/LyricProgress.cs" Link="LyricProgress.cs" />
     <Compile Include="../../src/Boom.Launcher/LyricAchievement.cs" Link="LyricAchievement.cs" />
     <Compile Include="../../src/Boom.Launcher/LyricRecord.cs" Link="LyricRecord.cs" />

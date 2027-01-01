@@ -17,6 +17,8 @@ internal sealed unsafe partial class Picker
     private const int DETAIL_Y = 144, DETAIL_SIZE = 16, ITEM_LEFT = AWARD_LEFT + 11, NUM_Y = 6, NUM_H = 23;
     private const uint STATUS_TEXT = 0x126044, META_INK = 0x49515d, QUOTE_INK = 0x102034, SHEET = 0xfff9e6;
     private const uint STATUS_GREEN = 0xb9f1ca, STATUS_GREY = 0xe2dfd6;
+    private const uint CRYSTAL_PAPER = 0xf0faff, CRYSTAL_INK = 0x172657, CRYSTAL_LOCK = 0xd8e4fa;
+    private bool _crystalMenu => Extras?.Crystal == true;
     private const string REWARD_PREFIX = "REWARD   /   ";
     private const char SPACE = ' ';
     private const float FIT_RATIO = 1.07f, TYPE_INK = .84f, TYPE_OFFSET = .17f;
@@ -29,19 +31,19 @@ internal sealed unsafe partial class Picker
         _awardHeadings = null;
     }
 
-    private void _PrepareAwardHeadings(GameFiles? files, bool wait)
+    private void _PrepareAwardHeadings(GameFiles? files, ExtraPages page, bool wait)
     {
         if (_awardHeadings?.Source != files)
         {
             _ReleaseAwardHeadings();
             if (files == null) return;
 
-            var items = LyricAchievement.All;
+            var items = page.Catalog;
             _awardHeadings = new(files, [AWARD_LOCKED, AWARD_EARNED,
                 .. items.Select(a => a.Speaker.ToUpperInvariant()), .. items.Select(a => a.Category),
                 .. items.Select(a => string.Format(AWARD_ID, a.Id)),
                 .. items.Select(a => a.Title),
-                .. items.SelectMany(a => _BadgeLines(a.Title, QUOTE_SIZE, Face.BlackItalic))]);
+                .. items.SelectMany(a => _BadgeLines(a.Title, QUOTE_SIZE, Face.BlackItalic))], handheld: page.Crystal);
         }
 
         _awardHeadings?.Update(_r, wait);
@@ -75,14 +77,15 @@ internal sealed unsafe partial class Picker
         _Text(x, y, size, text, color, limit, Face.BlackItalic, !centered);
     }
 
-    private void _Feature(LyricAchievement item, int y, bool earned, string progress)
+    private void _Feature(Achievement item, int y, bool earned, string progress)
     {
         var paint = _Paint(item.Speaker);
+        uint paper = _crystalMenu ? CRYSTAL_PAPER : SHEET;
         _Splash(AWARD_LEFT, y, paint, item, earned);
-        _Plate(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, SHEET, PAPER, PAGE_CUT);
-        _Box(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, SHEET);
-        _Triangle(SHEET, BALLOON_RIGHT, y + BALLOON_TOP, PAGE_TAIL, y + BALLOON_TIP, BALLOON_RIGHT, y + BALLOON_LOW);
-        _Box(AWARD_LEFT, y + FEATURE_BOTTOM, AWARD_WIDTH, FEATURE_GAP, earned ? GOLD : PIN_STEEL);
+        _Plate(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, paper, _crystalMenu ? CRYSTAL_PAPER : PAPER, PAGE_CUT);
+        _Box(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, paper);
+        _Triangle(paper, BALLOON_RIGHT, y + BALLOON_TOP, PAGE_TAIL, y + BALLOON_TIP, BALLOON_RIGHT, y + BALLOON_LOW);
+        _Box(AWARD_LEFT, y + FEATURE_BOTTOM, AWARD_WIDTH, FEATURE_GAP, earned ? _awardStripe : PIN_STEEL);
         _Brush(ITEM_LEFT, y + NUM_Y, AWARD_NUM_W, NUM_H, PIN_INK);
         float numberTop = _AwardTextTop(y + NUM_Y, NUM_H, GROUP_SIZE);
         _AwardHeading(ITEM_LEFT + AWARD_NUM_W / HALVES - NUM_SHIFT, numberTop, GROUP_SIZE,
@@ -99,7 +102,7 @@ internal sealed unsafe partial class Picker
         _Condition(item.Task, y, detail, paint.Shadow);
     }
 
-    private void _Byline(LyricAchievement item, Paint paint, int y, bool earned)
+    private void _Byline(Achievement item, Paint paint, int y, bool earned)
     {
         var speaker = item.Speaker.ToUpperInvariant();
         float ink = _awardHeadings?.Measure(speaker) is { } bounds
@@ -112,7 +115,8 @@ internal sealed unsafe partial class Picker
         float source = FEATURE_X + width + VOICE_GAP;
         _Text(source, y + META_TOP, GROUP_SIZE, item.Scene, META_INK,
             STATUS_X - STATUS_W * CENTER - VOICE_GAP - source, Face.ExtraBold, true);
-        var background = earned ? STATUS_GREEN : STATUS_GREY;
+        var locked = _crystalMenu ? CRYSTAL_LOCK : STATUS_GREY;
+        var background = earned ? STATUS_GREEN : locked;
         _Plate(STATUS_X - STATUS_W * CENTER, y + VOICE_TOP, STATUS_W, VOICE_H, background, background, AWARD_TILT);
         _AwardHeading(STATUS_X + AWARD_TILT * CENTER, y + META_TOP, GROUP_SIZE, earned ? AWARD_EARNED : AWARD_LOCKED,
             earned ? STATUS_TEXT : META_INK, STATUS_W - VOICE_GAP, centered: true);
@@ -137,7 +141,7 @@ internal sealed unsafe partial class Picker
         int line = y + (single ? SINGLE_Y : QUOTE_Y);
         Array.ForEach(lines, text =>
         {
-            _AwardHeading(FEATURE_X, line, size, text, QUOTE_INK, FEATURE_W, scale);
+            _AwardHeading(FEATURE_X, line, size, text, _crystalMenu ? CRYSTAL_INK : QUOTE_INK, FEATURE_W, scale);
             line += LINE_H;
         });
     }

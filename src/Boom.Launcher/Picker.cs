@@ -32,7 +32,7 @@ internal sealed unsafe partial class Picker : IDisposable
     public void Rebind(int index)
     {
         _ResetMedia(index);
-        if (index == LYRIC_INDEX) _ReleaseAwardHeadings();
+        if (index is LYRIC_INDEX or CRYSTAL_INDEX) _ReleaseAwardHeadings();
         if (_art[index] != null) SDL_DestroyTexture(_art[index]);
         _art[index] = null;
     }
@@ -265,8 +265,8 @@ internal sealed unsafe partial class Picker : IDisposable
             return;
         }
 
-        if (Page == Page.Extras && selected == LYRIC_INDEX && Extras is { Browsing: true })
-            _PrepareAwardHeadings(files[selected], shot != null);
+        if (Page == Page.Extras && Extras is { Browsing: true } page && page.GameIndex == selected)
+            _PrepareAwardHeadings(files[selected], page, shot != null);
 
         _UpdateMedia(files, selected, shot != null);
         _Resize();
