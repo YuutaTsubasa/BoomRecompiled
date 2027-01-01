@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Boom.Formats;
 using Boom.Formats.Wiiu;
@@ -118,6 +120,21 @@ internal sealed partial class Library
     }
     internal void SaveAddOn(string? folder, string? ticket) =>
         _SaveSetting(DLC_SETTING, JsonSerializer.Serialize(new[] { folder, ticket }));
+
+    private const int DUAL_CORE = 2;
+    private const string TIERED_PGO = "DOTNET_TieredPGO", LEGACY_PGO = "COMPlus_TieredPGO", PGO_OFF = "0";
+    private static bool LinuxDesktopX64 => OperatingSystem.IsLinux() && !MobileHost.Active &&
+        RuntimeInformation.ProcessArchitecture == Architecture.X64;
+
+    internal static void ConfigureGameJit(Game game, ProcessStartInfo info, int processors, bool linuxDesktopX64)
+    {
+        if (!linuxDesktopX64 || processors != DUAL_CORE || !game.WiiU || RequestsVulkan(info)) return;
+
+        var environment = info.Environment;
+        if (environment.ContainsKey(LEGACY_PGO) || environment.ContainsKey(MESA_DRIVER)) return;
+
+        environment.TryAdd(TIERED_PGO, PGO_OFF);
+    }
 
     private const int LEVEL_PROFILE_SECONDS = 30;
     private const string PROFILE_DELAY = "DOTNET_MultiCoreJitProfileWriteDelay";
