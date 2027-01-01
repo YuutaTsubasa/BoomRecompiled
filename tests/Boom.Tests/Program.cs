@@ -198,6 +198,8 @@ Action[] tests =
     GlInvalidationTests.Boundaries,
     GlInvalidationTests.Capacity,
     GlInvalidationTests.ConcurrentSubmit,
+    VertexFetchTests.Vertices,
+    VertexFetchTests.Instances,
     DrawPacketTests.Order,
     DrawPacketTests.Lifetime,
     DrawPacketTests.CompressedTexture,
