@@ -193,6 +193,7 @@ Action[] tests =
     ShaderTests.LightingPayload,
     ShaderTests.ReplayContinuity,
     PlatformTests.GuestMemoryMapping,
+    CraterTalkTests.Conversation,
     LevelOcclusionTests.Visibility,
     LevelOcclusionTests.SlowpokeGate,
     LevelOcclusionTests.SimonBoard,

@@ -99,6 +99,7 @@ public static unsafe partial class Runtime
         Split = new(symbols);
         Coop = new(symbols, LevelProfile.Start);
         PhotoCamera.Configure(symbols);
+        CraterTalk.Configure(symbols);
         FrameLimit = NativeFrameLimit.Create(symbols);
         Hub = HubRun.Create(symbols);
         Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
