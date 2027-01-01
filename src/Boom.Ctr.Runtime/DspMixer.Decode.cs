@@ -62,6 +62,9 @@ public static unsafe partial class DspMixer
                 Runtime.Log(string.Format(VOICE_TRACE, Index, b.Id, b.Format, (b.Stereo ? STEREO : MONO), b.Address, b.Length, b.Looping, b.FromQueue, _rate, _interp, string.Join(CHANNEL_SEPARATOR, _gain[0].Select(g => g.ToString(RATE_FORMAT))), string.Join(CHANNEL_SEPARATOR, _gain[ACTIVE].Select(g => g.ToString(RATE_FORMAT))), _simpleOn, _biquadOn));
             if (b.Length == 0 || b.Format > SAMPLE_BYTES || !_Readable(Without(b.Address, FORMAT_MASK), bytes)) { _cur = null; return false; }
 
+            const int adpcm = 2;
+            Kind = b.Format == adpcm ? Banks.Identify(_coeffs) : AudioKind.Other;
+
             if (TunnelCue.Matches(b.Length, b.Format, b.Stereo, b.Looping, b.FromQueue, start, _rate) && ScreenComposition.InTunnel)
                 _RegisterChannel(this, b);
 

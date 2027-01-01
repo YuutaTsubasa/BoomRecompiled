@@ -39,6 +39,7 @@ public static unsafe partial class Runtime
     public static RpxImage Image { get; private set; } = null!;
     internal static LevelOcclusion? Occlusion { get; private set; }
     internal static SplitRoute? Split { get; private set; }
+    internal static Audio.MusicCategory? Music { get; private set; }
     internal static StoryCoop? Coop { get; private set; }
     internal static NativeFrameLimit? FrameLimit { get; private set; }
     internal static HubRun? Hub { get; private set; }
@@ -105,6 +106,7 @@ public static unsafe partial class Runtime
         Guest.SlotElement = Completion?.Element ?? SlotCompletion.UNKNOWN;
         Occlusion = new(symbols);
         Split = new(symbols);
+        Music = Audio.MusicCategory.Create(symbols);
         Coop = new(symbols, LevelProfile.Start);
         Actions = Launcher.LyricEvents.Enabled && LyricHooks.Supported(symbols) ? new() : null;
         PhotoCamera.Configure(symbols);

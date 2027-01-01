@@ -89,6 +89,7 @@
     <Compile Include="../../src/VideoOptions.cs" Link="VideoOptions.cs" />
     <Compile Include="../../src/FramePacer.cs" Link="FramePacer.cs" />
     <Compile Include="../../src/IndexRange.cs" Link="IndexRange.cs" />
+    <Compile Include="../../src/Boom.Ctr.Runtime/AudioBanks.cs" Link="AudioBanks.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/TunnelCue.cs" Link="TunnelCue.cs" />
     <Compile Include="../../src/PixelTraversal.cs" Link="PixelTraversal.cs" />
     <Compile Include="../../src/Boom.Ctr.Runtime/ScreenComposition*.cs" Link="%(Filename)%(Extension)" />

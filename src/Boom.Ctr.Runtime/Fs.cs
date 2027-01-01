@@ -75,6 +75,7 @@ public sealed class Fs() : Service(PORT)
             _ => null
         };
         var rom = partition.OpenRomFs(replacements);
+        if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS()) DspMixer.Banks = AudioBanks.Load(rom);
         _romfs = rom.Level3;
         CrystalObserver.Current?.Index(rom.Files, _romfs);
         FireObserver.Current?.Index(rom.Files, _romfs);

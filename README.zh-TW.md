@@ -169,6 +169,8 @@ v0.1.0 下載包只支援 Windows。
 - 《Rise of Lyric》在 **Extras → Improvement → Gameplay → Luminous Suits DLC** 選擇自己的美版 DLC 展開資料夾（內含 `code`、`content`、`meta`）。若跳出選檔視窗，請選同一份 DLC 的 `title.tik`。啟動器只記住本機路徑。重新進入遊戲、選擇存檔後，在 **Nintendo 3DS Connect** 下方將 **Alternate Outfits** 切為 **On**。選 **Unlink** 會恢復自動偵測遊戲的 `dlc` 資料夾或 WUA。此功能取代原先的自製發光配色。
 - 《Rise of Lyric》可在 **Extras → Improvement → Gameplay → Accurate Completion** 開啟精確完成度，預設關閉。選檔畫面和完成度追蹤會依上次存檔的七項目標計算到小數點後兩位，扣除原版額外加成。未全數達成時最高顯示 99.99%，不會改動存檔或解鎖條件。
 - **Improvement** 以分組清單顯示選項。也可以從 **Settings → Advanced Options** 直接進入，按返回會回到原本的設定列。用上下方向鍵、滑鼠滾輪或右側捲軸瀏覽，按確認或點選項目可變更數值。
+  - **Music → Lower music** 預設關閉，可選對話時（Dialogue）、兩個遊戲視窗都失去焦點時（Background）、兩者任一發生時（Dialogue or background）或全程（Always）。**Reduce by** 可將音樂降低 25%、50%、75% 或 100%。兩種情況同時發生時只降低一次，對話與音效維持原音量。桌面版三款共用這項設定，遊戲中調整後選 **Resume** 套用。
+  - 對話判定依遊戲的語音播放狀態，3DS 也包含角色喊聲。只有可單獨辨識的音樂會降低，影片內已混音的聲音維持原樣。Rise of Lyric 需要支援的遊戲本體音訊分類。
   - **Background** 可在遊戲視窗失去焦點時靜音或暫停。兩項預設都關閉，三款遊戲共用。雙視窗模式下，只要其中一個視窗有焦點就算前景。
   - **Graphics** 與 **Settings** 共用目前遊戲的畫面比例、補幀、解析度設定。《Rise of Lyric》也能調整陰影解析度。
 

@@ -140,6 +140,7 @@ internal static unsafe partial class Program
         private void _Draw()
         {
             _SyncExtras();
+            if (view.Extras is { Current: ExtraSection.Improvement } page) view.MusicSetting = page.Values.Music;
             view.Dual = _layouts[_selected] == ScreenMode.DualFullscreen;
             view.Video = _video[_selected];
             view.Native60 = _Native60(_selected);

@@ -139,7 +139,7 @@ internal static class BackgroundTests
                 bool link = OperatingSystem.IsWindows() && Game.All[index].Id is MenuPipe.CRYSTAL or MenuPipe.LYRIC;
                 var lastSetting = Game.All[index].WiiU ? Improvement.KnucklesFix : Improvement.Scale;
                 Equal(link ? Improvement.Link : lastSetting, page.Item);
-                Equal(link || Game.All[index].WiiU, page.CanScroll);
+                Equal(true, page.CanScroll);
                 Equal(true, page.Actionable);
                 Equal(page.Items.Length - ExtraPages.VISIBLE_ROWS, page.ScrollTop);
                 page.Move(step, false, false, true);
