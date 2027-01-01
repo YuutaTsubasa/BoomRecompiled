@@ -353,6 +353,8 @@ internal static unsafe partial class Program
                 return;
             }
 
+            if (view.Extras is { Current: ExtraSection.Online } online && online.ConfigureRoom(info.Environment))
+                preloads.Reset(_selected);
             var backups = library.Backups(game, current.Version);
             _message = backups.Play(() => _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected)));
             library.CheckAwards(game, current.Version);

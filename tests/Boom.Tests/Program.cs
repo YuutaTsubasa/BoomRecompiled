@@ -104,6 +104,7 @@ Action[] tests =
     CardTests.RegionalCards,
     CiaTests.Archives,
     ProgressTests.Goals,
+    OnlineMenuTests.LaunchChoices,
     ProgressTests.AchievementNavigation,
     ProgressTests.AchievementRewards,
     SaveTests.Backups,
