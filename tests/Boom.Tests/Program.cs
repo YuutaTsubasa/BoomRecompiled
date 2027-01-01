@@ -111,6 +111,7 @@ Action[] tests =
     VideoTests.QualityPreferences,
     CardTests.RegionalCards,
     CiaTests.Archives,
+    CiaTests.WrongGame,
     ProgressTests.Goals,
     FireActionTests.Run,
     FireAwardTests.Run,

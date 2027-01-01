@@ -147,7 +147,12 @@ revisions are unsupported. Changing the filename extension will not change
 the format or region. A CIA and its matching card use the same compiled
 files and saves.
 
-Use **Settings → Change ROM** to switch copies or retry a rejected image.
+On desktop, highlight **Shattered Crystal** or **Fire & Ice** to see the accepted formats. Select **Choose ROM** to link that game. If you pick the other title, select **Choose Again** to retry or **Cancel** to keep the existing link. After preparation, select the game and press **Enter** or **Start** to reach **Load Game**.
+
+If verification fails, use **Settings → Change ROM** to select a supported copy. If preparation fails, check free space and available memory, then select **Prepare** on the game panel to retry.
+
+If you move the image, restart the launcher and select the panel marked **Relink ROM**. Choose the same game at its new location. Keep the original region and the launcher's `__work__` folder to continue with your saves. Each title has its own game link and save directory.
+
 The launcher uses separate compiled files for each supported image. The
 two US formats share saves. European saves are stored in a separate
 `play-eu` directory. Switching back restores the original region's saves.

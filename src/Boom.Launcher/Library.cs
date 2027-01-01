@@ -169,11 +169,13 @@ internal sealed partial class Library(string work, string? appDirectory = null)
 
     public string Preview(Game game, int version = WiiUContent.BASE_VERSION) => Path.Combine(_RunDirectory(game, version), TITLE_FILE);
 
+    internal bool HasBinding(Game game) => File.Exists(_Binding(game));
+
     public GameFiles? Load(Game game)
     {
         try
         {
-            if (!File.Exists(_Binding(game))) return null;
+            if (!HasBinding(game)) return null;
 
             var files = MobileHost.Active ? Import(game) : JsonSerializer.Deserialize<GameFiles>(File.ReadAllText(_Binding(game)));
             files?.Validate(game);
@@ -187,8 +189,8 @@ internal sealed partial class Library(string work, string? appDirectory = null)
     public void Bind(Game game, GameFiles files)
     {
         files.Validate(game);
-        var reuseCardBuild = !game.WiiU && !MobileHost.Active && HasBuild(game, files.Version);
-        if (reuseCardBuild) CardProfile.Get(game.Id, files.Version).Verify(files.Image);
+        if (!game.WiiU && !MobileHost.Active && (HasBinding(game) || HasBuild(game, files.Version)))
+            CardProfile.Get(game.Id, files.Version).Verify(files.Image);
 
         var path = _Binding(game);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

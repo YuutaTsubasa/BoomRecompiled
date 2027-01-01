@@ -215,7 +215,7 @@ internal sealed unsafe partial class Picker
 
     private string _DesktopSettingNote(int selected, MenuAction action, ScreenMode mode, GameRenderer renderer)
     {
-        if (action == MenuAction.Bind && Game.All[selected].WiiU) return SOURCE_NOTE;
+        if (action == MenuAction.Bind) return Game.All[selected].WiiU ? SOURCE_NOTE : GameFiles.CARD_REQUIREMENTS;
 
         if (action == MenuAction.WindowMode) return WINDOW_HINT;
 

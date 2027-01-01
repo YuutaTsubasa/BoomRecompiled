@@ -24,6 +24,9 @@ public readonly record struct CardProfile(string Name, int Version, ulong Progra
 
     private bool _Matches(string game) => Name == game || Name.StartsWith(game + SEPARATOR, StringComparison.Ordinal);
 
+    public static bool HasProgram(string game, ulong program) =>
+        PROFILES.Any(profile => profile.Program == program && profile._Matches(game));
+
     public static CardProfile Get(string game, int version = ORIGINAL) =>
         _Require(PROFILES.SingleOrDefault(p => p._Matches(game) && p.Version == version));
 
