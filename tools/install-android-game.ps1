@@ -138,4 +138,7 @@ foreach ($name in $files.Keys) {
     & adb -s $Serial shell run-as $package mv "$stage/$name" "$target/$name"
     if ($LASTEXITCODE) { throw "Cannot install $name. Repeat the import before playing." }
 }
+# Switch a developer install back to the verified ADB inputs after a picker import.
+& adb -s $Serial shell run-as $package rm -f "files/__work__/imports/$Game/active"
+if ($LASTEXITCODE) { throw 'Cannot activate the developer import.' }
 Write-Host "Imported $($profile.assembly). Select its panel in Boom Recompiled."

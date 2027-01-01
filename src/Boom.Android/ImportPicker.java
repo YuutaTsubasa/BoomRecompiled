@@ -60,8 +60,7 @@ final class ImportPicker {
             return WAITING;
         }
         if (id == null) return status;
-        if (status == WAITING || !host.getPackageName().equals("org.boomrecompiled.preview")
-                || !(id.equals("sc") || id.equals("fi") || id.equals("rol")))
+        if (status == WAITING || !(id.equals("sc") || id.equals("fi") || id.equals("rol")))
             throw new IllegalStateException();
         status = WAITING;
         host.runOnUiThread(() -> {

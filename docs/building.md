@@ -108,6 +108,11 @@ Shaderc libraries locally. The debug APK is for personal testing only.
 It requests Internet access for the release check and no shared-storage permissions. Keep USB debugging
 limited to computers you trust. Do not redistribute the APK or its data.
 
+Tap **No File** to [import a ROM on the device](mobile-preview.md) or
+use the optional ADB workflow below. An ADB install takes precedence over
+the previous picker import for that game. Use **Change ROM** in Settings
+to select another image.
+
 ### Import from your computer
 
 Close the launcher and game before importing. Run one command per game,
@@ -139,8 +144,9 @@ needs a separate desktop process.
 
 Testing on an AYN Thor covered touch navigation, Android Back, the private
 transfer with synthetic data, guest memory, GPU readback, presentation and
-return from both synthetic game processes. Real game imports, gameplay,
-audio, controllers and other Android GPUs are unverified.
+return from both synthetic game processes. Direct CCI imports and game
+startup were also checked on Thor. Full gameplay, audio, controllers and
+other Android GPUs are unverified.
 
 ## iOS arm64
 

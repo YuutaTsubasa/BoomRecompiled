@@ -24,9 +24,9 @@
 
 [Apple Silicon Mac](docs/building.md#macos-on-apple-silicon) 實驗版已內建 MoltenVK，遊戲透過 Metal 顯示。已在 M1 測試啟動器與合成畫面，尚未驗證實際遊玩。
 
-**Android APK** 可直接安裝，在手機點 **No File** 選取自己匯出的檔案。Android 和 iOS 都用桌面版 **Settings → Mobile Export** 準備遊戲，詳見[行動版說明](docs/mobile-preview.md)。
-Android 需要 arm64、Android 13 以上與 Vulkan 1.3。iOS 須在本機加入遊戲指紋後自行簽署，
-每次開啟只能執行一款遊戲。尚未驗證真機 iOS 以及行動版實際遊玩。
+支援裝置端準備的新版本可在 **Android** 點 **No File** 直接選取自己的 ROM，或在 **iOS** 用「檔案」放進 **Boom/ROMs** 下的對應資料夾。
+Android 需要 arm64、Android 13 以上與 Vulkan 1.3。iOS 仍須自行簽署，每次開啟只能執行一款遊戲，尚未實機驗證。
+v0.1.12 請繼續使用桌面版 **Settings → Mobile Export**，詳見[行動版說明](docs/mobile-preview.md)。
 如需自行建置開發版，請參考 [Android](docs/building.md#android-arm64) 和 [iOS](docs/building.md#ios-arm64)。
 
 v0.1.0 下載包只支援 Windows。

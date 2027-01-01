@@ -12,6 +12,7 @@ internal static class PortableHost
     private const string GENERATED = "gen", BIN = "bin", LOCK = ".import.lock", SOURCE = "--wux";
     private const string INCOMPLETE = ".incomplete-", INVALID = "Unexpected game assembly.";
     private const string CARD_SOURCE = "--cci";
+    private const string MOBILE_DISC = "Mobile export requires the WUX and both Wii U keys.";
 
     internal static bool Handles(string? option) =>
         option is LocalBuild.PREPARE or LocalBuild.RUN ||
@@ -124,6 +125,8 @@ internal static class PortableHost
         try
         {
             var mobile = target is MobileJob.ANDROID or MobileJob.IOS;
+            if (mobile && game.WiiU && WiiUContent.IsUnpacked(files.Image)) throw new InvalidDataException(MOBILE_DISC);
+
             var name = GamePreparation.Emit(game.Id, files.Image, files.DiscKey, files.CommonKey, scratch, mobile, files.Version);
             if (name != game.Assembly) throw new InvalidDataException(INVALID);
 

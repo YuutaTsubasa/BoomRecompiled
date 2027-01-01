@@ -15,7 +15,6 @@ public static class GamePreparation
     private const string UNSUPPORTED = "Choose a supported game.";
 
     private const string PROGRAM = "code/WiiULauncher.rpx";
-    private const string MOBILE_DISC = "Mobile export requires the WUX and both Wii U keys.";
     private const string CHANGED = "Game version changed. Select your game again.";
 
     public static string Emit(string id, string image, string? discKey, string? commonKey, string destination,
@@ -38,10 +37,8 @@ public static class GamePreparation
         var gen = Path.Combine(destination, GENERATED);
         if (id == WII_U && WiiUContent.IsUnpacked(image))
         {
-            if (mobile) throw new InvalidDataException(MOBILE_DISC);
-
             PrepareVolume(image, destination, version);
-            WiiuCommands.PpcEmit(Path.Combine(destination, PROGRAM), gen, splitBuild: true);
+            WiiuCommands.PpcEmit(Path.Combine(destination, PROGRAM), gen, splitBuild: true, mobile: mobile);
             return assembly;
         }
 

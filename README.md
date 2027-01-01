@@ -47,11 +47,11 @@ hides when the game opens and reappears when you close the game window.
 experimental portable build with bundled MoltenVK. The launcher and synthetic graphics
 tests have run on M1. Gameplay on macOS is unverified.
 
-Install the **Android APK** directly, then pick your own exported file.
-For Android and the **unsigned iOS IPA**, choose **Settings → Mobile Export**
-in the desktop launcher. See the [mobile guide](docs/mobile-preview.md). Android
-requires arm64, Android 13 and Vulkan 1.3. On iOS, personalize and sign
-the app locally. Gameplay and physical iOS devices remain unverified.
+Builds with on-device preparation accept your own ROM via **No File** on Android
+or the **Boom/ROMs** folders in Files on iOS. Android requires arm64, Android 13
+and Vulkan 1.3. You still need to sign the iOS app locally. Physical iOS devices
+remain unverified. For v0.1.12 use **Settings → Mobile Export** on desktop.
+See the [mobile guide](docs/mobile-preview.md) for both workflows.
 The [Android](docs/building.md#android-arm64) and
 [iOS](docs/building.md#ios-arm64) developer builds are separate.
 
