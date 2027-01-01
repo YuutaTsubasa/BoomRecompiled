@@ -2,7 +2,9 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
+internal enum RoomAction { Local, Create, Join }
+
+internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements, Online }
 
 internal enum Improvement { Mute, Pause, Music, Reduction, Completion, HubRun, StageRun, Language, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
 
@@ -70,9 +72,14 @@ internal sealed class ExtraPages
     internal bool Browsing => Current == ExtraSection.Achievements && Catalog.Length > FIRST;
     internal bool HasAwards => _awardError || EarnedCount > FIRST || _hasCounters;
     internal bool CanClear => Browsing && HasAwards && Row == Catalog.Length;
-    internal bool Actionable => CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
     private int _awardLength => Catalog.Length + (HasAwards ? STEP : FIRST);
     internal AwardGroup ActiveGroup => AwardGroups.Last(group => group.Start <= ScrollTop);
+    internal static readonly RoomAction[] ROOM_ACTIONS = Enum.GetValues<RoomAction>();
+    internal RoomAction Room => ROOM_ACTIONS[Row];
+    internal bool Actionable => Current == ExtraSection.Online
+        ? CanPlay(Room)
+        : CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
+    internal bool CanPlay(RoomAction room) => room == RoomAction.Join || Bound;
     internal bool Locked(Improvement item) => item == Improvement.Interpolation
         ? Values.Native60
         : MovementReward.For(item)?.Locked(Awards) == true;
@@ -80,7 +87,7 @@ internal sealed class ExtraPages
     internal bool CanRestore => Current == ExtraSection.Backups && Row < Backups.Length && !Backups[Row].Current;
 
     internal ExtraPages(int gameIndex, string? folder, SaveBackups? store, Action? reset, Library library,
-        int version = WiiUContent.BASE_VERSION)
+        int version = WiiUContent.BASE_VERSION, bool inGame = false)
     {
         GameIndex = gameIndex;
         _library = library;
@@ -94,8 +101,9 @@ internal sealed class ExtraPages
             Native60: original && library.Native60, Language: game.WiiU ? library.Language : Wiiu.LyricLanguage.English);
         Items = _Items(game, original);
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
+        ExtraSection[] online = inGame || MobileHost.Active ? [] : [ExtraSection.Online];
         Sections = game.WiiU
-            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, ExtraSection.Achievements]
+            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, .. online, ExtraSection.Achievements]
             : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
         _Read();
         _Reset();
@@ -231,6 +239,22 @@ internal sealed class ExtraPages
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
     }
 
+    internal bool ConfigureRoom(IDictionary<string, string?> environment)
+    {
+        const string setting = "BOOM_REMOTE_PLAY", open = "BOOM_REMOTE_OPEN", port = "7845", enabled = "1";
+        if (Current != ExtraSection.Online || Room == RoomAction.Join || !Actionable) return false;
+
+        if (Room == RoomAction.Local)
+        {
+            environment.Remove(open);
+            return environment.Remove(setting);
+        }
+
+        environment[setting] = port;
+        environment[open] = enabled;
+        return true;
+    }
+
     internal void Select(int index)
     {
         if (Confirming) return;
@@ -314,6 +338,7 @@ internal sealed class ExtraPages
             ExtraSection.Backups => Backups.Length,
             ExtraSection.Improvement => Items.Length,
             ExtraSection.Achievements when Browsing => _awardLength,
+            ExtraSection.Online => ROOM_ACTIONS.Length,
             _ => FIRST
         };
         if (horizontal) Select((Section + delta + Sections.Length) % Sections.Length);

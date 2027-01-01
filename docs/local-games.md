@@ -119,6 +119,8 @@ original image available and choose that same file in the launcher.
 
 ### Fire & Ice Bot Racing test
 
+For two separate computers, see the [private LAN experiment](bot-network.md).
+
 This is an experimental two-process test for [#171](https://github.com/YuutaTsubasa/BoomRecompiled/issues/171). A Windows test with two US copies reached the results screen on both sides after one racer completed three laps of Boulder Speedway. The test used scripted input. Separate controller assignments are still pending.
 
 Use two local instances of the same standalone FI build under the same OS account. Start from a disposable copy of your run directory with Thunder Island and a Bot Racer available. Append `--fi-host <guid>` to the game arguments for one instance and `--fi-guest <guid>` for the other. Use the same new GUID for both (PowerShell can generate one with `[guid]::NewGuid()`). Start the second process within one minute. Pass these arguments directly to the game runtime. The launcher has no pairing option yet.

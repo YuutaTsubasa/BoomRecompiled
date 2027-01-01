@@ -4,7 +4,7 @@ using static SDL.SDL_Scancode;
 namespace Boom.Launcher;
 
 internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
-internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced, AddOn, Photo }
+internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced, AddOn, Photo, JoinRoom }
 
 internal sealed unsafe partial class Picker
 {
@@ -157,6 +157,8 @@ internal sealed unsafe partial class Picker
         bool vertical = _Vertical(key), horizontal = _Horizontal(key);
         if (Extras is { } extra && (vertical || horizontal || confirm))
         {
+            if (confirm && extra.Current == ExtraSection.Online) return _OnlineAction(extra);
+
             if (confirm && extra.Current == ExtraSection.Improvement && extra.Actionable)
             {
                 if (extra.Item == Improvement.AddOn) return MenuAction.AddOn;

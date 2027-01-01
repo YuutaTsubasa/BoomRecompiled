@@ -1,5 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Pipes;
+using System.Net.Sockets;
+using System.Security.Authentication;
 using System.Threading.Channels;
 
 namespace Boom.Ctr;
@@ -15,11 +17,28 @@ internal sealed class BotWire : IDisposable
     private readonly CancellationTokenSource _stop = new();
     internal Task Completion { get; }
 
-    internal BotWire(Guid session, bool server)
+    internal BotWire(Guid session, bool server) : this(token => _Pipe(session, server, token)) { }
+
+    internal BotWire(Func<CancellationToken, Task<Stream>> connect) => Completion = _Run(connect, _stop.Token);
+
+    private static async Task<Stream> _Pipe(Guid session, bool server, CancellationToken token)
     {
         var name = string.Format(PIPE_NAME, session);
         if (OperatingSystem.IsMacOS()) name = MAC_PREFIX + name;
-        Completion = _Run(name, server, _stop.Token);
+        PipeStream pipe = server
+            ? new NamedPipeServerStream(name, PipeDirection.InOut, SINGLE, PipeTransmissionMode.Byte, OPTIONS)
+            : new NamedPipeClientStream(LOCAL, name, PipeDirection.InOut, OPTIONS);
+        try
+        {
+            if (pipe is NamedPipeServerStream listener) await listener.WaitForConnectionAsync(token).ConfigureAwait(false);
+            else await ((NamedPipeClientStream)pipe).ConnectAsync(token).ConfigureAwait(false);
+            return pipe;
+        }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
     }
 
     internal bool Send(byte[] message) => message.Length is > 0 and <= MAX_PACKET && _outgoing.Writer.TryWrite(message);
@@ -34,17 +53,13 @@ internal sealed class BotWire : IDisposable
         }).ConfigureAwait(false);
     }
 
-    private async Task _Run(string name, bool server, CancellationToken token)
+    private async Task _Run(Func<CancellationToken, Task<Stream>> connect, CancellationToken token)
     {
         try
         {
-            using PipeStream pipe = server
-                ? new NamedPipeServerStream(name, PipeDirection.InOut, SINGLE, PipeTransmissionMode.Byte, OPTIONS)
-                : new NamedPipeClientStream(LOCAL, name, PipeDirection.InOut, OPTIONS);
             using var joining = CancellationTokenSource.CreateLinkedTokenSource(token);
             joining.CancelAfter(TIMEOUT_MS);
-            if (pipe is NamedPipeServerStream listener) await listener.WaitForConnectionAsync(joining.Token).ConfigureAwait(false);
-            else await ((NamedPipeClientStream)pipe).ConnectAsync(joining.Token).ConfigureAwait(false);
+            using var pipe = await connect(joining.Token).ConfigureAwait(false);
 
             using var connected = CancellationTokenSource.CreateLinkedTokenSource(token);
             var input = _Read(pipe, connected.Token);
@@ -53,7 +68,8 @@ internal sealed class BotWire : IDisposable
             await connected.CancelAsync().ConfigureAwait(false);
             await Task.WhenAll(input, output).ConfigureAwait(false);
         }
-        catch (Exception error) when (error is OperationCanceledException or IOException or UnauthorizedAccessException) { }
+        catch (Exception error) when (error is OperationCanceledException or IOException or UnauthorizedAccessException or
+            SocketException or AuthenticationException or System.Security.Cryptography.CryptographicException) { }
         finally
         {
             _outgoing.Writer.TryComplete();

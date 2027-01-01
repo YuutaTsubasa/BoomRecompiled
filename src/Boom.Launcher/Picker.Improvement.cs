@@ -50,6 +50,8 @@ internal sealed unsafe partial class Picker
 
     private static string _ExtraAction(ExtraPages extra)
     {
+        if (extra.Current == ExtraSection.Online) return CONFIRM_LABEL;
+
         if (extra.Browsing) return extra.CanClear ? CLEAR_AWARDS : AWARD_NEXT;
 
         if (extra.CanRestore) return RESTORE_LABEL;

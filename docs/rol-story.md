@@ -15,6 +15,9 @@ Use `--vulkan` for a prepared Vulkan build, `--binding PATH` for another
 local rol.json or `--resume DIRECTORY` to copy File 1 from a previous test
 into the new run. A resumed run counts as a checkpoint test only.
 
+Use [the replay probe](netplay-replay.md) to compare controller reads and
+sampled guest state across two noninteractive runs of the same route.
+
 ## OpenGL timing
 
 Run `python tools/rol-gl-stats.py $run --first 1 --last 900` on a local

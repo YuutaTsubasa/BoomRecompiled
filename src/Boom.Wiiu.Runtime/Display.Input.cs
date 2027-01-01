@@ -170,6 +170,7 @@ internal static unsafe partial class Display
                 _ApplyLayout(window);
                 _PollInput(window, players);
             }
+            else if (STORY != null) players.PollGuests();
 
             return exited.Wait(POLL_INTERVAL);
         }

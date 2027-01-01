@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Net;
 using System.Security.Cryptography;
 using Boom.Ctr;
 using static Boom.Tests.Check;
@@ -49,8 +50,15 @@ internal static class BotRaceTests
         _Call(solo, INIT);
         _Scan(solo);
         Equal(EMPTY, M.R32(BUFFER + ENTRIES));
-        using var host = new BotRaceService(new BotWire(id, true));
-        using var guest = new BotRaceService(new BotWire(id, false));
+        _Session(new BotWire(id, true), new BotWire(id, false));
+        var server = _Host(out var code);
+        _Session(server, new BotWire(BotNetwork.Read(code).Connect));
+    }
+
+    private static void _Session(BotWire server, BotWire client)
+    {
+        using var host = new BotRaceService(server);
+        using var guest = new BotRaceService(client);
         _Call(host, INIT);
         _Call(guest, INIT);
         M.Span(NETWORK, BotLobby.NETWORK).Clear();
@@ -130,7 +138,55 @@ internal static class BotRaceTests
     {
         var session = Guid.NewGuid();
         using var host = new BotWire(session, true);
-        using (var guest = new BotWire(session, false))
+        _Pair(host, new BotWire(session, false));
+    }
+
+    internal static void PrivateRace()
+    {
+        const string privateHost = "192.168.0.22:7846", any = "0.0.0.0:7846", publicHost = "203.0.113.1:7846";
+        const string invalid = "not an invitation";
+        Equal(privateHost, BotNetwork.Parse(privateHost).ToString());
+        Throws<ArgumentException>(() => BotNetwork.Parse(any));
+        Throws<ArgumentException>(() => BotNetwork.Parse(publicHost));
+        Throws<ArgumentException>(() => BotNetwork.Read(invalid));
+        using var host = _Host(out var code);
+        var guest = BotNetwork.Read(code);
+        _Pair(host, new BotWire(guest.Connect));
+        _Reject(true);
+        _Reject(false);
+    }
+
+    private static BotWire _Host(out string code)
+    {
+        const int automatic = 0;
+        var invitation = new TaskCompletionSource<string>();
+        var local = new IPEndPoint(IPAddress.Loopback, automatic);
+        var host = new BotWire(token => BotNetwork.Listen(local, invitation.SetResult, token));
+        code = invitation.Task.WaitAsync(TimeSpan.FromMilliseconds(WAIT_MS)).GetAwaiter().GetResult();
+        return host;
+    }
+
+    private static void _Reject(bool wrongPin)
+    {
+        const char separator = '~';
+        const int secret = 3, fingerprint = 2, rest = 1;
+        const char flip = 'A', other = 'B';
+        using var host = _Host(out var code);
+        var fields = code.Split(separator);
+        int field = wrongPin ? fingerprint : secret;
+        var value = fields[field];
+        fields[field] = (value[FIRST] == flip ? other : flip) + value[rest..];
+        var invitation = BotNetwork.Read(string.Join(separator, fields));
+        using var guest = new BotWire(invitation.Connect);
+        Equal(true, host.Completion.Wait(WAIT_MS));
+        Equal(true, guest.Completion.Wait(WAIT_MS));
+        Equal(false, host.Receive(out _));
+        Equal(false, guest.Send([FIRST]));
+    }
+
+    private static void _Pair(BotWire host, BotWire peer)
+    {
+        using (var guest = peer)
         {
             const byte ready = 1, start = 2;
             Equal(false, host.Send([]));

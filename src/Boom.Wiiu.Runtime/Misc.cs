@@ -63,7 +63,12 @@ internal static class Misc
     {
 
         var status = c.r4;
-        if (c.r5 == 0 || status == 0) { c.r3 = NO_SAMPLES; return; }
+        if (c.r5 == 0 || status == 0)
+        {
+            ReplayProbe.ACTIVE?.Read(false, c.r3, NO_SAMPLES, []);
+            c.r3 = NO_SAMPLES;
+            return;
+        }
 
         M.Span(status, STATUS_SIZE).Clear();
         Runtime.Occlusion?.OnInput();
@@ -89,6 +94,7 @@ internal static class Misc
         if (touch.Pressed) M.W16(status + PRESSED, AVAILABLE);
 
         M.W8(status + HEADPHONES, DEVICE_STATUS);
+        ReplayProbe.ACTIVE?.Read(false, c.r3, SAMPLE_COUNT, M.Span(status, STATUS_SIZE));
         if (c.r6 != 0) M.W32(c.r6, SUCCESS);
         c.r3 = SAMPLE_COUNT;
     }
@@ -127,6 +133,7 @@ internal static class Misc
     {
         var valid = c.r5 != 0 && c.r4 != 0 && M.IsMapped(c.r4, Kpad.STATUS_SIZE);
         var result = EXTRA_PADS.Read(c.r3, valid ? M.Span(c.r4, Kpad.STATUS_SIZE) : Span<byte>.Empty, MOUSE);
+        ReplayProbe.ACTIVE?.Read(true, c.r3, result, result == SUCCESS ? M.Span(c.r4, Kpad.STATUS_SIZE) : []);
         if (c.r6 != 0) M.W32(c.r6, unchecked((uint)result));
         c.r3 = result == SUCCESS ? (uint)SAMPLE_COUNT : NO_SAMPLES;
     }

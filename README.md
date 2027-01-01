@@ -353,6 +353,10 @@ or device path, check their order after restarting the game.
 - **Team Challenges** supports up to four players. At **Select Hero**, press
   the mapped **A** button on each extra device to join, then choose a hero.
 
+Open **Extras → Online Play → Create Room** on desktop to try
+[remote play](docs/remote-play.md). Invite friends through their browsers
+using a direct invitation or a private room server. Local play stays the default.
+
 ### Mouse camera and combat
 
 For **Rise of Lyric** on desktop, open **Controls**, select the player using

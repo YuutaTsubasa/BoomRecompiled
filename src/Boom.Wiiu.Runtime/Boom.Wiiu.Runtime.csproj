@@ -11,6 +11,7 @@
     <Compile Include="../Boom.Launcher/AwardCanvas*.cs" />
     <Compile Include="../Boom.Launcher/Achievement.cs" />
     <Compile Include="..\MenuStartup.cs" />
+    <EmbeddedResource Include="..\..\tools\remote-play.html" LogicalName="Boom.Remote.html" />
     <Compile Include="..\Boom.Launcher\LyricProgress.cs" />
     <Compile Include="..\Boom.Launcher\LyricAchievement.cs" />
     <Compile Include="..\Boom.Launcher\LyricRecord.cs" />

@@ -32,6 +32,7 @@ LAUNCHER_IMAGES = {
 LAYOUT = "src/Boom.Titles/Display/LyricTitleLayout.json"
 SPECIAL = {
     ".gitignore", ".gitattributes", ".editorconfig", "LICENSE", "COPYING",
+    "tools/remote-play.html",
     ".github/workflows/checks.yml", FONT + "OFL.txt", "config/games.json",
     "tests/metal/Readback.swift", "src/Boom.Android/AndroidManifest.xml", "src/Boom.Android/BoomActivity.java",
     "tests/android/ImportTests.java", "src/Boom.Android/ImportProvider.java", "src/Boom.Android/ImportFiles.java",
