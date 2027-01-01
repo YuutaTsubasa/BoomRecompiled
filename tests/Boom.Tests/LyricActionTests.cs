@@ -11,6 +11,7 @@ internal static class LyricActionTests
     private const string DIG_SITE = ROOT + "hub01_excavationsite.wiiu.stream";
     private const string TEAM = ROOT + "bm_01_01.wiiu.stream";
     private const string RESEARCH = ROOT + "level02_ancientfactorypresent_a.wiiu.stream";
+    private const string WEAPONS = ROOT + "level03_ancientfactorypast.wiiu.stream";
     private const string UPDATE_NAME = "StateUpdate__15CBrbAICompanionFf";
     private const uint PAGE = 0x10000, ROSTER_PAGE = 0x11470000, ROSTER = 0x114707A4;
     private const uint UI_PAGE = 0x10660000, PAUSE = 0x1066CBB0;
@@ -89,6 +90,17 @@ internal static class LyricActionTests
         Equal(false, awards.Any());
         actions.Opened(RESEARCH);
         Observe(LyricHooks.RAMP);
+        Equal(false, awards.Any());
+        actions.Opened(WEAPONS);
+        M.W32(TYPE, TAILS);
+        Observe(LyricHooks.RAMP);
+        M.W32(TYPE, SONIC);
+        M.W8(HUMAN, OFF);
+        Observe(LyricHooks.RAMP);
+        Equal(false, awards.Any());
+        M.W8(HUMAN, ON);
+        Observe(LyricHooks.RAMP);
+        Equal(true, awards is [RAMP]);
         M.W32(TYPE, AMY);
         M.W32(STATE, JUMP);
         M.W32(JUMPS, ON);

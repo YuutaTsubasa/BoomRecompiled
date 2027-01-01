@@ -6,14 +6,14 @@ namespace Boom.Wiiu;
 
 internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func<bool> chefComplete, Func<bool> townRepaired)
 {
-    private enum Area { Other, Story, Excavation, Village, Facility }
+    private enum Area { Other, Story, Excavation, Village, WeaponFacility }
     private enum Hero : uint { Sonic, Tails, Knuckles, Amy }
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string STAGE = LEVELS + "level", HUB = LEVELS + "hub", ROAD = LEVELS + "road";
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
     private const string EXCAVATION = LEVELS + "hub01_excavationsite" + STREAM;
     private const string VILLAGE = LEVELS + "hub02_seasidevillage" + STREAM;
-    private const string FACILITY = LEVELS + "level02_ancientfactorypresent_a" + STREAM;
+    private const string WEAPON_FACILITY = LEVELS + "level03_ancientfactorypast" + STREAM;
     private const uint NONE = 0, ROSTER = 0x114707A4, SLOTS = 4, WORD = sizeof(uint), UI_BLOCK = 0x1066CBB0;
     private const uint BYTE = sizeof(byte);
     private const uint ENTITY = 8, ENTITY_ID = 8, X = 0x5C, Y = 0x6C, Z = 0x7C;
@@ -57,7 +57,7 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
             {
                 _ when path.Equals(EXCAVATION, comparison) => Area.Excavation,
                 _ when path.Equals(VILLAGE, comparison) => Area.Village,
-                _ when path.Equals(FACILITY, comparison) => Area.Facility,
+                _ when path.Equals(WEAPON_FACILITY, comparison) => Area.WeaponFacility,
                 _ when path.StartsWith(STAGE, comparison) || path.StartsWith(HUB, comparison)
                     || path.StartsWith(ROAD, comparison) => Area.Story,
                 _ => Area.Other
@@ -162,7 +162,7 @@ internal sealed partial class LyricActions(Action<int> earn, Action bounce, Func
                 case LyricHooks.BUDDY when cpu.r3 != NONE:
                     _Earn(BOT);
                     break;
-                case LyricHooks.RAMP when _area == Area.Facility && _Is(cpu.r4, Hero.Sonic):
+                case LyricHooks.RAMP when _area == Area.WeaponFacility && _Is(cpu.r4, Hero.Sonic):
                     _Earn(RAMP);
                     break;
                 case LyricHooks.THROW when cpu.r5 != NONE && _Actor(cpu.r31) != NONE:
