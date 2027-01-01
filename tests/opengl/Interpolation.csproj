@@ -4,6 +4,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../src/Boom.Wiiu.Runtime/Gpu/Gl.cs" />
+    <Compile Include="../../src/BitHelper.cs" />
     <Compile Include="../../src/BitHelper.Sdl.cs" />
     <Compile Include="../../src/ScreenLayout.cs;../../src/VideoOptions.cs;../../src/FramePacer.cs" />
     <Compile Include="../../src/GlInterpolation.cs;../../src/MotionShaders.cs" />

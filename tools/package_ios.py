@@ -19,7 +19,8 @@ ASSEMBLIES = """
 Boom.Arm Boom.Cli Boom.Compiler Boom.Ppc Microsoft.CodeAnalysis Microsoft.CodeAnalysis.CSharp
 System.Diagnostics.Tracing System.Linq.Expressions System.Reflection.Primitives System.Runtime.Loader
 System.Runtime.Numerics System.Runtime.Serialization.Primitives System.Xml.XPath.XDocument
-System.Reflection.Emit System.Reflection.Emit.ILGeneration System.Reflection.Emit.Lightweight
+System.Formats.Asn1 System.Net.HttpListener System.Net.WebHeaderCollection System.Net.WebSockets
+System.Security.Claims System.Security.Principal.Windows
 Boom.Ctr.Runtime Boom.Formats Boom.Titles Boom.Wiiu.Runtime BoomRecompiled Microsoft.iOS Microsoft.Win32.Primitives SDL3-CS
 ZstdSharp System.Runtime.Intrinsics System.Text.Encoding.CodePages System.Text.Encoding.Extensions
 System.Collections.Concurrent System.Collections.Immutable System.Collections.NonGeneric
