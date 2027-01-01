@@ -21,7 +21,7 @@ internal static class FireAchievement
             "Use Sonic's Air Dash.",
             "Sonic", "Cutscene 06", AwardIcon.Bolt),
         new(5, FIRST, "Because SCIENCE.",
-            "Use both Fire and Ice in one stage.",
+            "Switch to both Fire and Ice in one stage.",
             "Tails", "Cutscene 02", AwardIcon.Elements),
         new(6, FIRST, "X marks the spot!",
             "Collect your first Hammer Part.",

@@ -40,38 +40,28 @@ internal sealed unsafe partial class Picker
     private static readonly Paint FI_EGGMAN_PAINT = new(0xd5342b, 0x5f2035);
     private static readonly Paint FI_TEAM_PAINT = new(0x38e1ff, FROST_INK);
 
+    private Paint _Palette(Paint lyric, Paint crystal, Paint fire)
+    {
+        if (_fireMenu) return fire;
+
+        return _crystalMenu ? crystal : lyric;
+    }
+
     private Paint _Paint(string speaker)
     {
         const string sonic = "Sonic", amy = "Amy", tails = "Tails", knuckles = "Knuckles", sticks = "Sticks";
-        const string fan = "Fan Challenge", shadow = "Shadow";
-        if (_fireMenu) return _FirePaint(speaker);
-
+        const string fan = "Fan Challenge", shadow = "Shadow", eggman = "Eggman";
         return speaker switch
         {
-            sonic => _crystalMenu ? SC_SONIC_PAINT : SONIC_PAINT,
-            amy => _crystalMenu ? SC_AMY_PAINT : AMY_PAINT,
-            tails => _crystalMenu ? SC_TAILS_PAINT : TAILS_PAINT,
-            knuckles => _crystalMenu ? SC_KNUCKLES_PAINT : KNUCKLES_PAINT,
-            sticks => _crystalMenu ? SC_STICKS_PAINT : STICKS_PAINT,
+            sonic => _Palette(SONIC_PAINT, SC_SONIC_PAINT, FI_SONIC_PAINT),
+            amy => _Palette(AMY_PAINT, SC_AMY_PAINT, FI_AMY_PAINT),
+            tails => _Palette(TAILS_PAINT, SC_TAILS_PAINT, FI_TAILS_PAINT),
+            knuckles => _Palette(KNUCKLES_PAINT, SC_KNUCKLES_PAINT, FI_KNUCKLES_PAINT),
+            sticks => _Palette(STICKS_PAINT, SC_STICKS_PAINT, FI_STICKS_PAINT),
             fan => _crystalMenu ? SC_SONIC_PAINT : KNUCKLES_PAINT,
             shadow when _crystalMenu => SC_SHADOW_PAINT,
-            _ => _crystalMenu ? SC_TEAM_PAINT : TEAM_PAINT
-        };
-    }
-
-    private static Paint _FirePaint(string speaker)
-    {
-        const string sonic = "Sonic", amy = "Amy", tails = "Tails", knuckles = "Knuckles", sticks = "Sticks";
-        const string eggman = "Eggman";
-        return speaker switch
-        {
-            sonic => FI_SONIC_PAINT,
-            amy => FI_AMY_PAINT,
-            tails => FI_TAILS_PAINT,
-            knuckles => FI_KNUCKLES_PAINT,
-            sticks => FI_STICKS_PAINT,
-            eggman => FI_EGGMAN_PAINT,
-            _ => FI_TEAM_PAINT
+            eggman when _fireMenu => FI_EGGMAN_PAINT,
+            _ => _Palette(TEAM_PAINT, SC_TEAM_PAINT, FI_TEAM_PAINT)
         };
     }
 
