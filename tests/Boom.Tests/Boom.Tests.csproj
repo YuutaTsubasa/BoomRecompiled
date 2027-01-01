@@ -116,6 +116,8 @@
     <Compile Include="../../src/MenuPreview.cs" Link="MenuPreview.cs" />
     <Compile Include="../../src/Boom.Launcher/AndroidHost.cs" Link="AndroidHost.cs" />
     <Compile Include="../../src/Boom.Launcher/MobileHost.cs" Link="MobileHost.cs" />
+    <Compile Include="../../src/Boom.Launcher/MobilePreparation.cs" Link="MobilePreparation.cs" />
+    <ProjectReference Include="../../src/Boom.Cli/Boom.Cli.csproj" />
     <Compile Include="../../src/Boom.Launcher/Program.Session.cs" Link="Program.Session.cs" />
     <Compile Include="../../src/Boom.Launcher/AndroidExport.cs" Link="AndroidExport.cs" />
     <Compile Include="../../src/Boom.Launcher/IosTransfer*.cs" Link="%(Filename)%(Extension)" />

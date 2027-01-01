@@ -20,7 +20,7 @@ public static class GameCompiler
     private const int ERROR_LIMIT = 5;
 
     public static void Compile(string sourceDir, string outputDir, string assemblyName,
-        Action<int, int>? progress = null, bool mobile = false)
+        Action<int, int>? progress = null, bool mobile = false, CancellationToken cancellation = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(assemblyName);
         if (assemblyName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
@@ -42,7 +42,7 @@ public static class GameCompiler
                 progress?.Invoke(libraries.Count + resources.Count + 1, parts.Length);
                 var name = Path.GetFileName(part) + DLL_SUFFIX;
                 var path = Path.Combine(mobile ? part : outputDir, name);
-                _Emit(path, OutputKind.DynamicallyLinkedLibrary, _PartFiles(sourceDir, part), references);
+                _Emit(path, OutputKind.DynamicallyLinkedLibrary, _PartFiles(sourceDir, part), references, cancellation);
                 if (mobile) resources.Add(new ResourceDescription(name, () => File.OpenRead(path), isPublic: false));
                 else libraries.Add(AssemblyMetadata.CreateFromFile(path));
                 GC.Collect();
@@ -51,7 +51,7 @@ public static class GameCompiler
             string[] main = [Path.Combine(sourceDir, ENTRY), Path.Combine(sourceDir, TABLE)];
             var files = parts.Length == 0 ? main.Concat(Directory.GetFiles(sourceDir, FUNCTIONS).Order(StringComparer.Ordinal)) : main;
             _Emit(Path.Combine(outputDir, assemblyName + DLL_SUFFIX), OutputKind.ConsoleApplication, files,
-                references.Concat(libraries.Select(library => library.GetReference())), resources);
+                references.Concat(libraries.Select(library => library.GetReference())), cancellation, resources);
         }
         finally
         {
@@ -61,6 +61,9 @@ public static class GameCompiler
 
     private static unsafe AssemblyMetadata _Metadata(Assembly assembly)
     {
+        if (OperatingSystem.IsIOS() && File.Exists(assembly.Location))
+            return AssemblyMetadata.CreateFromFile(assembly.Location);
+
         if (!assembly.TryGetRawMetadata(out var bytes, out var length))
             throw new InvalidOperationException(string.Format(NO_METADATA, assembly.GetName().Name));
 
@@ -80,21 +83,24 @@ public static class GameCompiler
         });
     }
 
-    private static SyntaxTree _Parse(string path)
+    private static SyntaxTree _Parse(string path, CancellationToken cancellation)
     {
+        cancellation.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(path);
-        return CSharpSyntaxTree.ParseText(SourceText.From(stream, Encoding.UTF8), path: Path.GetFileName(path));
+        return CSharpSyntaxTree.ParseText(SourceText.From(stream, Encoding.UTF8), path: Path.GetFileName(path),
+            cancellationToken: cancellation);
     }
 
     private static void _Emit(string path, OutputKind kind, IEnumerable<string> files,
-        IEnumerable<MetadataReference> references, IEnumerable<ResourceDescription>? resources = null)
+        IEnumerable<MetadataReference> references, CancellationToken cancellation, IEnumerable<ResourceDescription>? resources = null)
     {
         var options = new CSharpCompilationOptions(kind, optimizationLevel: OptimizationLevel.Release,
             allowUnsafe: true, deterministic: true);
-        var compilation = CSharpCompilation.Create(Path.GetFileNameWithoutExtension(path), files.Select(_Parse), references, options);
+        var trees = files.Select(file => _Parse(file, cancellation));
+        var compilation = CSharpCompilation.Create(Path.GetFileNameWithoutExtension(path), trees, references, options);
         Microsoft.CodeAnalysis.Emit.EmitResult result;
         using (var output = File.Open(path, FileMode.CreateNew, FileAccess.Write))
-            result = compilation.Emit(output, manifestResources: resources);
+            result = compilation.Emit(output, manifestResources: resources, cancellationToken: cancellation);
 
         if (!result.Success)
         {

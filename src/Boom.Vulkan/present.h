@@ -140,6 +140,11 @@ static void openWindow(Output *out,U w,U h)
         .imageExtent = out->extent, .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT,
         .preTransform = caps.currentTransform, .compositeAlpha = surfaceAlpha,
         .presentMode = presentMode(out->surface), .clipped = VK_TRUE };
+#ifdef __ANDROID__
+    // The blit produces an unrotated landscape image. Let Android apply the panel rotation.
+    if (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
+        info.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+#endif
 #ifdef GX2_PRESENT_MODES
     const VkPresentModeKHR modes[] = {VK_PRESENT_MODE_FIFO_KHR, VK_PRESENT_MODE_MAILBOX_KHR};
     VkSwapchainPresentModesCreateInfoEXT available = {

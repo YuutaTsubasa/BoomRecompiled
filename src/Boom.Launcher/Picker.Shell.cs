@@ -124,7 +124,7 @@ internal sealed unsafe partial class Picker
     {
         if (InGame) return ConfirmLeave ? CONFIRM_EXIT : EXIT_GAME;
 
-        if (MobileHost.Active) return bound ? REFRESH_LABEL : IMPORT_LABEL;
+        if (MobileHost.Active && !bound) return IMPORT_LABEL;
 
         return bound ? CHANGE_LABEL : CHOOSE_ROM_LABEL;
     }

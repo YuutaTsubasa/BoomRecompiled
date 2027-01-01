@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path
 import subprocess
+import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
@@ -26,6 +27,8 @@ PREVIEW_PACKAGE = "org.boomrecompiled.preview"
 PREVIEW_CERT = "02790b1f055d0b555dee1308801d57aae88a52cace911b107fb86103b236d449"
 PREVIEW_APK = "BoomRecompiled-0.1.12-android-arm64.apk"
 JAVA_PACKAGE = "org.boomrecompiled.dev"
+PREPARATION = ("Boom.Cli.dll", "Boom.Compiler.dll", "Boom.Arm.dll", "Boom.Ppc.dll",
+               "Microsoft.CodeAnalysis.dll", "Microsoft.CodeAnalysis.CSharp.dll")
 
 
 def run(*args):
@@ -82,14 +85,17 @@ def build_java(pack, preview):
         jar, = [p for p in aar.namelist() if p.endswith(".jar")]
         sdl = OUT / "sdl.jar"
         sdl.write_bytes(aar.read(jar))
-    classes = OUT / "classes"
-    classes.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=OUT, prefix="classes-") as directory:
+        compile_java(preview, sdl, crypto, Path(directory))
+
+
+def compile_java(preview, sdl, crypto, classes):
     names = ["BoomActivity", "ImportFiles", "ImportPicker"]
     if preview:
         names.append("ImportProvider")
     run(JAVA / "javac.exe", "--release", "11", "-cp", os.pathsep.join(map(str, (PLATFORM, sdl))),
         "-d", classes, *(SRC / f"{name}.java" for name in names))
-    files = [classes / f"org/boomrecompiled/dev/{name}.class" for name in [*names, "BoomActivity$Game"]]
+    files = sorted(classes.rglob("*.class"))
     run(JAVA / "java.exe", "-XX:ActiveProcessorCount=4", "-cp", TOOLS / "lib/d8.jar",
         "com.android.tools.r8.D8", "--lib", PLATFORM, "--min-api", "33", "--output", OUT, sdl, crypto, *files)
 
@@ -145,6 +151,7 @@ def check_preview(pack, path):
         "LICENSE", "LEGAL.md", "THIRD_PARTY.md", "ndk/NOTICE", "ndk/NOTICE.toolchain",
         "ndk/Shaderc.txt", "dotnet/LICENSE.TXT", "dotnet/THIRD-PARTY-NOTICES.TXT"))
     names.update("assets/managed/" + name for name in (
+        *PREPARATION,
         "BoomRecompiled.dll", "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll",
         "Boom.Ctr.Runtime.dll", "SDL3-CS.dll", "ZstdSharp.dll", "Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"))
     names.update(LIB + name for name in (
@@ -192,7 +199,7 @@ def assemble(pack, preview):
             if entry.startswith("runtimes/android-arm64/native/") and entry.endswith(".so"):
                 if not Path(entry).name.startswith("libmscord"):
                     apk.writestr(LIB + Path(entry).name, pack.read(entry))
-        for name in ("BoomRecompiled.dll", "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll",
+        for name in (*PREPARATION, "BoomRecompiled.dll", "Boom.Formats.dll", "Boom.Titles.dll", "Boom.Wiiu.Runtime.dll",
                      "SDL3-CS.dll", "ZstdSharp.dll", "Fonts/OFL.txt", "Fonts/UiFont.json", "Fonts/UiFont.png"):
             apk.write(launcher / name, "assets/managed/" + name)
         apk.write(ctr / "Boom.Ctr.Runtime.dll", "assets/managed/Boom.Ctr.Runtime.dll")
@@ -229,7 +236,7 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     # A previous developer build may still contain absolute PDB paths in referenced assemblies.
     flags = ["--no-incremental", "-p:DebugType=None", "-p:DebugSymbols=false"] if preview else []
-    run("dotnet", "build", "BoomRecompiled.slnx", "-c", "Release", "-m:1", "-v:q", *flags)
+    run("dotnet", "build", "BoomRecompiled.slnx", "-c", "Release", "-m:1", "-v:q", "-p:BoomLinuxRoslyn=true", *flags)
     run("pwsh", "-NoProfile", "-File", ROOT / "tools/build-android-vulkan.ps1", "-OutputDirectory", OUT)
     with runtime_pack() as pack:
         build_java(pack, preview)

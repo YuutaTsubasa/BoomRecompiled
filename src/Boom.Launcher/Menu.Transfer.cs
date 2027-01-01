@@ -18,9 +18,19 @@ internal static unsafe partial class Program
             _importIndex = _selected;
         }
 
-        private void _PollAndroid()
+        private void _PollImport()
         {
-            if (_importIndex is not { } index || !AndroidHost.PollImport(out var imported, out var error)) return;
+            if (_importIndex is not { } index) return;
+
+#if IOS
+            if (!IosImport.Poll(out var imported, out var error))
+            {
+                _message = error ?? EMPTY_MESSAGE;
+                return;
+            }
+#else
+            if (!AndroidHost.PollImport(Game.All[index], out var imported, out var error)) return;
+#endif
 
             _importIndex = null;
             _selected = index;

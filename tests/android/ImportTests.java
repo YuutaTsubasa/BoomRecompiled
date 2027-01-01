@@ -73,6 +73,8 @@ public final class ImportTests {
         packageBytes.write(Arrays.copyOf(id.getBytes(StandardCharsets.US_ASCII), 3));
         packageBytes.write(stream(count, 12));
         byte[] file = packageBytes.toByteArray();
+        if (game.identify(new ByteArrayInputStream(file)) != ImportFiles.Kind.PACKAGE)
+            throw new AssertionError("Expected verification code for existing package");
         byte[] wrongCode = code(file);
         wrongCode[7] ^= 1;
         rejectPackage(game, file, wrongCode, false);
@@ -96,6 +98,67 @@ public final class ImportTests {
                 || copied[0] != count * (128 * 1024 + 1)) throw new AssertionError("Package import failed");
     }
 
+    private static void raw(File root, String id, String assembly, ImportFiles.Kind kind) throws Exception {
+        ImportFiles game = new ImportFiles(root, id);
+        File imports = new File(root, "__work__/imports/" + id);
+        File active = new File(imports, "active");
+        byte[] marker = Files.readAllBytes(active.toPath());
+        File slot = new File(imports, marker[0] == 'a' ? "b" : "a");
+        File pending = new File(imports, "pending");
+        Files.write(pending.toPath(), new byte[]{1});
+        String image = kind == ImportFiles.Kind.WUX ? "image.wux" :
+                       kind == ImportFiles.Kind.WUA ? "image.wua" : "image.cci";
+        byte[] data = new byte[200000];
+        if (kind == ImportFiles.Kind.WUX)
+            System.arraycopy("WUX0".getBytes(StandardCharsets.US_ASCII), 0, data, 0, 4);
+        if (game.identify(new ByteArrayInputStream(data)) != kind) throw new AssertionError("Wrong image type");
+        ImportFiles.Source source = index -> new ByteArrayInputStream(index == 0 ? data : new byte[16]);
+        File dll = new File(slot, "gen/bin/Release/net11.0/" + assembly + ".dll");
+        Files.createDirectories(dll.getParentFile().toPath());
+        Files.write(dll.toPath(), new byte[]{1});
+        ImportFiles.Compiler build = first -> {
+            if (!slot.getName().equals(first ? "a" : "b") || dll.exists())
+                throw new AssertionError("Stale build or wrong slot");
+            if (!Arrays.equals(data, Files.readAllBytes(new File(slot, image).toPath())))
+                throw new AssertionError("Missing image");
+            if (kind == ImportFiles.Kind.WUX && (new File(slot, "image.disckey").length() != 16
+                    || new File(slot, "wiiu-common.key").length() != 16))
+                throw new AssertionError("Missing keys");
+            String[] outputs = id.equals("rol") ? new String[]{"code/WiiULauncher.rpx"} :
+                                                  new String[]{"code.bin", "exheader.bin"};
+            for (String output : outputs) {
+                File file = new File(slot, output);
+                Files.createDirectories(file.getParentFile().toPath());
+                Files.write(file.toPath(), new byte[]{1});
+            }
+            Files.createDirectories(dll.getParentFile().toPath());
+            Files.write(dll.toPath(), new byte[]{1});
+            return true;
+        };
+        for (String mode : new String[]{"copy", "failed", "missing", "cancel", "badKey"}) {
+            if (mode.equals("badKey") && kind != ImportFiles.Kind.WUX) continue;
+            AtomicBoolean stop = new AtomicBoolean();
+            try {
+                game.importImage(kind, i -> mode.equals("badKey") && i == 1 ?
+                        new ByteArrayInputStream(new byte[17]) : source.open(i), stop::get,
+                    bytes -> stop.set(mode.equals("copy")), first -> {
+                        if (mode.equals("missing")) return true;
+                        build.prepare(first);
+                        if (mode.equals("cancel")) stop.set(true);
+                        return !mode.equals("failed");
+                    });
+                throw new AssertionError("Accepted " + mode);
+            } catch (IOException expected) {
+                if (pending.exists()) throw new AssertionError("Stale pending marker on " + mode);
+                if (slot.exists() || !Arrays.equals(marker, Files.readAllBytes(active.toPath())))
+                    throw new AssertionError("Lost existing install on " + mode);
+            }
+        }
+        game.importImage(kind, source, () -> false, bytes -> {}, build);
+        if (!dll.isFile() || marker[0] == Files.readAllBytes(active.toPath())[0])
+            throw new AssertionError("Raw game not installed");
+    }
+
     public static void main(String[] args) throws Exception {
         File root = new File(args[0]);
         if (!root.mkdir()) throw new AssertionError("Provide a fresh output directory");
@@ -110,6 +173,11 @@ public final class ImportTests {
         exercise(root, "sc", 4, "image.cci");
         exercise(root, "fi", 4, "image.cci");
         exercise(root, "rol", 5, "image.wux");
+        raw(root, "sc", "ShatteredCrystal", ImportFiles.Kind.CARD);
+        raw(root, "fi", "FireAndIce", ImportFiles.Kind.CARD);
+        raw(root, "rol", "RiseOfLyric", ImportFiles.Kind.WUX);
+        raw(root, "rol", "RiseOfLyric", ImportFiles.Kind.WUA);
+        System.out.println("PASS raw image staging, publication, rollback and stale file recovery");
         try {
             new ImportFiles(root, "../outside");
             throw new AssertionError("Unexpected import path");

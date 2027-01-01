@@ -33,5 +33,6 @@ else
     options=(-p:TrustSC="$sc" -p:TrustFI="$fi_hash" -p:TrustROL="$rol")
 fi
 bash tools/build-ios-vulkan.sh "$sdk"
+# Use the portable Roslyn package instead of macOS SDK binaries in the iOS app.
 dotnet build platforms/ios/Boom.iOS.csproj -c Release -r "$rid" \
-    "${options[@]}" "$@"
+    -p:BoomLinuxRoslyn=true "${options[@]}" "$@"

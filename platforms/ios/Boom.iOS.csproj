@@ -14,6 +14,7 @@
     <ApplicationVersion>1</ApplicationVersion>
     <!-- Local imports are managed assemblies unknown to the linker at build time. -->
     <TrimMode>copy</TrimMode>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
     <YtsBitHelperType>Boom.Launcher.BitHelper</YtsBitHelperType>
     <Launcher>../../src/Boom.Launcher</Launcher>
@@ -45,6 +46,8 @@
     <Compile Include="../../src/BackgroundPlayback.cs" />
     <Compile Include="../../src/MouseProfile.cs" />
     <Compile Include="../../src/PlayerSlots.cs" />
+    <ProjectReference Include="../../src/Boom.Cli/Boom.Cli.csproj" AdditionalProperties="BoomPortable=true" />
+    <ProjectReference Include="../../src/Boom.Compiler/Boom.Compiler.csproj" />
     <ProjectReference Include="../../src/Boom.Formats/Boom.Formats.csproj" />
     <PackageReference Include="ZstdSharp.Port" Version="[0.9.1]" />
     <ProjectReference Include="../../src/Boom.Titles/Boom.Titles.csproj" />

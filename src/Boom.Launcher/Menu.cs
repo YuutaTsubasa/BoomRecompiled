@@ -53,7 +53,7 @@ internal static unsafe partial class Program
         public bool Frame()
         {
             _PollBuild();
-            _PollAndroid();
+            _PollImport();
 #if BOOM_PORTABLE
             _PollExport();
 #endif
@@ -321,6 +321,14 @@ internal static unsafe partial class Program
 
         private void _BindGame(Game game, bool replace)
         {
+#if IOS
+            if ((replace || !library.HasBuild(game)) && IosImport.TryBegin(game))
+            {
+                view.Pause(release: true);
+                _importIndex = _selected;
+                return;
+            }
+#endif
             if (AndroidHost.HasPicker && (replace || !library.HasBuild(game)))
             {
                 _PickAndroid(game);

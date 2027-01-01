@@ -89,8 +89,7 @@ public class BoomActivity extends SDLActivity {
         String directory = root.getPath();
         String args = "";
         try {
-            boolean preview = getPackageName().equals("org.boomrecompiled.preview");
-            if (preview) beginSession(root, this instanceof Game);
+            beginSession(root, this instanceof Game);
             if (this instanceof Game) {
                 Intent intent = getIntent();
                 String id = intent.getStringExtra("id");
@@ -102,9 +101,10 @@ public class BoomActivity extends SDLActivity {
                     default: throw new IllegalArgumentException("Unknown game");
                 }
                 File folder = new File(root, "__work__/" + id);
-                if (preview) {
-                    File imports = new File(root, "__work__/imports/" + id);
-                    byte[] marker = Files.readAllBytes(new File(imports, "active").toPath());
+                File imports = new File(root, "__work__/imports/" + id);
+                File active = new File(imports, "active");
+                if (active.isFile()) {
+                    byte[] marker = Files.readAllBytes(active.toPath());
                     folder = new File(imports, marker[0] == 'a' ? "a" : "b");
                 }
                 assembly = new File(folder, "gen/bin/Release/net11.0/" + name + ".dll").getPath();

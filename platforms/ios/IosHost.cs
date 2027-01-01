@@ -25,6 +25,7 @@ internal static partial class IosHost
 
     private const string LIBRARY = "Library", SUPPORT = "Application Support", FOLDER = "Boom";
     private const string START_FAILED = "Game failed to start. Check your local import.";
+    private const string LOCAL_FAILED = "Game verification failed. Import your ROM again.";
     private const string STOPPED = "Game stopped with an error.";
 #if BOOM_IOS_PREVIEW
     private const string UNTRUSTED = "Personalize the IPA with your local build and sign it again.";
@@ -56,6 +57,7 @@ internal static partial class IosHost
                 LIBRARY, SUPPORT, FOLDER);
             _PrivateDirectory(root);
             _PrivateDirectory(Path.Combine(MobileHost.IosDocuments!, FOLDER));
+            IosImport.Initialize(root);
             Directory.SetCurrentDirectory(root);
             return _RunPicker(root);
         }
@@ -105,9 +107,16 @@ internal static partial class IosHost
     private static void _Play(ProcessStartInfo game)
     {
         var name = Path.GetFileNameWithoutExtension(game.FileName);
+        var title = Game.All.SingleOrDefault(item => item.Assembly == name);
+        if (title != null && IosImport.Digest(title, game.FileName) is { } local)
+        {
+            if (!_Invoke(game, local)) Program.SessionMessage = LOCAL_FAILED;
+
+            return;
+        }
+
 #if BOOM_IOS_PREVIEW
-        var id = Game.All.SingleOrDefault(title => title.Assembly == name)?.Id;
-        var digest = id == null ? null : PreviewTrust.Digest(id);
+        var digest = title == null ? null : PreviewTrust.Digest(title.Id);
 #else
         var digest = typeof(IosHost).Assembly.GetCustomAttributes<GameFingerprintAttribute>()
             .SingleOrDefault(attribute => attribute.Name == name)?.Digest;
