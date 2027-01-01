@@ -61,6 +61,8 @@ internal sealed class ExtraPages
     internal AwardGroup[] AwardGroups { get; private set; } = [];
     internal string[] AwardDetails { get; private set; } = [];
     internal Achievement[] Catalog { get; private set; } = [];
+    internal bool Handheld => !Game.All[GameIndex].WiiU;
+    internal bool Fire => Handheld && !Crystal;
     internal bool Crystal => Game.All[GameIndex].Id == MenuPipe.CRYSTAL;
     internal int EarnedCount { get; private set; }
     internal bool[] Earned { get; private set; } = [];
@@ -114,17 +116,21 @@ internal sealed class ExtraPages
 
     private void _Read(bool clear = false)
     {
-        if (Crystal)
+        if (Handheld)
         {
-            var data = CrystalProgress.Awards(_folder);
-            _awardError = !_library.RecordCrystal(data, clear, out var record);
-            AwardDetails = data.Details;
-            AwardDetails[CrystalAchievement.ALL_REGULAR - STEP] = record.Progress;
-            _LoadAchievements(CrystalAchievement.ALL, record.Has);
+            if (Fire)
+            {
+                var data = FireProgress.Awards(_folder);
+                _ReadHandheld(HandheldSet.FIRE, data.Earned, data.Details, clear);
+            }
+            else
+            {
+                var data = CrystalProgress.Awards(_folder);
+                _ReadHandheld(HandheldSet.CRYSTAL, data.Earned, data.Details, clear);
+            }
+
             return;
         }
-
-        if (!Game.All[GameIndex].WiiU) return;
 
         Progress = LyricProgress.Slots(_folder);
         _awardError = !_library.RecordAwards(Progress, clear);
@@ -135,6 +141,14 @@ internal sealed class ExtraPages
         var movement = _library.Movement;
         Awards = movement.Awards;
         Values = Values with { FasterHub = movement.Hub, FasterStage = movement.Stage };
+    }
+
+    private void _ReadHandheld(HandheldSet set, int[] earned, string[] details, bool clear)
+    {
+        _awardError = !_library.RecordHandheld(set, earned, clear, out var record);
+        AwardDetails = details;
+        AwardDetails[set.Completion - STEP] = record.Progress;
+        _LoadAchievements(set.Items, record.Has);
     }
 
     private void _LoadAchievements(Achievement[] items, Func<int, bool> has)

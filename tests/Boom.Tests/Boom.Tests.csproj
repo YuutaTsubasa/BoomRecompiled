@@ -120,7 +120,9 @@
     <Compile Include="../../src/Boom.Launcher/MovementReward.cs" Link="MovementReward.cs" />
     <Compile Include="../../src/Boom.Launcher/Achievement.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/CrystalAchievement.cs" Link="%(Filename)%(Extension)" />
-    <Compile Include="../../src/Boom.Launcher/CrystalRecord.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/HandheldRecord.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/FireAchievement.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../../src/Boom.Launcher/FireProgress*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/CrystalLinkProgress.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/CrystalProgress*.cs" Link="%(Filename)%(Extension)" />
     <Compile Include="../../src/Boom.Launcher/LyricProgress.cs" Link="LyricProgress.cs" />

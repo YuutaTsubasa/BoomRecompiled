@@ -213,7 +213,7 @@ public sealed class FsFile(Stream stream) : Service(PORT)
         file.Dispose();
         if (!_written) return;
 
-        Launcher.CrystalEvents.Closed(file.Name);
+        Launcher.HandheldEvents.Closed(file.Name);
     }
 
     public override void Handle(IpcRequest r)

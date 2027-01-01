@@ -22,13 +22,13 @@ internal sealed class CrystalObserver
     private const uint BOOMERANG = 0x2C346C, SEA_FOX = 0x2C3964;
 
     internal static CrystalObserver? Current { get; private set; }
-    private readonly CrystalActions _actions = new(CrystalEvents.Earn, CrystalEvents.ClearedBeach);
+    private readonly CrystalActions _actions = new(HandheldEvents.Earn, HandheldEvents.ClearedBeach);
     private readonly HashSet<uint> _enemies = [];
     private Dictionary<long, string> _bundles = [];
     private bool _playing;
 
     internal static void Configure(ulong id, byte[] code) =>
-        Current = id == Guest.CRYSTAL_ID && CrystalEvents.Enabled && Convert.ToHexString(SHA256.HashData(code)) == USA
+        Current = id == Guest.CRYSTAL_ID && HandheldEvents.Enabled && Convert.ToHexString(SHA256.HashData(code)) == USA
             ? new CrystalObserver()
             : null;
 

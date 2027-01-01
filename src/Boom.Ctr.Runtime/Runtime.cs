@@ -90,7 +90,7 @@ public static unsafe class Runtime
             var id = BinaryPrimitives.ReadUInt64LittleEndian(ex[EXHEADER_OFFSET..]);
             CrystalVisibility.Configure(id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID, addresses);
             WiiUConnect.Configure(id, imageEnd);
-            Launcher.CrystalEvents.Start(id);
+            Launcher.HandheldEvents.Start(id);
             CrystalObserver.Configure(id, code);
             ScreenComposition.FireAndIce = id is Guest.FIRE_ID or Guest.FIRE_EU_ID;
             if (ScreenComposition.FireAndIce || id is Guest.CRYSTAL_ID or Guest.CRYSTAL_EU_ID)
@@ -103,7 +103,7 @@ public static unsafe class Runtime
         Hle.RegisterAll();
         var main = Kernel.StartMain(CODE_BASE, STACK_TOP);
         Display.Run(EXITED, Title, main.Host!);
-        Launcher.CrystalEvents.Flush();
+        Launcher.HandheldEvents.Flush();
         LogFile?.Flush();
         return _exitCode;
     }
