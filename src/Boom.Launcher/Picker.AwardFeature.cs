@@ -54,6 +54,9 @@ internal sealed unsafe partial class Picker
         return Math.Min(limit / bounds.Width, size * TYPE_INK / bounds.Height);
     }
 
+    private static float _AwardTextTop(int top, int height, int size) =>
+        top + MathF.Ceiling((height - size * TYPE_INK) * CENTER) - size * TYPE_OFFSET;
+
     private void _AwardHeading(float x, float y, int size, string text, uint color, float limit,
         float? shared = null, bool centered = false)
     {
@@ -81,7 +84,8 @@ internal sealed unsafe partial class Picker
         _Triangle(SHEET, BALLOON_RIGHT, y + BALLOON_TOP, PAGE_TAIL, y + BALLOON_TIP, BALLOON_RIGHT, y + BALLOON_LOW);
         _Box(AWARD_LEFT, y + FEATURE_BOTTOM, AWARD_WIDTH, FEATURE_GAP, earned ? GOLD : PIN_STEEL);
         _Brush(ITEM_LEFT, y + NUM_Y, AWARD_NUM_W, NUM_H, PIN_INK);
-        _AwardHeading(ITEM_LEFT + AWARD_NUM_W / HALVES - NUM_SHIFT, y + NUM_Y + STEP, GROUP_SIZE,
+        float numberTop = _AwardTextTop(y + NUM_Y, NUM_H, GROUP_SIZE);
+        _AwardHeading(ITEM_LEFT + AWARD_NUM_W / HALVES - NUM_SHIFT, numberTop, GROUP_SIZE,
             string.Format(AWARD_ID, item.Id), WHITE, AWARD_NUM_W, centered: true);
 
         _Byline(item, paint, y, earned);

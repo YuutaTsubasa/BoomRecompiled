@@ -29,7 +29,7 @@ internal sealed unsafe partial class Picker
     private const int AWARD_END = AWARD_LEFT + AWARD_WIDTH, AWARD_TEXT = AWARD_LEFT + 101, AWARD_TITLE = AWARD_WIDTH - 164;
     private const int AWARD_SUM_X = 1111, AWARD_BADGE_X = 950, AWARD_BADGE_Y = 190;
     private const int AWARD_ICON = AWARD_LEFT + 31, AWARD_NUM = AWARD_LEFT + 74, AWARD_NUM_W = 40;
-    private const int AWARD_CENTER = 25, AWARD_STATUS_X = AWARD_END - 27, AWARD_MINI_NAME = 13, AWARD_NUM_Y = 14;
+    private const int AWARD_CENTER = AWARD_HEIGHT / HALVES, AWARD_STATUS_X = AWARD_END - 27;
     private const uint AWARD_BG = 0x202c32, AWARD_COLLECTED = 0x243239, AWARD_MUTED = 0xafbdc3;
     private const uint AWARD_INACTIVE = 0x172024, AWARD_SELECTED = 0xffca50, AWARD_EDGE = 0x415157;
     private const int AWARD_SUM_W = 235, AWARD_BARS_X = 714, AWARD_BARS_Y = 182, AWARD_BAR_STEP = 13;
@@ -73,7 +73,7 @@ internal sealed unsafe partial class Picker
                 AWARD_BAR_HEIGHT, SUN, accent, AWARD_TILT);
         });
         _Cup(AWARD_BADGE_X, AWARD_BADGE_Y, accent);
-        _Text(AWARD_SUM_X, SUBTITLE_Y, HEADING_SIZE, string.Format(AWARD_TOTAL, record.Count, LyricAchievement.All.Length),
+        _Text(AWARD_SUM_X, SUBTITLE_Y + STEP, HEADING_SIZE, string.Format(AWARD_TOTAL, record.Count, LyricAchievement.All.Length),
             WHITE, AWARD_SUM_W, Face.BlackItalic);
     }
 
@@ -90,7 +90,7 @@ internal sealed unsafe partial class Picker
 
             int start = GUIDE_X + AWARD_GROUP_INSET;
             _AwardHeading(start, top + AWARD_GROUP_PAD, HISTORY_SIZE, group.Name, active ? INK : WHITE, AWARD_GROUP_NAME, scale);
-            _Text(AWARD_GROUP_CENTER, top + AWARD_GROUP_PAD, SECTION_SIZE, string.Format(AWARD_COUNT, group.Earned, group.Length),
+            _Text(AWARD_GROUP_CENTER, top + AWARD_GROUP_PAD + STEP, SECTION_SIZE, string.Format(AWARD_COUNT, group.Earned, group.Length),
                 active ? INK : accent, AWARD_GROUP_SUM, Face.ExtraBold);
             float full = AWARD_GROUP_WIDTH - AWARD_GROUP_INSET * HALVES;
             _Box(start, top + AWARD_GROUP_METER, full, AWARD_GROUP_LINE, active ? BRONZE : AWARD_EDGE, MUTED_ALPHA);
@@ -174,9 +174,9 @@ internal sealed unsafe partial class Picker
         _Plate(AWARD_LEFT, top, AWARD_WIDTH, AWARD_HEIGHT, earned ? AWARD_COLLECTED : AWARD_BG, AWARD_INACTIVE, AWARD_TILT);
         _Box(AWARD_LEFT, top, SECTION_GAP, AWARD_HEIGHT, earned ? GOLD : AWARD_EDGE);
         _Medallion(AWARD_ICON, top + AWARD_CENTER, item.Icon, earned, THUMB, false);
-        _AwardHeading(AWARD_NUM, top + AWARD_NUM_Y, SECTION_SIZE, string.Format(AWARD_ID, item.Id),
-            earned ? AWARD_SELECTED : AWARD_MUTED, AWARD_NUM_W, centered: true);
-        _AwardHeading(AWARD_TEXT, top + AWARD_MINI_NAME, HISTORY_SIZE, item.Title,
+        _AwardHeading(AWARD_NUM, _AwardTextTop(top, AWARD_HEIGHT, SECTION_SIZE), SECTION_SIZE,
+            string.Format(AWARD_ID, item.Id), earned ? AWARD_SELECTED : AWARD_MUTED, AWARD_NUM_W, centered: true);
+        _AwardHeading(AWARD_TEXT, _AwardTextTop(top, AWARD_HEIGHT, HISTORY_SIZE), HISTORY_SIZE, item.Title,
             earned ? WHITE : AWARD_MUTED, AWARD_TITLE);
         _AwardState(AWARD_STATUS_X, top + AWARD_CENTER, earned);
     }
