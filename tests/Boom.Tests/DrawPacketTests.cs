@@ -113,6 +113,45 @@ internal static class DrawPacketTests
         Equal(true, batch.TryRecord(Capture));
     }
 
+    private const int DRAW_WINDOW = 16;
+
+    internal static void FullBatchReplay()
+    {
+        var pending = new Queue<List<Action>?>();
+        var batch = new GlCommandBatch<int>((_, commands) => pending.Enqueue(commands));
+        var snapshots = Enumerable.Range(FIRST, DRAW_WINDOW).Select(_ => new DrawPayload()).ToArray();
+        var expected = Enumerable.Range(FIRST, DRAW_WINDOW).Select(slot => (byte)(ORIGINAL + slot)).ToList();
+        var replayed = new List<byte>();
+        byte[] source = [ORIGINAL];
+
+        Action Capture(int slot)
+        {
+            var payload = snapshots[slot];
+            Equal(true, payload.Begin(FIRST));
+            Equal(true, payload.Append(source));
+            return () => replayed.Add(payload.Bytes[FIRST]);
+        }
+
+        expected.ForEach(value =>
+        {
+            source[FIRST] = value;
+            Equal(true, batch.TryRecord(Capture));
+        });
+        source[FIRST] = CHANGED;
+        Equal(false, batch.TryRecord(Capture));
+        Equal(true, batch.TryAppend(() => replayed.Add(CHANGED)));
+        batch.Submit(FIRST);
+        Equal(false, batch.TryRecord(Capture));
+        pending.Dequeue()!.ForEach(command => command());
+        batch.Complete();
+        Equal(true, replayed.SequenceEqual(expected.Append(CHANGED)));
+        Equal(true, batch.TryRecord(Capture));
+        batch.Submit(NEXT);
+        pending.Dequeue()!.ForEach(command => command());
+        batch.Complete();
+        Equal(true, replayed.SequenceEqual(expected.Append(CHANGED).Append(CHANGED)));
+    }
+
     internal static void Fences()
     {
         var slots = new List<int>();

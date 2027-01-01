@@ -189,6 +189,7 @@ Action[] tests =
     DrawPacketTests.CompressedTexture,
     DrawPacketTests.InFlight,
     DrawPacketTests.Fences,
+    DrawPacketTests.FullBatchReplay,
     ShaderTests.Gx2Framebuffers,
     ShaderTests.Gx2SignedZero,
     ShaderTests.Gx2CubeLevels,
