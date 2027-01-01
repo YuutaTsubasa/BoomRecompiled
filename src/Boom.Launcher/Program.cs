@@ -122,7 +122,7 @@ internal static unsafe partial class Program
     private static int _RunPicker(SDL_Window* window, SDL_Renderer* renderer, string root,
         Library library, string? shot, string message, bool noPreload)
     {
-        using var view = new Picker(renderer);
+        using var view = new Picker(renderer) { MusicSetting = library.Music };
         if (!MobileHost.Active) view.LoadControls(library);
         var parent = OperatingSystem.IsWindows() ? _WindowHandle(window) : NO_PARENT;
         var disabled = MobileHost.Active || noPreload || parent == NO_PARENT && !MenuPipe.UseForLauncher;

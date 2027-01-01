@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements }
 
-internal enum Improvement { Mute, Pause, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
+internal enum Improvement { Mute, Pause, Music, Reduction, Completion, HubRun, StageRun, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
 
 internal sealed class ExtraPages
 {
@@ -90,7 +90,8 @@ internal sealed class ExtraPages
         var link = OperatingSystem.IsWindows() && game.Id is MenuPipe.LYRIC or MenuPipe.CRYSTAL;
         return
         [
-            Improvement.Mute, Improvement.Pause, Improvement.Aspect, Improvement.Interpolation,
+            Improvement.Mute, Improvement.Pause, Improvement.Music, Improvement.Reduction,
+            Improvement.Aspect, Improvement.Interpolation,
             .. original ? NATIVE_OPTION : [],
             .. game.WiiU ? WII_U_OPTIONS : HANDHELD_OPTIONS,
             .. original ? BASE_GAME_FIXES : [],
@@ -121,6 +122,7 @@ internal sealed class ExtraPages
             Values = Values with
             {
                 Quick = _library.QuickLink,
+                Music = _library.Music,
                 Muted = _library.MuteInBackground,
                 Paused = _library.PauseInBackground
             };

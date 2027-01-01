@@ -11,6 +11,8 @@ internal sealed unsafe partial class Picker
     private AudioVoice? _voice;
     private GameFiles? _focused;
     private bool? _audio;
+    private float _musicGain;
+    private readonly BackgroundPlayback _titlePlayback = new(static _ => { });
 
     private void _Music(int index, GameFiles? files)
     {
@@ -37,7 +39,12 @@ internal sealed unsafe partial class Picker
 
         try
         {
-            _voice ??= load.GetAwaiter().GetResult().Play(MUSIC_VOLUME);
+            _titlePlayback.Options = new(false, false, MusicSetting);
+            _titlePlayback.Update(SDL_GetKeyboardFocus() == SDL_GetRenderWindow(_r), false, false, SDL_GetTicks());
+            var gain = MUSIC_VOLUME * _titlePlayback.MusicGain(false);
+            if (_voice == null) _voice = load.GetAwaiter().GetResult().Play(gain);
+            else if (_musicGain != gain) _voice.SetGain(gain);
+            _musicGain = gain;
             _voice.Loop();
         }
         catch (Exception ex)

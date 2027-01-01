@@ -236,7 +236,12 @@ internal static unsafe partial class Ax
     private static void _MixFrame(Cpu c, float[] mix, ref long callbackTicks)
     {
         var t0 = Stopwatch.GetTimestamp();
-        if (_frameCallback != 0) Guest.Call(c, _frameCallback);
+        if (_frameCallback != 0)
+        {
+            Guest.Call(c, _frameCallback);
+            Runtime.Music?.Update(c);
+        }
+
         callbackTicks += Stopwatch.GetTimestamp() - t0;
         Array.Clear(mix);
         lock (GATE)

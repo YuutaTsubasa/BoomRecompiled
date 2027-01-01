@@ -74,7 +74,9 @@ public sealed class Fs() : Service(PORT)
             Guest.FIRE_ID or Guest.FIRE_EU_ID => ModLibrary.Active(fire),
             _ => null
         };
-        _romfs = partition.OpenRomFs(replacements).Level3;
+        var rom = partition.OpenRomFs(replacements);
+        if (!OperatingSystem.IsAndroid() && !OperatingSystem.IsIOS()) DspMixer.Banks = AudioBanks.Load(rom);
+        _romfs = rom.Level3;
         return _romfs;
     }
 

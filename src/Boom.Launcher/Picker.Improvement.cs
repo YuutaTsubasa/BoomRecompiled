@@ -6,6 +6,11 @@ namespace Boom.Launcher;
 internal sealed unsafe partial class Picker
 {
     private const string IMPROVEMENT_LABEL = "Improvement", TOGGLE_LABEL = "Toggle", CYCLE_VALUE = "Change";
+    private const string MUSIC_GROUP = "MUSIC", MUSIC_MODE = "Lower music", MUSIC_AMOUNT = "Reduce by";
+    private const string MUSIC_HINT = "Choose when to lower music. Dialogue and sound effects keep their volume.";
+    private const string AMOUNT_HINT = "Reduce music by this amount when the selected condition applies.";
+    private const string TALKING = "Dialogue", AWAY = "Background", EITHER = "Dialogue or background", ALWAYS = "Always";
+    private const string QUARTER = "25%", HALF_MUSIC = "50%", MOST = "75%", ALL_MUSIC = "100%";
     private const string MUTE_BACKGROUND = "Mute in background", PAUSE_BACKGROUND = "Pause in background";
     private const string GAMEPLAY_GROUP = "GAMEPLAY", COMPLETION_LABEL = "Accurate Completion";
     private const string DLC_LABEL = "Luminous Suits DLC", AUTO_DLC = "Auto", LINKED_DLC = "Linked";
@@ -50,6 +55,7 @@ internal sealed unsafe partial class Picker
         if (extra.Item == Improvement.AddOn) return extra.AddOn ? UNLINK_DLC : SELECT_DLC;
 
         return extra.Item is Improvement.Interpolation or Improvement.Scale or Improvement.HubRun or Improvement.StageRun
+            or Improvement.Music or Improvement.Reduction
             ? CYCLE_VALUE : TOGGLE_LABEL;
     }
 
@@ -67,6 +73,7 @@ internal sealed unsafe partial class Picker
     {
         Improvement.Completion or Improvement.HubRun or Improvement.StageRun or Improvement.AddOn or Improvement.KnucklesFix => GAMEPLAY_GROUP,
         Improvement.Link => LINK_GROUP,
+        Improvement.Music or Improvement.Reduction => MUSIC_GROUP,
         Improvement.Mute or Improvement.Pause => BACKGROUND_GROUP,
         _ => GRAPHICS_GROUP
     };
@@ -100,6 +107,8 @@ internal sealed unsafe partial class Picker
             Improvement.KnucklesFix => InGame ? ON_RESUME : KNUCKLES_HINT,
             Improvement.Completion => COMPLETION_HINT,
             Improvement.Link => LINK_HINT,
+            Improvement.Music => MUSIC_HINT,
+            Improvement.Reduction => AMOUNT_HINT,
             Improvement.Mute => MUTE_HINT,
             Improvement.Pause => PAUSE_HINT,
             _ => _GraphicsNote(_GraphicsAction(page.Item))
@@ -167,6 +176,21 @@ internal sealed unsafe partial class Picker
         Improvement.KnucklesFix => (KNUCKLES_LABEL, _ToggleState(page.Values.KnucklesFix)),
         Improvement.Completion => (COMPLETION_LABEL, _ToggleState(page.Values.Accurate)),
         Improvement.Link => (LINK_MODE, page.Values.Quick ? QUICK : LIVE),
+        Improvement.Music => (MUSIC_MODE, page.Values.Music.Mode switch
+        {
+            MusicMode.Dialogue => TALKING,
+            MusicMode.Background => AWAY,
+            MusicMode.Both => EITHER,
+            MusicMode.Always => ALWAYS,
+            _ => MOD_OFF
+        }),
+        Improvement.Reduction => (MUSIC_AMOUNT, page.Values.Music.Reduction switch
+        {
+            MusicReduction.Quarter => QUARTER,
+            MusicReduction.ThreeQuarters => MOST,
+            MusicReduction.Full => ALL_MUSIC,
+            _ => HALF_MUSIC
+        }),
         Improvement.Mute => (MUTE_BACKGROUND, _ToggleState(page.Values.Muted)),
         Improvement.Pause => (PAUSE_BACKGROUND, _ToggleState(page.Values.Paused)),
         _ => _GraphicsValue(_GraphicsAction(item), scale)
@@ -198,7 +222,7 @@ internal sealed unsafe partial class Picker
     private static string _Scope(string group) => group switch
     {
         LINK_GROUP => LINK_SCOPE,
-        BACKGROUND_GROUP => GLOBAL_SCOPE,
+        BACKGROUND_GROUP or MUSIC_GROUP => GLOBAL_SCOPE,
         _ => TITLE_SCOPE
     };
 

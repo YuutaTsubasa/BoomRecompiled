@@ -168,6 +168,9 @@ internal sealed partial class Library
     internal bool Fullscreen => bool.TryParse(_ReadSetting(WINDOW_SETTING), out var enabled) && enabled;
     internal void SaveFullscreen(bool enabled) => _SaveSetting(WINDOW_SETTING, enabled.ToString());
 
+    internal MusicOptions Music => MusicOptions.Parse(_ReadSetting(MusicOptions.MODE), _ReadSetting(MusicOptions.REDUCTION));
+    internal void SaveMusicMode(MusicMode value) => _SaveSetting(MusicOptions.MODE, value.ToString());
+    internal void SaveReduction(MusicReduction value) => _SaveSetting(MusicOptions.REDUCTION, value.ToString());
     internal bool MuteInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.MUTE), out var mute) && mute;
     internal bool PauseInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.PAUSE), out var pause) && pause;
     internal void SaveMuteInBackground(bool value) => _SaveSetting(BackgroundOptions.MUTE, value.ToString());

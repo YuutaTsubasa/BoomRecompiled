@@ -25,6 +25,7 @@ internal sealed unsafe partial class Picker : IDisposable
     partial void _PauseMedia(bool release);
     partial void _ResetMedia(int index);
 
+    internal MusicOptions MusicSetting { get; set; }
     public void Pause(bool release = false) => _PauseMedia(release);
     private const string PREPARE = "Prepare", WAIT = "Wait";
     public bool[] NeedsBuild { get; } = new bool[Game.All.Length];
