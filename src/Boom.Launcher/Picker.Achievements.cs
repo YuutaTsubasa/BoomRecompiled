@@ -24,8 +24,8 @@ internal sealed unsafe partial class Picker
     private const int AWARD_TEXT = AWARD_LEFT + 16, AWARD_BODY = AWARD_WIDTH - 32, AWARD_TITLE = AWARD_BODY - 116;
     private const int AWARD_STATUS = AWARD_LEFT + AWARD_WIDTH - 66, AWARD_NAME_Y = 6, AWARD_STATUS_OFFSET = 5;
     private const int AWARD_TASK_Y = 32, AWARD_DETAIL_Y = 56, AWARD_SIMPLE_NAME_Y = 15, AWARD_SIMPLE_TASK_Y = 44;
-    private const int AWARD_SUM_X = 1103, AWARD_BADGE_X = 949, AWARD_BADGE_Y = 190;
-    private const int HUB_AWARD = 54, STAGE_AWARD = 55;
+    private const int AWARD_SUM_X = 1103, AWARD_BADGE_X = 928, AWARD_BADGE_Y = 190;
+    private const int HUB_AWARD = LyricAchievement.STORY, STAGE_AWARD = LyricAchievement.COMPLETE;
     private static readonly int[] AWARD_OFFSETS = Enumerable.Range(ORIGIN, ExtraPages.AWARD_ROWS).ToArray();
 
     private const int CUP_RIM = 18, CUP_TOP = 23, CUP_BOWL = 20, CUP_ROUND = 6, CUP_TIP = 8, CUP_BASE_Y = 19;

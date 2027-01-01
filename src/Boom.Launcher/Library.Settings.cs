@@ -4,8 +4,6 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Launcher;
 
-internal enum LyricAwards { None, Story, Complete }
-
 internal sealed partial class Library
 {
     private const string VIDEO_SETTING = ".video", SEPARATOR = " ";
@@ -26,34 +24,17 @@ internal sealed partial class Library
         && Enum.IsDefined(style) ? style : PromptStyle.Auto;
     internal void SavePrompts(PromptStyle value) => _SaveSetting(PROMPT_SETTING, value.ToString());
 
-    private const string AWARDS_SETTING = "rol.achievements";
+    private const int NO_BOUNCES = 0;
+    private string _awardsPath => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, LyricRecord.FILE_NAME));
+    internal LyricRecord Achievements => LyricRecord.Read(_awardsPath);
+    internal LyricAwards Awards => Achievements.Reward;
 
-    internal LyricAwards Awards => _ReadSetting(AWARDS_SETTING) switch
-    {
-        nameof(LyricAwards.Complete) => LyricAwards.Complete,
-        nameof(LyricAwards.Story) => LyricAwards.Story,
-        _ => LyricAwards.None
-    };
-
-    internal bool RecordAwards(LyricProgress?[] slots, bool clear = false)
-    {
-        var saved = Awards;
-        var earned = slots.Any(slot => slot?.Complete == true)
-            ? LyricAwards.Complete
-            : slots.Any(slot => slot?.StoryFinished == true)
-                ? LyricAwards.Story
-                : LyricAwards.None;
-        if (earned == saved || !clear && earned < saved) return true;
-
-        try { _SaveSetting(AWARDS_SETTING, earned.ToString()); }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return false; }
-
-        return true;
-    }
+    internal bool RecordAwards(LyricProgress?[] slots, bool clear = false) =>
+        LyricRecord.Update(_awardsPath, LyricRecord.FromSlots(slots), NO_BOUNCES, clear, out _, out _);
 
     internal void CheckAwards(Game game, int version)
     {
-        if (!game.WiiU || MobileHost.Active || Awards == LyricAwards.Complete) return;
+        if (!game.WiiU || MobileHost.Active) return;
 
         RecordAwards(LyricProgress.Slots(SaveFolder(game, version)));
     }
@@ -147,6 +128,12 @@ internal sealed partial class Library
         environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
         environment[ModLibrary.SETTING] = Mods(game).Root;
         if (game.WiiU) _ConfigureAddOn(environment);
+        if (game.WiiU && !MobileHost.Active)
+        {
+            environment[LyricRecord.SETTING] = _awardsPath;
+            environment[LyricRecord.FONT_ROOT] = AppContext.BaseDirectory;
+        }
+
         ConfigureLevelProfile(game, environment);
     }
 

@@ -116,6 +116,9 @@ internal sealed class LyricProgress
     internal static LyricProgress?[] Slots(string? folder) =>
         Enumerable.Range(FIRST_SLOT, FILE_COUNT).Select(slot => folder == null ? null : Read(folder, slot)).ToArray();
 
+    internal static int SlotNumber(string name) => Enumerable.Range(FIRST_SLOT, FILE_COUNT)
+        .FirstOrDefault(slot => name.Equals(string.Format(FILE_NAME, slot), StringComparison.OrdinalIgnoreCase));
+
     internal static LyricProgress? Read(string folder, int slot)
     {
         try

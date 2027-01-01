@@ -117,6 +117,8 @@
     <Compile Include="../../src/Boom.Launcher/MovementReward.cs" Link="MovementReward.cs" />
     <Compile Include="../../src/Boom.Launcher/CrystalProgress.cs" Link="CrystalProgress.cs" />
     <Compile Include="../../src/Boom.Launcher/LyricProgress.cs" Link="LyricProgress.cs" />
+    <Compile Include="../../src/Boom.Launcher/LyricAchievement.cs" Link="LyricAchievement.cs" />
+    <Compile Include="../../src/Boom.Launcher/LyricRecord.cs" Link="LyricRecord.cs" />
     <Compile Include="../../src/Boom.Launcher/SaveBackups.cs" Link="SaveBackups.cs" />
     <Compile Include="../../src/Boom.Launcher/KeyImport.cs" Link="KeyImport.cs" />
     <Compile Include="../../src/Boom.Launcher/LocalBuild.cs" Link="LocalBuild.cs" />

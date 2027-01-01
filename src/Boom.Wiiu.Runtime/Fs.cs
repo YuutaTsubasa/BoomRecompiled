@@ -6,14 +6,6 @@ namespace Boom.Wiiu;
 
 internal static partial class Fs
 {
-    private sealed class OpenFile
-    {
-        public FstFile? Disc;
-        public FileStream? Host;
-        public long Position;
-        public long Size => Disc?.Size ?? Host!.Length;
-    }
-
     private sealed class OpenDir
     {
         public required List<(string Name, bool IsDir, long Size)> Entries;
@@ -233,7 +225,7 @@ internal static partial class Fs
     [Export("coreinit", "FSCloseFile")]
     public static void FsCloseFile(Cpu c)
     {
-        if (FILES.TryRemove(c.r5, out var f)) f.Host?.Dispose();
+        if (FILES.TryRemove(c.r5, out var f)) f.Dispose();
         c.r3 = STATUS_OK;
     }
 
@@ -307,6 +299,7 @@ internal static partial class Fs
 
         f.Host.Position = f.Position;
         f.Host.Write(M.Span(c.r5, (int)(c.r6 * c.r7)));
+        f.Written = true;
         f.Position += c.r6 * c.r7;
         c.r3 = c.r7;
     }

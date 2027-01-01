@@ -7,7 +7,7 @@ internal sealed class LocalBuild : IDisposable
 {
     private const string SCRIPT = "build-game.ps1", SCRIPTS = "scripts", START = "START-HERE.txt";
     internal const string PREPARE = "--prepare-local", RUN = "--run-local";
-    internal const string CACHE = "portable-v1", PPC_CACHE = "portable-v2";
+    internal const string CACHE = "portable-v1", PPC_CACHE = "portable-v3";
     private const string START_FAILED = "Could not start game preparation. Extract the full ZIP to a writable folder.";
     private const string FAILED = "Preparation failed. Check free space and memory, then select Prepare.";
     private const string IMAGE = "Image verification failed. Select Change ROM and try a supported copy.";

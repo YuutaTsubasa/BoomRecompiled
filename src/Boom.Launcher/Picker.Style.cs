@@ -8,8 +8,6 @@ internal sealed unsafe partial class Picker
     private const int FOOTER = PickerLayout.FOOTER;
     private const uint WHITE = 0xfffaf0;
     private const int ORIGIN = 0, HALVES = 2;
-    private const float CAP_RATIO = .6f, BASELINE_RATIO = .35f;
-    private const char SPACE_GLYPH = ' ';
     private const int NATURAL_SCALE = 1, TRIANGLE_SIZE = 3, MIDDLE_VERTEX = 1, LAST_VERTEX = 2;
     private const int HALF_SEGMENTS = 6;
     private const float SWEEP = .47f;
@@ -61,8 +59,6 @@ internal sealed unsafe partial class Picker
     private const string CANCEL_LABEL = "Cancel", FONT_DIRECTORY = "Fonts", FONT_METRICS = "UiFont.json";
     private const string FONT_IMAGE = "UiFont.png";
     private const int OPAQUE = 255, TEXT_MARGIN = 60;
-    private const char MISSING_GLYPH = '?';
-    private const float EMPTY_WIDTH = 0f;
     private const int LYRIC_INDEX = 0, ICE_INDEX = 2, TAB_MIDLINE = 56;
     private const int TAB_LEFT = 393;
     private const float TAB_SLOPE = .63f;
