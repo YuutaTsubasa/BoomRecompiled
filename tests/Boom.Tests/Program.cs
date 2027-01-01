@@ -229,6 +229,7 @@ Action[] tests =
     RoadNormalTests.OppositeNormals,
     SplitRouteTests.WaterPlant,
     SplitRouteTests.PitRespawn,
+    SplitRouteTests.TombTube,
     HostTests.SharedHostPage,
     HostTests.AndroidLauncher,
     HostTests.IosLauncher,

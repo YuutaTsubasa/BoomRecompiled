@@ -136,7 +136,9 @@ in-game menu take effect when you select **Resume**.
   single-player stages and hubs in the base version of *Rise of Lyric*.
   Find it under **Extras → Improvement → Graphics**. It defaults to **Off**.
   Choose **Resume** to apply a change made during play. While enabled, it
-  suspends interpolation without erasing your preferred rate. Performance
+  suspends interpolation without erasing your preferred rate. Sonic’s
+  final bounce into the tube in Lyric’s Tomb briefly uses the original
+  30 FPS cap to keep the launch aligned. Performance
   depends on the scene and your hardware. If movement, collisions or audio
   timing feel wrong, turn it off to restore the original cap and interpolation
   setting.

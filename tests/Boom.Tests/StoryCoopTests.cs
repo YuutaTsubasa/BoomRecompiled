@@ -226,6 +226,7 @@ internal static class StoryCoopTests
         var coop = new StoryCoop(SYMBOLS);
         var reader = coop.Opened(STAGE)!;
         _Check(coop, false);
+        Equal(true, coop.SoloScene);
         Equal(true, coop.Icon == WindowIcon.LAUNCHER);
         LyricPortraitTests.Load(reader);
         coop.OnInput();
@@ -246,6 +247,7 @@ internal static class StoryCoopTests
         Equal(LyricPortraitTests.TAILS, LyricPortraitTests.Center(coop.Icon));
         Equal(false, coop.Active);
         _Check(coop, true);
+        Equal(false, coop.SoloScene);
 
         Equal(true, coop.Opened(HUB) == null);
         M.W32(SLOT, MISSING);
@@ -271,5 +273,6 @@ internal static class StoryCoopTests
         var unsupported = new StoryCoop(SYMBOLS[..^1]);
         unsupported.Opened(STAGE);
         _Check(unsupported, false);
+        Equal(false, unsupported.SoloScene);
     }
 }
