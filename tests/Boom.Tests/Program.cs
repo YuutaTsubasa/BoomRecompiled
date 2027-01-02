@@ -21,6 +21,7 @@ Action[] tests =
     ModelModTests.ModelPackPriority,
     ModelModTests.InvalidModelPacks,
     LanProbeTests.Pair,
+    LanProbeTests.LiveInput,
     LanProbeTests.ResumeGuards,
     LanProbeTests.Physics,
     LanProbeTests.Frames,

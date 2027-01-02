@@ -166,16 +166,36 @@ internal static unsafe partial class Display
             awards?.Update(window, waiting, headless, foreground);
             if (!headless && !waiting && !exited.IsSet)
             {
-                MenuStartup.UpdateTitle(window, Runtime.Coop?.Icon ?? Launcher.WindowIcon.LAUNCHER);
+                _UpdateTitle(window);
                 _ApplyLayout(window);
                 _PollInput(window, players);
             }
-            else if (STORY != null) players.PollGuests();
+            else if (STORY is { Live: null }) players.PollGuests();
 
             return exited.Wait(POLL_INTERVAL);
         }
 
         EventPump.RunUntil(Pump);
+    }
+
+    private static bool? _liveTitle;
+
+    private static void _UpdateTitle(SDL_Window* window)
+    {
+        const string host = "P1", guest = "P2", controlling = "LIVE", scripted = "SCRIPT";
+        const string caption = "{0} [LAN {1} | {2}]";
+        if (STORY?.Live is not { } live)
+        {
+            MenuStartup.UpdateTitle(window, Runtime.Coop?.Icon ?? Launcher.WindowIcon.LAUNCHER);
+            return;
+        }
+
+        var active = live.Active;
+        if (_liveTitle == active) return;
+
+        var seat = GameLaunch.Arguments.Contains(LanProbe.JOIN) ? guest : host;
+        SDL_SetWindowTitle(window, string.Format(caption, WINDOW_NAME, seat, active ? controlling : scripted));
+        _liveTitle = active;
     }
 
     private static void _ApplyLayout(SDL_Window* window)
@@ -195,7 +215,7 @@ internal static unsafe partial class Display
 
         if (MenuStartup.ReturnToLauncher(in e)) { Threads.Exit(EXIT_OK); return true; }
 
-        if (!waiting)
+        if (!waiting && STORY?.Live == null)
         {
             if (GameOverlay.Handle(e, out var released)) return false;
 
@@ -253,8 +273,27 @@ internal static unsafe partial class Display
         _mode = next;
     }
 
+    private static void _PollLive(SDL_Window* window, LocalPlayers players, LanLive live)
+    {
+        const int primary = 0;
+        RemotePad? pad = null;
+        if (live.Active && SDL_GetKeyboardFocus() == window)
+        {
+            var buttons = players.Read(primary, out var lx, out var ly, out var rx, out var ry);
+            pad = new(buttons, lx, ly, rx, ry);
+        }
+
+        live.Poll(pad, Environment.TickCount64);
+    }
+
     private static void _PollInput(SDL_Window* window, LocalPlayers players)
     {
+        if (STORY?.Live is { } live)
+        {
+            _PollLive(window, players, live);
+            return;
+        }
+
         if (GameOverlay.TakePhotoRequest())
             GameOverlay.RequestPhoto(players.MapFor(default).Keyboard(SDL_Scancode.SDL_SCANCODE_F8));
         bool captured = GameOverlay.Capture(window, players.Pads, _mode, _Snapshot, static mode =>

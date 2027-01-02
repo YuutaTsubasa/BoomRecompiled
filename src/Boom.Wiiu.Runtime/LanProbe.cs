@@ -7,9 +7,11 @@ internal sealed class LanProbe : IDisposable
     private enum Mode { Basic, Aligned, Authority, Pickups, Fixed30, Resume, Physics, Serial }
 
     private const UnixFileMode OWNER_READ_WRITE = (UnixFileMode)0b110_000_000;
-    private const string LISTEN = "--probe-listen", JOIN = "--probe-join", PREFIX = "boom-lc-probe-v1";
+    internal const string JOIN = "--probe-join";
+    private const string LISTEN = "--probe-listen", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
     private const string EVENT_PREFIX = "boom-lc-pickups-v1";
+    private const string LIVE_PREFIX = "boom-lc-live-v1";
     private const string SERIAL = "--probe-serial", SERIAL_PREFIX = "boom-lc-serial-v1";
     private const string PHYSICS = "--probe-physics", PHYSICS_PREFIX = "boom-lc-physics-v1";
     private const string RESUME = "--probe-resume", RESUME_PREFIX = "boom-lc-resume-v1";
@@ -26,14 +28,16 @@ internal sealed class LanProbe : IDisposable
     internal static volatile LanPickups? Pickups;
     private readonly Stream _stream;
 
+    private readonly LanLive? _live;
     private readonly LanResume? _resume;
     private bool _neutral = true;
     private readonly LanArrival? _arrival;
     private readonly LanRings? _rings;
     private readonly bool _authority, _serial;
 
-    private LanProbe(string? address, Mode mode)
+    private LanProbe(string? address, Mode mode, LanLive? live)
     {
+        _live = live;
         _host = address != null;
         _authority = mode == Mode.Authority;
         _serial = mode == Mode.Serial;
@@ -42,7 +46,7 @@ internal sealed class LanProbe : IDisposable
         _resume = mode is Mode.Resume or Mode.Physics or Mode.Serial ? new() : null;
         var scheme = mode switch
         {
-            Mode.Serial => SERIAL_PREFIX,
+            Mode.Serial => live == null ? SERIAL_PREFIX : LIVE_PREFIX,
             Mode.Physics => PHYSICS_PREFIX,
             Mode.Resume => RESUME_PREFIX,
             Mode.Fixed30 => FIXED_PREFIX,
@@ -76,18 +80,21 @@ internal sealed class LanProbe : IDisposable
         writer.WriteLine(code);
     }
 
-    internal static LanProbe? Open(bool interactive)
+    internal static LanProbe? Open(bool interactive, LanLive? live)
     {
         var args = GameLaunch.Arguments;
         var listen = Array.IndexOf(args, LISTEN);
         var join = args.Contains(JOIN);
-        if (listen < 0 && !join) return null;
+        if (listen < 0 && !join && live == null) return null;
 
         if (interactive || ReplayProbe.ACTIVE == null || args.Count(arg => arg is LISTEN or JOIN) != SINGLE_ROLE ||
             listen + 1 >= args.Length || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(RemotePlay.SETTING)))
             throw new InvalidOperationException(INVALID);
 
-        return new(join ? null : args[listen + 1], _Mode(args));
+        var mode = _Mode(args);
+        if (live != null && mode != Mode.Serial) throw new InvalidOperationException(INVALID);
+
+        return new(join ? null : args[listen + 1], mode, live);
     }
 
     private static Mode _Mode(string[] args)
@@ -113,7 +120,12 @@ internal sealed class LanProbe : IDisposable
         return serial ? Mode.Serial : Mode.Physics;
     }
 
-    internal PadStep Prepare(PadStep step) => _serial ? _resume!.Prepare(step) : step;
+    internal PadStep Prepare(PadStep step)
+    {
+        if (!_serial) return step;
+
+        return _resume!.Prepare(_live?.Prepare(step) ?? step);
+    }
 
     private int? _WaitForStep(int current)
     {
@@ -145,9 +157,15 @@ internal sealed class LanProbe : IDisposable
     {
         if (step is { Touch: not null } or { Until: not null }) throw new InvalidOperationException(INVALID);
 
-        RemotePad? pad = step is { } s ? new(s.Buttons, s.Lx, s.Ly, s.Rx, s.Ry) : null;
+        var active = _live is { Active: true } && step.HasValue;
+        RemotePad? pad = step switch
+        {
+            null => null,
+            _ when active => _live!.Take(Environment.TickCount64),
+            { } s => new(s.Buttons, s.Lx, s.Ly, s.Rx, s.Ry)
+        };
         var sample = ReplayProbe.ACTIVE!.Sample;
-        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad), Log.Write);
+        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad, active), Log.Write);
         if (_rings != null)
         {
             var observed = Runtime.Coop?.CanReadRings == true && sample.Heroes != null;

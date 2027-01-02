@@ -378,6 +378,77 @@ This aligns the start of the following route segment. It does not
 reschedule subsequent inputs if physics falls behind later. Unmarked
 pauses keep the existing timer handshake.
 
+### Take over with one local controller per PC
+
+This is a bounded two-PC experiment for the US opening stage. Follow the
+host and guest steps above with fresh isolated runs. Append these flags
+to **both** commands and use a new invitation.
+
+```text
+--probe-align --probe-pickups --probe-fixed30 --probe-resume --probe-serial --probe-live
+```
+
+Use the following host route to start, join and pause once before the
+handoff. The final line gives the players 1,800 logical ticks.
+
+```text
+29 .
+5 PLUS
+5 .
+6 A
+74 .
+6 A
+74 .
+6 A
+144 .
+6 A
+194 .
+6 A
+214 .
+5 PLUS
+74 .
+6 A
+80 .
+6 PLUS
+49 .
+6 B
+7 .
+1 @resume
+1800 @live
+```
+
+Use this guest route. Both sides start taking local input at tick 1,004.
+
+```text
+81 .
+7 X 0.5 -1
+712 .
+8 PLUS
+42 . 0 1
+3 A
+149 .
+1 @resume
+1800 @live
+```
+
+The runner shows both views side by side and keeps audio muted. Focus
+each game window. Wait for the title to switch from SCRIPT to LIVE.
+The local P1 keyboard or gamepad controls Sonic on the
+host and Tails on the guest. Only the agreed pad pair reaches the game.
+Mouse, touch, overlay shortcuts and other local seats are disabled.
+Use one PC per player since a background window sends neutral input.
+
+A sampled tap between ticks survives until the next exchange. Repeated
+taps on the same button within one tick coalesce. Sticks use the latest
+sample. Focus loss or a 250 ms gap in polling clears pending input.
+The first tick can be neutral while the window starts polling.
+
+Both peers must agree on every live tick. A mismatch stops the run.
+Scripted steps can follow a live segment. The explicit resume marker
+above only covers the scripted pause. For a manual pause, release all
+controls when resuming. A staggered resume with held input can still
+stop the probe. Check the per-player traces for divergence as usual.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.
