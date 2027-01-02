@@ -184,7 +184,7 @@ internal sealed unsafe partial class Picker
         var fill = earned ? _awardWon : _awardFace;
         _Plate(AWARD_LEFT, top, AWARD_WIDTH, AWARD_HEIGHT, fill, _awardBase, AWARD_TILT);
         _Box(AWARD_LEFT, top, SECTION_GAP, AWARD_HEIGHT, earned ? _awardStripe : AWARD_EDGE);
-        _Medallion(AWARD_ICON, top + AWARD_CENTER, item.Icon, earned, THUMB, false);
+        _Medallion(AWARD_ICON, top + AWARD_CENTER, item, earned, THUMB, false);
         var numberY = _AwardTextTop(top, AWARD_HEIGHT, SECTION_SIZE) + (page.Handheld ? HANDHELD_NUMBER_DROP : ORIGIN);
         _AwardHeading(AWARD_NUM, numberY, SECTION_SIZE,
             string.Format(AWARD_ID, item.Id), earned ? _awardActive : muted, AWARD_NUM_W, centered: true);

@@ -37,6 +37,7 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
 
     private readonly Queue<int> _queue = new();
     private readonly Headings.Font _font = new(source, theme != AwardTheme.Lyric);
+    private TitleScene.AwardPictures? _pictures;
     private NoticeCaption? _pending;
     private SDL_Window* _popup;
     private long _until;
@@ -55,19 +56,22 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
         if (!visible || _popup != null) return;
 
         if (_pending == null && _queue.TryDequeue(out int id))
+        {
+            _pictures ??= new(source, theme != AwardTheme.Lyric, theme == AwardTheme.Fire);
             _pending = new(catalog[id - STEP], _font);
+        }
 
-        if (_pending is not { Type.Ready: true } caption || !sound.IsCompleted) return;
+        if (_pending is not { Type.Ready: true } caption || _pictures is not { Ready: true } pictures || !sound.IsCompleted) return;
 
         _pending = null;
-        _Show(parent, caption);
+        _Show(parent, caption, pictures);
     }
 
-    private void _Show(SDL_Window* parent, NoticeCaption caption)
+    private void _Show(SDL_Window* parent, NoticeCaption caption, TitleScene.AwardPictures pictures)
     {
         try
         {
-            if (_Open(parent, caption))
+            if (_Open(parent, caption, pictures))
             {
                 if (!GameOverlay.Muted && sound.IsCompletedSuccessfully && sound.Result is { } clip)
                 {
@@ -89,7 +93,7 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
         _Close();
     }
 
-    private bool _Open(SDL_Window* parent, NoticeCaption caption)
+    private bool _Open(SDL_Window* parent, NoticeCaption caption, TitleScene.AwardPictures pictures)
     {
         int width, height;
         if (!SDL_GetWindowSize(parent, &width, &height)) return false;
@@ -115,7 +119,9 @@ internal sealed unsafe class AchievementNotice(Achievement[] catalog, string fon
             {
                 SDL_SetRenderScale(renderer, card->w / (float)NoticeCard.WIDTH, card->h / (float)NoticeCard.HEIGHT);
                 var root = Environment.GetEnvironmentVariable(fontRoot) ?? AppContext.BaseDirectory;
-                if (!new NoticeCard(renderer, theme, caption).Draw(root)) return false;
+                using var pins = new TitleScene.AwardPictures.Pins(pictures);
+                var notice = new NoticeCard(renderer, theme, caption) { Pictures = pins };
+                if (!notice.Draw(root)) return false;
             }
             finally
             {

@@ -41,6 +41,18 @@ internal static unsafe class AchievementNoticeTests
         });
     }
 
+    internal static void MissingPictures()
+    {
+        var source = new MissingSource();
+        var pictures = new Titles.TitleScene.AwardPictures(source, handheld: true, fire: false);
+        using var pins = new Titles.TitleScene.AwardPictures.Pins(pictures);
+        pins.Wait();
+        Equal(true, pictures.Ready);
+        Equal(false, pins.Has(null, FIRE));
+        Equal(false, pins.Draw(null, FIRE, true, EMPTY, EMPTY, SINGLE));
+        Equal(READS, source.Attempts);
+    }
+
     internal static void MissingFont()
     {
         var source = new MissingSource();

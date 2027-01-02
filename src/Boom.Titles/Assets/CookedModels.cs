@@ -95,6 +95,14 @@ internal sealed class CookedModels(Dictionary<uint, SceneMesh> meshes,
             : root.Children().Single(c => c.Tag == DATABASE).Children();
     }
 
+    internal static Dictionary<uint, Lazy<SurfaceMap>> ReadTextures(byte[] bytes) =>
+        _Textures(_Assets(bytes).Where(c => c.Tag == TEXTURE));
+
+    private static Dictionary<uint, Lazy<SurfaceMap>> _Textures(IEnumerable<Chunk> textures) =>
+        textures.Select(t => t.Children().ToArray())
+            .ToDictionary(children => _Id(children.First(c => c.Tag == TEXTURE_HEADER), TEXTURE_ID),
+                children => new Lazy<SurfaceMap>(() => _Texture(children.First(c => c.Tag == TEXTURE_DATA))));
+
     public static CookedModels Read(byte[] bytes)
     {
         var library = _Assets(bytes).ToLookup(c => c.Tag);
@@ -112,9 +120,7 @@ internal sealed class CookedModels(Dictionary<uint, SceneMesh> meshes,
         }).ToArray();
         var headers = Array.ConvertAll(materialBlocks, m => m.Header);
         var materials = headers.ToDictionary(h => h.Id, h => h.DiffuseId);
-        var textures = library[TEXTURE].Select(t => t.Children().ToArray())
-            .ToDictionary(children => _Id(children.First(c => c.Tag == TEXTURE_HEADER), TEXTURE_ID),
-                children => new Lazy<SurfaceMap>(() => _Texture(children.First(c => c.Tag == TEXTURE_DATA))));
+        var textures = _Textures(library[TEXTURE]);
         var animations = library[ANIMATION].Select(a => a.Children().ToArray()).GroupBy(ClipPath, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => new AnimationFile(g.Select(chunks => chunks.First(c => c.Tag == ANIMATION_DATA)).ToArray()), StringComparer.OrdinalIgnoreCase);
         return new(meshes, geometry, materials, textures, animations)

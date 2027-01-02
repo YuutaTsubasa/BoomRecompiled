@@ -33,6 +33,8 @@ internal sealed unsafe partial class Picker
     {
         _awardHeadings?.Dispose();
         _awardHeadings = null;
+        Pictures?.Dispose();
+        Pictures = null;
     }
 
     private void _PrepareAwardHeadings(GameFiles? files, ExtraPages page, bool wait)
@@ -42,6 +44,7 @@ internal sealed unsafe partial class Picker
             _ReleaseAwardHeadings();
             if (files == null) return;
 
+            Pictures = new(new TitleScene.AwardPictures(files, page.Handheld, page.Fire));
             var items = page.Catalog;
             _awardHeadings = new(files, [AWARD_LOCKED, AWARD_EARNED,
                 .. items.Select(a => a.Speaker.ToUpperInvariant()), .. items.Select(a => a.Category),
@@ -50,6 +53,7 @@ internal sealed unsafe partial class Picker
                 .. items.SelectMany(a => _BadgeLines(a.Title, QUOTE_SIZE, Face.BlackItalic))], handheld: page.Handheld);
         }
 
+        if (wait) Pictures?.Wait();
         _awardHeadings?.Update(_r, wait);
     }
 

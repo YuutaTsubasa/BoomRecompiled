@@ -65,7 +65,9 @@ internal abstract unsafe partial class AwardCanvas
         };
     }
 
-    protected void _Medallion(float x, float y, AwardIcon icon, bool earned, float scale, bool preview)
+    internal Titles.TitleScene.AwardPictures.Pins? Pictures { get; set; }
+
+    protected void _Medallion(float x, float y, Achievement item, bool earned, float scale, bool preview)
     {
         void Disc(int diameter, uint light, uint shade, int drop = ORIGIN)
         {
@@ -79,7 +81,35 @@ internal abstract unsafe partial class AwardCanvas
             earned ? _awardShadow : PIN_STEEL);
         Disc(RIM, PIN_INK, PIN_INK);
         Disc(ENAMEL, earned || preview ? DEEP : PIN_DARK, PIN_INK);
-        Array.ForEach(MARKS[icon], mark => _DrawMark(mark, x, y, scale, !preview && !earned));
+        bool muted = !preview && !earned;
+        if (_Illustration(item, x, y, scale, earned, preview)) return;
+
+        Array.ForEach(MARKS[item.Icon], mark => _DrawMark(mark, x, y, scale, muted));
+    }
+
+    private bool _Illustration(Achievement item, float x, float y, float scale, bool earned, bool preview)
+    {
+        const int side = 106, accent = 36, offsetX = 43, offsetY = 41;
+        const int outer = 55, metal = 49, inner = 42;
+        if (Pictures == null) return false;
+
+        var key = item.Picture ?? item.Icon.ToString();
+        if (!Pictures.Draw(_r, key, !preview && !earned, x, y, side * scale)) return false;
+
+        if (!preview || item.Accent is not { } detail || !Pictures.Has(_r, detail)) return true;
+
+        float cx = x + offsetX, cy = y + offsetY;
+        void Disc(int size, uint light, uint shade)
+        {
+            float r = size * CENTER;
+            _Plate(cx - r, cy - r, size, size, light, shade, radius: r);
+        }
+
+        Disc(outer, PIN_INK, PIN_INK);
+        Disc(metal, earned ? _awardHighlight : PIN_SILVER, earned ? _awardShadow : PIN_STEEL);
+        Disc(inner, DEEP, PIN_INK);
+        Pictures.Draw(_r, detail, false, cx, cy, accent);
+        return true;
     }
 
     private void _DrawMark(Mark mark, float x, float y, float scale, bool dim)
@@ -148,7 +178,7 @@ internal abstract unsafe partial class AwardCanvas
         _Triangle(FOAM, x, y + rayLow, x + reach, y + artY, x, y + rayLow + motion, glint);
         var cx = x + artX;
         var cy = y + artY;
-        _Medallion(cx, cy, item.Icon, earned, NATURAL_SCALE, true);
+        _Medallion(cx, cy, item, earned, NATURAL_SCALE, true);
         if (!earned) return;
 
         float flicker = MathF.Sin(SDL_GetTicks() / SHINE_CYCLE) * FLARE;
