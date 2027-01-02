@@ -11,7 +11,7 @@ story = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-stor
 class ProbeOptionsTests(unittest.TestCase):
     def test_roles(self):
         options = story["probe_options"]
-        args = Namespace(probe_listen=None, probe_join=None, probe_align=True,
+        args = Namespace(probe_rings=False, resume=None, probe_listen=None, probe_join=None, probe_align=True,
                          replay_probe=True, interactive=False)
         with self.assertRaises(ValueError):
             options(args)
@@ -24,6 +24,16 @@ class ProbeOptionsTests(unittest.TestCase):
             code = b"boom-lc-arrival-v1~code"
             args.probe_join.write_bytes(code)
             self.assertEqual(options(args), code)
+            args.probe_rings = True
+            with self.assertRaises(ValueError):
+                options(args)
+            rings = b"boom-lc-rings-v1~code"
+            args.probe_join.write_bytes(rings)
+            self.assertEqual(options(args), rings)
+            args.resume = Path(folder)
+            with self.assertRaises(ValueError):
+                options(args)
+            args.resume = None
             args.interactive = True
             with self.assertRaises(ValueError):
                 options(args)

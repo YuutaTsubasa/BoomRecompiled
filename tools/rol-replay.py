@@ -56,6 +56,33 @@ LAN = re.compile(rf"\[lan-v1\] (\d+) reads=(match|different) draws=(match|differ
                  rf"heroes=(unavailable|one-sided|match|different) coop=(neither|one-sided|both) pair=({HASH}|stop)")
 
 
+RINGS = re.compile(r"\[rings-v1\] tick=(\d+) (?:host=(\d+|-) guest=(\d+|-)|applied=(\d+))")
+
+
+def ring_summary(lines):
+    """Report observed differences separately from local guest corrections."""
+    first = last = None
+    rows = applied = 0
+    for line in lines:
+        if not line.startswith("[rings-v1]"):
+            continue
+        row = RINGS.fullmatch(line.rstrip("\r\n"))
+        if not row:
+            raise ValueError("invalid ring observation")
+        tick, host, guest, correction = row.groups()
+        if correction is not None:
+            applied += 1
+            continue
+        last = (host, guest)
+        if "-" not in last and host != guest:
+            first = first or tick
+            rows += 1
+    if last is None:
+        return None
+    return (f"Total Rings Collected, last pre-correction sample host={last[0]} guest={last[1]}. "
+            f"Different observed rows {rows}, first tick {first or '-'}, local corrections {applied}.")
+
+
 def lan_summary(lines):
     """Validate paired exchanges locally without collecting either peer's replay log."""
     count = 0
@@ -103,9 +130,13 @@ def main():
         if args.lan:
             with (args.first / "play.log").open(encoding="utf-8-sig") as log:
                 count, digest, totals, first = lan_summary(log)
+                log.seek(0)
+                rings = ring_summary(log)
             print(f"{count} input pairs, SHA-256 {digest}")
             for field in sorted(totals):
                 print(f"{field} on {totals[field]} exchanges, first at {first[field]}")
+            if rings:
+                print(rings)
             print("Includes the final stop observation. Matching input pairs do not prove simulation sync.")
             return 0
         left, right = (folder / "play.log" for folder in (args.first, args.second))
