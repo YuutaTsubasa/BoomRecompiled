@@ -15,7 +15,7 @@ internal sealed class CrystalActions(Action<int> earn, Func<int, bool> clearedBe
     private string? _level;
     private uint _hero, _switchFrom, _attack;
     private float _time, _takeoff;
-    private bool _started, _solo, _changed, _digging, _airborne, _flying, _flew;
+    private bool _started, _solo, _changed, _digging, _airborne, _flying, _flew, _homingContact;
     private int _kills;
 
     private void _Earn(int id)
@@ -31,7 +31,7 @@ internal sealed class CrystalActions(Action<int> earn, Func<int, bool> clearedBe
         _level = level;
         _hero = _switchFrom = _attack = UNSET;
         _time = _takeoff = _kills = EMPTY;
-        _started = _solo = _changed = _digging = _airborne = _flying = _flew = false;
+        _started = _solo = _changed = _digging = _airborne = _flying = _flew = _homingContact = false;
     }
 
     internal void Update(float time, uint rings, int slot)
@@ -102,7 +102,9 @@ internal sealed class CrystalActions(Action<int> earn, Func<int, bool> clearedBe
         _Earn(TEAM);
     }
 
-    internal void Destroy(bool enemy, bool boomerang)
+    internal void BeginEnemyEvent() => _homingContact = _attack == HOMING;
+
+    internal void Destroy(bool enemy, bool boomerang, bool inEnemyEvent = false)
     {
         if (_level is null) return;
 
@@ -112,7 +114,7 @@ internal sealed class CrystalActions(Action<int> earn, Func<int, bool> clearedBe
             return;
         }
 
-        if (enemy && _attack == HOMING) _Earn(ROBOT);
+        if (enemy && (_attack == HOMING || (inEnemyEvent && _homingContact))) _Earn(ROBOT);
         if (enemy || _hero != SONIC || _attack is not (DASH or UP or DOWN)) return;
 
         _Earn(BREAK);

@@ -71,9 +71,13 @@ public sealed class Cpu
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     public void PopReturn() => _returnDepth--;
 
-    public bool OuterFrameExpects(uint address)
+    public bool OuterFrameExpects(uint address) => _Expects(address, _returnDepth);
+
+    internal bool CallerExpects(uint address) => _Expects(address, _returnDepth - 1);
+
+    private bool _Expects(uint address, int depth)
     {
-        var count = Math.Min(_returnDepth, _returns.Length);
+        var count = Math.Min(depth, _returns.Length);
         return count > 0 && _returns.AsSpan()[..count].Contains(address);
     }
 

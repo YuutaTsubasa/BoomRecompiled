@@ -15,7 +15,7 @@ internal sealed class CrystalObserver
     private const int EMPTY = 0, DATA_FIELD = 0x24, WORD = sizeof(uint);
     private const uint MANAGER = 0x3A0A4C, SLOT = 0x108, PLAYER = 0x3FB4, TIME = 0x3FC0, RINGS = 0x3FC4;
     private const uint ENTITY = 8, HERO = 0x8C, LIMIT = 0xC000000;
-    private const uint ENEMY_SETUP = 0x2EF1E8, DASH_DAMAGE = 4;
+    private const uint ENEMY_SETUP = 0x2EF1E8, ENEMY_EVENT = 0x2F03FC, DASH_DAMAGE = 4;
     private const uint ENTER = 0x2C166C, MOVE = 0x2C4994, DESTROY = 0x1E03C0;
     private const uint BOOMERANG_HIT = 0x2B32A0, BUTTON = 0x2C01F0, BOOMERANG_SWITCH = 0x2B33D0;
     private const uint SHIELD = 0x2EFE60, GRAPPLE = 0x2D8D74, RESULTS = 0x2F33F4;
@@ -82,7 +82,7 @@ internal sealed class CrystalObserver
         var enemy = _enemies.Contains(M.R32(cpu.R0 + ENTITY));
         if (!enemy && (M.Region(cpu.R7).Size == EMPTY || M.R8(cpu.R7) != DASH_DAMAGE)) return;
 
-        _actions.Destroy(enemy, cpu.OuterFrameExpects(BOOMERANG_HIT));
+        _actions.Destroy(enemy, cpu.OuterFrameExpects(BOOMERANG_HIT), cpu.OuterFrameExpects(ENEMY_EVENT));
     }
 
     private void _Player(Cpu cpu, uint target)
@@ -108,6 +108,9 @@ internal sealed class CrystalObserver
                 break;
             case ENEMY_SETUP:
                 if (_Valid(cpu.R0, ENTITY)) _enemies.Add(M.R32(cpu.R0 + ENTITY));
+                break;
+            case ENEMY_EVENT when !cpu.CallerExpects(ENEMY_EVENT):
+                _actions.BeginEnemyEvent();
                 break;
             case DESTROY:
                 _Destroy(cpu);
