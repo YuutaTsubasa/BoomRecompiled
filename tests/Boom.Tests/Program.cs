@@ -24,6 +24,7 @@ Action[] tests =
     LanSessionTests.InvalidOptions,
     LanProbeTests.TemporarySave,
     LanProbeTests.EnemyChoices,
+    LanProbeTests.BounceTime,
     LanProbeTests.LiveInput,
     LanProbeTests.MenuSymbols,
     LanProbeTests.HeldDirection,

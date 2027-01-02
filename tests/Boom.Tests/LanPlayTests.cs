@@ -35,6 +35,27 @@ internal static partial class LanProbeTests
         Throws<InvalidDataException>(() => wrong.GetAwaiter().GetResult());
     }
 
+    internal static void BounceTime()
+    {
+        const uint first = 1, second = 2, unknown = 0;
+        const ulong early = 4000017, late = 4182553, step = 3333, fraction = 2000;
+        const double fallback = 42, launch = 0;
+        var host = new LanDecisions();
+        var guest = new LanDecisions();
+        static double Observe(LanDecisions clock, uint actor, ulong time) =>
+            clock.FlightTime(LanDecisions.FLIGHT, actor, time, fallback);
+
+        Equal(fallback, Observe(host, first, early));
+        Equal(fallback, host.FlightTime(unknown, first, early, fallback));
+        Equal(launch, host.FlightTime(LanDecisions.PAD_START, first, early, fallback));
+        Equal(launch, guest.FlightTime(LanDecisions.PAD_START, first, late, fallback));
+        Equal(launch, host.FlightTime(LanDecisions.JUMP_START, second, late, fallback));
+        Equal(Observe(host, first, early + step), Observe(guest, first, late + step + 1));
+        Equal((double)fraction, Observe(host, second, late + fraction));
+        Equal(launch, host.FlightTime(LanDecisions.JUMP_START, first, late, fallback));
+        Equal(launch, Observe(host, first, late));
+    }
+
     internal static void EnemyChoices()
     {
         const uint first = 1, second = 2, unknown = 0, fallback = 42;
