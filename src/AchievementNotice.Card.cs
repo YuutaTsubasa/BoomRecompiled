@@ -9,17 +9,15 @@ internal sealed class NoticeCaption
 {
     internal Achievement Item { get; }
     internal string[] Lines { get; }
-    internal string Speaker { get; }
     internal string Number { get; }
     internal Headings Type { get; }
 
     internal NoticeCaption(Achievement item, Headings.Font font)
     {
         Item = item;
-        Speaker = item.Speaker.ToUpperInvariant();
         Number = string.Format(AwardCanvas.AWARD_ID, item.Id);
         Lines = Achievement.SplitLines(item.Title);
-        Type = new(font, [item.Title, .. Lines, Speaker, Number, item.Category, AwardCanvas.AWARD_EARNED]);
+        Type = new(font, [item.Title, .. Lines, Number, item.Category, AwardCanvas.AWARD_EARNED]);
     }
 }
 
@@ -29,7 +27,7 @@ internal sealed unsafe class NoticeCard(SDL_Renderer* renderer, AwardTheme theme
     private const int BODY = 204, LEFT = 222, RIGHT = WIDTH - 20, LINE = RIGHT - LEFT;
     private const int BASE = 172, CUT = -21, TIP = 168, TIP_TOP = 74, TIP_MID = 104, TIP_LOW = 116;
     private const int HEADER = 34, BAND = 38, TOP = HEADER - BAND / HALVES;
-    private const int LABEL = 21, GAP = 16, PAD = 32, MAX_TAG = 202, MIN_TAG = 76, LEAN = -6;
+    private const int LABEL = 21, GAP = 16, LOGO_WIDTH = 202, LOGO_HEIGHT = 42, LEAN = -6;
     private const int TAG_END = RIGHT - 182, TICK_START = TAG_END + 10, TICK_MID = TICK_START + 8;
     private const int TICK_END = TICK_MID + 14, TICK_DROP = 8, TICK_RISE = 7, WEIGHT = 5;
     private const int NUMBER_X = 13, NUMBER_Y = 5, NUMBER_W = 55, NUMBER_H = 29, NUMBER_SIZE = 17;
@@ -55,12 +53,12 @@ internal sealed unsafe class NoticeCard(SDL_Renderer* renderer, AwardTheme theme
         _Box(ORIGIN, BASE, WIDTH, HEIGHT - BASE, _awardStripe);
         _Brush(NUMBER_X, NUMBER_Y, NUMBER_W, NUMBER_H, PIN_INK);
         _Label(caption.Number, NUMBER_X + LEAN * CENTER, NUMBER_Y + NUMBER_H * CENTER, NUMBER_W - HEADER_INSET / HALVES, NUMBER_SIZE, WHITE, true);
-        _Header(paint.Shadow);
+        _Header();
         _Title();
         return SDL_RenderPresent(_r);
     }
 
-    private bool _HasType() => caption.Type.Measure(caption.Speaker) != null && caption.Type.Measure(caption.Number) != null
+    private bool _HasType() => caption.Type.Measure(caption.Number) != null
         && caption.Type.Measure(caption.Item.Category) != null && caption.Type.Measure(AWARD_EARNED) != null
         && caption.Lines.All(line => caption.Type.Measure(line) != null);
 
@@ -76,12 +74,10 @@ internal sealed unsafe class NoticeCard(SDL_Renderer* renderer, AwardTheme theme
         return _fallback != null;
     }
 
-    private void _Header(uint color)
+    private void _Header()
     {
-        float tag = Math.Clamp(_Ratio(caption.Speaker) * LABEL + PAD, MIN_TAG, MAX_TAG);
-        _Brush(LEFT, TOP, tag, BAND, color);
-        _Label(caption.Speaker, LEFT + LEAN + HEADER_INSET, HEADER, tag - HEADER_INSET * HALVES, LABEL, WHITE, true);
-        float column = LEFT + tag + GAP;
+        var width = Pictures?.DrawLogo(_r, LEFT, HEADER, LOGO_WIDTH, LOGO_HEIGHT) ?? ORIGIN;
+        float column = width > ORIGIN ? LEFT + width + GAP : LEFT;
         _Label(caption.Item.Category, column, HEADER, TAG_END - column - GAP, LABEL, _titleInk);
         var fill = _fireMenu ? FIRE_GOLD : _awardStripe;
         _Plate(TAG_END, TOP, RIGHT - TAG_END, BAND, fill, fill, LEAN);

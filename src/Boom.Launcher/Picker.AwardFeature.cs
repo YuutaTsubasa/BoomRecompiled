@@ -9,8 +9,8 @@ internal sealed unsafe partial class Picker
     private const int FEATURE_GAP = 7, FEATURE_BOTTOM = FEATURE_HEIGHT - FEATURE_GAP;
     private const int PAGE_CUT = -23, PAGE_LEFT = FEATURE_X - 10, PAGE_TAIL = AWARD_LEFT + 157;
     private const int BALLOON_TOP = 76, BALLOON_TIP = 102, BALLOON_LOW = 114, BALLOON_RIGHT = PAGE_LEFT + 18;
-    private const int VOICE_TOP = 11, VOICE_H = 27, VOICE_MARGIN = 20, VOICE_SIZE = 17, VOICE_W = 150;
-    private const int VOICE_MIN = 52, VOICE_GAP = 12, VOICE_SHIFT = 5, NUM_SHIFT = 4;
+    private const int AWARD_STATUS_TOP = 11, STATUS_HEIGHT = 27, META_GAP = 12, NUM_SHIFT = 4;
+    private const int AWARD_LOGO_LIMIT = 159, AWARD_LOGO_HEIGHT = 33;
     private const int STATUS_W = 103, STATUS_X = AWARD_END - 66, META_TOP = 15;
     private const int QUOTE_SIZE = 31, QUOTE_Y = 42, BIG_LINE = 35, SINGLE_Y = 54, LINE_H = 31;
     private const int TASK_Y = 112, TASK_SIZE = 18, TASK_LINE = 21, SIMPLE_Y = 119;
@@ -47,7 +47,7 @@ internal sealed unsafe partial class Picker
             Pictures = new(new TitleScene.AwardPictures(files, page.Handheld, page.Fire));
             var items = page.Catalog;
             _awardHeadings = new(files, [AWARD_LOCKED, AWARD_EARNED,
-                .. items.Select(a => a.Speaker.ToUpperInvariant()), .. items.Select(a => a.Category),
+                .. items.Select(a => a.Category),
                 .. items.Select(a => string.Format(AWARD_ID, a.Id)),
                 .. items.Select(a => a.Title),
                 .. items.SelectMany(a => _BadgeLines(a.Title, QUOTE_SIZE, Face.BlackItalic))], handheld: page.Handheld);
@@ -99,7 +99,7 @@ internal sealed unsafe partial class Picker
         _AwardHeading(ITEM_LEFT + AWARD_NUM_W / HALVES - NUM_SHIFT, numberTop, GROUP_SIZE,
             string.Format(AWARD_ID, item.Id), WHITE, AWARD_NUM_W, centered: true);
 
-        _Byline(item, paint, y, earned);
+        _Byline(item, y, earned);
         _Headline(item.Title, y);
         var detail = Extras?.Handheld == true ? progress : item.Id switch
         {
@@ -110,26 +110,20 @@ internal sealed unsafe partial class Picker
         _Condition(item.Task, y, detail, paint.Shadow);
     }
 
-    private void _Byline(Achievement item, Paint paint, int y, bool earned)
+    private void _Byline(Achievement item, int y, bool earned)
     {
-        var speaker = item.Speaker.ToUpperInvariant();
-        float ink = _awardHeadings?.Measure(speaker) is { } bounds
-            ? bounds.Width * VOICE_SIZE * TYPE_INK / bounds.Height
-            : _TextWidth(speaker, Face.BlackItalic) * VOICE_SIZE / _metrics.Em;
-        float width = Math.Clamp(VOICE_MARGIN + ink, VOICE_MIN, VOICE_W);
-        _Brush(FEATURE_X, y + VOICE_TOP, width, VOICE_H, paint.Shadow);
-        _AwardHeading(FEATURE_X + width * CENTER - VOICE_SHIFT, y + META_TOP, VOICE_SIZE, speaker, WHITE,
-            width - VOICE_GAP, centered: true);
-        float source = FEATURE_X + width + VOICE_GAP;
+        float middle = y + AWARD_STATUS_TOP + STATUS_HEIGHT * CENTER;
+        float width = Pictures?.DrawLogo(_r, FEATURE_X, middle, AWARD_LOGO_LIMIT, AWARD_LOGO_HEIGHT) ?? ORIGIN;
+        float source = width > ORIGIN ? FEATURE_X + width + META_GAP : FEATURE_X;
         _Text(source, y + META_TOP, GROUP_SIZE, item.Scene, META_INK,
-            STATUS_X - STATUS_W * CENTER - VOICE_GAP - source, Face.ExtraBold, true);
+            STATUS_X - STATUS_W * CENTER - META_GAP - source, Face.ExtraBold, true);
         var locked = _AwardColor(STATUS_GREY, CRYSTAL_LOCK, FROST_TEXT);
         var unlocked = _fireMenu ? FIRE_GOLD : STATUS_GREEN;
         var background = earned ? unlocked : locked;
         var label = earned ? STATUS_TEXT : META_INK;
-        _Plate(STATUS_X - STATUS_W * CENTER, y + VOICE_TOP, STATUS_W, VOICE_H, background, background, AWARD_TILT);
+        _Plate(STATUS_X - STATUS_W * CENTER, y + AWARD_STATUS_TOP, STATUS_W, STATUS_HEIGHT, background, background, AWARD_TILT);
         _AwardHeading(STATUS_X + AWARD_TILT * CENTER, y + META_TOP, GROUP_SIZE, earned ? AWARD_EARNED : AWARD_LOCKED,
-            _fireMenu ? FROST_INK : label, STATUS_W - VOICE_GAP, centered: true);
+            _fireMenu ? FROST_INK : label, STATUS_W - META_GAP, centered: true);
     }
 
     private string[] _BadgeLines(string text, int size, Face face)

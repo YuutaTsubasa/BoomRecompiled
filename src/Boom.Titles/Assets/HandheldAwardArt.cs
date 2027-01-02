@@ -1,3 +1,5 @@
+using Boom.Titles.Display;
+
 namespace Boom.Titles.Assets;
 
 internal static class HandheldAwardArt
@@ -107,7 +109,7 @@ internal static class HandheldAwardArt
     {
         using var disc = GameDisc.Open(source);
         Dictionary<string, SurfaceMap> result = [];
-        _Load(disc, fire ? FIRE : CRYSTAL, result);
+        _Load(disc, fire ? FIRE : CRYSTAL, result, fire);
         if (fire)
         {
             _Load(disc, HEROES, result);
@@ -130,7 +132,25 @@ internal static class HandheldAwardArt
         return new(path + number.ToString(digits) + COMBINED, [new(item.Id, side, side, [tile])]);
     }
 
-    private static void _Load(GameDisc disc, Archive archive, Dictionary<string, SurfaceMap> result)
+    private static void _Tiles(byte[] bytes, Archive archive, Dictionary<string, SurfaceMap> result)
+    {
+        var textures = CookedModels.ReadTextures(bytes);
+        Array.ForEach(archive.Pages, page =>
+        {
+            if (!textures.TryGetValue(page.Id, out var texture)) return;
+
+            var image = texture.Value;
+            if (image.Width != page.Width || image.Height != page.Height) return;
+
+            Array.ForEach(page.Tiles, tile =>
+            {
+                var part = AwardCrop.Tile(image, tile.X, tile.Y, tile.Width, tile.Height);
+                result[tile.Key] = tile.Round ? AwardCrop.Disc(part) : part;
+            });
+        });
+    }
+
+    private static void _Load(GameDisc disc, Archive archive, Dictionary<string, SurfaceMap> result, bool? title = null)
     {
         var path = LEVELS + archive.Path;
         var file = Array.Find(disc.Assets, entry => entry.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
@@ -143,20 +163,10 @@ internal static class HandheldAwardArt
             file.Copy(stream);
             if (stream.Position != file.Bytes) return;
 
-            var textures = CookedModels.ReadTextures(bytes);
-            Array.ForEach(archive.Pages, page =>
-            {
-                if (!textures.TryGetValue(page.Id, out var texture)) return;
+            _Tiles(bytes, archive, result);
 
-                var image = texture.Value;
-                if (image.Width != page.Width || image.Height != page.Height) return;
-
-                Array.ForEach(page.Tiles, tile =>
-                {
-                    var part = AwardCrop.Tile(image, tile.X, tile.Y, tile.Width, tile.Height);
-                    result[tile.Key] = tile.Round ? AwardCrop.Disc(part) : part;
-                });
-            });
+            if (title is { } fire && HandheldTitleScene.ReadSubtitle(bytes, fire) is { } logo)
+                result[TitleScene.AwardPictures.LOGO] = logo;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
             InvalidOperationException or OverflowException or NotSupportedException) { }

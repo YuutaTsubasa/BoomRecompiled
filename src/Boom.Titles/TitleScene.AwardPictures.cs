@@ -13,8 +13,46 @@ public sealed unsafe partial class TitleScene
 
         private static Dictionary<string, SurfaceMap> _Read(ITitleSource source, bool handheld, bool fire)
         {
-            try { return handheld ? HandheldAwardArt.Load(source, fire) : LyricAwardArt.Load(source); }
-            catch (Exception) { return []; }
+            Dictionary<string, SurfaceMap> art = [];
+            try
+            {
+                if (handheld) return HandheldAwardArt.Load(source, fire);
+
+                art = LyricAwardArt.Load(source);
+                using var disc = GameDisc.Open(source);
+                var (main, secondary) = TitleArtwork.Lyric(disc);
+                art[LOGO] = _LyricLogo(main, secondary);
+            }
+            catch (Exception) { }
+
+            return art;
+        }
+
+        private readonly struct LogoRows(SurfaceMap tile, SurfaceMap output, int x, int y) : IPixelVisitor
+        {
+            public void Visit(int row)
+            {
+                int stride = tile.Width * BYTES_PER_PIXEL;
+                int start = ((row + y) * output.Width + x) * BYTES_PER_PIXEL;
+                Array.Copy(tile.Rgba, row * stride, output.Rgba, start, stride);
+            }
+        }
+
+        private static SurfaceMap _LyricLogo(SurfaceMap main, SurfaceMap secondary)
+        {
+            var height = LYRIC_SUBTITLE.Max(letter => letter.Source.H);
+            int Scale(int offset) => (int)MathF.Round(offset * (float)height / LYRIC_HEIGHT);
+            int width = LYRIC_SUBTITLE.Max(letter => Scale(letter.Target.X - LYRIC_LEFT) + letter.Source.W);
+            var output = new SurfaceMap(width, height, new byte[width * height * BYTES_PER_PIXEL]);
+            Array.ForEach(LYRIC_SUBTITLE, letter =>
+            {
+                var atlas = letter.Atlas == SECONDARY_ATLAS ? secondary : main;
+                var src = letter.Source;
+                var tile = AwardCrop.Tile(atlas, src.X, src.Y, src.W, src.H);
+                var rows = new LogoRows(tile, output, Scale(letter.Target.X - LYRIC_LEFT), Scale(letter.Target.Y - SUBTITLE_TOP));
+                PixelTraversal.Apply(ref rows, FIRST_FRAME, tile.Height);
+            });
+            return output;
         }
 
         private readonly struct Silver(byte[] pixels) : IPixelVisitor
@@ -89,6 +127,18 @@ public sealed unsafe partial class TitleScene
 
             public bool Has(SDL_Renderer* renderer, string name) => _Get(renderer, name, false).Address != nint.Zero;
 
+            public float DrawLogo(SDL_Renderer* renderer, float left, float middle, float limit, float height)
+            {
+                var logo = _Get(renderer, LOGO, false);
+                if (logo.Address == nint.Zero) return FIRST_FRAME;
+
+                var src = logo.Bounds;
+                float scale = Math.Min(limit / src.w, height / src.h);
+                float w = src.w * scale, h = src.h * scale;
+                var dst = new SDL_FRect { x = left, y = middle - h / HALVES, w = w, h = h };
+                return SDL_RenderTexture(renderer, (SDL_Texture*)logo.Address, &src, &dst) ? w : FIRST_FRAME;
+            }
+
             public bool Draw(SDL_Renderer* renderer, string name, bool dim, float x, float y, float size)
             {
                 var pin = _Get(renderer, name, dim);
@@ -110,5 +160,7 @@ public sealed unsafe partial class TitleScene
                 _textures.Clear();
             }
         }
+
+        internal const string LOGO = "GameLogo";
     }
 }
