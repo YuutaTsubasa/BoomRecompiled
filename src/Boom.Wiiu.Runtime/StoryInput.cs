@@ -12,8 +12,11 @@ internal sealed class StoryInput
     private Queue<PadStep> _steps = new();
     private readonly bool _interactive = GameLaunch.Arguments.Contains(RETRY_INPUT);
     private readonly StepClock _clock = new();
+    private readonly Lazy<LanProbe?> _lan;
     private int _batch;
     private PadStep _current;
+
+    internal StoryInput() => _lan = new(() => LanProbe.Open(_interactive));
 
     internal void Opened(string path) => _clock.Opened(path);
 
@@ -46,6 +49,8 @@ internal sealed class StoryInput
 
         if (steps.Count == 0)
         {
+            _lan.Value?.Advance(frame, null);
+            _lan.Value?.Dispose();
             Log.Write(string.Format(STOPPED, frame));
             Threads.Exit(SUCCESS);
             return false;
@@ -58,9 +63,23 @@ internal sealed class StoryInput
 
     internal void Advance(int frame, Action<bool> capture)
     {
+        if (Threads.HasExited) return;
+
         try
         {
-            if (!_clock.Done(frame, _current)) return;
+            var lan = _lan.Value;
+            if (lan != null)
+            {
+                if (lan.Tick(frame) is not { } tick) return;
+
+                frame = tick;
+            }
+
+            if (!_clock.Done(frame, _current))
+            {
+                lan?.Advance(frame, _current);
+                return;
+            }
 
             if (_current.Capture) capture(_current.CapturePad);
             if (_steps.Count == 0 && !_ReadBatch(frame)) return;
@@ -68,12 +87,19 @@ internal sealed class StoryInput
             var step = _steps.Dequeue();
             _current = step with { Capture = step.Capture || _steps.Count == 0 };
             _clock.Begin(frame, step);
+            if (lan != null)
+            {
+                lan.Advance(frame, step);
+                return;
+            }
+
             Misc.ScriptButtons = step.Buttons;
             Misc.Touch = step.Touch is { } point ? VpadTouch.Pack(point.X, point.Y) : VpadTouch.RELEASED;
             Misc.SetSticks(step.Lx, step.Ly, step.Rx, step.Ry);
         }
         catch (Exception ex)
         {
+            if (_lan.IsValueCreated) _lan.Value?.Dispose();
             Log.Write(string.Format(FAILED, frame, ex.Message));
             Threads.Exit(Display.DISPLAY_ERROR);
         }

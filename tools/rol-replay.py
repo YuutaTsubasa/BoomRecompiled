@@ -1,5 +1,7 @@
 """Compare complete, local Rise of Lyric --replay-probe traces."""
 import argparse
+import hashlib
+from collections import Counter
 import re
 import sys
 from itertools import zip_longest
@@ -50,12 +52,62 @@ def compare(first, second):
     return count, differences
 
 
+LAN = re.compile(rf"\[lan-v1\] (\d+) reads=(match|different) draws=(match|different) "
+                 rf"heroes=(unavailable|one-sided|match|different) coop=(neither|one-sided|both) pair=({HASH}|stop)")
+
+
+def lan_summary(lines):
+    """Validate paired exchanges locally without collecting either peer's replay log."""
+    count = 0
+    totals, first = Counter(), {}
+    digest = hashlib.sha256()
+    ended = stopped = False
+    for line in lines:
+        line = line.rstrip("\r\n")
+        if line.startswith(("[fatal]", "[story] failed", "[story] rejected")):
+            raise ValueError("failed route")
+        if line.startswith("[story] stopped"):
+            stop = STOP.fullmatch(line)
+            if stopped or not ended or not stop or int(stop[1]) != count:
+                raise ValueError("invalid LAN stop")
+            stopped = True
+        if line.startswith("[lan-arrival] "):
+            continue
+        if not line.startswith("[lan-"):
+            continue
+        record = LAN.fullmatch(line)
+        if ended or not record or int(record[1]) != count + 1:
+            raise ValueError(f"invalid LAN exchange after {count}")
+        count += 1
+        ended = record[6] == "stop"
+        if not ended:
+            digest.update(bytes.fromhex(record[6]))
+        for name, value in zip(("reads", "draws", "heroes", "coop"), record.groups()[1:5]):
+            field = f"{name}={value}"
+            totals[field] += 1
+            first.setdefault(field, count)
+    if not stopped or count < 2:
+        raise ValueError("missing paired inputs or clean LAN stop")
+    return count - 1, digest.hexdigest(), totals, first
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("first", type=Path)
-    parser.add_argument("second", type=Path)
+    parser.add_argument("second", type=Path, nargs="?")
+    parser.add_argument("--lan", action="store_true", help="Summarize one local paired run")
     args = parser.parse_args()
+    if args.lan == bool(args.second):
+        parser.error("pass --lan and one run, or two local runs")
     try:
+        if args.lan:
+            with (args.first / "play.log").open(encoding="utf-8-sig") as log:
+                count, digest, totals, first = lan_summary(log)
+            print(f"{count} input pairs, SHA-256 {digest}")
+            for field in sorted(totals):
+                print(f"{field} on {totals[field]} exchanges, first at {first[field]}")
+            print("Includes the final stop observation. Matching input pairs do not prove simulation sync.")
+            return 0
         left, right = (folder / "play.log" for folder in (args.first, args.second))
         if left.samefile(right):
             raise ValueError("use two distinct runs")

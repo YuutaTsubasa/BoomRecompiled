@@ -33,10 +33,11 @@ internal sealed class BotNetwork(IPEndPoint endpoint, string pin, byte[] ticket)
                 [classA, ..] or [first, >= low and <= high, ..] or [home, subnet, ..]);
     }
 
-    internal static BotNetwork Read(string? code)
+    internal static BotNetwork Read(string? code, string prefix = PREFIX)
     {
         if (code is not { Length: <= MAX_CODE } ||
-            code.Split(SEPARATOR) is not [PREFIX, var address, { Length: PIN_CHARS } hash, var secret] ||
+            code.Split(SEPARATOR) is not [var scheme, var address, { Length: PIN_CHARS } hash, var secret] ||
+            scheme != prefix ||
             !hash.All(char.IsAsciiHexDigit)) throw new ArgumentException(INVALID);
 
         var key = new byte[KEY_BYTES];
@@ -58,14 +59,14 @@ internal sealed class BotNetwork(IPEndPoint endpoint, string pin, byte[] ticket)
         using (certificate) return X509CertificateLoader.LoadPkcs12(certificate.Export(X509ContentType.Pkcs12), null);
     }
 
-    internal static async Task<Stream> Listen(IPEndPoint bind, Action<string> announce, CancellationToken token)
+    internal static async Task<Stream> Listen(IPEndPoint bind, Action<string> announce, CancellationToken token, string prefix = PREFIX)
     {
         using var certificate = _Certificate();
         using var listener = new TcpListener(bind);
         listener.Start(SINGLE);
         var key = RandomNumberGenerator.GetBytes(KEY_BYTES);
         var hash = certificate.GetCertHashString(HashAlgorithmName.SHA256);
-        announce(string.Join(SEPARATOR, PREFIX, listener.LocalEndpoint.ToString(), hash, Convert.ToBase64String(key)));
+        announce(string.Join(SEPARATOR, prefix, listener.LocalEndpoint.ToString(), hash, Convert.ToBase64String(key)));
         var peer = await listener.AcceptSocketAsync(token).ConfigureAwait(false);
         listener.Stop();
         return await _Authenticate(peer, async tls =>

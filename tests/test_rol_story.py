@@ -2,9 +2,32 @@
 import runpy
 import tempfile
 import unittest
+from argparse import Namespace
 from pathlib import Path
 
 story = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-story.py"))
+
+
+class ProbeOptionsTests(unittest.TestCase):
+    def test_roles(self):
+        options = story["probe_options"]
+        args = Namespace(probe_listen=None, probe_join=None, probe_align=True,
+                         replay_probe=True, interactive=False)
+        with self.assertRaises(ValueError):
+            options(args)
+        with tempfile.TemporaryDirectory() as folder:
+            args.probe_join = Path(folder) / "lan.invite"
+            for invalid in (b"boom-fi-v1~code", b"boom-lc-probe-v1~code", b"boom-lc-arrival-v1~" + b"x" * 192):
+                args.probe_join.write_bytes(invalid)
+                with self.assertRaises(ValueError):
+                    options(args)
+            code = b"boom-lc-arrival-v1~code"
+            args.probe_join.write_bytes(code)
+            self.assertEqual(options(args), code)
+            args.interactive = True
+            with self.assertRaises(ValueError):
+                options(args)
+
 
 RESPONSE = """[thread] RenderLoadingThread returned 0x0
 [display] saved frame 40 to story-0000040.bmp

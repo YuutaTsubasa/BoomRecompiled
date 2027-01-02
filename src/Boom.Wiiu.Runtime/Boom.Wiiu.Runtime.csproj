@@ -5,6 +5,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Boom.Ctr.Runtime/BotNetwork.cs" />
     <Compile Include="../VulkanWindow.cs" />
     <ProjectReference Include="../Boom.Titles/Boom.Titles.csproj" />
     <Compile Include="../AchievementNotice*.cs" />
