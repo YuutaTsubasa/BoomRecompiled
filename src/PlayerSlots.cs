@@ -173,7 +173,6 @@ internal sealed class PlayerSlots
         return index < 0 && _choice[PRIMARY] == AUTO ? PRIMARY : index;
     }
 
-    internal bool Disabled(int player) => _choice[player] == OFF;
     internal int KeyboardOwner => _Owner(KEYBOARD);
     internal int KeyboardPlayer => Math.Max(PRIMARY, KeyboardOwner);
     internal int PlayerFor(SDL_JoystickID gamepad) => Math.Max(PRIMARY, Owner(gamepad));

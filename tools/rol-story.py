@@ -152,8 +152,6 @@ def play(args):
     if args.interactive:
         cmd.append("--retry-step-input")
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")
-    if args.replay_probe:
-        env.pop("BOOM_REMOTE_PLAY", None)
     env.pop("BOOM_LAUNCHER_HWND", None)
     flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0
     with (folder / "stderr.log").open("wb") as err:

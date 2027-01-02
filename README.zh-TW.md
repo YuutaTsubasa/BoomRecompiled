@@ -41,7 +41,7 @@ v0.1.0 下載包只支援 Windows。
 
 桌面版支援兩種免填金鑰的 *Rise of Lyric* 來源。選 **Choose Folder** 指定已解密的美版遊戲資料夾（內含 `code`、`content`、`meta`），或選 **Choose File** 指定資料夾中的 `code/WiiULauncher.rpx` 或含本體的 Cemu `.wua`。遊玩時請保留原始檔案。[美版 v16 更新支援仍在實驗中](docs/local-games.md#rise-of-lyric-sources)。
 
-選取 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。啟動器只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
+選取 WUX 後，啟動器會依序詢問缺少的光碟金鑰與 Wii U 共用金鑰。可以選取 **16 位元組的二進位檔**，或複製自己的 **32 位十六進位字元**，按 **Paste Key**（Ctrl+V，Mac 用 Cmd+V）。可包含空格、Tab 和換行。**Mobile Export** 也支援這個流程。金鑰視窗只在按下貼上時讀取剪貼簿，會保留剪貼簿原有內容。綁定遊戲後，貼上的金鑰會以二進位檔保存在本機 `__work__/launcher/keys/`，請勿分享。
 
 首次啟動時，Rise of Lyric 會視需要建立 File 1，兩款 3DS 遊戲則預設關閉 StreetPass。測試期間建議先備份存檔。
 
@@ -193,9 +193,13 @@ PlayStation 手把在啟動器預設用 **× 確認、○ 返回**。已儲存�
 
 編輯器使用固定操作方式。**F1**、**F6**、**F11** 和 **L3 + R3** 暫停組合鍵保留給系統。遊戲暫停期間修改的設定會在繼續遊戲時套用。類比搖桿仍照常運作，也可另設按鈕控制移動。
 
-### Rise of Lyric 遠端同樂（實驗功能）
+### Rise of Lyric 區域網路雙人遊玩（實驗功能）
 
-在桌面版選擇 **Extras → Online Play → Create Room**，分享遊戲視窗後可直接邀請朋友，也能透過自架伺服器使用六位數房號。訪客用瀏覽器操作自己的角色。故事模式支援 P2，Team Challenges 支援 P2–P4。詳見[遠端同樂指南](docs/remote-play.md)。
+兩台電腦須在同一個可信任的區域網路上，各自準備相同版本的桌面啟動器和美版遊戲。兩邊各自執行遊戲、繪製畫面，不串流影音。目前僅供測試故事模式開場，使用全新的暫存進度，兩邊可能會不同步。
+
+1. 主機選 **Extras → LAN Play → Host LAN Game**。遊戲啟動後會以一次性邀請取代剪貼簿內容，請私下傳給對方。
+2. 另一位玩家複製完整邀請後，選 **Extras → LAN Play → Join LAN Game**。主機等待連線的時間為兩分鐘。
+3. 主機（P1）開始故事模式，等可以操作角色後，另一位玩家按自己電腦上 P1 設定的 **Plus** 加入為 P2。詳見[區網遊玩指南（英文）](docs/lan-play.md)。
 
 ### Rise of Lyric 滑鼠操作
 
