@@ -16,9 +16,43 @@ internal static class CrystalActionTests
     internal static void Run()
     {
         _Abilities();
+        _HomingImpact();
         _Attempt();
         _Beach();
         _Fortress();
+    }
+
+    private static void _HomingImpact()
+    {
+        const uint TRANSITION = 0x2CAFD4, JUMP = 0x2CB43C;
+        List<int> earned = [];
+        var run = new CrystalActions(earned.Add, _ => false);
+        void Rebound()
+        {
+            run.Enter(SONIC, AIR);
+            run.AirMove(SONIC, HOMING);
+            run.BeginEnemyEvent();
+            run.Enter(SONIC, AIR);
+            run.AirMove(SONIC, TRANSITION);
+            run.Enter(SONIC, AIR);
+            run.AirMove(SONIC, JUMP);
+        }
+
+        run.Load(BEACH);
+        Rebound();
+        run.Destroy(false, false, true);
+        run.Destroy(true, true, true);
+        run.Destroy(true, false);
+        run.BeginEnemyEvent();
+        run.Destroy(true, false, true);
+        Rebound();
+        run.Load(FORTRESS);
+        run.Destroy(true, false, true);
+        Equal(START, earned.Count);
+        Rebound();
+        run.Destroy(true, false, true);
+        run.Destroy(true, false, true);
+        Equal(ROBOT, earned.Single());
     }
 
     private static void _Abilities()
