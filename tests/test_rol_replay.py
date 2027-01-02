@@ -39,6 +39,7 @@ class ReplayTests(unittest.TestCase):
         self.assertIsNone(report([pose]))
         rows = [pose, world, "[resume-v1] 8 late extra=1", "[tails-v1] 8 system -"]
         self.assertIn("8 late extra=1", report(rows))
+        self.assertIn("9 advancing extra=3", report(["[resume-v1] 9 advancing extra=3"]))
         original = report([world]).split("world ")[1].split(",")[0]
         delayed = report([world.replace("9 world", "10 world")]).split("world ")[1].split(",")[0]
         self.assertNotEqual(original, delayed)

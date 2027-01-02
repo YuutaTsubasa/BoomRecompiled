@@ -61,6 +61,12 @@ internal sealed class StoryInput
         return true;
     }
 
+    private PadStep _Next(LanProbe? lan)
+    {
+        var step = _steps.Dequeue();
+        return lan?.Prepare(step) ?? step;
+    }
+
     internal void Advance(int frame, Action<bool> capture)
     {
         if (Threads.HasExited) return;
@@ -84,7 +90,7 @@ internal sealed class StoryInput
             if (_current.Capture) capture(_current.CapturePad);
             if (_steps.Count == 0 && !_ReadBatch(frame)) return;
 
-            var step = _steps.Dequeue();
+            var step = _Next(lan);
             _current = step with { Capture = step.Capture || _steps.Count == 0 };
             _clock.Begin(frame, step);
             if (lan != null)

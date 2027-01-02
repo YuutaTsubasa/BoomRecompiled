@@ -51,7 +51,23 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
     private uint _timer;
     private bool _active;
     private bool? _pausedAtStart;
-    private int _system, _game, _pre, _heroPhysics;
+    private int _system, _game, _pre, _heroPhysics, _advancing;
+
+    internal int Advancing
+    {
+        get
+        {
+            lock (_gate) return _advancing;
+        }
+    }
+
+    private void _World(uint flags, double delta)
+    {
+        _steps.Add(string.Format(CULTURE, PHYSICS, flags, delta));
+        if (!double.IsFinite(delta) || delta <= NONE) return;
+
+        _advancing++;
+    }
 
     internal static bool Supported(IReadOnlyList<RplSymbol> symbols) =>
         symbols.Any(s => s.Value == FRAME_START && s.Size == FRAME_SIZE && s.Name == UPDATE_TIMER) &&
@@ -116,7 +132,7 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
                 case SYSTEM: _SystemStart(); break;
                 case GAME: _game++; break;
                 case PRE_UPDATE: _pre++; break;
-                case WORLD: _steps.Add(string.Format(CULTURE, PHYSICS, flags, delta)); break;
+                case WORLD: _World(flags, delta); break;
                 case MAGNET or MAGNET_THUNK: _steps.Add(string.Format(CULTURE, ATTRACTION, delta)); break;
                 case HERO when _Matches(instance, StoryCoop.ROSTER): _steps.Add(string.Format(CULTURE, STATE, delta)); break;
                 case BEFORE_PHYSICS when _Matches(instance, StoryCoop.ROSTER): _heroPhysics++; break;
@@ -160,7 +176,7 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
 
             _poses.Clear();
             _steps.Clear();
-            _system = _game = _pre = _heroPhysics = (int)NONE;
+            _system = _game = _pre = _heroPhysics = _advancing = (int)NONE;
             return line;
         }
     }

@@ -30,12 +30,13 @@ internal sealed class LanProbe : IDisposable
     private bool _neutral = true;
     private readonly LanArrival? _arrival;
     private readonly LanRings? _rings;
-    private readonly bool _authority;
+    private readonly bool _authority, _serial;
 
     private LanProbe(string? address, Mode mode)
     {
         _host = address != null;
         _authority = mode == Mode.Authority;
+        _serial = mode == Mode.Serial;
         _arrival = mode == Mode.Basic ? null : new();
         _rings = mode is Mode.Basic or Mode.Aligned ? null : new();
         _resume = mode is Mode.Resume or Mode.Physics or Mode.Serial ? new() : null;
@@ -112,6 +113,15 @@ internal sealed class LanProbe : IDisposable
         return serial ? Mode.Serial : Mode.Physics;
     }
 
+    internal PadStep Prepare(PadStep step) => _serial ? _resume!.Prepare(step) : step;
+
+    private int? _WaitForStep(int current)
+    {
+        var probe = Pickups ?? throw new InvalidOperationException(INVALID);
+        probe.Physics!.Finish();
+        return _resume!.WaitForStep(current, probe.Clock.Advancing, _neutral, _stream, Log.Write);
+    }
+
     internal int? Tick(int swap)
     {
         if (_arrival == null) return swap;
@@ -124,6 +134,8 @@ internal sealed class LanProbe : IDisposable
         }
 
         if (_resume == null) return current;
+
+        if (_resume.Waiting) return _WaitForStep(current);
 
         var observed = ReplayProbe.ACTIVE.Sample.Coop && Runtime.Coop?.CanReadRings == true;
         return _resume.Tick(current, observed ? Pickups?.Clock.Paused : null, _neutral, _stream, Log.Write);
