@@ -141,12 +141,15 @@ internal static partial class Coreinit
     public static void OsSignalEvent(Cpu c)
     {
         var e = _EventOf(c.r3);
+        var physics = c.lr == LanPhysics.SIGNAL ? LanProbe.Pickups?.Physics : null;
         lock (e)
         {
-            if (c.lr == LanPhysics.SIGNAL) LanProbe.Pickups?.Physics?.Signal(c.r3);
+            physics?.Signal(c.r3);
             e.Signaled = true;
             Monitor.PulseAll(e);
         }
+
+        physics?.Finish();
     }
 
     [Export("coreinit", "OSResetEvent")]

@@ -51,6 +51,39 @@ class ReplayTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 report([line])
 
+    def test_compare_companion_phases(self):
+        report = replay["resume_summary"]
+        rows = ["[pose-v1] 6 5:1,2,3:1 6:4,5,6:0 - -",
+                "[sonic-v1] 6 world 5:1,2,3:1 68 7.5",
+                "[tails-v1] 6 world 6:4,5,6:0 68 7.5"]
+        tails, sonic = report(rows).splitlines()
+        self.assertIn("Sonic position", sonic)
+        self.assertIn("Tails position", tails)
+        self.assertNotIn("Sonic", report(rows[::2]))
+        changed = report([rows[0].replace("1,2,3", "1,2,4"), *rows[1:]]).splitlines()
+        self.assertEqual(tails, changed[0])
+        self.assertNotEqual(sonic, changed[1])
+        self.assertEqual(sonic.partition("swap")[0], changed[1].partition("swap")[0])
+        self.assertEqual(report(rows), report([r.replace("5:1,", "9:1,") for r in rows]))
+        self.assertIn("world 0 (1 missing)", report(["[sonic-v1] 6 world -"]))
+        with self.assertRaises(ValueError):
+            report(["[sonic-v1] 6 swap -"])
+
+    def test_advancing_world_ignores_only_frozen_calls(self):
+        report = replay["resume_summary"]
+        active = "[sonic-v1] 9 world 3:2,3,4:1 1 5"
+        frozen = "[sonic-v1] 9 world 3:1,3,4:1 1 5"
+        clock = "[clock-v1] 9 0 0 0 0 2 2 2 1 "
+        both = report([frozen, active, clock + "w415=0,m=0,w415=0.033"])
+        one = report([active, clock + "w415=0.033"])
+        self.assertIn("world 2", both)
+        self.assertIn("advancing 1", both)
+        self.assertEqual(both.partition("advancing ")[2], one.partition("advancing ")[2])
+        with self.assertRaises(ValueError):
+            report([active, clock + "w415=0,w415=0.033"])
+        with self.assertRaises(ValueError):
+            report([active, clock.replace("9 ", "10 ") + "w415=0.033"])
+
     def test_ring_reporting(self):
         report = replay["ring_summary"]
         self.assertIsNone(report([]))

@@ -296,14 +296,27 @@ an invalid signal or a timeout abort the run.
 `[resume-v1]` records the logical tick, local role and extra swaps.
 The last swap supplies the read digest. Clock calls and Tails samples
 accumulate across extra swaps, so compare positive physics steps separately.
-`[tails-v1]` records local position, ground flag, state and speed at
-system, companion state, companion pre-physics and world step entry.
-The `--lan` report groups position and ground digests by phase, ignoring
-entity IDs. Each pair shows a digest with tick numbers followed by one
+`[sonic-v1]` and `[tails-v1]` record local position, ground flag, state
+and speed at system, companion state, companion pre-physics and world
+step entry. Each companion's state and pre-physics samples come from its
+own callbacks. The `--lan` report groups position and ground digests
+by hero and phase, ignoring entity IDs. Older Tails-only logs still work. Each pair shows a digest with tick numbers followed by one
 in call order only. A shifted swap boundary can change the first digest
 while preserving the second. Use `--clock-window START END` to narrow both reports.
 The phase digests include both endpoints. The clock measures elapsed
 time from START. Only compare complete samples from the same interval.
+
+The `world` digest includes all physics calls. The `advancing` digest
+uses only positive time steps, paired by call order within each clock
+sample. A peer catching up at resume may run an extra zero-time step.
+Compare the advancing digests across that boundary.
+
+If the swap digests differ, check the ordered world and system digests
+for the same hero. A movement can land on opposite sides of the swap
+while both games enter the next physics step at the same position.
+Differences in ordered samples warrant checking individual updates and
+the first pickup after the discrepancy. Equal digests cover the sampled
+positions and ground flags only.
 
 This experiment does not repair differences before a shared pause, send
 coordinates or write hero state. The extra handshake affects wall time.
@@ -325,6 +338,19 @@ check positions after landing and individual pickup times across the
 pause. Use the same route with `--probe-resume` alone as a control.
 The two peers exchange no additional game data. This orders a local
 worker transition only and does not guarantee deterministic play.
+
+### Isolate physics scheduling
+
+For a stronger comparison, use `--probe-serial` in place of
+`--probe-physics` on both resume probes. Start with a fresh invitation.
+Each system dispatch to the physics worker now waits for the worker to
+return to its idle event before continuing. The wait starts after the
+event lock is released and uses the same two-second timeout. Placement
+checks remain active. Their wait flag covers only the placement check.
+
+This trades CPU overlap for more consistent ordering in a diagnostic
+run. Compare the same fixed route under both modes. Check positive
+steps separately when a pause or loading screen falls in the window.
 
 ### Read the results
 

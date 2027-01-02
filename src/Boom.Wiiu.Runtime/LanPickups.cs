@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceTails = false, bool joinPhysics = false)
+internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceHeroes = false, LanPhysics? physics = null)
 {
     internal readonly record struct Contact(int Tick, uint Owner, uint Offset, string Position, uint Collector, string Source,
         uint Phase, byte Used, uint? Count);
@@ -24,8 +24,8 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     private const string POINT = "{0}:{1:R},{2:R},{3:R}", HERO = "{0}:{1}";
     internal static readonly bool REQUESTED = GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
-    internal readonly LanClock Clock = new(fixedStep, traceTails ? log : null);
-    internal readonly LanPhysics? Physics = joinPhysics ? new() : null;
+    internal readonly LanClock Clock = new(fixedStep, traceHeroes ? log : null);
+    internal readonly LanPhysics? Physics = physics;
     private volatile int _tick;
 
     internal void BeforeDispatch(uint target, uint caller, uint instance, uint flags, double delta)
@@ -52,15 +52,15 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
         address >= Runtime.DEFAULT_HEAP_START && address < Runtime.DEFAULT_HEAP_END &&
         length <= Runtime.DEFAULT_HEAP_END - address && M.IsMapped(address, length);
 
-    internal static string Companion()
+    internal static string Companion(uint slot)
     {
         const uint state = 0x1B48, speed = 0x161C;
         const string format = "{0} {1} {2:R}";
-        if (!M.IsMapped(StoryCoop.TAILS, WORD)) return UNKNOWN;
+        if (!M.IsMapped(slot, WORD)) return UNKNOWN;
 
-        var actor = M.R32(StoryCoop.TAILS);
+        var actor = M.R32(slot);
         return _Valid(actor, state + WORD)
-            ? string.Format(CULTURE, format, _Hero(StoryCoop.TAILS), M.R32(actor + state), M.RF32(actor + speed))
+            ? string.Format(CULTURE, format, _Pose(actor), M.R32(actor + state), M.RF32(actor + speed))
             : UNKNOWN;
     }
 
@@ -69,9 +69,11 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
         if (!M.IsMapped(slot, WORD)) return UNKNOWN;
 
         var actor = M.R32(slot);
-        return _Valid(actor, GROUND + FLAG)
-            ? string.Format(CULTURE, HERO, _Point(actor), M.R8(actor + GROUND)) : UNKNOWN;
+        return _Valid(actor, GROUND + FLAG) ? _Pose(actor) : UNKNOWN;
     }
+
+    private static string _Pose(uint actor) =>
+        string.Format(CULTURE, HERO, _Point(actor), M.R8(actor + GROUND));
 
     private static string _Point(uint owner)
     {
