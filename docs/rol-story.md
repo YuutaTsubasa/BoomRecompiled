@@ -56,6 +56,14 @@ rest of the frame. The existing 300-frame compiles counter includes
 lookup time. An empty application cache can still benefit from a warm
 driver cache. Keep the driver and test route consistent across runs.
 
+On Windows NVIDIA drivers a speculative link can still block the render
+thread even with parallel compilation enabled. During an Excavation Site
+visit the renderer skips speculative linking during presentation once
+a draw uses a successfully restored binary. Preloading alone does not
+trigger this. The renderer continues to restore cached programs and build
+missing ones on demand. Check the time in presentation as well as the
+lookup and build samples when investigating a pause on a cache hit.
+
 For a warm-cache comparison, keep the same save and run the same route
 twice. The full game saves up to 192 program digests in `startup.keys`
 alongside the local OpenGL binaries. It records one batch after at least

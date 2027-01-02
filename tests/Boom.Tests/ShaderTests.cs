@@ -206,6 +206,21 @@ internal static partial class ShaderTests
         });
     }
 
+    internal static void RestoredProgramVisit()
+    {
+        const uint restoredProgram = 42, otherProgram = 43;
+        var restored = new ProgramCache.RestoredPrograms();
+        restored.Loaded(restoredProgram);
+        restored.Used(otherProgram);
+        Equal(false, restored.PreferBinaries(true));
+        restored.Used(restoredProgram);
+        Equal(true, restored.PreferBinaries(true));
+        restored.Used(otherProgram);
+        Equal(true, restored.PreferBinaries(true));
+        Equal(false, restored.PreferBinaries(false));
+        Equal(false, restored.PreferBinaries(true));
+    }
+
     internal static void Gx2ProgramCache()
     {
         const string driver = "gl", upgrade = "new driver", vertex = "vs", pixel = "ps";

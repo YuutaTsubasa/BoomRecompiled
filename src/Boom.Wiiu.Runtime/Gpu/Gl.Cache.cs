@@ -10,10 +10,13 @@ internal static unsafe partial class Gl
     internal static delegate* unmanaged<uint, uint, byte*, int, void> ProgramBinary;
     internal static delegate* unmanaged<uint, void> DeleteProgram;
     private static ProgramCache? _cache;
+    private static ProgramCache.RestoredPrograms? _restored;
     private static readonly Dictionary<string, uint> PROGRAMS = new();
 
     internal static void InitializeCache(string driver)
     {
+        const string nvidia = "NVIDIA";
+        _restored = OperatingSystem.IsWindows() && driver.Contains(nvidia, StringComparison.OrdinalIgnoreCase) ? new() : null;
         PROGRAMS.Clear();
         _cache = null;
         GetIntegerv = (delegate* unmanaged<uint, int*, void>)_LoadEntry(nameof(GetIntegerv));
@@ -44,13 +47,16 @@ internal static unsafe partial class Gl
             if (id != INVALID_HANDLE) used = legacy;
         }
 
+        if (Runtime.Coop?.Excavating == true) _restored?.Used(id);
         _cache?.RecordUse(used);
         return id;
     }
 
     internal static void WarmNextProgram()
     {
-        AdvanceLookahead();
+        if (_restored?.PreferBinaries(Runtime.Coop?.Excavating == true) == true) CANDIDATES.Clear();
+        else AdvanceLookahead();
+
         _cache?.FinishStartup();
         if (_cache == null || !_cache.Pending.TryDequeue(out var path)) return;
 
@@ -67,7 +73,11 @@ internal static unsafe partial class Gl
         fixed (byte* bytes = binary) ProgramBinary(id, format, bytes, binary.Length);
         int linked;
         GetProgramiv(id, LINK_STATUS, &linked);
-        if (linked != 0) return PROGRAMS[path] = id;
+        if (linked != 0)
+        {
+            _restored?.Loaded(id);
+            return PROGRAMS[path] = id;
+        }
 
         DeleteProgram(id);
         return INVALID_HANDLE;
