@@ -131,6 +131,60 @@ internal static class LanProbeTests
         Equal(null, LanRingStat.Read());
     }
 
+    internal static void Clock()
+    {
+        const uint timer = 0x12310000, page = 0x10000, constants = 0x101E0000, unit = constants + 0x4980;
+        const uint frameTime = 0x02C95D4C, world = 0x02BC8584, magnet = 0x0349C8D8, system = 0x02C77F68;
+        const uint enabled = 0x60, paused = 0x228, frame = 0x50, real = 0x54, ui = 8;
+        const uint flags = 3, missing = 0, elapsed = 8, uiElapsed = 10;
+        const byte yes = 1;
+        const float scale = 0.5f, delta = 0.125f, step = 0.0625f;
+        const string expected = "[clock-v1] 43 4 5 0.125 0.5 1 0 0 0 w3=0.0625,w3=0.0625,m=0.125";
+        const string frozen = "[clock-v1] 44 4 5 0 0.5 0 0 0 0 -";
+        const int next = FRAME + 1, last = next + 1;
+        var clock = new LanClock();
+        M.Initialize();
+        M.Map(constants, page);
+        M.Map(timer, page);
+        M.WF32(unit, scale);
+        M.W64(timer, elapsed);
+        M.W64(timer + ui, uiElapsed);
+        M.WF32(timer + frame, delta);
+        M.WF32(timer + real, scale);
+        M.W8(timer + enabled, yes);
+        clock.Observe(frameTime, uint.MaxValue, flags, delta);
+        Equal(null, clock.Sample(FRAME));
+        clock.Observe(frameTime, timer, flags, delta);
+        clock.Observe(world, missing, flags, step);
+        Equal(null, clock.Sample(FRAME));
+        clock.Observe(system, missing, flags, delta);
+        clock.Observe(world, missing, flags, step);
+        clock.Observe(world, missing, flags, step);
+        clock.Observe(magnet, missing, flags, delta);
+        Equal(expected, clock.Sample(next));
+        M.W8(timer + paused, yes);
+        Equal(frozen, clock.Sample(last));
+        const uint fixedOffset = 0x204, changed = 42;
+        Equal(null, clock.Begin(system));
+        var experiment = new LanClock(true);
+        experiment.Observe(frameTime, timer, flags, delta);
+        Equal(null, experiment.Begin(system));
+        Equal(null, experiment.Sample(FRAME));
+        Equal(null, experiment.Begin(world));
+        using (experiment.Begin(system)!.Value)
+        {
+            Equal(true, M.R32(timer + fixedOffset) != missing);
+            Equal(null, experiment.Begin(system));
+        }
+
+        Equal(missing, M.R32(timer + fixedOffset));
+        using (experiment.Begin(system)!.Value) M.W32(timer + fixedOffset, changed);
+        Equal(changed, M.R32(timer + fixedOffset));
+        Equal(null, experiment.Begin(system));
+        Equal(null, clock.Sample(AUTOMATIC));
+        Equal(null, clock.Sample(FRAME));
+    }
+
     internal static void Pickups()
     {
         const uint page = 0x10000, table = 0x11470000, tags = 0x102B0000, tag = 0x102B2CC0, pooled = 0x102B3E50;

@@ -76,6 +76,16 @@ public static unsafe class Guest
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _InvokeGame(Cpu c, uint target, int index)
     {
+        if (LanPickups.REQUESTED && LanProbe.Pickups?.Clock is { } clock)
+        {
+            clock.Observe(target, c.r3, c.r4, c.f1);
+            if (clock.Begin(target) is { } step)
+            {
+                using (step) _entries[index](c);
+                return;
+            }
+        }
+
         if (Runtime.FrameLimit is { } limiter && limiter.Matches(c.lr, target))
         {
             _entries[index](c);

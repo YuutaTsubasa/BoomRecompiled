@@ -76,6 +76,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanArrival.cs" Link="LanArrival.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanRingStat.cs" Link="LanRingStat.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanPickups.cs" Link="LanPickups.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LanClock.cs" Link="LanClock.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanRings.cs" Link="LanRings.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanFrame.cs" Link="LanFrame.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PadStep.cs" Link="PadStep.cs" />

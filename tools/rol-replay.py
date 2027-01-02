@@ -1,6 +1,7 @@
 """Compare complete, local Rise of Lyric --replay-probe traces."""
 import argparse
 import hashlib
+import math
 from collections import Counter
 import re
 import sys
@@ -136,6 +137,55 @@ def pickup_summary(lines):
             f"Local event SHA-256 {events.hexdigest() if contacts or taken else '-'}.")
 
 
+def clock_summary(lines, window=None):
+    '''Compare the same presentation intervals using local measurements.'''
+    first = last = previous = None
+    calls, seconds = Counter(), Counter()
+    game_delta = real_delta = 0.0
+    intervals = 0
+    for line in lines:
+        if not line.startswith("[clock-v1]"):
+            continue
+        _, tick, game, ui, delta, real, system, update, pre, hero, steps = line.split()
+        tick = int(tick)
+        if window and not window[0] <= tick <= window[1]:
+            continue
+        if previous is not None and tick != previous + 1:
+            raise ValueError("nonconsecutive clock samples")
+        previous = tick
+        current = tuple(map(float, (game, ui, delta, real)))
+        if not all(map(math.isfinite, current)):
+            raise ValueError("nonfinite clock sample")
+        if first is None:
+            first = (tick, *current[:2])
+            continue
+        last = (tick, *current[:2])
+        intervals += 1
+        game_delta += current[2]
+        real_delta += current[3]
+        for key, number in zip(("system", "game", "pre", "hero"), (system, update, pre, hero)):
+            if not number.isdecimal():
+                raise ValueError("invalid update count")
+            calls[key] += int(number)
+        for step in steps.split(",") if steps != "-" else ():
+            key, value = step.split("=")
+            dt = float(value)
+            if not re.fullmatch(r"w\d+|m|s", key) or not math.isfinite(dt):
+                raise ValueError("invalid step")
+            calls[key] += 1
+            seconds[key] += dt
+    if first is None and not window:
+        return None
+    if not last or (window and (first[0], last[0]) != tuple(window)):
+        raise ValueError("need complete clock coverage for the selected interval")
+    details = ", ".join(f"{key}={calls[key]} ({seconds[key]:.6f}s)" for key in sorted(seconds))
+    return (f"Clock {first[0]}..{last[0]} ({intervals} intervals). "
+            f"Game elapsed {last[1]-first[1]:.6f}s, UI elapsed {last[2]-first[2]:.6f}s. "
+            f"Sampled game dt sum {game_delta:.6f}s, real dt sum {real_delta:.6f}s. "
+            f"System {calls['system']}, game {calls['game']}, pre-update {calls['pre']}, "
+            f"Sonic pre-physics {calls['hero']}. Steps {details or '-'}.")
+
+
 def lan_summary(lines):
     """Validate paired exchanges locally without collecting either peer's replay log."""
     count = 0
@@ -176,7 +226,11 @@ def main():
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path, nargs="?")
     parser.add_argument("--lan", action="store_true", help="Summarize one local paired run")
+    parser.add_argument("--clock-window", nargs=2, type=int, metavar=("START", "END"),
+                        help="Measure clock changes after START through END with --lan")
     args = parser.parse_args()
+    if args.clock_window and (not args.lan or args.clock_window[0] >= args.clock_window[1]):
+        parser.error("use --lan with an increasing --clock-window START END")
     if args.lan == bool(args.second):
         parser.error("pass --lan and one run, or two local runs")
     try:
@@ -187,6 +241,8 @@ def main():
                 rings = ring_summary(log)
                 log.seek(0)
                 pickups = pickup_summary(log)
+                log.seek(0)
+                clock = clock_summary(log, args.clock_window)
             print(f"{count} input pairs, SHA-256 {digest}")
             for field in sorted(totals):
                 print(f"{field} on {totals[field]} exchanges, first at {first[field]}")
@@ -194,6 +250,8 @@ def main():
                 print(rings)
             if pickups:
                 print(pickups)
+            if clock:
+                print(clock)
             print("Includes the final stop observation. Matching input pairs do not prove simulation sync.")
             return 0
         left, right = (folder / "play.log" for folder in (args.first, args.second))

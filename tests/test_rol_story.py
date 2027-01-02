@@ -11,7 +11,7 @@ story = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-stor
 class ProbeOptionsTests(unittest.TestCase):
     def test_roles(self):
         options = story["probe_options"]
-        args = Namespace(probe_pickups=False, probe_rings=False, resume=None, probe_listen=None, probe_join=None, probe_align=True,
+        args = Namespace(probe_fixed30=False, probe_pickups=False, probe_rings=False, resume=None, probe_listen=None, probe_join=None, probe_align=True,
                          replay_probe=True, interactive=False)
         with self.assertRaises(ValueError):
             options(args)
@@ -30,6 +30,18 @@ class ProbeOptionsTests(unittest.TestCase):
             pickups = b"boom-lc-pickups-v1~code"
             args.probe_join.write_bytes(pickups)
             self.assertEqual(options(args), pickups)
+            args.probe_fixed30 = True
+            with self.assertRaises(ValueError):
+                options(args)
+            fixed = b"boom-lc-fixed30-v1~code"
+            args.probe_join.write_bytes(fixed)
+            self.assertEqual(options(args), fixed)
+            args.probe_pickups = False
+            with self.assertRaises(ValueError):
+                options(args)
+            args.probe_pickups = True
+            args.probe_fixed30 = False
+            args.probe_join.write_bytes(pickups)
             args.resume = Path(folder)
             with self.assertRaises(ValueError):
                 options(args)
