@@ -34,6 +34,27 @@ internal sealed partial class HandheldTitleScene
     public Artwork Logo { get; }
     public SurfaceMap? Subtitle { get; }
 
+    private static (SceneObject Logo, PoseClip Pose) _Title(CookedModels models, CookedScene scene, bool fire)
+    {
+        var logo = scene.Objects.Single(o => o.Name == TITLE_OBJECT).Children.Single(o => o.Name == TITLE_HANDLE);
+        var pathEnd = SEPARATOR + TITLE_SCREEN + (fire ? ANIMATION_SUFFIX : IDLE_ANIMATION);
+        var animation = models.Animations.Single(a => a.Key.EndsWith(pathEnd, StringComparison.OrdinalIgnoreCase));
+        return (logo, animation.Value.Take(TITLE_SCREEN + IDLE_SUFFIX));
+    }
+
+    private static SurfaceMap? _Subtitle(CookedModels models, SceneObject logo, PoseClip pose)
+    {
+        var subtitle = Array.Find(logo.Children, child => child.Name == TAGLINE);
+        return subtitle.Name == TAGLINE ? _Art(models, subtitle, pose).Initial : null;
+    }
+
+    internal static SurfaceMap? ReadSubtitle(byte[] data, bool fire)
+    {
+        var models = CookedModels.Read(data);
+        var (logo, pose) = _Title(models, CookedScene.Read(data), fire);
+        return _Subtitle(models, logo, pose);
+    }
+
     public HandheldTitleScene(GameDisc disc, bool fire)
     {
         var path = fire ? FIRE_MAP : CRYSTAL_MAP;
@@ -41,16 +62,9 @@ internal sealed partial class HandheldTitleScene
         var (models, scene) = Read(source);
         _camera = CameraSequence.FromDirector(
             disc.Assets.Single(a => a.Path == string.Format(DIRECTOR_PATH, path)), models, CAMERA_CYCLE);
-        var logo = scene.Objects.Single(o => o.Name == TITLE_OBJECT).Children.Single(o => o.Name == TITLE_HANDLE);
-        var titlePose = Idle(TITLE_SCREEN);
+        var (logo, titlePose) = _Title(models, scene, fire);
         Logo = _Art(models, logo, titlePose);
-        var subtitle = Array.Find(logo.Children, child => child.Name == TAGLINE);
-        if (subtitle.Name == TAGLINE) Subtitle = _Art(models, subtitle, titlePose).Initial;
-        PoseClip Idle(string screen)
-        {
-            var pathEnd = SEPARATOR + screen + (fire ? ANIMATION_SUFFIX : IDLE_ANIMATION);
-            return models.Animations.Single(a => a.Key.EndsWith(pathEnd, StringComparison.OrdinalIgnoreCase)).Value.Take(screen + IDLE_SUFFIX);
-        }
+        Subtitle = _Subtitle(models, logo, titlePose);
 
         const uint ROUTE_MESH = 3177738031;
         var parameters = Xmb.Read(disc.Assets.Single(a => a.Path == string.Format(PARAMS_PATH, path)));

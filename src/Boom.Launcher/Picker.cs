@@ -78,7 +78,7 @@ internal sealed unsafe partial class Picker : AwardCanvas, IDisposable
         _PauseMedia(true);
         _ReleasePreview();
         _photoHeadings?.Dispose();
-        _awardHeadings?.Dispose();
+        _ReleaseAwardHeadings();
         Array.ForEach(Game.Indices, i =>
         {
             if (_art[i] != null) SDL_DestroyTexture(_art[i]);

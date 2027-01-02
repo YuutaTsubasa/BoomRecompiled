@@ -9,7 +9,7 @@ internal enum AwardIcon
 }
 
 internal readonly record struct Achievement(int Id, string Category, string Title, string Task,
-    string Speaker, string Scene, AwardIcon Icon)
+    string Speaker, string Scene, AwardIcon Icon, string? Picture = null, string? Accent = null, string? Backdrop = null)
 {
     internal static string[] SplitLines(string text)
     {
