@@ -21,7 +21,8 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
     private const uint FRAME_SIZE = 0x278;
     private const string UPDATE_TIMER = "UpdateOnFrameStart__6CTimerFv";
     private const uint FRAME_START = 0x02C959FC, FIXED = 0x204;
-    private const float HZ = 30f, SECONDS = 1f;
+    internal const float HZ = 30f;
+    private const float SECONDS = 1f;
     private const uint TIMER = 0x02C95D4C, SYSTEM = 0x02C77F68, GAME = 0x030CEB78, PRE_UPDATE = 0x028BEF7C;
     private const uint WORLD = 0x02BC8584, MAGNET = 0x0349C324, MAGNET_THUNK = 0x0349C8D8;
     private const uint HERO = 0x032135C8, BEFORE_PHYSICS = 0x0320B1B0;
