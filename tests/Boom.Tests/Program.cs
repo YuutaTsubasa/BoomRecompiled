@@ -22,6 +22,7 @@ Action[] tests =
     ModelModTests.InvalidModelPacks,
     LanProbeTests.Pair,
     LanProbeTests.Frames,
+    LanProbeTests.RingStat,
     BotRaceTests.Pair,
     BotRaceTests.PrivateRace,
     BotRaceTests.Session,

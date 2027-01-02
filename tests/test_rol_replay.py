@@ -32,6 +32,17 @@ class ReplayTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 lan_summary(rows)
 
+    def test_ring_reporting(self):
+        report = replay["ring_summary"]
+        self.assertIsNone(report([]))
+        rows = ["[rings-v1] tick=1 host=- guest=0", "[rings-v1] tick=2 host=4 guest=5",
+                "[rings-v1] tick=2 applied=4", "[rings-v1] tick=3 host=4 guest=4"]
+        self.assertIn("first tick 2, local corrections 1", report(rows))
+        self.assertIn("host=4 guest=4", report(rows))
+        self.assertIn("first tick 2, local corrections 0", report(rows[:2]))
+        with self.assertRaises(ValueError):
+            report(["[rings-v1] tick=2 incomplete"])
+
     def test_equal(self):
         pair = run(frame(1, reads=0), frame(2))
         self.assertEqual(compare(pair, pair), (2, {}))

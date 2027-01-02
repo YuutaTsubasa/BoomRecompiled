@@ -8,6 +8,7 @@ internal sealed class StoryCoop
     private enum Area { Other, Hub, Excavation, Stage }
     private const string LEVELS = "/content/sonic_crytek/levels/", STREAM = ".wiiu.stream";
     private const string STAGE = LEVELS + "level", HUB = LEVELS + "hub";
+    private const string INTRO = STAGE + "01_lyricstomb" + STREAM;
     private const string EXCAVATION = HUB + "01_excavationsite" + STREAM;
     private const string TITLE = "/content/sonic_crytek/movies/ui/start_press_a_view_bg.bk2";
     private const string COUNT = "GetHumanCount__15CBrbAICompanionSFv";
@@ -18,6 +19,9 @@ internal sealed class StoryCoop
     private const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
     private const int NONE = 0, SOLO = 1, PAIR = 2, STABLE_POLLS = 6;
     private readonly bool _supported;
+    internal readonly bool RingProbeSupported;
+    private volatile bool _intro;
+    internal bool CanReadRings => RingProbeSupported && _intro;
     private Action<string>? _firstLevel;
     private readonly Lock _gate = new();
     private volatile bool _active;
@@ -41,6 +45,7 @@ internal sealed class StoryCoop
         _firstLevel = firstLevel;
         _supported = symbols.Any(s => s.Name == COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
+        RingProbeSupported = _supported && LanRingStat.Supported(symbols);
     }
 
     internal LyricPortraits.Reader? Opened(string path)
@@ -62,6 +67,7 @@ internal sealed class StoryCoop
                 _ when path.StartsWith(STAGE, comparison) => Area.Stage,
                 _ => Area.Other
             };
+            _intro = path.Equals(INTRO, comparison);
             _changes = NONE;
             if (_area == Area.Other) _active = false;
             else

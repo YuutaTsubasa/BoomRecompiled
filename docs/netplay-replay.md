@@ -184,6 +184,30 @@ counting the run as a two-player sample.
 134 . 0 1
 ```
 
+### Check the cumulative ring counter
+
+To isolate one source of divergence, add both `--probe-align` and
+`--probe-rings` to **both** commands for the 1,300-tick test. Use fresh
+disposable working directories. The runner rejects resumed saves for this
+experiment. The extra flag selects a separate invitation type. Leave it
+off for the baseline run.
+
+In the supported US opening stage, the peers exchange the current Total
+Rings Collected counter. When both counters are available and differ, only
+the guest replaces its local total with the host's value. The guest
+rechecks the local entry and its type before updating the counter and
+any matching cached value. The experiment rejects totals above 25,000.
+No address, memory dump or save is sent.
+
+Use the same `--lan` report to find the first difference and number of
+local corrections. Look for `[rings-v1]` in each local log. The host and guest values are
+sampled **before** correction. A dash means unavailable. Changes produce
+a new row. The guest logs `applied` after reading the corrected value
+back. Compare both final Collectibles screens separately. This changes a
+progress statistic in the test run and may affect its autosaves. It does
+not reconcile individual ring objects, health, collision timing or
+player positions. Even identical totals can hide different pickups.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.

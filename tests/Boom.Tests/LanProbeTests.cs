@@ -1,5 +1,5 @@
 using System.Net;
-using Boom.Ctr;
+using BotNetwork = Boom.Ctr.BotNetwork;
 using Boom.Wiiu;
 using static Boom.Tests.Check;
 
@@ -26,6 +26,7 @@ internal static class LanProbeTests
         using var host = listen.GetAwaiter().GetResult();
         host.ReadTimeout = guest.ReadTimeout = TIMEOUT_MS;
         _Arrival(host, guest);
+        _Rings(host, guest);
         var sent = new List<string>();
         var received = new List<string>();
         var first = new LanFrame(FRAME, SAMPLE, P1);
@@ -43,6 +44,31 @@ internal static class LanProbeTests
             () => LanFrame.Exchange(guest, false, next, received.Add)));
         Throws<InvalidDataException>(() => LanFrame.Exchange(host, true, stop, sent.Add));
         mismatch.GetAwaiter().GetResult();
+    }
+
+    private static void _Rings(Stream host, Stream guest)
+    {
+        const uint collected = 24, lagging = 21;
+        var sender = new LanRings();
+        var receiver = new LanRings();
+        var changes = new List<(uint Previous, uint Target)>();
+        var hostWrites = false;
+        void Pair(uint? first, uint? second)
+        {
+            var pending = Task.Run(() => receiver.Exchange(guest, false, FRAME, second,
+                (before, after) => changes.Add((before, after)), _ => { }));
+            sender.Exchange(host, true, FRAME, first, (_, _) => hostWrites = true, _ => { });
+            pending.GetAwaiter().GetResult();
+        }
+
+        Pair(null, lagging);
+        Pair(collected, null);
+        Pair(collected, collected);
+        Pair(collected, lagging);
+        Equal((lagging, collected), changes.Single());
+        Pair(lagging, collected);
+        Equal((collected, lagging), changes.Last());
+        Equal(false, hostWrites);
     }
 
     private static void _Arrival(Stream early, Stream late)
@@ -64,6 +90,39 @@ internal static class LanProbeTests
         Equal(loading, a.Tick(loading, true, early, _ => { }));
         peer.GetAwaiter().GetResult();
         Equal(deadline, early.ReadTimeout);
+    }
+
+    internal static void RingStat()
+    {
+        const uint rootPage = 0x10660000, root = 0x10668D98, page = 0x10000, manager = 0x12060000;
+        const uint entry = manager + 0x100, cache = manager + 32, key = 0x10F00001, type = 0x200000;
+        const uint start = 4, end = 8, stride = 24, value = 12, initial = 21, target = 24, other = 17, missing = 0;
+        M.Initialize();
+        M.Map(rootPage, page);
+        M.Map(manager, page);
+        M.W32(root, manager);
+        M.W32(manager + start, entry);
+        M.W32(manager + end, entry + stride);
+        M.W32(entry, key);
+        M.W32(entry + start, type);
+        M.W32(entry + value, initial);
+        M.W32(cache, key);
+        M.W32(cache + start, type);
+        M.W32(cache + value, initial);
+        var prior = LanRingStat.Read()!.Value;
+        prior.Apply(initial, target);
+        Equal(target, M.R32(entry + value));
+        Equal(target, M.R32(cache + value));
+        Throws<InvalidDataException>(() => prior.Apply(initial, other));
+        M.W32(cache, other);
+        var updated = LanRingStat.Read()!.Value;
+        Throws<InvalidDataException>(() => updated.Apply(target, uint.MaxValue));
+        updated.Apply(target, initial);
+        Equal(target, M.R32(cache + value));
+        M.W32(manager + end, entry + value);
+        Equal(null, LanRingStat.Read());
+        M.W32(root, missing);
+        Equal(null, LanRingStat.Read());
     }
 
     internal static void Frames()

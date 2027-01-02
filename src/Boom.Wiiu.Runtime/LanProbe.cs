@@ -7,6 +7,7 @@ internal sealed class LanProbe : IDisposable
     private const UnixFileMode OWNER_READ_WRITE = (UnixFileMode)0b110_000_000;
     private const string LISTEN = "--probe-listen", JOIN = "--probe-join", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
+    private const string RINGS = "--probe-rings", RING_PREFIX = "boom-lc-rings-v1";
     private const string INVITE = "lan.invite", INVALID = "Use one LAN probe role with a fixed replay route.";
     private const int CONNECT_MS = 120000, FRAME_MS = 60000;
     private const ulong NO_EXTENSION = 0;
@@ -18,12 +19,19 @@ internal sealed class LanProbe : IDisposable
     private readonly Stream _stream;
 
     private readonly LanArrival? _arrival;
+    private readonly LanRings? _rings;
 
-    private LanProbe(string? address, bool align)
+    private LanProbe(string? address, bool align, bool rings)
     {
         _host = address != null;
         _arrival = align ? new() : null;
-        var scheme = align ? ALIGNED_PREFIX : PREFIX;
+        _rings = rings ? new() : null;
+        var scheme = (rings, align) switch
+        {
+            (true, _) => RING_PREFIX,
+            (_, true) => ALIGNED_PREFIX,
+            _ => PREFIX
+        };
         using var timeout = new CancellationTokenSource(CONNECT_MS);
         _stream = (_host
             ? BotNetwork.Listen(BotNetwork.Parse(address), _Announce, timeout.Token, scheme)
@@ -52,7 +60,11 @@ internal sealed class LanProbe : IDisposable
             listen + 1 >= args.Length || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(RemotePlay.SETTING)))
             throw new InvalidOperationException(INVALID);
 
-        return new(join ? null : args[listen + 1], args.Contains(ALIGN));
+        var rings = args.Contains(RINGS);
+        var align = args.Contains(ALIGN);
+        if (rings && (!align || Runtime.Coop?.RingProbeSupported != true)) throw new InvalidOperationException(INVALID);
+
+        return new(join ? null : args[listen + 1], align, rings);
     }
 
     internal int? Tick(int swap)
@@ -70,7 +82,14 @@ internal sealed class LanProbe : IDisposable
 
         RemotePad? pad = step is { } s ? new(s.Buttons, s.Lx, s.Ly, s.Rx, s.Ry) : null;
         var sample = ReplayProbe.ACTIVE!.Sample;
-        if (LanFrame.Exchange(_stream, _host, new(frame, sample, pad), Log.Write) is not { } pair) return;
+        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad), Log.Write);
+        if (_rings != null)
+        {
+            var stat = Runtime.Coop?.CanReadRings == true && sample.Heroes != null ? LanRingStat.Read() : null;
+            _rings.Exchange(_stream, _host, frame, stat?.Count, (before, after) => stat!.Value.Apply(before, after), Log.Write);
+        }
+
+        if (exchange is not { } pair) return;
 
         _Apply(pair.Host, pair.Guest);
     }
