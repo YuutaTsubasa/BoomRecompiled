@@ -179,6 +179,7 @@ Action[] tests =
     CrystalStageTests.ResumePrompts,
     CrystalStageTests.RingFlash,
     CrystalStageTests.StageLookalikes,
+    CrystalStageTests.PauseTransition,
     DisplayTests.SlingshotStick,
     SubmarineTests.TouchMap,
     CrystalRaceTests.RaceAndResults,

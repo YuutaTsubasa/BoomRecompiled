@@ -24,6 +24,8 @@ internal static partial class ScreenComposition
     private static readonly Rect PAUSE_GLOW = new(185, 105, 20, 12), PAUSE_LEFT = new(12, 10, 44, 24), PAUSE_RIGHT = new(344, 10, 44, 24);
     private static readonly Rect PAUSE_CENTER = new(180, 90, 40, 56), PAUSE_SHADOW = new(300, 168, 92, 56);
     private const int PAUSE_RAYS = 56, PAUSE_INK = 240, PAUSE_RED = 40, PAUSE_BLUE = 110;
+    private static readonly Rect PAUSE_SELECT = new(46, 215, 78, 22), PAUSE_BACK = new(210, 215, 64, 22);
+    private const int PAUSE_LABEL_PIXELS = 12;
     private static readonly Rect SPEECH_BORDER = new(16, 188, 368, 8);
     private const int PAUSE_LIGHTS = 6, PAUSE_BLUES = 12, PANEL_BLUES = 28, PAUSE_GREEN_LIMIT = 200, BORDER_PIXELS = 90;
     private const int PINK_RED = 230, PINK_MIN = 110, PINK_MAX = 190;
@@ -45,6 +47,16 @@ internal static partial class ScreenComposition
 
     private static bool _PauseLayout(Layer[] layers) => layers == CRYSTAL_PAUSE || layers == CRYSTAL_MOVES;
     private static bool _PauseShadow(uint p) => _Red(p) < PAUSE_RED && _BlueChannel(p) < PAUSE_BLUE;
+
+    private static Layer[]? _PauseOpening(uint[] top, uint[] bottom)
+    {
+        bool Label(Rect area) => Count(bottom, BOTTOM.W, area, _White, COARSE) >= PAUSE_LABEL_PIXELS;
+        bool Button(Rect area) => Count(bottom, BOTTOM.W, area, _Blue, COARSE) >= PAGE_PIXELS;
+        return (Widen || _scene == CRYSTAL_PAUSE) &&
+               Label(PAUSE_SELECT) && Label(PAUSE_BACK) && Button(PAGE_LEFT) && Button(PAGE_RIGHT) &&
+               !_StageVisible(top) && Count(top, TOP.W, PAUSE_SHADOW, _PauseShadow, COARSE) >= PAUSE_INK
+            ? CRYSTAL_PAUSE : null;
+    }
 
     private static Layer[]? _CrystalPause(uint[] top)
     {
@@ -90,7 +102,8 @@ internal static partial class ScreenComposition
 
         var panel = single ? _CrystalResults(top, bottom, frame) : null;
         if (panel is not null) RaceLayout.Results = frame;
-        if (single) panel ??= _AfterResults(top, bottom, frame) ?? _CrystalPause(top) ?? _CrystalDialogue(top);
+        if (single) panel ??= _AfterResults(top, bottom, frame) ?? _CrystalPause(top) ??
+                             _PauseOpening(top, bottom) ?? _CrystalDialogue(top);
         if (panel is null && _CrystalOverworld(top)) panel = _CrystalMap(bottom);
         if (panel is null && single && _CrystalStageTransition(top, bottom))
         {
@@ -142,7 +155,8 @@ internal static partial class ScreenComposition
         return _scene != MENU && _StoryTablet(bottom) && !_StageControls(top, bottom) ? STORY : null;
     }
 
-    private static bool _StageControls(uint[] top, uint[] bottom) => Widen && _StageVisible(top) && _ControlsVisible(bottom);
+    private static bool _StageControls(uint[] top, uint[] bottom) => Widen && _StageVisible(top) &&
+        (_ControlsVisible(bottom) || Count(bottom, BOTTOM.W, EXIT, _Blue) > EXIT_BLUE_MIN);
 
     private static bool _StoryTablet(uint[] bottom)
     {

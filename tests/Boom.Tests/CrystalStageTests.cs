@@ -16,6 +16,9 @@ internal static class CrystalStageTests
     private static readonly Screens.Rect GLOW = new(185, 105, 20, 12), SKY = new(0, 10, 400, 24);
     private static readonly Screens.Rect BADGE = new(34, 83, 252, 50), GEM = new(120, 96, 20, 20);
     private static readonly Screens.Rect MAP_BUTTON = new(0, 180, 20, 20), ITEMS_BUTTON = new(260, 180, 40, 40);
+    private static readonly Screens.Rect SELECT_BUTTON = new(0, 180, 48, 60), BACK_BUTTON = new(272, 180, 48, 60);
+    private static readonly Screens.Rect SELECT_TEXT = new(50, 215, 64, 20), BACK_TEXT = new(210, 215, 52, 20);
+    private static readonly Screens.Rect PAUSE_RAYS = new(180, 90, 40, 56);
 
     internal static void StageLookalikes()
     {
@@ -57,6 +60,66 @@ internal static class CrystalStageTests
         Screens.Observe(top, bottom, frame);
         Equal(false, Screens.Widen);
         Equal(true, Screens.Current.Any(layer => layer.Touch));
+    }
+
+    internal static void PauseTransition()
+    {
+        const int width = 400, lower = 320, height = 240, start = 1400, hold = 3600;
+        const uint white = 0xffffff, gold = 0xffb000, blue = 0x0055ff, brass = 0xaa5500, cyan = 0x00ffff, tan = 0xe8ccaa;
+        var top = new uint[width * height];
+        var bottom = new uint[lower * height];
+        void Paint(uint[] pixels, Screens.Rect r, uint color) =>
+            Array.ForEach(Enumerable.Range(r.Y, r.H).ToArray(), y =>
+                Array.Fill(pixels, color, y * (pixels.Length / height) + r.X, r.W));
+        void Stage()
+        {
+            Array.Clear(top);
+            Paint(top, TIMER, white);
+            Paint(top, RING, gold);
+        }
+
+        Screens.Mode = ScreenMode.Single;
+        Screens.FireAndIce = false;
+        long frame = start;
+        Screens.Observe(top, bottom, frame++);
+        Stage();
+        Paint(bottom, EXIT, blue);
+        Paint(bottom, PAPER, tan);
+        Paint(bottom, HEADING, gold);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+
+        Array.Clear(bottom);
+        Paint(bottom, SELECT_BUTTON, blue);
+        Paint(bottom, BACK_BUTTON, blue);
+        Paint(bottom, SELECT_TEXT, white);
+        Paint(bottom, BACK_TEXT, white);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Array.Clear(top);
+        Screens.Observe(top, bottom, frame++);
+        Equal(Screens.Style.PauseArt, Screens.Current.First().Style);
+        Screens.Observe(top, bottom, frame++);
+        Equal(Screens.Style.PauseArt, Screens.Current.First().Style);
+        Paint(top, PAUSE_RAYS, white);
+        Screens.Observe(top, bottom, frame++);
+        Equal(Screens.Style.PauseArt, Screens.Current.First().Style);
+        Equal(Screens.Style.PauseMenu, Screens.Current.Last().Style);
+
+        frame += hold;
+        Stage();
+        Array.Clear(bottom);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Paint(bottom, BADGE, brass);
+        Paint(bottom, GEM, cyan);
+        Paint(bottom, EXIT, blue);
+        Screens.Observe(top, bottom, frame++);
+        Equal(true, Screens.Widen);
+        Array.Clear(top);
+        Screens.Observe(top, bottom, frame);
+        Equal(false, Screens.Widen);
+        Equal(true, Screens.HighResolution);
     }
 
     internal static void ResumePrompts()
