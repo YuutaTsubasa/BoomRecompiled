@@ -52,6 +52,8 @@ MAX_INVITE_BYTES = 192
 
 
 def probe_options(args):
+    if args.probe_physics and not args.probe_resume:
+        raise ValueError("Character placement ordering requires resume alignment.")
     if args.probe_resume and not args.probe_fixed30:
         raise ValueError("Resume alignment requires fixed stepping.")
     if args.probe_fixed30 and not args.probe_pickups:
@@ -74,6 +76,8 @@ def probe_options(args):
             prefix = b"boom-lc-fixed30-v1~" if args.probe_fixed30 else b"boom-lc-pickups-v1~"
         if args.probe_resume:
             prefix = b"boom-lc-resume-v1~"
+        if args.probe_physics:
+            prefix = b"boom-lc-physics-v1~"
         if len(invite) > MAX_INVITE_BYTES or not invite.startswith(prefix):
             raise ValueError("Use a matching LC probe invitation.")
         return invite
@@ -122,6 +126,8 @@ def play(args):
         cmd.append("--probe-fixed30")
     if args.probe_resume:
         cmd.append("--probe-resume")
+    if args.probe_physics:
+        cmd.append("--probe-physics")
     if args.probe_align:
         cmd.append("--probe-align")
     if args.probe_listen:
@@ -450,6 +456,7 @@ def main():
     start.add_argument("--binding", type=Path)
     start.add_argument("--resume", type=Path, help="Previous isolated run containing save/game_01.sav")
     start.add_argument("--interactive", action="store_true")
+    start.add_argument("--probe-physics", action="store_true", help="Wait for physics before roster placement")
     start.add_argument("--probe-resume", action="store_true", help="Synchronize co-op resume on neutral input")
     start.add_argument("--probe-fixed30", action="store_true", help="Request 30 Hz steps during the pickup experiment")
     start.add_argument("--probe-pickups", action="store_true", help="Observe first-level ring contacts without corrections")

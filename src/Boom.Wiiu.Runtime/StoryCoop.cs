@@ -20,7 +20,7 @@ internal sealed class StoryCoop
     internal const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
     private const int NONE = 0, SOLO = 1, PAIR = 2, STABLE_POLLS = 6;
     private readonly bool _supported;
-    internal readonly bool RingProbeSupported, PickupProbeSupported;
+    internal readonly bool RingProbeSupported, PickupProbeSupported, PhysicsProbeSupported;
     private volatile bool _intro;
     internal bool CanReadRings => RingProbeSupported && _intro;
     private Action<string>? _firstLevel;
@@ -48,6 +48,7 @@ internal sealed class StoryCoop
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
         RingProbeSupported = _supported && LanRingStat.Supported(symbols);
         PickupProbeSupported = LanPickups.REQUESTED && RingProbeSupported && LanPickups.Supported(symbols);
+        PhysicsProbeSupported = PickupProbeSupported && LanPhysics.Supported(symbols);
     }
 
     internal LyricPortraits.Reader? Opened(string path)

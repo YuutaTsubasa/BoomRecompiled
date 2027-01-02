@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceTails = false)
+internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceTails = false, bool joinPhysics = false)
 {
     internal readonly record struct Contact(int Tick, uint Owner, uint Offset, string Position, uint Collector, string Source,
         uint Phase, byte Used, uint? Count);
@@ -25,7 +25,14 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     internal static readonly bool REQUESTED = GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
     internal readonly LanClock Clock = new(fixedStep, traceTails ? log : null);
+    internal readonly LanPhysics? Physics = joinPhysics ? new() : null;
     private volatile int _tick;
+
+    internal void BeforeDispatch(uint target, uint caller, uint instance, uint flags, double delta)
+    {
+        if (target == LanPhysics.SET_POSITION && caller == LanPhysics.PLACEMENT) Physics?.Place(_tick, log);
+        Clock.Observe(target, instance, flags, delta);
+    }
 
     internal static bool Supported(IReadOnlyList<RplSymbol> symbols) =>
         symbols.Any(s => s.Name == PLACED_NAME && s.Value == PLACED && s.Size == PLACED_SIZE) &&

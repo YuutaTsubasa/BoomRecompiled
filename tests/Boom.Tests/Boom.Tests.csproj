@@ -74,6 +74,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanArrival.cs" Link="LanArrival.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LanPhysics.cs" Link="LanPhysics.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanResume.cs" Link="LanResume.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanRingStat.cs" Link="LanRingStat.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanPickups.cs" Link="LanPickups.cs" />

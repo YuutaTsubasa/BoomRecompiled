@@ -143,6 +143,7 @@ internal static partial class Coreinit
         var e = _EventOf(c.r3);
         lock (e)
         {
+            if (c.lr == LanPhysics.SIGNAL) LanProbe.Pickups?.Physics?.Signal(c.r3);
             e.Signaled = true;
             Monitor.PulseAll(e);
         }
@@ -155,10 +156,11 @@ internal static partial class Coreinit
         lock (e) e.Signaled = false;
     }
 
-    private static bool _WaitEvent(GuestEvent e, TimeSpan timeout)
+    private static bool _WaitEvent(GuestEvent e, TimeSpan timeout, LanPhysics? physics = null)
     {
         lock (e)
         {
+            if (!e.Signaled) physics?.Idle(e.Address);
             if (!e.Signaled && !_WaitSignal(e, timeout)) return false;
 
             if (e.AutoReset) e.Signaled = false;
@@ -192,7 +194,8 @@ internal static partial class Coreinit
     }
 
     [Export("coreinit", "OSWaitEvent")]
-    public static void OsWaitEvent(Cpu c) => _WaitEvent(_EventOf(c.r3), Timeout.InfiniteTimeSpan);
+    public static void OsWaitEvent(Cpu c) => _WaitEvent(_EventOf(c.r3), Timeout.InfiniteTimeSpan,
+        c.lr == LanPhysics.WAIT ? LanProbe.Pickups?.Physics : null);
 
     [Export("coreinit", "OSWaitEventWithTimeout")]
     public static void OsWaitEventWithTimeout(Cpu c)
