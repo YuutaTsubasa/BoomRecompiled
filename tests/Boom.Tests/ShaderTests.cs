@@ -119,6 +119,24 @@ internal static partial class ShaderTests
             worker.Clear();
             Equal(true, worker.Take(pixel) == null);
 
+            using var release = new ManualResetEventSlim();
+            const int timeoutMs = 5000;
+            Equal(true, worker.TryStart(() => release.Wait(timeoutMs) ? new(other, [marker]) : null));
+            try
+            {
+                Equal(true, worker.Take(other) == null);
+                Equal(false, Start());
+            }
+            finally { release.Set(); }
+
+            Equal(true, SpinWait.SpinUntil(() => !worker.Busy, timeoutMs));
+            Equal(true, worker.Take(pixel) == null);
+            Equal(true, Start());
+            Equal(marker, worker.Take(other)!.Single());
+            Equal(true, SpinWait.SpinUntil(() => !worker.Busy, timeoutMs));
+            Equal(marker, worker.Take(pixel)!.Single());
+            Equal(true, worker.Take(pixel) == null);
+
             File.WriteAllBytes(pixel, [marker]);
             Equal(false, Start());
         }

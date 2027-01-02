@@ -31,7 +31,11 @@ internal sealed class StageWorker
         _job = null;
     }
 
-    internal byte[]? Take(string path) => _ready.Remove(path, out var bytes) ? bytes : null;
+    internal byte[]? Take(string path)
+    {
+        if (_job is { IsCompleted: true }) Finish();
+        return _ready.Remove(path, out var bytes) ? bytes : null;
+    }
 
     internal void Clear()
     {
