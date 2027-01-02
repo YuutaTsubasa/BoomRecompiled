@@ -20,7 +20,7 @@ internal sealed unsafe partial class Picker
                 _Preview(selected, mode, files[selected] != null, controller);
             }
             else if (Mods is { } mods) _DrawMods(mods, _Accent(selected));
-            else if (Extras is { } extra) _DrawExtras(extra, selected, files[selected], controller, scale);
+            else if (Extras is { } extra) _DrawExtras(extra, selected, files[selected], scale);
             else _Controls(selected, controller);
             _Header(selected, controller, files[selected] != null);
         }

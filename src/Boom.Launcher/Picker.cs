@@ -284,7 +284,7 @@ internal sealed unsafe partial class Picker : AwardCanvas, IDisposable
         {
             if (_TitleReady(selected)) _TitlePrompt(selected, controller);
         }
-        else if (Editor is { } editor) _DrawEditor(editor, selected, controller);
+        else if (Editor is { } editor) _DrawEditor(editor, selected, files[selected], controller);
         else _DrawShell(files, selected, controller, mode, scale, renderer);
         _DrawMessage(message);
 

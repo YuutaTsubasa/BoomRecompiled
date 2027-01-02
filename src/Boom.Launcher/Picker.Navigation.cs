@@ -3,7 +3,6 @@ using static SDL.SDL_Scancode;
 
 namespace Boom.Launcher;
 
-internal enum Page { Games, Settings, Controls, Mods, Extras, Title }
 internal enum MenuAction { None, Play, Export, Bind, WindowMode, Layout, Aspect, Interpolation, MainDisplay, TouchDisplay, Swap, Scale, TvScale, ShadowScale, Renderer, Mod, Resume, Quit, Advanced, AddOn, Photo, JoinRoom }
 
 internal sealed unsafe partial class Picker
@@ -29,15 +28,11 @@ internal sealed unsafe partial class Picker
     private HeaderTab[] _LayoutTabs(bool playing)
     {
         const int desktopWidth = 775, pauseWidth = 736, mobileWidth = 552;
-        (Page[] pages, int span) = (MobileHost.Active, playing) switch
-        {
-            (true, _) => (new[] { Page.Games, Page.Settings, Page.Extras }, mobileWidth),
-            (_, true) => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Extras }, pauseWidth),
-            _ => (new[] { Page.Games, Page.Settings, Page.Controls, Page.Mods, Page.Extras }, desktopWidth)
-        };
+        var pages = MenuTabs.For(MobileHost.Active, playing);
+        var span = playing ? pauseWidth : desktopWidth;
+        if (MobileHost.Active) span = mobileWidth;
         string Label(Page page) => page switch
         {
-            Page.Games => playing ? RESUME : GAMES_TAB,
             Page.Settings => SETTINGS_TAB,
             Page.Controls => CONTROLS_TAB,
             Page.Mods => MODS_TAB,
@@ -179,8 +174,7 @@ internal sealed unsafe partial class Picker
         if (key == SDL_SCANCODE_TAB) Open(Page == Page.Settings ? Page.Games : Page.Settings);
         else if (key is SDL_SCANCODE_Q or SDL_SCANCODE_E)
         {
-            int index = Array.FindIndex(_tabs, tab => tab.Page == Page);
-            Open(_tabs[_Wrap(index, delta, _tabs.Length)].Page, selected);
+            Open(MenuTabs.Cycle(Page, delta, MobileHost.Active, InGame), selected);
         }
         else if (Mods is { } mods && key != SDL_SCANCODE_C) return _NavigateMods(mods, delta, vertical, horizontal, confirm);
         else if (key == SDL_SCANCODE_C || !InGame && Page != Page.Settings && (vertical || horizontal))
@@ -298,6 +292,12 @@ internal sealed unsafe partial class Picker
     {
         if (Page == Page.Title)
             return y >= FOOTER && x < BACK_EDGE ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_RETURN;
+
+        if (Page != Page.Games && x < CLIP_WIDTH && y < STRIP_OFFSET + STRIP_HEIGHT)
+        {
+            Open(Page.Games);
+            return SDL_SCANCODE_UNKNOWN;
+        }
 
         if (Page != Page.Games && y is >= TAB_TOP and < TAB_BOTTOM) return _ClickTab(x, y, selected);
 

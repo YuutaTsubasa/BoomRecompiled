@@ -6,7 +6,7 @@ namespace Boom.Launcher;
 internal sealed unsafe partial class Picker
 {
     internal ExtraPages? Extras { get; set; }
-    private const string SECTION_LABEL = "Section", TRACKER = "Completion Tracker", GUIDE = "Control Guide";
+    private const string SECTION_LABEL = "Section", TRACKER = "Completion Tracker";
     private const string SLOT_LABEL = "File {0}", EMPTY_FILE = "--", SCORE_FORMAT = "{0:0.00}%";
     private const string NO_PROGRESS = "No readable save for this file.";
     private const string GOAL_FORMAT = "{0:N0} / {1:N0}", WEIGHT_FORMAT = "{0}%", REMAINING = "{0:N0} left";
@@ -27,12 +27,11 @@ internal sealed unsafe partial class Picker
         ExtraSection.Progress => TRACKER,
         ExtraSection.Achievements => ACHIEVEMENTS_LABEL,
         ExtraSection.Backups => BACKUPS_LABEL,
-        ExtraSection.Improvement => IMPROVEMENT_LABEL,
         ExtraSection.Online => ONLINE_LABEL,
-        _ => GUIDE
+        _ => IMPROVEMENT_LABEL
     };
 
-    private void _DrawExtras(ExtraPages extra, int selected, GameFiles? files, bool controller, int scale)
+    private void _DrawExtras(ExtraPages extra, int selected, GameFiles? files, int scale)
     {
         var accent = _Accent(selected);
         int cell = GUIDE_WIDTH / extra.Sections.Length;
@@ -51,7 +50,6 @@ internal sealed unsafe partial class Picker
         else if (extra.Current == ExtraSection.Backups) _History(extra, accent);
         else if (extra.Current == ExtraSection.Improvement) _DrawImprovements(extra, accent, scale);
         else if (extra.Current == ExtraSection.Online) _DrawOnline(extra, accent);
-        else _Controls(selected, controller);
     }
 
     private static string _Score(LyricProgress? progress, bool accurate)

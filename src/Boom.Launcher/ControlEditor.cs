@@ -54,6 +54,8 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
     private int _bindingPages => (Map.Actions.Length + PageSize - STEP) / PageSize;
     internal int Page => MouseOpen ? _bindingPages : Row / PageSize;
     internal int PageCount => _bindingPages + (ShowPlayers ? STEP : FIRST);
+    internal bool GuideOpen { get; private set; }
+    internal bool CanShowGuide => !Menu && !Capturing && !MouseOpen;
     internal bool MouseOpen { get; private set; }
     internal int MouseRow { get; private set; }
     internal bool OwnsKeyboard => local?.Slots.KeyboardOwner == Player;
@@ -193,6 +195,7 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
         _ when button == launcher.DefaultConfirm => SDL_SCANCODE_RETURN,
         ControlMap.LT => SDL_SCANCODE_PAGEUP,
         ControlMap.RT => SDL_SCANCODE_PAGEDOWN,
+        SDL_GAMEPAD_BUTTON_BACK => SDL_SCANCODE_G,
         SDL_GAMEPAD_BUTTON_NORTH => SDL_SCANCODE_TAB,
         SDL_GAMEPAD_BUTTON_WEST => SDL_SCANCODE_R,
         SDL_GAMEPAD_BUTTON_RIGHT_STICK when ShowPlayers => SDL_SCANCODE_C,
@@ -274,9 +277,14 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
             return false;
         }
 
-        if (button != SDL_GAMEPAD_BUTTON_INVALID) key = _PadKey(button);
+        return _HandleKey(button == SDL_GAMEPAD_BUTTON_INVALID ? key : _PadKey(button), library);
+    }
 
+    private bool _HandleKey(SDL_Scancode key, Library library)
+    {
         if (key == SDL_SCANCODE_UNKNOWN) return false;
+
+        if (_HandleGuide(key)) return false;
 
         if ((ShowPlayers && key == SDL_SCANCODE_M) || (MouseOpen && key == SDL_SCANCODE_ESCAPE))
         {
@@ -294,6 +302,19 @@ internal sealed class ControlEditor(ControlMap launcher, ControlMap game, Game s
 
         _Navigate(key, library);
         return false;
+    }
+
+    private bool _HandleGuide(SDL_Scancode key)
+    {
+        if (!GuideOpen && (!CanShowGuide || key != SDL_SCANCODE_G)) return false;
+
+        if (key is SDL_SCANCODE_G or SDL_SCANCODE_ESCAPE or SDL_SCANCODE_RETURN or SDL_SCANCODE_F6)
+        {
+            GuideOpen = !GuideOpen;
+            Status = string.Empty;
+        }
+
+        return true;
     }
 
     private void _Navigate(SDL_Scancode key, Library library)

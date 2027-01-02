@@ -45,6 +45,8 @@ internal sealed unsafe partial class Picker
 
     private (ControlMap Map, PromptStyle Style) _ControllerGuide()
     {
+        if (Editor is { GuideOpen: true } guide) return (guide.Map, guide.Style(Prompts));
+
         if (_currentLocal is not { } local) return (GameControls, Prompts.Style);
 
         int player = local.Slots.PlayerFor(Prompts.Active);

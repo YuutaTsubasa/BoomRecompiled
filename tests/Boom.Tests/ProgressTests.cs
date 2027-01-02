@@ -36,7 +36,7 @@ internal static class ProgressTests
             {
                 var pages = new ExtraPages(index, null, null, null, library);
                 var initial = pages.Current;
-                Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Guide, initial);
+                Equal(Game.All[index].WiiU ? ExtraSection.Progress : ExtraSection.Backups, initial);
                 pages.Move(-next, false, true, false);
                 Equal(ExtraSection.Achievements, pages.Current);
                 Equal(true, pages.Actionable);

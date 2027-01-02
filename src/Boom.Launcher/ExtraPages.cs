@@ -4,7 +4,7 @@ namespace Boom.Launcher;
 
 internal enum RoomAction { Local, Create, Join }
 
-internal enum ExtraSection { Progress, Guide, Backups, Improvement, Achievements, Online }
+internal enum ExtraSection { Progress, Backups, Improvement, Achievements, Online }
 
 internal enum Improvement { Mute, Pause, Music, Reduction, Completion, HubRun, StageRun, Language, AddOn, KnucklesFix, Link, Aspect, Interpolation, Native60, TvScale, ShadowScale, Scale }
 
@@ -103,8 +103,8 @@ internal sealed class ExtraPages
         VisibleOffsets = Enumerable.Range(FIRST, Math.Min(Items.Length, VISIBLE_ROWS)).ToArray();
         ExtraSection[] online = inGame || MobileHost.Active ? [] : [ExtraSection.Online];
         Sections = game.WiiU
-            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Guide, .. online, ExtraSection.Achievements]
-            : [ExtraSection.Guide, ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
+            ? [ExtraSection.Progress, ExtraSection.Backups, ExtraSection.Improvement, .. online, ExtraSection.Achievements]
+            : [ExtraSection.Backups, ExtraSection.Improvement, ExtraSection.Achievements];
         _Read();
         _Reset();
     }

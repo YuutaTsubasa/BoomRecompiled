@@ -57,9 +57,9 @@ internal sealed unsafe partial class Picker
     private const int LYRIC_INDEX = 0, ICE_INDEX = 2, TAB_MIDLINE = 56;
     private const int TAB_LEFT = 393;
     private const float TAB_SLOPE = .63f;
-    private const int TAB_WING = 78, BACK_LEFT = 1090, NAV_LEFT = 27, NAV_RIGHT = 291;
+    private const int TAB_WING = 78, BACK_LEFT = 1014, NAV_LEFT = 27, NAV_RIGHT = 291;
     private const int SETTING_LEFT = 320, SETTING_RIGHT = 560, SETTING_SPLIT = 354, TAB_MIN = 350;
-    private const int TAB_MAX = 625, GAME_MIN = 600, GAME_MAX = 840, CONFIRM_LEFT = 854, CONFIRM_RIGHT = 1080;
+    private const int TAB_MAX = 625, GAME_MIN = 600, GAME_MAX = 780, CONFIRM_LEFT = GAME_MAX, CONFIRM_RIGHT = BACK_LEFT;
     private const int TITLE_TOLERANCE = 8, SIDE_LEFT = 12, SIDE_RIGHT = 247, SIDE_HEIGHT = 71, FIRST_ROW = 0;
     private const int PREVIOUS_LEFT = 251, PREVIOUS_RIGHT = 315;
     private const int LAYOUT_TOP = 433, LAYOUT_BOTTOM = 523, LAYOUT_STEP = 80;
@@ -170,9 +170,9 @@ internal sealed unsafe partial class Picker
     private const int CHANGE_KEY = 354;
     private const string ADJUST_KEYS = "<  >";
     private const string ADJUST_LABEL = "Change Value";
-    private const int GAME_KEY = 658;
+    private const int GAME_KEY = 638;
     private const string FOOTER_BAR_GAME_LABEL = "Game";
-    private const int CONFIRM_KEY = 893, BACK_KEY = 1123;
+    private const int CONFIRM_KEY = 826, BACK_KEY = 1060;
     private const string QUIT_LABEL = "Quit";
     private const int LOGO_X = 136, LOGO_Y = 32, LOGO_SIZE = 46;
     private const string SERIES_NAME = "SONIC BOOM";
@@ -180,12 +180,12 @@ internal sealed unsafe partial class Picker
     private const int STRIP_WIDTH = 170, STRIP_HEIGHT = 27, WORD_X = 134, WORD_SIZE = 21;
     private const string PORT_NAME = "RECOMPILED";
     private const int WORD_LIMIT = 154;
-    private const string RESUME = "RESUME", RESUME_LABEL = "Resume", EXIT_GAME = "Return to Games";
+    private const string RESUME_LABEL = "Resume", EXIT_GAME = "Return to Games";
     private const string CONFIRM_EXIT = "Leave without saving?", EXIT_NOTE = "Confirm to leave. Press Back to cancel.";
     private const string NEXT_START = "Takes effect next time you launch the game.";
     private const string ON_RESUME = "Applies when you resume the game.";
     private const string RETURN_NOTE = "Close the current game and return to the picker.";
-    private const string GAMES_TAB = "GAMES";
+    private const string BACK_TO_GAMES = "Back to Games";
     private const string CONTROLS_TAB = "CONTROLS";
     private const string SETTINGS_TAB = "SETTINGS", EXTRAS_TAB = "EXTRAS";
     private const int TAB_Y = 41, TAB_SIZE = 25;
