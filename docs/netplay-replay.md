@@ -308,6 +308,24 @@ time from START. Only compare complete samples from the same interval.
 This experiment does not repair differences before a shared pause, send
 coordinates or write hero state. The extra handshake affects wall time.
 
+### Order character placement after physics
+
+To test whether roster changes overlap the physics worker, add
+`--probe-physics` to both resume probes and use a new invitation.
+This requires matching game symbols. After the system posts physics
+work, the first position write from character selection waits for that
+worker to return to its event wait with no signal pending. A two-second
+timeout aborts the probe. Other position updates and normal play do
+not wait.
+
+Each local `[placement-v1]` entry identifies the last sample before
+the placement check (`after=0` if inactive) and whether it waited.
+A wait may cross a swap. Compare world entries in call order, then
+check positions after landing and individual pickup times across the
+pause. Use the same route with `--probe-resume` alone as a control.
+The two peers exchange no additional game data. This orders a local
+worker transition only and does not guarantee deterministic play.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.

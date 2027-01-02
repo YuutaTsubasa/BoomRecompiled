@@ -16,6 +16,28 @@ internal static class LanProbeTests
     private static readonly RemotePad P1 = new(VpadButtons.A, 1, -1, 0, 0);
     private static readonly RemotePad P2 = new(VpadButtons.B, 0, 0, -1, 1);
 
+    internal static void Physics()
+    {
+        const uint worker = 0x2000, other = 0x4000;
+        const string placement = "[placement-v1] after=0 waited=False";
+        var probe = new LanPhysics();
+        Equal(false, probe.Join(AUTOMATIC));
+        probe.Signal(worker);
+        probe.Idle(other);
+        Throws<InvalidDataException>(() => probe.Join(AUTOMATIC));
+        probe.Idle(worker);
+        Equal(false, probe.Join(AUTOMATIC));
+
+        var log = new List<string>();
+        var pickups = new LanPickups(log.Add, joinPhysics: true);
+        pickups.BeforeDispatch(LanPhysics.SET_POSITION, other, worker, other, AUTOMATIC);
+        pickups.BeforeDispatch(other, LanPhysics.PLACEMENT, worker, other, AUTOMATIC);
+        new LanPickups(log.Add).BeforeDispatch(LanPhysics.SET_POSITION, LanPhysics.PLACEMENT, worker, other, AUTOMATIC);
+        Equal(AUTOMATIC, log.Count);
+        pickups.BeforeDispatch(LanPhysics.SET_POSITION, LanPhysics.PLACEMENT, worker, other, AUTOMATIC);
+        Equal(placement, log.Single());
+    }
+
     internal static void Pair()
     {
         using var timeout = new CancellationTokenSource(TIMEOUT_MS);
