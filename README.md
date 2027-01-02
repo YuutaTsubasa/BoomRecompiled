@@ -125,7 +125,8 @@ presentation attempts.
 Choose these options in **Settings** for each game. Changes made from the
 in-game menu take effect when you select **Resume**.
 
-- **Aspect Ratio → 16:9** keeps the existing composition. **Widescreen**
+- **Aspect Ratio** defaults to **Widescreen** for games without saved video settings.
+  Choose **16:9** to keep the original composition. **Widescreen**
   adapts the 3D camera to the window in supported gameplay scenes. The HUD
   follows the left, center and right anchors along the top and bottom.
   Try Single Screen for the largest play area. Movies, menus and the

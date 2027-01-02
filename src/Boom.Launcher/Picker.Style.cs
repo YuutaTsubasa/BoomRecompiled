@@ -40,7 +40,6 @@ internal sealed unsafe partial class Picker
     private const int PROMPT_LEAN = 20, PROMPT_ALPHA = 215, UNDERLINE_LEFT = 488, UNDERLINE_TOP = 604;
     private const int UNDERLINE_WIDTH = 326, UNDERLINE_HEIGHT = 5, CENTER_X = 640, PROMPT_TEXT_TOP = 555;
     private const int PROMPT_SIZE = 36;
-    private const string PRESS_START = "PRESS START";
     private const int PROMPT_LIMIT = 241, LEFT_ARROW = 493, ARROW_Y = 577, ADVANCE = 1, RIGHT_ARROW = 787;
     private const int BACK_KEY_X = 67, KEY_Y = 677;
     private const int HINT_GAP = 16, HINT_TOP = 663, HINT_SIZE = 22;
@@ -48,7 +47,6 @@ internal sealed unsafe partial class Picker
     private const int START_KEY_X = 1101;
     private const string START_LABEL = "Start";
     private const int EXPANDED = 1, LOADING_FADE_ALPHA = 215, LOADING_TOP = 559, LOADING_SIZE = 27;
-    private const string OPENING_LABEL = "Opening main menu", LOADING_LABEL = "Loading game";
     private const int LOADING_LIMIT = 360, BAR_LEFT = 510, BAR_TOP = 612, BAR_WIDTH = 260, BAR_HEIGHT = 4;
     private const int TRAVEL = 100;
     private const float SPEED = .004f;
