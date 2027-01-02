@@ -5,12 +5,12 @@ namespace Boom.Wiiu;
 
 internal readonly record struct LanSample(long Draws, string Reads, string? Heroes, bool Coop = false);
 
-internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad? Pad)
+internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad? Pad, bool Live = false)
 {
     private const int FLAGS = sizeof(int), DRAW = FLAGS + sizeof(byte), READS = DRAW + sizeof(long);
     private const int HEROES = READS + SHA256.HashSizeInBytes, INPUT = HEROES + SHA256.HashSizeInBytes;
     internal const int SIZE = INPUT + RemotePad.BYTES;
-    private const byte PLAY = 1, OBSERVED = 2, COOP = 4, NONE = 0;
+    private const byte PLAY = 1, OBSERVED = 2, COOP = 4, LIVE = 8, NONE = 0;
     private const string BOTH = "both", NEITHER = "neither";
     private const string INVALID = "Invalid LAN frame or sequence.";
 
@@ -19,6 +19,7 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
         var data = new byte[SIZE];
         BinaryPrimitives.WriteInt32LittleEndian(data, Number);
         data[FLAGS] = Pad.HasValue ? PLAY : NONE;
+        if (Live) data[FLAGS] += LIVE;
         if (Sample.Coop) data[FLAGS] += COOP;
         BinaryPrimitives.WriteInt64LittleEndian(data.AsSpan(DRAW), Sample.Draws);
         Convert.FromHexString(Sample.Reads).CopyTo(data, READS);
@@ -35,25 +36,29 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
     internal static LanFrame Decode(ReadOnlySpan<byte> data, int expected)
     {
         if (data.Length != SIZE || BinaryPrimitives.ReadInt32LittleEndian(data) != expected ||
-            data[FLAGS] > PLAY + OBSERVED + COOP) throw new InvalidDataException(INVALID);
+            data[FLAGS] > PLAY + OBSERVED + COOP + LIVE ||
+            BitHelper.HasAny(data[FLAGS], LIVE) && !BitHelper.HasAny(data[FLAGS], PLAY)) throw new InvalidDataException(INVALID);
 
         var draws = BinaryPrimitives.ReadInt64LittleEndian(data[DRAW..]);
         var reads = Convert.ToHexString(data[READS..HEROES]);
         var heroes = BitHelper.HasAny(data[FLAGS], OBSERVED) ? Convert.ToHexString(data[HEROES..INPUT]) : null;
         return new(expected, new(draws, reads, heroes, BitHelper.HasAny(data[FLAGS], COOP)),
-            BitHelper.HasAny(data[FLAGS], PLAY) ? RemotePad.Decode(data[INPUT..]) : null);
+            BitHelper.HasAny(data[FLAGS], PLAY) ? RemotePad.Decode(data[INPUT..]) : null, BitHelper.HasAny(data[FLAGS], LIVE));
     }
 
     internal static (RemotePad Host, RemotePad Guest)? Exchange(Stream stream, bool host, LanFrame local,
         Action<string> log)
     {
         const string mismatch = "LAN routes ended on different frames.";
+        const string mismatchLive = "LAN routes disagree on live input.";
         var outgoing = local.Encode();
         stream.Write(outgoing);
         var incoming = new byte[SIZE];
         stream.ReadExactly(incoming);
         var peer = Decode(incoming, local.Number);
         var own = Decode(outgoing, local.Number);
+        if (own.Live != peer.Live) throw new InvalidDataException(mismatchLive);
+
         if (own.Pad.HasValue != peer.Pad.HasValue) throw new InvalidDataException(mismatch);
 
         return host ? _Compare(own, peer, outgoing, incoming, log) : _Compare(peer, own, incoming, outgoing, log);

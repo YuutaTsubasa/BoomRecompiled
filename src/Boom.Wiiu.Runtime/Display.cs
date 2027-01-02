@@ -115,7 +115,8 @@ internal static unsafe partial class Display
         return NO_INPUT;
     }
     internal static readonly StoryInput? STORY =
-        GameLaunch.Arguments.Contains("--headless") && GameLaunch.Arguments.Contains("--step-input") ? new() : null;
+        GameLaunch.Arguments.Contains("--step-input") &&
+        (GameLaunch.Arguments.Contains("--headless") || GameLaunch.Arguments.Contains(LanLive.OPTION)) ? new() : null;
     private static bool _scriptStick;
 
     public static readonly HashSet<int> SCREENSHOT_FRAMES = new();

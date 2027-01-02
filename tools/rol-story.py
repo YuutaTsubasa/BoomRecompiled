@@ -52,6 +52,8 @@ MAX_INVITE_BYTES = 192
 
 
 def probe_options(args):
+    if args.probe_live and not args.probe_serial:
+        raise ValueError("Live input requires --probe-serial.")
     if args.probe_physics and args.probe_serial:
         raise ValueError("Select only one physics probe.")
     if (args.probe_physics or args.probe_serial) and not args.probe_resume:
@@ -82,6 +84,8 @@ def probe_options(args):
             prefix = b"boom-lc-physics-v1~"
         if args.probe_serial:
             prefix = b"boom-lc-serial-v1~"
+        if args.probe_live:
+            prefix = b"boom-lc-live-v1~"
         if len(invite) > MAX_INVITE_BYTES or not invite.startswith(prefix):
             raise ValueError("Use a matching LC probe invitation.")
         return invite
@@ -100,6 +104,9 @@ def play(args):
     if not rpx.is_file() or not args.app.is_file():
         raise ValueError("Prepare the game in this portable launcher first.")
     batches = plan(args.route.read_text(encoding="utf-8-sig"))
+    if args.probe_live and not any(re.fullmatch(r"[1-9][0-9]* +@live(?: +\*\*?)?", line)
+                                   for batch in batches for line in batch):
+        raise ValueError("Add a bounded N @live segment to both routes.")
     WORK.mkdir(exist_ok=True)
     prefix = datetime.date.today().isoformat() + "-story-"
     folder = Path(tempfile.mkdtemp(prefix=prefix, dir=WORK))
@@ -115,7 +122,8 @@ def play(args):
     if not args.interactive:
         submit(folder, ["stop"])
     cmd = [str(args.app.resolve()), "--run-local", "rol", "--rpx", str(rpx),
-           "--wux", files["Image"], "--main-menu", "--headless", "--layout", "Single", "--step-input", "--log", "play.log"]
+           "--wux", files["Image"], "--main-menu", "--step-input", "--log", "play.log"]
+    cmd.extend(["--probe-live", "--layout", "SideBySide"] if args.probe_live else ["--headless", "--layout", "Single"])
     if files.get("DiscKey") and files.get("CommonKey"):
         cmd.extend(["--disc-key", files["DiscKey"], "--common-key", files["CommonKey"]])
     if args.vulkan:
@@ -462,6 +470,7 @@ def main():
     start.add_argument("--binding", type=Path)
     start.add_argument("--resume", type=Path, help="Previous isolated run containing save/game_01.sav")
     start.add_argument("--interactive", action="store_true")
+    start.add_argument("--probe-live", action="store_true", help="Show both screens and read this PC's primary pad during N @live")
     start.add_argument("--probe-serial", action="store_true", help="Wait for physics on each system dispatch")
     start.add_argument("--probe-physics", action="store_true", help="Wait for physics before roster placement")
     start.add_argument("--probe-resume", action="store_true", help="Synchronize co-op resume on neutral input")

@@ -5,7 +5,7 @@ using static Boom.Tests.Check;
 
 namespace Boom.Tests;
 
-internal static class LanProbeTests
+internal static partial class LanProbeTests
 {
     private const int TIMEOUT_MS = 5000, FRAME = 42, DIGEST_LENGTH = 64, AUTOMATIC = 0;
     private const string GUEST = "guest=";
@@ -61,6 +61,7 @@ internal static class LanProbeTests
         _Resume(host, guest);
         _Anchored(host, guest);
         _Rings(host, guest);
+        _Live(host, guest);
         var sent = new List<string>();
         var received = new List<string>();
         var first = new LanFrame(FRAME, SAMPLE, P1);

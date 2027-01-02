@@ -2,6 +2,7 @@
 import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 from argparse import Namespace
 from pathlib import Path
 
@@ -9,9 +10,49 @@ story = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-stor
 
 
 class ProbeOptionsTests(unittest.TestCase):
+    def test_live_runner(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            app = root / "test.exe"
+            app.touch()
+            rpx = root / "__work__/rol/portable-v3/code/WiiULauncher.rpx"
+            rpx.parent.mkdir(parents=True)
+            rpx.touch()
+            binding = root / "binding.json"
+            binding.write_text('{"Image":"test"}', encoding="ascii")
+            route = root / "route"
+            flags = ["--replay-probe", "--probe-align", "--probe-pickups", "--probe-fixed30",
+                     "--probe-resume", "--probe-serial", "--probe-listen", "127.0.0.1:27316"]
+            args = ["story", "run", str(app), str(route), "--binding", str(binding), *flags]
+
+            def start(cmd, *, cwd, **kwargs):
+                (cwd / "play.log").write_text("[story] stopped at 51\n", encoding="ascii")
+                self.assertEqual((cwd / "step-00002.txt").read_text(), "stop\n")
+                return proc
+
+            main = story["main"]
+            with (patch.dict(main.__globals__, WORK=root / "trials"),
+                  patch("subprocess.Popen", side_effect=start) as launch,
+                  patch("builtins.print"), patch("sys.argv", args)):
+                proc = launch.return_value
+                proc.wait.return_value = 0
+                route.write_text("50 .", encoding="ascii")
+                main()
+                self.assertIn("--headless", launch.call_args.args[0])
+                args.append("--probe-live")
+                with self.assertRaisesRegex(ValueError, "@live"):
+                    main()
+                launch.assert_called_once()
+                route.write_text("1 .\n49 @live", encoding="ascii")
+                main()
+                cmd = launch.call_args.args[0]
+                self.assertNotIn("--headless", cmd)
+                self.assertIn("--probe-live", cmd)
+                self.assertEqual(cmd[cmd.index("--layout") + 1], "SideBySide")
+
     def test_roles(self):
         options = story["probe_options"]
-        args = Namespace(probe_serial=False, probe_physics=False, probe_resume=False, probe_fixed30=False,
+        args = Namespace(probe_live=False, probe_serial=False, probe_physics=False, probe_resume=False, probe_fixed30=False,
                          probe_pickups=False, probe_rings=False, resume=None, probe_listen=None, probe_join=None, probe_align=True,
                          replay_probe=True, interactive=False)
         with self.assertRaises(ValueError):
@@ -60,6 +101,18 @@ class ProbeOptionsTests(unittest.TestCase):
                 options(args)
             args.probe_resume = True
             self.assertEqual(options(args), serial)
+            args.probe_live = True
+            with self.assertRaises(ValueError):
+                options(args)
+            live = b"boom-lc-live-v1~code"
+            args.probe_join.write_bytes(live)
+            self.assertEqual(options(args), live)
+            args.probe_serial = False
+            with self.assertRaises(ValueError):
+                options(args)
+            args.probe_serial = True
+            args.probe_live = False
+            args.probe_join.write_bytes(serial)
             args.probe_physics = True
             with self.assertRaises(ValueError):
                 options(args)

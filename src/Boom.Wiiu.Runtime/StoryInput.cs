@@ -16,7 +16,9 @@ internal sealed class StoryInput
     private int _batch;
     private PadStep _current;
 
-    internal StoryInput() => _lan = new(() => LanProbe.Open(_interactive));
+    internal LanLive? Live { get; } = GameLaunch.Arguments.Contains(LanLive.OPTION) ? new() : null;
+
+    internal StoryInput() => _lan = new(() => LanProbe.Open(_interactive, Live));
 
     internal void Opened(string path) => _clock.Opened(path);
 
