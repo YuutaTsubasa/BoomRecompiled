@@ -8,6 +8,8 @@ internal static unsafe partial class Vulkan
     {
         private const uint REGION = 16 * 1024 * 1024, CHUNK = 2 * 1024 * 1024, OVERLAP = 8192;
         private const int MAX_COMPILES = 64, MAX_REGIONS = 16, HEADER = 32, WORD = sizeof(uint);
+        private const int FAST_PROCESSORS = 8, SCANS = 4, BATCH = 8, SINGLE = 1;
+        internal static readonly bool BATCH_ENABLED = Environment.ProcessorCount >= FAST_PROCESSORS;
         private readonly byte[] _scratch = new byte[STAGE_LIMIT];
         private readonly HashSet<uint> _regions = [];
         private readonly Queue<uint> _chunks = [];
@@ -54,22 +56,34 @@ internal static unsafe partial class Vulkan
                 return;
             }
 
-            if (_queue.Count == NO_BYTES && _chunks.TryDequeue(out var address))
-            {
-                var length = Math.Min(CHUNK + OVERLAP, Runtime.DEFAULT_HEAP_END - address);
-                if (M.IsMapped(address, length))
-                    GfdVariants.FindMeshes(M.Span(address, (int)length), (int)CHUNK, _queue);
-            }
+            var limit = Math.Min(BATCH_ENABLED ? BATCH : SINGLE, Math.Min(_remaining, MAX_COMPILES - _compiled));
+            _Scan(BATCH_ENABLED ? SCANS : SINGLE, limit);
+            if (_queue.Count == NO_BYTES) return;
 
-            if (!_queue.TryDequeue(out var mesh)) return;
+            var doublePixels = RenderQuality.CURRENT.Television != RenderQuality.NATIVE;
+            var work = Enumerable.Range(NO_BYTES, Math.Min(limit, _queue.Count))
+                .Select(_ => _Snapshot(_queue.Dequeue(), doublePixels)).OfType<Func<StageWorker.Result?>>().ToArray();
+            _remaining -= work.Length;
+            Worker.TryStart(work);
+        }
 
+        private void _Scan(int scans, int limit)
+        {
+            if (_queue.Count >= limit || !_chunks.TryDequeue(out var address)) return;
+
+            var length = Math.Min(CHUNK + OVERLAP, Runtime.DEFAULT_HEAP_END - address);
+            if (M.IsMapped(address, length))
+                GfdVariants.FindMeshes(M.Span(address, (int)length), (int)CHUNK, _queue);
+            if (scans <= SINGLE) return;
+
+            _Scan(scans - SINGLE, limit);
+        }
+
+        private Func<StageWorker.Result?>? _Snapshot(GfdVariants.Mesh mesh, bool doublePixels)
+        {
             var count = mesh.Layout == GfdVariants.MeshLayout.Static ? GfdVariants.STATIC_ATTRIBUTES : GfdVariants.SKIN_ATTRIBUTES;
             var layout = mesh.Fragment ? [] : _layouts.GetValueOrDefault(count);
-            if (layout == null) return;
-
-            _remaining--;
-            var doublePixels = RenderQuality.CURRENT.Television != RenderQuality.NATIVE;
-            Worker.TryStart(() => _Compile(mesh, layout, doublePixels));
+            return layout == null ? null : () => _Compile(mesh, layout, doublePixels);
         }
 
         internal bool StartPixel(string source, IReadOnlySet<string> seen)

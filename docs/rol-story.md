@@ -18,6 +18,27 @@ into the new run. A resumed run counts as a checkpoint test only.
 Use [the replay probe](netplay-replay.md) to compare controller reads and
 sampled guest state across two noninteractive runs of the same route.
 
+## Excavation Site timing
+
+For a checkpoint comparison use the same File 1, layout, driver, and
+native frame rate for both visits. Start with empty application caches
+in a separate local installation. Exit and restart that installation for
+the warm visit. Keep the driver cache intact. Record the transition,
+first ten seconds of movement, and following five seconds separately.
+Use a separate capture run to locate the fade and verify the route.
+Repeat with at least three fresh installations per renderer. Include
+outliers and note any difference in the path taken.
+
+In Vulkan, the first view can be followed by a burst of new mesh
+programs as the camera turns. Compare whole frame time, time in stage
+compilation, and the draw that first uses each pipeline. On hosts with
+at least eight logical processors one background worker can prepare up
+to eight mesh candidates per batch while pipeline prediction runs.
+It uses copies of shader data collected on the render thread. The
+existing per-scene limits on regions, candidates, and compiles still
+apply. Lookup accepts a completed result only for the requested stage
+and source. An unfinished prediction never blocks lookup.
+
 ## OpenGL timing
 
 Run `python tools/rol-gl-stats.py $run --first 1 --last 900` on a local

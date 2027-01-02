@@ -137,6 +137,14 @@ internal static partial class ShaderTests
             Equal(marker, worker.Take(pixel)!.Single());
             Equal(true, worker.Take(pixel) == null);
 
+            Equal(false, worker.TryStart());
+            Equal(true, worker.TryStart(Compile, () => null, () => new(other, [marker])));
+            Equal(false, worker.TryStart(Compile));
+            worker.Finish();
+            Equal(marker, worker.Take(other)!.Single());
+            Equal(marker, worker.Take(pixel)!.Single());
+            Equal(true, worker.Take(pixel) == null);
+
             File.WriteAllBytes(pixel, [marker]);
             Equal(false, Start());
         }

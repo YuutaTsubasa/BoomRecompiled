@@ -6,7 +6,7 @@ internal sealed class StageWorker
 
     private const int MIN_PROCESSORS = 4;
     private readonly Dictionary<string, byte[]> _ready = [];
-    private Task<Result?>? _job;
+    private Task<Result?[]>? _job;
 
     internal bool Busy => _job is { IsCompleted: false };
 
@@ -17,17 +17,22 @@ internal sealed class StageWorker
         return TryStart(compile);
     }
 
-    internal bool TryStart(Func<Result?> compile)
+    internal bool TryStart(params Func<Result?>[] work)
     {
-        if (_job != null) return false;
+        if (_job != null || work.Length == 0) return false;
 
-        _job = Task.Run(compile);
+        _job = Task.Run(() => Array.ConvertAll(work, compile => compile()));
         return true;
     }
 
     internal void Finish()
     {
-        if (_job?.GetAwaiter().GetResult() is { } result) _ready.TryAdd(result.Key, result.Data);
+        if (_job == null) return;
+
+        Array.ForEach(_job.GetAwaiter().GetResult(), value =>
+        {
+            if (value is { } result) _ready.TryAdd(result.Key, result.Data);
+        });
         _job = null;
     }
 
