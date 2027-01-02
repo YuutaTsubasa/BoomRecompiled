@@ -62,6 +62,8 @@ internal static partial class LanProbeTests
         _Anchored(host, guest);
         _Rings(host, guest);
         _Live(host, guest);
+        _Versions(host, guest);
+        _Play(host, guest);
         var sent = new List<string>();
         var received = new List<string>();
         var first = new LanFrame(FRAME, SAMPLE, P1);

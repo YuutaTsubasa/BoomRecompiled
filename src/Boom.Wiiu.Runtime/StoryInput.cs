@@ -29,7 +29,7 @@ internal sealed class StoryInput
         try
         {
             var lan = _lan.Value!;
-            if (lan.Tick(++_swap) is { } tick) lan.Advance(tick, default(PadStep));
+            if (lan.Tick(++_swap) is { } tick) lan.Play(tick);
         }
         catch (Exception ex)
         {

@@ -14,6 +14,22 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
     private const string BOTH = "both", NEITHER = "neither";
     private const string INVALID = "Invalid LAN frame or sequence.";
 
+    internal static (RemotePad Host, RemotePad Guest) ExchangeLive(Stream stream, bool host, int number, RemotePad local)
+    {
+        const int offset = sizeof(int), size = offset + RemotePad.BYTES;
+        Span<byte> packet = stackalloc byte[size];
+        BinaryPrimitives.WriteInt32LittleEndian(packet, number);
+        var input = packet[offset..];
+        local.Encode(input);
+        var own = RemotePad.Decode(input);
+        stream.Write(packet);
+        stream.ReadExactly(packet);
+        if (BinaryPrimitives.ReadInt32LittleEndian(packet) != number) throw new InvalidDataException(INVALID);
+
+        var peer = RemotePad.Decode(input);
+        return host ? (own, peer) : (peer, own);
+    }
+
     internal byte[] Encode()
     {
         var data = new byte[SIZE];

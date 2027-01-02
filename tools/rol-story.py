@@ -85,7 +85,7 @@ def probe_options(args):
         if args.probe_serial:
             prefix = b"boom-lc-serial-v1~"
         if args.probe_live:
-            prefix = b"boom-lc-live-v3~"
+            prefix = b"boom-lc-live-v4~"
         if len(invite) > MAX_INVITE_BYTES or not invite.startswith(prefix):
             raise ValueError("Use a matching LC probe invitation.")
         return invite

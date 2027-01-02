@@ -75,6 +75,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanArrival.cs" Link="LanArrival.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanSession.cs" Link="LanSession.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LanDecisions.cs" Link="LanDecisions.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanSave.cs" Link="LanSave.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanPhysics.cs" Link="LanPhysics.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanLive.cs" Link="LanLive.cs" />

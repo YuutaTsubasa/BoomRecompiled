@@ -11,7 +11,7 @@ internal sealed class LanProbe : IDisposable
     private const string LISTEN = "--probe-listen", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
     private const string EVENT_PREFIX = "boom-lc-pickups-v1";
-    private const string LIVE_PREFIX = "boom-lc-live-v3";
+    private const string LIVE_PREFIX = "boom-lc-live-v4";
     private const string SERIAL = "--probe-serial", SERIAL_PREFIX = "boom-lc-serial-v1";
     private const string PHYSICS = "--probe-physics", PHYSICS_PREFIX = "boom-lc-physics-v1";
     private const string RESUME = "--probe-resume", RESUME_PREFIX = "boom-lc-resume-v1";
@@ -21,9 +21,12 @@ internal sealed class LanProbe : IDisposable
     private const int CONNECT_MS = 120000, FRAME_MS = 60000;
     private const ulong NO_EXTENSION = 0;
     private const int SINGLE_ROLE = 1, INACTIVE = 0;
-    internal static ulong StartupAllowance => Display.STORY != null && ReplayProbe.ACTIVE != null &&
+    internal static ulong StartupAllowance => LanSession.Requested ? LanRoom.CONNECT_MS : _ProbeAllowance();
+
+    private static ulong _ProbeAllowance() => Display.STORY != null && ReplayProbe.ACTIVE != null &&
         GameLaunch.Arguments.Any(arg => arg is LISTEN or JOIN) ? CONNECT_MS : NO_EXTENSION;
 
+    internal static bool DecisionsReady { get; set; }
     private readonly bool _host;
     internal static volatile LanPickups? Pickups;
     private readonly Stream _stream;
@@ -100,7 +103,7 @@ internal sealed class LanProbe : IDisposable
             throw new InvalidOperationException(INVALID);
 
         var mode = _Mode(args);
-        if (live != null && (mode != Mode.Serial || Runtime.Coop?.PauseProbeSupported != true))
+        if (live != null && (mode != Mode.Serial || !DecisionsReady || Runtime.Coop?.PauseProbeSupported != true))
             throw new InvalidOperationException(INVALID);
 
         return new(join ? null : args[listen + 1], mode, live);
@@ -110,7 +113,7 @@ internal sealed class LanProbe : IDisposable
     {
         const string unsupported = "Unsupported LC LAN configuration.";
         const string probe = "--probe-", scripted = "--step-input", replay = "--replay-probe";
-        if (live == null || Runtime.Coop?.PauseProbeSupported != true ||
+        if (live == null || !DecisionsReady || Runtime.Coop?.PauseProbeSupported != true ||
             args.Any(arg => arg is scripted or replay || arg.StartsWith(probe, StringComparison.Ordinal)))
             throw new InvalidOperationException(unsupported);
 
@@ -165,7 +168,8 @@ internal sealed class LanProbe : IDisposable
     {
         if (_arrival == null) return swap;
 
-        var tick = _arrival.Tick(swap, ReplayProbe.ACTIVE!.Sample.Heroes != null, _stream, Log.Write);
+        var ready = LanSession.Requested ? Runtime.Coop?.HasRoster == true : ReplayProbe.ACTIVE!.Sample.Heroes != null;
+        var tick = _arrival.Tick(swap, ready, _stream, Log.Write);
         if (tick is not { } current)
         {
             _Apply(default, default);
@@ -176,12 +180,22 @@ internal sealed class LanProbe : IDisposable
 
         if (_resume.Waiting) return _WaitForStep(current);
 
-        var observed = ReplayProbe.ACTIVE.Sample.Coop && Runtime.Coop?.CanReadRings == true;
+        var playing = LanSession.Requested ? Runtime.Coop?.Active == true : ReplayProbe.ACTIVE!.Sample.Coop;
+        var observed = playing && Runtime.Coop?.CanReadRings == true;
         var clock = observed ? Pickups?.Clock : null;
         var paused = clock?.Paused;
         var canWait = _applied == default || _live != null && clock != null &&
             LanResume.CanHold(_applied, paused, clock.Advancing);
         return _resume.Tick(current, paused, canWait, _stream, Log.Write);
+    }
+
+    internal void Play(int frame)
+    {
+        var local = _live!.Take(Environment.TickCount64);
+        _applied = LanFrame.ExchangeLive(_stream, _host, frame, local);
+        var ready = Runtime.Coop is { CanReadRings: true, HasRoster: true };
+        Pickups!.Sample(ready ? frame : INACTIVE);
+        _Apply(_applied.Host, _applied.Guest);
     }
 
     internal void Advance(int frame, PadStep? step)
@@ -196,8 +210,7 @@ internal sealed class LanProbe : IDisposable
             { } s => new(s.Buttons, s.Lx, s.Ly, s.Rx, s.Ry)
         };
         var sample = ReplayProbe.ACTIVE!.Sample;
-        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad, active),
-            LanSession.Requested ? null : Log.Write);
+        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad, active), Log.Write);
         if (_rings != null)
         {
             var observed = Runtime.Coop?.CanReadRings == true && sample.Heroes != null;

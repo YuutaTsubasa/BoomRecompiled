@@ -456,7 +456,18 @@ and the first running swap must have exactly one. A mismatch with
 other controls held or inconsistent step counts stops the probe.
 
 This applies to both scripted and live inputs under `--probe-live`.
-Generate a fresh v3 live invitation. Earlier live peers cannot join.
+Generate a fresh v4 live invitation. Earlier live peers cannot join.
+
+The live probe and [desktop LAN mode](lan-play.md) run the original random
+calls, then substitute repeatable samples at the verified first-stage enemy
+steering and damage-ring call sites. Each entity and call site has a separate
+sequence. Compare hit times and velocities as well as totals. The same number
+of collected rings does not prove that the same objects were collected.
+
+The launcher uses a separate invitation format. During play it exchanges
+a frame number and a quantized pad with the peer. Both sides apply the
+same quantization to local and remote input. Only the developer probe sends
+diagnostic digests or compares ring statistics.
 
 In a supported opening-stage run, the live probe gives positive pause
 menu animation updates a fixed 1/30-second step. The engine can otherwise

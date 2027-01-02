@@ -41,7 +41,8 @@ internal static partial class Fs
     private static readonly ConcurrentDictionary<uint, OpenFile> FILES = new();
     private static readonly ConcurrentDictionary<uint, OpenDir> DIRS = new();
     private static int _nextHandle = FIRST_HANDLE;
-    public static string SaveRoot = SAVE_DIRECTORY;
+    private static readonly LanSave? SESSION = LanSession.Requested ? new() : null;
+    public static string SaveRoot => SESSION?.Root ?? SAVE_DIRECTORY;
     internal static bool FirstLoadMod => _content is ModContent { ReplacesFirstLoad: true };
 
     private static void _EnsureDisc()
@@ -60,12 +61,12 @@ internal static partial class Fs
             var content = WiiUContent.Open(path, options.DiscKeyPath, options.CommonKeyPath);
             try
             {
-                var mods = Environment.GetEnvironmentVariable(ModLibrary.SETTING);
+                var mods = SESSION != null ? null : Environment.GetEnvironmentVariable(ModLibrary.SETTING);
                 var library = string.IsNullOrEmpty(mods) ? null : new ModLibrary(mods, LYRIC);
                 content = ModContent.Mount(content, library, name => Log.Write(MOD_LOG + name),
-                    name => Log.Write(SKIP_LOG + name), GameLaunch.Arguments.Contains(ModContent.LUMINOUS_STYLE));
+                    name => Log.Write(SKIP_LOG + name), SESSION == null && GameLaunch.Arguments.Contains(ModContent.LUMINOUS_STYLE));
 
-                _OpenAddOnContent(path, content);
+                if (SESSION == null) _OpenAddOnContent(path, content);
                 _Mount(content);
             }
             catch
@@ -106,6 +107,7 @@ internal static partial class Fs
             _addOn?.Dispose();
             _addOn = null;
             content?.Dispose();
+            SESSION?.Dispose();
         }
         finally { CONTENT_LOCK.ExitWriteLock(); }
     }
@@ -120,10 +122,13 @@ internal static partial class Fs
         return path[VOLUME_PREFIX..].TrimEnd(SLASH);
     }
 
-    private static string? _HostPath(string path) =>
-        path.StartsWith(SAVE_VOLUME, StringComparison.OrdinalIgnoreCase)
-            ? Path.Combine(SaveRoot, path[SAVE_LENGTH..].TrimStart(SLASH).Replace(SLASH, Path.DirectorySeparatorChar))
-            : null;
+    private static string? _HostPath(string path)
+    {
+        if (!path.StartsWith(SAVE_VOLUME, StringComparison.OrdinalIgnoreCase)) return null;
+
+        var relative = path[SAVE_LENGTH..].TrimStart(SLASH).Replace(SLASH, Path.DirectorySeparatorChar);
+        return SESSION == null ? Path.Combine(SaveRoot, relative) : SESSION.Resolve(relative);
+    }
 
     private static string _cwd = CONTENT;
 

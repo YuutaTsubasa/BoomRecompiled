@@ -259,6 +259,7 @@ internal static unsafe partial class Display
 
         if (MenuStartup.ReturnToLauncher(in e)) { Threads.Exit(EXIT_OK); return true; }
 
+        if (!waiting && LanSession.Requested) _LanShortcut(e);
         if (!waiting && STORY?.Live == null)
         {
             if (GameOverlay.Handle(e, out var released)) return false;
@@ -296,6 +297,19 @@ internal static unsafe partial class Display
         }
 
         return false;
+    }
+
+    private static void _LanShortcut(SDL_Event e)
+    {
+        if ((SDL_EventType)e.type != SDL_EventType.SDL_EVENT_KEY_DOWN || e.key.repeat) return;
+
+        var key = e.key.scancode;
+        if (key == SDL_Scancode.SDL_SCANCODE_ESCAPE && STORY?.Live?.Active == false) Threads.Exit(EXIT_OK);
+        if (key == SDL_Scancode.SDL_SCANCODE_F2) _expand = !_expand;
+        if (key != SDL_Scancode.SDL_SCANCODE_F3) return;
+
+        _mode = _mode.Next();
+        _expand = false;
     }
 
     private static void _LayoutKey(SDL_Scancode code, SDL_Keymod modifiers)

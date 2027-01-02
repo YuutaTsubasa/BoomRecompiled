@@ -24,9 +24,11 @@ internal sealed class LanPickups(Action<string>? log, bool fixedStep = false, bo
     private const string POINT = "{0}:{1:R},{2:R},{3:R}", HERO = "{0}:{1}";
     internal static readonly bool REQUESTED = LanSession.Requested || GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
-    internal readonly LanClock Clock = new(fixedStep, traceHeroes ? log : null, syncPause);
+    internal readonly LanClock Clock = new(fixedStep, traceHeroes ? log : null, syncPause, diagnostics: log != null);
     internal readonly LanPhysics? Physics = physics;
     private volatile int _tick;
+    private readonly LanDecisions _choices = new();
+    internal LanDecisions? Decisions => _tick == FIRST ? null : _choices;
 
     internal void BeforeDispatch(uint target, uint caller, uint instance, uint flags, double delta)
     {

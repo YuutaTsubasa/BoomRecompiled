@@ -10,8 +10,9 @@ games can fall out of sync.
 
 - Use two computers on the same trusted private network. Install the same
   desktop build and [prepare the same US revision](local-games.md#rise-of-lyric-sources)
-  of the game on both. For the first test, use the US base game and leave
-  mods off.
+  of the game on both. Use the US base game. Mods, add-ons, linked progress,
+  movement boosts and native 60 FPS stay off for the session. Your
+  single-player settings, achievements and save slots stay separate.
 - On **each** computer, open **Controls** and check the keyboard or gamepad
   assigned to **P1**. Both players use their own P1 bindings.
 - Save anything you need from the host clipboard. Starting a host session
@@ -26,13 +27,18 @@ games can fall out of sync.
 3. The guest copies the entire invitation, then chooses **Join LAN Game**
    to read it from the clipboard. The host waits up to two minutes. If the
    connection fails or times out, host a new game for a fresh invitation.
+   Press **Esc** to cancel while waiting for a peer.
 4. The host (P1) starts Story Mode. Once the host can move, the guest
    presses **Plus** (default **Enter**) to join as P2. Keep the game window
    focused on each computer while playing.
 
+Use **F2** to toggle the GamePad view or **F3** to cycle layouts locally.
+These changes last for the session. Mouse, touch and the in-game launcher
+overlay are unavailable during LAN play.
+
 Each game waits for the other, so a slow computer or network can slow
 both players down. If the players see different events or positions, end
-the session on both machines and start again. For two players sharing one
+the session by closing the game windows and start again with a fresh invitation. For two players sharing one
 computer or for Team Challenges, use
 [local multiplayer](../README.md#rise-of-lyric-local-multiplayer-desktop).
 
