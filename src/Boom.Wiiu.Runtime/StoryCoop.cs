@@ -159,6 +159,10 @@ internal sealed class StoryCoop
         return players;
     }
 
+    internal bool HasRoster => _supported && _area != Area.Other &&
+        (_Human(M.R32(ROSTER)) != null || _Human(M.R32(TAILS)) != null ||
+         _Human(M.R32(KNUCKLES)) != null || _Human(M.R32(AMY)) != null);
+
     internal uint[]? ReplayHeroes()
     {
         const uint state = 0x1B48, speed = 0x161C, missing = uint.MaxValue, actorBytes = HUMAN + sizeof(byte);

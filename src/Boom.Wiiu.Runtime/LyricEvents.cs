@@ -10,7 +10,7 @@ internal static class LyricEvents
     private const int EMPTY = 0, STEP = 1;
     private const long INTERVAL = 200, RETRY = 3000;
     private const string UNLOCK = "[achievement] {0}: {1}", FAILED = "[achievement] Cannot save progress. Will retry.";
-    private static readonly string? PATH = Environment.GetEnvironmentVariable(LyricRecord.SETTING);
+    private static readonly string? PATH = LanSession.Requested ? null : Environment.GetEnvironmentVariable(LyricRecord.SETTING);
     private static readonly LyricRoute? ROUTE = Enabled ? new() : null;
     internal static LyricRoute? Route => ROUTE;
     private static readonly TaskCompletionSource<UnlockSound?> SOUND = new(TaskCreationOptions.RunContinuationsAsynchronously);

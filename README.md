@@ -80,7 +80,7 @@ For a WUX, including **Mobile Export**, provide both keys. For each missing key
 (disc key, then Wii U common key), select a **16-byte binary file** or
 copy your own **32 hexadecimal digits** and click **Paste Key** (Ctrl+V,
 Cmd+V on Mac). Spaces, tabs and line breaks are accepted. This also works
-in **Mobile Export**. The launcher reads the clipboard only when you paste
+in **Mobile Export**. The key dialog reads the clipboard only when you paste
 and leaves it unchanged. It stores pasted keys for linked games as local
 binary files under `__work__/launcher/keys/`. Keep this folder private.
 
@@ -353,9 +353,16 @@ or device path, check their order after restarting the game.
 - **Team Challenges** supports up to four players. At **Select Hero**, press
   the mapped **A** button on each extra device to join, then choose a hero.
 
-Open **Extras → Online Play → Create Room** on desktop to try
-[remote play](docs/remote-play.md). Invite friends through their browsers
-using a direct invitation or a private room server. Local play stays the default.
+### Rise of Lyric LAN Play (experimental)
+
+Two desktops on the same trusted network can try the opening of Story Mode.
+Each needs the same launcher build and US game revision. Each runs the game
+locally with a temporary save. The games can fall out of sync.
+
+Open **Extras → LAN Play → Host LAN Game**. After startup, the game copies
+a single-use invitation to the clipboard. Send it privately to the other
+player, who copies it and selects **Join LAN Game**. See the
+[LAN Play guide](docs/lan-play.md) for controls and limitations.
 
 ### Mouse camera and combat
 

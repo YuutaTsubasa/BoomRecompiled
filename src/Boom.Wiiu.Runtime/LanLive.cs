@@ -17,6 +17,8 @@ internal sealed class LanLive
         private set => Volatile.Write(ref field, value);
     }
 
+    internal void Start() => Active = true;
+
     internal PadStep Prepare(PadStep step)
     {
         lock (_gate)

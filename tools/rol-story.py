@@ -85,7 +85,7 @@ def probe_options(args):
         if args.probe_serial:
             prefix = b"boom-lc-serial-v1~"
         if args.probe_live:
-            prefix = b"boom-lc-live-v3~"
+            prefix = b"boom-lc-live-v4~"
         if len(invite) > MAX_INVITE_BYTES or not invite.startswith(prefix):
             raise ValueError("Use a matching LC probe invitation.")
         return invite
@@ -152,8 +152,6 @@ def play(args):
     if args.interactive:
         cmd.append("--retry-step-input")
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")
-    if args.replay_probe:
-        env.pop("BOOM_REMOTE_PLAY", None)
     env.pop("BOOM_LAUNCHER_HWND", None)
     flags = subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS if os.name == "nt" else 0
     with (folder / "stderr.log").open("wb") as err:

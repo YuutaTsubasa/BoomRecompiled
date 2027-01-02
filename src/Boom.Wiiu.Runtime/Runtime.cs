@@ -49,7 +49,7 @@ public static unsafe partial class Runtime
     public static void ObserveLyric(Cpu cpu, uint pc) => Actions?.Observe(cpu, pc);
     public static bool KeepKnucklesAttack(uint actor, uint caller)
     {
-        bool fix = LiveOptions.Current.KnucklesFix;
+        var fix = !LanSession.Requested && LiveOptions.Current.KnucklesFix;
         if ((!fix && Actions == null) || Coop?.KeepKnucklesAttack(actor, caller) != true) return false;
 
         if (!fix) Actions?.Cancelled(actor);
@@ -75,6 +75,16 @@ public static unsafe partial class Runtime
         var name = string.Format(IMPORT_NAME, import.Library, import.Name);
         if (import.IsData) M.W32(import.Address, Hle.ThunkAddress(name));
         else Hle.RegisterImportAddress(import.Address, name);
+    }
+
+    private static void _ConfigureGameplay(IReadOnlyList<RplSymbol> symbols)
+    {
+        var live = LanSession.Requested || GameLaunch.Arguments.Contains(LanLive.OPTION);
+        LanProbe.DecisionsReady = live && Coop?.PauseProbeSupported == true &&
+            LanDecisions.Supported(symbols) && Guest.UseLanDecisions();
+        FrameLimit = LanSession.Requested ? null : NativeFrameLimit.Create(symbols);
+        Hub = LanSession.Requested ? null : HubRun.Create(symbols);
+        Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
     }
 
     public static int Run(RuntimeOptions options, uint[] addresses, delegate*<Cpu, void>[] entries, string[] importNames)
@@ -111,9 +121,7 @@ public static unsafe partial class Runtime
         Actions = Launcher.LyricEvents.Enabled && LyricHooks.Supported(symbols) ? new() : null;
         PhotoCamera.Configure(symbols);
         CraterTalk.Configure(symbols);
-        FrameLimit = NativeFrameLimit.Create(symbols);
-        Hub = HubRun.Create(symbols);
-        Guest.HubReturn = Hub?.ReturnAddress ?? HubRun.DISABLED;
+        _ConfigureGameplay(symbols);
         RoadNormalCopy = RoadNormal.CopyReturn(symbols);
         symbols.ForEach(sym =>
         {

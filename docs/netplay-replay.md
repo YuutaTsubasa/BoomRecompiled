@@ -20,8 +20,7 @@ swap.
 Run these commands sequentially. Each run prints a new directory and starts
 with an empty save. For gameplay, use the same longer route and pass the same
 `--resume DIRECTORY` to both runs. The runner copies File 1. Avoid interactive
-waits and live controllers. The probe option also clears `BOOM_REMOTE_PLAY`
-for the child process.
+waits and live controllers.
 
 ```powershell
 python tools/rol-story.py run __work__/host/BoomRecompiled.exe __work__/probe.route --replay-probe
@@ -68,8 +67,8 @@ introduces some logging overhead. It does not pause all worker threads.
 This developer experiment runs two independent instances of Rise of Lyric.
 Each machine needs its own prepared game and a matching probe build. Use
 the same region, revision, renderer and settings. Start with empty saves.
-The headless runner exchanges scripted input, with no browser or video
-stream. It does not provide a playable multiplayer menu or rollback.
+The headless runner exchanges scripted input. To try live controllers
+from the desktop launcher, see [LAN Play](lan-play.md).
 
 Give each machine a local route with **the same total frame count**. Use
 fixed button and stick steps only. Interactive input, touch and file-open
@@ -457,7 +456,18 @@ and the first running swap must have exactly one. A mismatch with
 other controls held or inconsistent step counts stops the probe.
 
 This applies to both scripted and live inputs under `--probe-live`.
-Generate a fresh v3 live invitation. Earlier live peers cannot join.
+Generate a fresh v4 live invitation. Earlier live peers cannot join.
+
+The live probe and [desktop LAN mode](lan-play.md) run the original random
+calls, then substitute repeatable samples at the verified first-stage enemy
+steering and damage-ring call sites. Each entity and call site has a separate
+sequence. Compare hit times and velocities as well as totals. The same number
+of collected rings does not prove that the same objects were collected.
+
+The launcher uses a separate invitation format. During play it exchanges
+a frame number and a quantized pad with the peer. Both sides apply the
+same quantization to local and remote input. Only the developer probe sends
+diagnostic digests or compares ring statistics.
 
 In a supported opening-stage run, the live probe gives positive pause
 menu animation updates a fixed 1/30-second step. The engine can otherwise

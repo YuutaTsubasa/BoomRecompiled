@@ -197,7 +197,7 @@ internal static unsafe partial class Renderer
     private static uint _Link(string vsSrc, string psSrc, out string vlog, out string flog, out string llog,
         out (long Start, long Restored, bool Hit)? sample)
     {
-        var profile = Display.STORY != null && !Vulkan.Requested;
+        var profile = Display.STORY is { Session: null } && !Vulkan.Requested;
         const long noTimestamp = 0;
         var start = profile ? Stopwatch.GetTimestamp() : noTimestamp;
         string? path = null;

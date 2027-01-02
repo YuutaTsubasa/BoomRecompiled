@@ -69,16 +69,25 @@ internal sealed partial class Library
     internal bool Native60 => bool.TryParse(_ReadSetting(NATIVE_60_SETTING), out var enabled) && enabled;
     internal void SaveNative60(bool value) => _SaveSetting(NATIVE_60_SETTING, value.ToString());
 
-    private void _AppendVideo(Game game, int version, ICollection<string> args)
+    private void _AppendSettings(Game game, int version, ICollection<string> args, bool lan)
     {
         var video = Video(game);
-        if (game.WiiU && version == WiiUContent.BASE_VERSION && Native60)
+        if (!lan && game.WiiU && version == WiiUContent.BASE_VERSION && Native60)
         {
             args.Add(LiveOptions.NATIVE_60);
             video = video with { Rate = VideoOptions.NATIVE };
         }
 
         video.Append(args);
+        if (lan) return;
+
+        CheckAwards(game, version);
+        if (game.WiiU) _AppendLyricOptions(args, version);
+        else
+        {
+            args.Add(RESOLUTION_OPTION);
+            args.Add(Resolution(game).ToString());
+        }
     }
 
     private const string LANGUAGE_SETTING = "rol.language";
@@ -159,10 +168,20 @@ internal sealed partial class Library
         environment.TryAdd(PROFILE_DELAY, LEVEL_PROFILE_SECONDS.ToString(HEX_SECONDS, System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    private void _ConfigureEnvironment(Game game, IDictionary<string, string?> environment)
+    private void _ConfigureEnvironment(Game game, IDictionary<string, string?> environment, bool lan)
     {
+        ExtraPages.ClearRoom(environment);
         environment[ControlMap.SETTING] = ControlPath(game);
         environment[DisplayPair.SETTINGS] = _DisplaysPath(game);
+        if (lan)
+        {
+            environment.Remove(LyricRecord.SETTING);
+            environment.Remove(LyricAddOn.FOLDER_SETTING);
+            environment.Remove(LyricAddOn.TICKET_SETTING);
+            environment.Remove(ModLibrary.SETTING);
+            return;
+        }
+
         environment[ModLibrary.SETTING] = Mods(game).Root;
         if (game.WiiU) _ConfigureAddOn(environment);
         if (game.WiiU && !MobileHost.Active)
@@ -206,17 +225,6 @@ internal sealed partial class Library
     internal bool PauseInBackground => bool.TryParse(_ReadSetting(BackgroundOptions.PAUSE), out var pause) && pause;
     internal void SaveMuteInBackground(bool value) => _SaveSetting(BackgroundOptions.MUTE, value.ToString());
     internal void SavePauseInBackground(bool value) => _SaveSetting(BackgroundOptions.PAUSE, value.ToString());
-
-    private const string ROOM_LOGO = "Boom-Logo.png";
-    internal string RoomLogo => Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, ROOM_LOGO));
-
-    internal string GuestPage(Stream stream)
-    {
-        const string guest = "Boom-Guest.html";
-        using var reader = new StreamReader(stream);
-        _SaveSetting(guest, reader.ReadToEnd());
-        return new Uri(Path.GetFullPath(Path.Combine(work, SETTINGS_DIRECTORY, guest))).AbsoluteUri;
-    }
 
     private string? _ReadSetting(Game game, string extension) => _ReadSetting(game.Id + extension);
     private string? _ReadSetting(string name)

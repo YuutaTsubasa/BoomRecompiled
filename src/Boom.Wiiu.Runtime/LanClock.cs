@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = null, bool syncPause = false)
+internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = null, bool syncPause = false, bool diagnostics = true)
 {
     internal readonly record struct Step(uint Address) : IDisposable
     {
@@ -66,7 +66,7 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
 
     private void _World(uint flags, double delta)
     {
-        _steps.Add(string.Format(CULTURE, PHYSICS, flags, delta));
+        if (diagnostics) _steps.Add(string.Format(CULTURE, PHYSICS, flags, delta));
         if (!double.IsFinite(delta) || delta <= NONE) return;
 
         _advancing++;
@@ -137,6 +137,8 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
         {
             if (!_active) return;
 
+            if (!diagnostics && target is not (SYSTEM or WORLD)) return;
+
             if (trace != null) _Trace(target, instance);
             switch (target)
             {
@@ -179,7 +181,7 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
         {
             var timer = Volatile.Read(ref _timer);
             var ready = tick > NONE && timer != NONE && M.IsMapped(timer, TIMER_BYTES) && M.IsMapped(UNIT, WORD);
-            var line = ready && _active ? _Format(tick, timer) : null;
+            var line = diagnostics && ready && _active ? _Format(tick, timer) : null;
             _active = ready;
             if (!ready) _pausedAtStart = null;
             if (line != null && trace != null)

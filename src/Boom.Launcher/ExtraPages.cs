@@ -79,7 +79,8 @@ internal sealed class ExtraPages
     internal bool Actionable => Current == ExtraSection.Online
         ? CanPlay(Room)
         : CanRestore || Browsing || Current == ExtraSection.Improvement && !Locked(Item);
-    internal bool CanPlay(RoomAction room) => room == RoomAction.Join || Bound;
+    internal bool NeedsBuild { get; set; }
+    internal bool CanPlay(RoomAction room) => Bound && (room == RoomAction.Local || !NeedsBuild);
     internal bool Locked(Improvement item) => item == Improvement.Interpolation
         ? Values.Native60
         : MovementReward.For(item)?.Locked(Awards) == true;
@@ -239,19 +240,26 @@ internal sealed class ExtraPages
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { Message = WRITE_ERROR; }
     }
 
-    internal bool ConfigureRoom(IDictionary<string, string?> environment)
+    internal static void ClearRoom(IDictionary<string, string?> environment)
     {
-        const string setting = "BOOM_REMOTE_PLAY", open = "BOOM_REMOTE_OPEN", port = "7845", enabled = "1";
-        if (Current != ExtraSection.Online || Room == RoomAction.Join || !Actionable) return false;
+        environment.Remove(Wiiu.LanRoom.HOST);
+        environment.Remove(Wiiu.LanRoom.JOIN);
+    }
 
-        if (Room == RoomAction.Local)
+    internal bool ConfigureRoom(IDictionary<string, string?> environment, Func<string?> clipboard)
+    {
+        ClearRoom(environment);
+        if (Current != ExtraSection.Online || !Actionable) return false;
+
+        if (Room == RoomAction.Create) environment[Wiiu.LanRoom.HOST] = Wiiu.LanRoom.ENABLED;
+        else if (Room == RoomAction.Join)
         {
-            environment.Remove(open);
-            return environment.Remove(setting);
+            var code = clipboard()?.Trim();
+            if (!Wiiu.LanRoom.ValidInvite(code)) return false;
+
+            environment[Wiiu.LanRoom.JOIN] = code;
         }
 
-        environment[setting] = port;
-        environment[open] = enabled;
         return true;
     }
 

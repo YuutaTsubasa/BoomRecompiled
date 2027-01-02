@@ -110,7 +110,10 @@ class ProbeOptionsTests(unittest.TestCase):
             args.probe_join.write_bytes(b"boom-lc-live-v2~code")
             with self.assertRaises(ValueError):
                 options(args)
-            live = b"boom-lc-live-v3~code"
+            args.probe_join.write_bytes(b"boom-lc-live-v3~code")
+            with self.assertRaises(ValueError):
+                options(args)
+            live = b"boom-lc-live-v4~code"
             args.probe_join.write_bytes(live)
             self.assertEqual(options(args), live)
             args.probe_serial = False

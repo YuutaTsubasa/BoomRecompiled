@@ -74,6 +74,9 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/NativeFrameLimit.cs" Link="NativeFrameLimit.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/HubRun.cs" Link="HubRun.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanArrival.cs" Link="LanArrival.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LanSession.cs" Link="LanSession.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LanDecisions.cs" Link="LanDecisions.cs" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/LanSave.cs" Link="LanSave.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanPhysics.cs" Link="LanPhysics.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanLive.cs" Link="LanLive.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanResume.cs" Link="LanResume.cs" />
@@ -83,8 +86,7 @@
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanRings.cs" Link="LanRings.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/LanFrame.cs" Link="LanFrame.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/PadStep.cs" Link="PadStep.cs" />
-    <Compile Include="../../src/Boom.Wiiu.Runtime/RemotePlay.cs" Link="RemotePlay.cs" />
-    <EmbeddedResource Include="../../tools/remote-play.html" LogicalName="Boom.Remote.html" />
+    <Compile Include="../../src/Boom.Wiiu.Runtime/RemotePad.cs" Link="RemotePad.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/Kpad.cs" Link="Kpad.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/MouseInput.cs" Link="MouseInput.cs" />
     <Compile Include="../../src/Boom.Wiiu.Runtime/EmbeddedPointer.cs" Link="EmbeddedPointer.cs" />

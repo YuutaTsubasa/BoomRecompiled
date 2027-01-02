@@ -18,12 +18,16 @@ internal static unsafe partial class Program
         private const string MESA_MESSAGE = "Zink failed. Check MESA_LOADER_DRIVER_OVERRIDE.";
         private const int ATTACH_FAILURE = 5;
         private const string WINDOW_MESSAGE = "Could not attach the game to this window.";
-        private const int TIMEOUT = 6;
+        private const int TIMEOUT = 6, NO_EXTENSION = 0;
+        private const string LAN_FAILURE = "LAN connection failed. Check your network and try a new invitation.";
+        private const string LAN_COPIED = "LAN invitation copied. Send it privately to one friend within two minutes.";
+        private const string LAN_CONNECTED = "LAN connected";
         private const string EXIT_MESSAGE = "Game exited with code {0}. Check play.log.";
 
         private readonly Stopwatch _timer = Stopwatch.StartNew();
         private readonly MenuPipe.MouseCaption _mouse = new();
         private bool _playing;
+        private string _caption = TITLE;
         private long _cancelledAt = NOT_CANCELLED;
         public string? Result { get; private set; }
         private bool _dual;
@@ -64,18 +68,25 @@ internal static unsafe partial class Program
             {
                 _CheckLink();
                 session.TakeIcon()?.Apply(window);
-                var rate = session.TakeRate();
-                if (rate >= 0)
-                {
-                    session.UpdateMouse(_mouse);
-                    SDL_SetWindowTitle(window, _mouse.Apply(MenuPipe.WithRate(TITLE, rate), Environment.TickCount64));
-                }
-
+                _UpdateCaption();
                 _SyncFullscreen();
                 return false;
             }
 
             return _Startup();
+        }
+
+        private void _UpdateCaption()
+        {
+            const string status = "{0}  |  {1}";
+            var signal = session.TakeLan();
+            var rate = session.TakeRate();
+            if (signal == null && rate < 0) return;
+
+            if (signal != null) _caption = string.Format(status, TITLE, signal == MenuPipe.Notice.LanCopied ? LAN_COPIED : LAN_CONNECTED);
+            session.UpdateMouse(_mouse);
+            var caption = rate < 0 ? _caption : MenuPipe.WithRate(_caption, rate);
+            SDL_SetWindowTitle(window, _mouse.Apply(caption, Environment.TickCount64));
         }
 
         private void _Settings(MenuPipe.Request request)
@@ -202,7 +213,7 @@ internal static unsafe partial class Program
 
         private bool _ReadyToShow() => !_playing && _cancelledAt < 0 && session.Playing;
 
-        private bool _TimedOut() => _timer.ElapsedMilliseconds > MenuPipe.StartupTimeoutMs ||
+        private bool _TimedOut() => _timer.ElapsedMilliseconds > MenuPipe.StartupTimeoutMs + (session.Lan ? Wiiu.LanRoom.CONNECT_MS : NO_EXTENSION) ||
             _cancelledAt >= 0 && _timer.ElapsedMilliseconds - _cancelledAt > SHUTDOWN_TIMEOUT_MS;
 
         private readonly ControlEvents _controls = new();
@@ -251,6 +262,7 @@ internal static unsafe partial class Program
                 GRAPHICS_FAILURE => GRAPHICS_MESSAGE,
                 ATTACH_FAILURE => WINDOW_MESSAGE,
                 TIMEOUT => TIMEOUT_MESSAGE,
+                Wiiu.LanRoom.FAILURE when session.Lan => LAN_FAILURE,
                 _ => string.Format(EXIT_MESSAGE, process.ExitCode)
             };
         }

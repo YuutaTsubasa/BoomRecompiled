@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using static SDL.SDL3;
+
 namespace Boom.Launcher;
 
 internal static unsafe partial class Program
@@ -47,9 +50,25 @@ internal static unsafe partial class Program
             _Prepare(game);
         }
 
+        private static string? _ClipboardInvite()
+        {
+            const int limit = 256;
+            var text = Unsafe_SDL_GetClipboardText();
+            if (text == null) return null;
+
+            try
+            {
+                var data = MemoryMarshal.CreateReadOnlySpanFromNullTerminated(text);
+                return data.Length <= limit ? System.Text.Encoding.UTF8.GetString(data) : null;
+            }
+            finally { SDL_free(text); }
+        }
+
         private void _StartGame(Game game, GameFiles current)
         {
-            var info = library.Start(game, current);
+            const string invalid = "Copy the host's complete LAN invitation, then select Join LAN Game.";
+            var room = view.Extras is { Current: ExtraSection.Online, Room: not RoomAction.Local } online ? online : null;
+            var info = library.Start(game, current, lan: room != null);
             if (MobileHost.Active)
             {
                 if (MobileHost.Ios) QueueGame(info);
@@ -63,21 +82,24 @@ internal static unsafe partial class Program
                 return;
             }
 
-            if (view.Extras is { Current: ExtraSection.Online } online && online.ConfigureRoom(info.Environment))
+            if (room != null)
             {
-                const string logo = "BOOM_REMOTE_LOGO";
-                if (online.Room == RoomAction.Create)
+                if (!room.ConfigureRoom(info.Environment, _ClipboardInvite))
                 {
-                    view.CacheRoomLogo(library.RoomLogo);
-                    info.Environment[logo] = library.RoomLogo;
+                    _message = invalid;
+                    return;
                 }
 
                 preloads.Reset(_selected);
+                _message = _Launch(this, window, parent, view, _selected, info, null);
+            }
+            else
+            {
+                var backups = library.Backups(game, current.Version);
+                _message = backups.Play(() => _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected)));
+                library.CheckAwards(game, current.Version);
             }
 
-            var backups = library.Backups(game, current.Version);
-            _message = backups.Play(() => _Launch(this, window, parent, view, _selected, info, preloads.Take(_selected)));
-            library.CheckAwards(game, current.Version);
             _controls.Reset();
             _displays[_selected] = library.Displays(game);
             view.RefreshDisplays();

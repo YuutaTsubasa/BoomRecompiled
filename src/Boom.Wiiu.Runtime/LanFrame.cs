@@ -14,6 +14,22 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
     private const string BOTH = "both", NEITHER = "neither";
     private const string INVALID = "Invalid LAN frame or sequence.";
 
+    internal static (RemotePad Host, RemotePad Guest) ExchangeLive(Stream stream, bool host, int number, RemotePad local)
+    {
+        const int offset = sizeof(int), size = offset + RemotePad.BYTES;
+        Span<byte> packet = stackalloc byte[size];
+        BinaryPrimitives.WriteInt32LittleEndian(packet, number);
+        var input = packet[offset..];
+        local.Encode(input);
+        var own = RemotePad.Decode(input);
+        stream.Write(packet);
+        stream.ReadExactly(packet);
+        if (BinaryPrimitives.ReadInt32LittleEndian(packet) != number) throw new InvalidDataException(INVALID);
+
+        var peer = RemotePad.Decode(input);
+        return host ? (own, peer) : (peer, own);
+    }
+
     internal byte[] Encode()
     {
         var data = new byte[SIZE];
@@ -47,7 +63,7 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
     }
 
     internal static (RemotePad Host, RemotePad Guest)? Exchange(Stream stream, bool host, LanFrame local,
-        Action<string> log)
+        Action<string>? log)
     {
         const string mismatch = "LAN routes ended on different frames.";
         const string mismatchLive = "LAN routes disagree on live input.";
@@ -65,7 +81,13 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
     }
 
     private static (RemotePad Host, RemotePad Guest)? _Compare(LanFrame first, LanFrame second,
-        byte[] hostBytes, byte[] guestBytes, Action<string> log)
+        byte[] hostBytes, byte[] guestBytes, Action<string>? log)
+    {
+        if (log != null) _Report(first, second, hostBytes, guestBytes, log);
+        return first.Pad is { } p1 && second.Pad is { } p2 ? (p1, p2) : null;
+    }
+
+    private static void _Report(LanFrame first, LanFrame second, byte[] hostBytes, byte[] guestBytes, Action<string> log)
     {
         const string report = "[lan-v1] {0} reads={1} draws={2} heroes={3} coop={4} pair={5}";
         const string unknown = "unavailable", same = "match", different = "different", partial = "one-sided", stop = "stop";
@@ -86,6 +108,5 @@ internal readonly record struct LanFrame(int Number, LanSample Sample, RemotePad
                 (false, false) => NEITHER,
                 _ => partial
             }, pair));
-        return first.Pad is { } p1 && second.Pad is { } p2 ? (p1, p2) : null;
     }
 }

@@ -22,6 +22,14 @@ internal sealed class GameSession : IDisposable
     private const int NO_SAMPLE = -1;
     private int _fps = NO_SAMPLE;
     private int _mouse = NO_SAMPLE;
+    private int _lan = NO_SAMPLE;
+
+    internal MenuPipe.Notice? TakeLan()
+    {
+        var signal = Interlocked.Exchange(ref _lan, NO_SAMPLE);
+        return signal == NO_SAMPLE ? null : (MenuPipe.Notice)signal;
+    }
+
     internal void UpdateMouse(MenuPipe.MouseCaption caption)
     {
         var notice = Interlocked.Exchange(ref _mouse, NO_SAMPLE);
@@ -65,11 +73,13 @@ internal sealed class GameSession : IDisposable
     public bool Parked => _parked.WaitOne(POLL_ONLY);
     public bool Expired => Process.HasExited || !Parked && Environment.TickCount64 - _started > MenuPipe.StartupTimeoutMs;
     public bool NeedsActivation => _snapshot != null && !_activated;
+    internal bool Lan { get; }
 
     public GameSession(nint parent, ProcessStartInfo info, Game? game = null, GameFiles? files = null)
     {
         if (OperatingSystem.IsIOS()) throw new PlatformNotSupportedException();
 
+        Lan = info.Environment.ContainsKey(Wiiu.LanRoom.HOST) || info.Environment.ContainsKey(Wiiu.LanRoom.JOIN);
         var name = SIGNAL_PREFIX + Guid.NewGuid().ToString(GUID_FORMAT);
         EventWaitHandle Signal(string suffix) => new(false, EventResetMode.ManualReset,
             MenuPipe.UseForLauncher ? null : name + suffix);
@@ -91,12 +101,19 @@ internal sealed class GameSession : IDisposable
             info.ArgumentList.Add(name);
             if (game != null && files != null) _snapshot = new PreloadFiles(info, game, files, name);
             Process = Process.Start(info) ?? throw new InvalidOperationException("Could not start the game.");
+            if (Lan) info.Environment.Remove(Wiiu.LanRoom.JOIN);
         }
         catch { Dispose(); throw; }
     }
 
     private void _Receive(MenuPipe.Notice signal)
     {
+        if (Lan && signal is MenuPipe.Notice.LanCopied or MenuPipe.Notice.LanConnected)
+        {
+            Interlocked.Exchange(ref _lan, (int)signal);
+            return;
+        }
+
         if (signal is >= MenuPipe.Notice.MouseCaptured and <= MenuPipe.Notice.MouseFailed)
         {
             Interlocked.Exchange(ref _mouse, (int)signal);

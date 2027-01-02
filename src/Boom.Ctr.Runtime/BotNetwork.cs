@@ -19,13 +19,13 @@ internal sealed class BotNetwork(IPEndPoint endpoint, string pin, byte[] ticket)
     {
         const int minPort = 1024;
         if (address == null || !IPEndPoint.TryParse(address, out var result) ||
-            result.ToString() != address || result.Port < minPort || !_Local(result.Address))
+            result.ToString() != address || result.Port < minPort || !IsLocal(result.Address))
             throw new ArgumentException(INVALID);
 
         return result;
     }
 
-    private static bool _Local(IPAddress address)
+    internal static bool IsLocal(IPAddress address)
     {
         const byte classA = 10, first = 172, low = 16, high = 31, home = 192, subnet = 168;
         return address.AddressFamily == AddressFamily.InterNetwork &&
@@ -114,7 +114,7 @@ internal sealed class BotNetwork(IPEndPoint endpoint, string pin, byte[] ticket)
         SslStream? tls = null;
         try
         {
-            if (peer.RemoteEndPoint is not IPEndPoint remote || !_Local(remote.Address))
+            if (peer.RemoteEndPoint is not IPEndPoint remote || !IsLocal(remote.Address))
                 throw new AuthenticationException();
 
             peer.NoDelay = true;
