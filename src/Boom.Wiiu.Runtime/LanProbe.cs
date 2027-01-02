@@ -11,7 +11,7 @@ internal sealed class LanProbe : IDisposable
     private const string LISTEN = "--probe-listen", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
     private const string EVENT_PREFIX = "boom-lc-pickups-v1";
-    private const string LIVE_PREFIX = "boom-lc-live-v2";
+    private const string LIVE_PREFIX = "boom-lc-live-v3";
     private const string SERIAL = "--probe-serial", SERIAL_PREFIX = "boom-lc-serial-v1";
     private const string PHYSICS = "--probe-physics", PHYSICS_PREFIX = "boom-lc-physics-v1";
     private const string RESUME = "--probe-resume", RESUME_PREFIX = "boom-lc-resume-v1";
@@ -69,7 +69,7 @@ internal sealed class LanProbe : IDisposable
                 Mode.Physics => new(),
                 Mode.Serial => new(serial: true),
                 _ => null
-            });
+            }, syncPause: live != null);
     }
 
     private static void _Announce(string code)
@@ -92,7 +92,8 @@ internal sealed class LanProbe : IDisposable
             throw new InvalidOperationException(INVALID);
 
         var mode = _Mode(args);
-        if (live != null && mode != Mode.Serial) throw new InvalidOperationException(INVALID);
+        if (live != null && (mode != Mode.Serial || Runtime.Coop?.PauseProbeSupported != true))
+            throw new InvalidOperationException(INVALID);
 
         return new(join ? null : args[listen + 1], mode, live);
     }

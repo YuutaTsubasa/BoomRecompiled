@@ -76,16 +76,7 @@ public static unsafe class Guest
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void _InvokeGame(Cpu c, uint target, int index)
     {
-        if (LanPickups.REQUESTED && LanProbe.Pickups is { } pickups)
-        {
-            var clock = pickups.Clock;
-            pickups.BeforeDispatch(target, c.lr, c.r3, c.r4, c.f1);
-            if (clock.Begin(target) is { } step)
-            {
-                using (step) _entries[index](c);
-                return;
-            }
-        }
+        if (LanPickups.REQUESTED && LanProbe.Pickups is { } pickups && _InvokeProbe(c, target, index, pickups)) return;
 
         if (Runtime.FrameLimit is { } limiter && limiter.Matches(c.lr, target))
         {
@@ -108,6 +99,17 @@ public static unsafe class Guest
         if (PhotoCamera.Intercept(c, target, index)) return;
 
         _entries[index](c);
+    }
+
+    private static bool _InvokeProbe(Cpu c, uint target, int index, LanPickups pickups)
+    {
+        var clock = pickups.Clock;
+        if (target == LanClock.ADVANCE_UI) c.f1 = clock.MenuDelta(c.lr, c.f1);
+        pickups.BeforeDispatch(target, c.lr, c.r3, c.r4, c.f1);
+        if (clock.Begin(target) is not { } step) return false;
+
+        using (step) _entries[index](c);
+        return true;
     }
 
     public static uint Call(Cpu c, uint target, params uint[] args)

@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = null)
+internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = null, bool syncPause = false)
 {
     internal readonly record struct Step(uint Address) : IDisposable
     {
@@ -15,6 +15,9 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
         }
     }
 
+    internal const uint ADVANCE_UI = 0x02405014, UPDATE_UI = 0x02719380, ADVANCE_RETURN = UPDATE_UI + 0x44;
+    private const uint ADVANCE_SIZE = 0x1E4, UPDATE_SIZE = 0x50;
+    private const string ADVANCE_NAME = "Advance__12CFlashPlayerFf", UPDATE_NAME = "Update__15CFlashUIElementFf";
     private const uint FRAME_SIZE = 0x278;
     private const string UPDATE_TIMER = "UpdateOnFrameStart__6CTimerFv";
     private const uint FRAME_START = 0x02C959FC, FIXED = 0x204;
@@ -68,6 +71,14 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
 
         _advancing++;
     }
+
+    internal static bool SupportsPause(IReadOnlyList<RplSymbol> symbols) =>
+        symbols.Any(s => s.Name == ADVANCE_NAME && s.Value == ADVANCE_UI && s.Size == ADVANCE_SIZE) &&
+        symbols.Any(s => s.Name == UPDATE_NAME && s.Value == UPDATE_UI && s.Size == UPDATE_SIZE);
+
+    internal double MenuDelta(uint caller, double delta) =>
+        syncPause && fixedStep && caller == ADVANCE_RETURN && delta > NONE && double.IsFinite(delta) && Paused == true
+            ? SECONDS / HZ : delta;
 
     internal static bool Supported(IReadOnlyList<RplSymbol> symbols) =>
         symbols.Any(s => s.Value == FRAME_START && s.Size == FRAME_SIZE && s.Name == UPDATE_TIMER) &&
