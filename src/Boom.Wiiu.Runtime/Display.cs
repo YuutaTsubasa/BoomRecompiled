@@ -115,7 +115,7 @@ internal static unsafe partial class Display
         return NO_INPUT;
     }
     internal static readonly StoryInput? STORY =
-        GameLaunch.Arguments.Contains("--step-input") &&
+        LanSession.Requested || GameLaunch.Arguments.Contains("--step-input") &&
         (GameLaunch.Arguments.Contains("--headless") || GameLaunch.Arguments.Contains(LanLive.OPTION)) ? new() : null;
     private static bool _scriptStick;
 
@@ -186,7 +186,13 @@ internal static unsafe partial class Display
         if (TraceImportsFrom >= 0) Hle.TraceImports = n >= TraceImportsFrom && n <= TraceImportsTo;
         if (CALL_WINDOWS.Count != 0 || DISPATCH_WINDOWS.Count != 0) _Trace(n);
         _Capture(read, n);
-        if (STORY is null) _Input(n);
+        _AdvanceInput(n, read);
+    }
+
+    private static void _AdvanceInput(int n, Func<bool, (uint[] Pixels, int W, int H)?> read)
+    {
+        if (STORY is null || STORY.Session != null && MenuStartup.Waiting) _Input(n);
+        else if (STORY.Session != null) STORY.Play();
         else
         {
             if (MenuStartup.Waiting) _AdvanceTitle(n);

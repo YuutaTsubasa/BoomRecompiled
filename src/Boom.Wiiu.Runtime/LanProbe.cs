@@ -35,15 +35,30 @@ internal sealed class LanProbe : IDisposable
     private readonly LanRings? _rings;
     private readonly bool _authority, _serial;
 
-    private LanProbe(string? address, Mode mode, LanLive? live)
+    private LanProbe(string? address, Mode mode, LanLive? live, LanSession? session = null)
     {
         _live = live;
-        _host = address != null;
+        _host = session?.Hosting ?? address != null;
         _authority = mode == Mode.Authority;
         _serial = mode == Mode.Serial;
         _arrival = mode == Mode.Basic ? null : new();
         _rings = mode is Mode.Basic or Mode.Aligned ? null : new();
         _resume = mode is Mode.Resume or Mode.Physics or Mode.Serial ? new() : null;
+        _stream = session?.Connect() ?? _ConnectProbe(address, mode, live);
+        _stream.ReadTimeout = FRAME_MS;
+        _stream.WriteTimeout = FRAME_MS;
+        if (session != null) LanSession.CheckVersion(_stream, Runtime.Image.Code);
+        if (mode is Mode.Pickups or Mode.Fixed30 or Mode.Resume or Mode.Physics or Mode.Serial)
+            Pickups = new(session == null ? Log.Write : null, mode != Mode.Pickups, _resume != null, mode switch
+            {
+                Mode.Physics => new(),
+                Mode.Serial => new(serial: true),
+                _ => null
+            }, syncPause: live != null);
+    }
+
+    private static Stream _ConnectProbe(string? address, Mode mode, LanLive? live)
+    {
         var scheme = mode switch
         {
             Mode.Serial => live == null ? SERIAL_PREFIX : LIVE_PREFIX,
@@ -57,19 +72,10 @@ internal sealed class LanProbe : IDisposable
             _ => throw new InvalidOperationException(INVALID)
         };
         using var timeout = new CancellationTokenSource(CONNECT_MS);
-        _stream = (_host
+        return (address != null
             ? BotNetwork.Listen(BotNetwork.Parse(address), _Announce, timeout.Token, scheme)
             : BotNetwork.Read(File.ReadAllText(INVITE).Trim(), scheme).Connect(timeout.Token))
             .GetAwaiter().GetResult();
-        _stream.ReadTimeout = FRAME_MS;
-        _stream.WriteTimeout = FRAME_MS;
-        if (mode is Mode.Pickups or Mode.Fixed30 or Mode.Resume or Mode.Physics or Mode.Serial)
-            Pickups = new(Log.Write, mode != Mode.Pickups, _resume != null, mode switch
-            {
-                Mode.Physics => new(),
-                Mode.Serial => new(serial: true),
-                _ => null
-            }, syncPause: live != null);
     }
 
     private static void _Announce(string code)
@@ -80,15 +86,17 @@ internal sealed class LanProbe : IDisposable
         writer.WriteLine(code);
     }
 
-    internal static LanProbe? Open(bool interactive, LanLive? live)
+    internal static LanProbe? Open(bool interactive, LanLive? live, LanSession? session)
     {
         var args = GameLaunch.Arguments;
+        if (session != null) return _OpenSession(args, session, live);
+
         var listen = Array.IndexOf(args, LISTEN);
         var join = args.Contains(JOIN);
         if (listen < 0 && !join && live == null) return null;
 
         if (interactive || ReplayProbe.ACTIVE == null || args.Count(arg => arg is LISTEN or JOIN) != SINGLE_ROLE ||
-            listen + 1 >= args.Length || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(RemotePlay.SETTING)))
+            listen + 1 >= args.Length)
             throw new InvalidOperationException(INVALID);
 
         var mode = _Mode(args);
@@ -96,6 +104,24 @@ internal sealed class LanProbe : IDisposable
             throw new InvalidOperationException(INVALID);
 
         return new(join ? null : args[listen + 1], mode, live);
+    }
+
+    private static LanProbe _OpenSession(string[] args, LanSession session, LanLive? live)
+    {
+        const string unsupported = "Unsupported LC LAN configuration.";
+        const string probe = "--probe-", scripted = "--step-input", replay = "--replay-probe";
+        if (live == null || Runtime.Coop?.PauseProbeSupported != true ||
+            args.Any(arg => arg is scripted or replay || arg.StartsWith(probe, StringComparison.Ordinal)))
+            throw new InvalidOperationException(unsupported);
+
+        MenuStartup.PauseGame(true);
+        try
+        {
+            var connection = new LanProbe(null, Mode.Serial, live, session);
+            live.Start();
+            return connection;
+        }
+        finally { MenuStartup.PauseGame(false); }
     }
 
     private static Mode _Mode(string[] args)
@@ -170,7 +196,8 @@ internal sealed class LanProbe : IDisposable
             { } s => new(s.Buttons, s.Lx, s.Ly, s.Rx, s.Ry)
         };
         var sample = ReplayProbe.ACTIVE!.Sample;
-        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad, active), Log.Write);
+        var exchange = LanFrame.Exchange(_stream, _host, new(frame, sample, pad, active),
+            LanSession.Requested ? null : Log.Write);
         if (_rings != null)
         {
             var observed = Runtime.Coop?.CanReadRings == true && sample.Heroes != null;

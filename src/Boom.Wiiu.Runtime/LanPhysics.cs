@@ -47,10 +47,10 @@ internal sealed class LanPhysics(bool serial = false)
         Join(timeoutMs);
     }
 
-    internal void Place(int after, Action<string> log)
+    internal void Place(int after, Action<string>? log)
     {
         var waited = Join(TIMEOUT_MS);
-        log(string.Format(CultureInfo.InvariantCulture, REPORT, after, waited));
+        log?.Invoke(string.Format(CultureInfo.InvariantCulture, REPORT, after, waited));
     }
 
     internal bool Join(int timeoutMs)

@@ -7,7 +7,7 @@ internal sealed class ReplayProbe
     private const string OPTION = "--replay-probe", UNAVAILABLE = "-";
     private const string LINE = "[replay-v1] {0} {1} {2} {3} {4} {5} {6}";
     internal static readonly ReplayProbe? ACTIVE =
-        GameLaunch.Arguments.Contains(OPTION) && Display.STORY != null ? new() : null;
+        LanSession.Requested || GameLaunch.Arguments.Contains(OPTION) && Display.STORY != null ? new() : null;
 
     private readonly Lock _gate = new();
     private readonly IncrementalHash _input = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -30,7 +30,7 @@ internal sealed class ReplayProbe
             _writer.Write(status.Length);
             _input.AppendData(_header.GetBuffer(), start, (int)_header.Length);
             _input.AppendData(status);
-            _reads++;
+            if (!LanSession.Requested) _reads++;
         }
     }
 
@@ -40,11 +40,13 @@ internal sealed class ReplayProbe
         lock (_gate)
         {
             var input = Convert.ToHexString(_input.GetHashAndReset());
-            var stack = M.IsMapped(cpu.r1, stackSize) ? _Digest(M.Span(cpu.r1, stackSize)) : UNAVAILABLE;
             var heroes = Runtime.Coop?.ReplayHeroes();
             var digest = heroes == null ? null : _Words(heroes);
             var observed = heroes?.Any(word => word != uint.MaxValue) == true;
             Sample = new(draws, input, observed ? digest : null, Runtime.Coop?.Active == true);
+            if (LanSession.Requested) return;
+
+            var stack = M.IsMapped(cpu.r1, stackSize) ? _Digest(M.Span(cpu.r1, stackSize)) : UNAVAILABLE;
             Log.Write(string.Format(System.Globalization.CultureInfo.InvariantCulture, LINE,
                 frame, _reads, input, _Cpu(cpu), stack, digest ?? UNAVAILABLE, draws));
             _reads = empty;

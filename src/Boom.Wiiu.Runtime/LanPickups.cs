@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceHeroes = false, LanPhysics? physics = null, bool syncPause = false)
+internal sealed class LanPickups(Action<string>? log, bool fixedStep = false, bool traceHeroes = false, LanPhysics? physics = null, bool syncPause = false)
 {
     internal readonly record struct Contact(int Tick, uint Owner, uint Offset, string Position, uint Collector, string Source,
         uint Phase, byte Used, uint? Count);
@@ -22,7 +22,7 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     private const string POSE = "[pose-v1] {0} {1} {2} {3} {4}";
     private const string EVENT_LINE = "[pickup-v1] {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}";
     private const string POINT = "{0}:{1:R},{2:R},{3:R}", HERO = "{0}:{1}";
-    internal static readonly bool REQUESTED = GameLaunch.Arguments.Contains(OPTION);
+    internal static readonly bool REQUESTED = LanSession.Requested || GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
     internal readonly LanClock Clock = new(fixedStep, traceHeroes ? log : null, syncPause);
     internal readonly LanPhysics? Physics = physics;
@@ -41,8 +41,8 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     internal void Sample(int tick)
     {
         _tick = tick;
-        if (Clock.Sample(tick) is { } sample) log(sample);
-        if (tick == FIRST) return;
+        if (Clock.Sample(tick) is { } sample) log?.Invoke(sample);
+        if (tick == FIRST || log == null) return;
 
         log(string.Format(CULTURE, POSE, tick, _Hero(StoryCoop.ROSTER), _Hero(StoryCoop.TAILS),
             _Hero(StoryCoop.KNUCKLES), _Hero(StoryCoop.AMY)));
@@ -96,7 +96,7 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     internal Contact? Observe(uint target, uint owner, uint message)
     {
         var tick = _tick;
-        if (tick == FIRST || target is not (PLACED or SPAWNED) || message == FIRST ||
+        if (log == null || tick == FIRST || target is not (PLACED or SPAWNED) || message == FIRST ||
             !M.IsMapped(message, PHASE + WORD) || M.R32(message) != EVENT) return null;
 
         var placed = target == PLACED;
@@ -119,7 +119,7 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     internal void Complete(Contact hit)
     {
         var used = _Valid(hit.Owner, hit.Offset + FLAG) ? M.R8(hit.Owner + hit.Offset).ToString(CULTURE) : UNKNOWN;
-        log(string.Format(CULTURE, EVENT_LINE, hit.Tick, hit.Offset == PLACED_USED ? STATIC : DYNAMIC,
+        log?.Invoke(string.Format(CULTURE, EVENT_LINE, hit.Tick, hit.Offset == PLACED_USED ? STATIC : DYNAMIC,
             hit.Position, hit.Collector, hit.Phase, hit.Used, used, hit.Count?.ToString(CULTURE) ?? UNKNOWN,
             LanRingStat.Read()?.Count.ToString(CULTURE) ?? UNKNOWN, hit.Source));
     }

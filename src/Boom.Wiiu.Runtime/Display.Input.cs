@@ -24,6 +24,8 @@ internal static unsafe partial class Display
         }
     }
 
+    private static bool _NeedsWindow => MenuStartup.Waiting || LanSession.Requested;
+
     private static void _Run(ManualResetEventSlim exited, bool headless)
     {
         if (!SDL_Init(Combine(Combine(SDL_InitFlags.SDL_INIT_VIDEO, SDL_InitFlags.SDL_INIT_GAMEPAD), SDL_InitFlags.SDL_INIT_AUDIO)))
@@ -32,7 +34,7 @@ internal static unsafe partial class Display
 
             Log.Write(string.Format(INIT_ERROR, SDL_GetError()));
             GpuThread.StartWithout();
-            if (MenuStartup.Waiting) Threads.Exit(DISPLAY_ERROR);
+            if (_NeedsWindow) Threads.Exit(DISPLAY_ERROR);
             exited.Wait();
             return;
         }
@@ -56,7 +58,7 @@ internal static unsafe partial class Display
         {
             Log.Write(string.Format(CONTEXT_ERROR, SDL_GetError()));
             GpuThread.StartWithout();
-            if (MenuStartup.Waiting) Threads.Exit(DISPLAY_ERROR);
+            if (_NeedsWindow) Threads.Exit(DISPLAY_ERROR);
             exited.Wait();
             return;
         }
@@ -132,6 +134,7 @@ internal static unsafe partial class Display
 
         using var cancel = MenuStartup.OpenCancelEvent();
         using var connection = MenuStartup.Connection;
+        using var session = STORY?.Session;
         var deadline = SDL_GetTicks() + WINDOW_TIMEOUT + LanProbe.StartupAllowance;
         bool Drained() => _PollEvent(waiting, players);
 
@@ -139,7 +142,7 @@ internal static unsafe partial class Display
         {
             if (exited.IsSet) return true;
 
-            if (waiting && GpuThread.Failed)
+            if ((waiting || session != null) && GpuThread.Failed)
             {
                 Threads.Exit(DISPLAY_ERROR);
                 return true;
@@ -164,13 +167,7 @@ internal static unsafe partial class Display
             _UpdateCoop(waiting, headless);
             EventPump.RunUntil(Drained);
             awards?.Update(window, waiting, headless, foreground);
-            if (!headless && !waiting && !exited.IsSet)
-            {
-                _UpdateTitle(window);
-                _ApplyLayout(window);
-                _PollInput(window, players);
-            }
-            else if (STORY is { Live: null }) players.PollGuests();
+            if (!waiting && !exited.IsSet) _UpdateWindow(window, players, session, headless);
 
             return exited.Wait(POLL_INTERVAL);
         }
@@ -178,7 +175,54 @@ internal static unsafe partial class Display
         EventPump.RunUntil(Pump);
     }
 
+    private static void _UpdateWindow(SDL_Window* window, LocalPlayers players, LanSession? session, bool headless)
+    {
+        if (session != null) _UpdateSession(window, session);
+        if (headless) return;
+
+        if (session == null) _UpdateTitle(window);
+        _ApplyLayout(window);
+        _PollInput(window, players);
+    }
+
     private static bool? _liveTitle;
+
+    private static void _UpdateSession(SDL_Window* window, LanSession session)
+    {
+        const string copied = "[lan] Invitation copied. Waiting for P2.";
+        const string connected = "[lan] Connected.";
+        const string failed = "[lan] Could not copy invitation.";
+        const string host = "P1", guest = "P2", waiting = "Connecting", ready = "Live";
+        const string invited = "Invitation copied | Waiting for P2";
+        const string caption = "{0} [LAN {1} | {2}]";
+        if (session.TakeInvitation() is { } invitation)
+        {
+            if (!SDL_SetClipboardText(invitation))
+            {
+                Log.Write(failed);
+                Threads.Exit(LanRoom.FAILURE);
+                return;
+            }
+
+            Log.Write(copied);
+            SDL_SetWindowTitle(window, string.Format(caption, WINDOW_NAME, host, invited));
+            _liveTitle = false;
+            MenuStartup.Settings?.Send(Launcher.MenuPipe.Notice.LanCopied);
+        }
+
+        var active = STORY!.Live!.Active;
+        if (_liveTitle == active) return;
+
+        if (active)
+        {
+            Log.Write(connected);
+            MenuStartup.Settings?.Send(Launcher.MenuPipe.Notice.LanConnected);
+        }
+
+        SDL_SetWindowTitle(window, string.Format(caption, WINDOW_NAME, session.Hosting ? host : guest,
+            active ? ready : waiting));
+        _liveTitle = active;
+    }
 
     private static void _UpdateTitle(SDL_Window* window)
     {
@@ -277,9 +321,10 @@ internal static unsafe partial class Display
     {
         const int primary = 0;
         RemotePad? pad = null;
-        if (live.Active && SDL_GetKeyboardFocus() == window)
+        if (live.Active && (MenuStartup.Embedded ? MenuStartup.ChildFocused : SDL_GetKeyboardFocus() == window))
         {
             var buttons = players.Read(primary, out var lx, out var ly, out var rx, out var ry);
+            if (LanSession.Requested) buttons = MenuStartup.FilterInitialButtons(buttons, Combine(A, PLUS));
             pad = new(buttons, lx, ly, rx, ry);
         }
 

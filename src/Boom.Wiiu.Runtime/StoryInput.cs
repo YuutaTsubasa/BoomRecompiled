@@ -13,12 +13,32 @@ internal sealed class StoryInput
     private readonly bool _interactive = GameLaunch.Arguments.Contains(RETRY_INPUT);
     private readonly StepClock _clock = new();
     private readonly Lazy<LanProbe?> _lan;
-    private int _batch;
+    private int _batch, _swap;
     private PadStep _current;
 
-    internal LanLive? Live { get; } = GameLaunch.Arguments.Contains(LanLive.OPTION) ? new() : null;
+    internal LanSession? Session { get; } = LanSession.Create();
+    internal LanLive? Live { get; } = LanSession.Requested || GameLaunch.Arguments.Contains(LanLive.OPTION) ? new() : null;
 
-    internal StoryInput() => _lan = new(() => LanProbe.Open(_interactive, Live));
+    internal StoryInput() => _lan = new(() => LanProbe.Open(_interactive, Live, Session));
+
+    internal void Play()
+    {
+        const string failed = "[lan] Session ended at swap {0} ({1}).";
+        if (Threads.HasExited) return;
+
+        try
+        {
+            var lan = _lan.Value!;
+            if (lan.Tick(++_swap) is { } tick) lan.Advance(tick, default(PadStep));
+        }
+        catch (Exception ex)
+        {
+            if (Threads.HasExited) return;
+
+            Log.Write(string.Format(failed, _swap, ex.GetType().Name));
+            Threads.Exit(LanRoom.FAILURE);
+        }
+    }
 
     internal void Opened(string path) => _clock.Opened(path);
 
