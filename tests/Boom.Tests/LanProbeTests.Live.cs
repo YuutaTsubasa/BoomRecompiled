@@ -5,6 +5,8 @@ namespace Boom.Tests;
 
 internal static partial class LanProbeTests
 {
+    private const uint NO_BUTTONS = 0;
+
     internal static void LiveInput()
     {
         const string segment = "60 @live";
@@ -38,8 +40,50 @@ internal static partial class LanProbeTests
         Equal(default(RemotePad), input.Take(FRAME + LanLive.MAX_AGE_MS));
     }
 
+    internal static void HeldDirection()
+    {
+        const int frozen = 0, first = 1, multiple = 2;
+        var stick = P1 with { Buttons = NO_BUTTONS };
+        var arrow = default(RemotePad) with { Buttons = VpadButtons.LEFT };
+        var both = (stick, arrow);
+        Equal(true, LanResume.CanHold(both, true, frozen));
+        Equal(true, LanResume.CanHold(both, false, first));
+        Equal(true, LanResume.CanHold((default, stick), false, first));
+        Equal(true, LanResume.CanHold((arrow, default), true, frozen));
+        Equal(false, LanResume.CanHold((stick, P2 with { Buttons = NO_BUTTONS }), true, frozen));
+        Equal(false, LanResume.CanHold((P1, arrow), true, frozen));
+        Equal(false, LanResume.CanHold((stick, arrow with { Buttons = VpadButtons.PLUS }), false, first));
+        Equal(false, LanResume.CanHold(both, null, frozen));
+        Equal(false, LanResume.CanHold(both, true, first));
+        Equal(false, LanResume.CanHold(both, false, frozen));
+        Equal(false, LanResume.CanHold(both, false, multiple));
+    }
+
+    private static void _HeldResume(Stream early, Stream late)
+    {
+        const int frozen = 0, moving = 1, extra = 3, resume = FRAME + 1, next = resume + 1;
+        static void Run(Stream stream, bool host, int delay)
+        {
+            var probe = new LanResume();
+            var direction = host ? P1 with { Buttons = NO_BUTTONS } : default(RemotePad) with { Buttons = VpadButtons.RIGHT };
+            Equal(FRAME, probe.Tick(FRAME, true, false, stream, _ => { }));
+            var pair = LanFrame.Exchange(stream, host, new(FRAME, SAMPLE, direction, Live: true), _ => { })!.Value;
+            Enumerable.Range(resume, delay).ToList().ForEach(swap =>
+                Equal(null, probe.Tick(swap, true, LanResume.CanHold(pair, true, frozen), stream, _ => { })));
+            Equal(resume, probe.Tick(resume + delay, false, LanResume.CanHold(pair, false, moving), stream, _ => { }));
+            var released = new LanFrame(resume, SAMPLE, default(RemotePad), Live: true);
+            Equal(default((RemotePad, RemotePad)), LanFrame.Exchange(stream, host, released, _ => { })!.Value);
+            Equal(next, probe.Tick(next + delay, false, true, stream, _ => { }));
+        }
+
+        var peer = Task.Run(() => Run(late, false, extra));
+        Run(early, true, frozen);
+        peer.GetAwaiter().GetResult();
+    }
+
     private static void _Live(Stream host, Stream guest)
     {
+        _HeldResume(host, guest);
         var first = new LanFrame(FRAME, SAMPLE, P1, Live: true);
         var second = first with { Pad = P2 };
         var other = Task.Run(() => LanFrame.Exchange(guest, false, second, _ => { }));

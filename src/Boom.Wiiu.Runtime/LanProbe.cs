@@ -11,7 +11,7 @@ internal sealed class LanProbe : IDisposable
     private const string LISTEN = "--probe-listen", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
     private const string EVENT_PREFIX = "boom-lc-pickups-v1";
-    private const string LIVE_PREFIX = "boom-lc-live-v1";
+    private const string LIVE_PREFIX = "boom-lc-live-v2";
     private const string SERIAL = "--probe-serial", SERIAL_PREFIX = "boom-lc-serial-v1";
     private const string PHYSICS = "--probe-physics", PHYSICS_PREFIX = "boom-lc-physics-v1";
     private const string RESUME = "--probe-resume", RESUME_PREFIX = "boom-lc-resume-v1";
@@ -30,7 +30,7 @@ internal sealed class LanProbe : IDisposable
 
     private readonly LanLive? _live;
     private readonly LanResume? _resume;
-    private bool _neutral = true;
+    private (RemotePad Host, RemotePad Guest) _applied;
     private readonly LanArrival? _arrival;
     private readonly LanRings? _rings;
     private readonly bool _authority, _serial;
@@ -131,7 +131,7 @@ internal sealed class LanProbe : IDisposable
     {
         var probe = Pickups ?? throw new InvalidOperationException(INVALID);
         probe.Physics!.Finish();
-        return _resume!.WaitForStep(current, probe.Clock.Advancing, _neutral, _stream, Log.Write);
+        return _resume!.WaitForStep(current, probe.Clock.Advancing, _applied == default, _stream, Log.Write);
     }
 
     internal int? Tick(int swap)
@@ -150,7 +150,11 @@ internal sealed class LanProbe : IDisposable
         if (_resume.Waiting) return _WaitForStep(current);
 
         var observed = ReplayProbe.ACTIVE.Sample.Coop && Runtime.Coop?.CanReadRings == true;
-        return _resume.Tick(current, observed ? Pickups?.Clock.Paused : null, _neutral, _stream, Log.Write);
+        var clock = observed ? Pickups?.Clock : null;
+        var paused = clock?.Paused;
+        var canWait = _applied == default || _live != null && clock != null &&
+            LanResume.CanHold(_applied, paused, clock.Advancing);
+        return _resume.Tick(current, paused, canWait, _stream, Log.Write);
     }
 
     internal void Advance(int frame, PadStep? step)
@@ -177,7 +181,7 @@ internal sealed class LanProbe : IDisposable
 
         if (exchange is not { } pair) return;
 
-        if (_resume != null) _neutral = pair.Host == default && pair.Guest == default;
+        if (_resume != null) _applied = pair;
         _Apply(pair.Host, pair.Guest);
     }
 

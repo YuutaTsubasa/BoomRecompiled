@@ -445,9 +445,21 @@ The first tick can be neutral while the window starts polling.
 
 Both peers must agree on every live tick. A mismatch stops the run.
 Scripted steps can follow a live segment. The explicit resume marker
-above only covers the scripted pause. For a manual pause, release all
-controls when resuming. A staggered resume with held input can still
-stop the probe. Check the per-player traces for divergence as usual.
+above only covers the scripted pause.
+
+For a manual resume in this mode, either player can keep holding the
+left stick or D-pad. Release action buttons and center the right stick.
+If the timers resume on different swaps, the faster peer waits. The
+slower peer keeps the last agreed pad pair for up to eight frozen
+swaps. No new pair is consumed until both peers have resumed. For
+held movement, each frozen swap must have zero positive world steps
+and the first running swap must have exactly one. A mismatch with
+other controls held or inconsistent step counts stops the probe.
+
+This applies to both scripted and live inputs under `--probe-live`.
+Generate a fresh v2 live invitation. Earlier live peers cannot join.
+Other modes and the explicit `1 @resume` marker still require neutral
+pads for alignment. Check the per-player traces for divergence as usual.
 
 ### Read the results
 
