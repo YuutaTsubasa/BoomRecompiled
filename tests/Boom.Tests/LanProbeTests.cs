@@ -183,6 +183,10 @@ internal static partial class LanProbeTests
         var late = Arm(lost);
         Equal(null, late.Tick(next, true, true, lost, _ => { }));
         Throws<InvalidDataException>(() => late.Tick(second, null, true, lost, _ => { }));
+        using var unsafeStep = Peer(running);
+        var changed = Arm(unsafeStep);
+        Equal(null, changed.Tick(next, true, true, unsafeStep, _ => { }));
+        Throws<InvalidDataException>(() => changed.Tick(second, false, false, unsafeStep, _ => { }));
         using var stalled = Peer(running);
         var bounded = Arm(stalled);
         Enumerable.Range(next, LanResume.MAX_EXTRA).ToList()

@@ -11,6 +11,8 @@ internal sealed class LanResume
     private const string INVALID = "Lost LAN resume alignment.";
     private const string TRACE = "[resume-v1] {0} {1} extra={2}";
     private const string TOGETHER = "together", EARLY = "early", LATE = "late";
+    private static readonly uint DIRECTIONS = BitHelper.Combine(
+        BitHelper.Combine(VpadButtons.LEFT, VpadButtons.RIGHT), BitHelper.Combine(VpadButtons.UP, VpadButtons.DOWN));
     private bool _armed;
     private int _extra, _skipped;
 
@@ -39,12 +41,22 @@ internal sealed class LanResume
         return _Complete(swap - _skipped, ADVANCING, log);
     }
 
-    internal int? Tick(int swap, bool? paused, bool neutral, Stream stream, Action<string> log)
+    internal static bool CanHold((RemotePad Host, RemotePad Guest) pair, bool? paused, int steps)
+    {
+        if (paused == null || steps != (paused.Value ? NONE : FIRST_ADVANCE)) return false;
+
+        return _MovementOnly(pair.Host) && _MovementOnly(pair.Guest);
+    }
+
+    private static bool _MovementOnly(RemotePad pad) =>
+        pad.Rx == NONE && pad.Ry == NONE && BitHelper.Without(pad.Buttons, DIRECTIONS) == NONE;
+
+    internal int? Tick(int swap, bool? paused, bool canWait, Stream stream, Action<string> log)
     {
         var tick = swap - _skipped;
         if (_extra != NONE)
         {
-            if (paused == null) throw new InvalidDataException(INVALID);
+            if (!canWait || paused == null) throw new InvalidDataException(INVALID);
 
             if (paused.Value) return _Skip();
 
@@ -63,16 +75,16 @@ internal sealed class LanResume
             return tick;
         }
 
-        return _armed ? _Align(tick, state, peer, neutral, stream, log) : tick;
+        return _armed ? _Align(tick, state, peer, canWait, stream, log) : tick;
     }
 
-    private int? _Align(int tick, byte state, int peer, bool neutral, Stream stream, Action<string> log)
+    private int? _Align(int tick, byte state, int peer, bool canWait, Stream stream, Action<string> log)
     {
         if (state == UNKNOWN || peer == UNKNOWN) throw new InvalidDataException(INVALID);
 
         if (state == peer) return _Complete(tick, TOGETHER, log);
 
-        if (!neutral) throw new InvalidDataException(INVALID);
+        if (!canWait) throw new InvalidDataException(INVALID);
 
         if (state == PAUSED) return _Skip();
 
