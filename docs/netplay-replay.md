@@ -279,6 +279,35 @@ on a low-spec machine and change where the route pauses. Keep the
 fresh test saves isolated. This option does not set a presentation
 frame rate, change normal play or synchronize wall clocks.
 
+### Compare a co-op pause and resume
+
+For a fresh two-player route, add `--probe-resume` on both ends alongside
+`--probe-align --probe-pickups --probe-fixed30`. Use a new invitation.
+Release both pads after closing the pause menu and leave a neutral tail
+on the route. The peers exchange a timer state byte before each input.
+The probe latches the pause flag on system update entry, since the
+flag can change while the presentation thread is exchanging inputs.
+After both observe a paused co-op timer, the first running peer waits
+at the swap boundary. The other can finish up to eight additional local
+swaps while still paused, with neutral pads and no new input pair.
+Missing timer observations during recovery, held input on a mismatch,
+an invalid signal or a timeout abort the run.
+
+`[resume-v1]` records the logical tick, local role and extra swaps.
+The last swap supplies the read digest. Clock calls and Tails samples
+accumulate across extra swaps, so compare positive physics steps separately.
+`[tails-v1]` records local position, ground flag, state and speed at
+system, companion state, companion pre-physics and world step entry.
+The `--lan` report groups position and ground digests by phase, ignoring
+entity IDs. Each pair shows a digest with tick numbers followed by one
+in call order only. A shifted swap boundary can change the first digest
+while preserving the second. Use `--clock-window START END` to narrow both reports.
+The phase digests include both endpoints. The clock measures elapsed
+time from START. Only compare complete samples from the same interval.
+
+This experiment does not repair differences before a shared pause, send
+coordinates or write hero state. The extra handshake affects wall time.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.

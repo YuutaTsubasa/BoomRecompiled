@@ -4,12 +4,13 @@ namespace Boom.Wiiu;
 
 internal sealed class LanProbe : IDisposable
 {
-    private enum Mode { Basic, Aligned, Authority, Pickups, Fixed30 }
+    private enum Mode { Basic, Aligned, Authority, Pickups, Fixed30, Resume }
 
     private const UnixFileMode OWNER_READ_WRITE = (UnixFileMode)0b110_000_000;
     private const string LISTEN = "--probe-listen", JOIN = "--probe-join", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
     private const string EVENT_PREFIX = "boom-lc-pickups-v1";
+    private const string RESUME = "--probe-resume", RESUME_PREFIX = "boom-lc-resume-v1";
     private const string FIXED = "--probe-fixed30", FIXED_PREFIX = "boom-lc-fixed30-v1";
     private const string RINGS = "--probe-rings", RING_PREFIX = "boom-lc-rings-v1";
     private const string INVITE = "lan.invite", INVALID = "Use one LAN probe role with a fixed replay route.";
@@ -23,6 +24,8 @@ internal sealed class LanProbe : IDisposable
     internal static volatile LanPickups? Pickups;
     private readonly Stream _stream;
 
+    private readonly LanResume? _resume;
+    private bool _neutral = true;
     private readonly LanArrival? _arrival;
     private readonly LanRings? _rings;
     private readonly bool _authority;
@@ -33,8 +36,10 @@ internal sealed class LanProbe : IDisposable
         _authority = mode == Mode.Authority;
         _arrival = mode == Mode.Basic ? null : new();
         _rings = mode is Mode.Basic or Mode.Aligned ? null : new();
+        _resume = mode == Mode.Resume ? new() : null;
         var scheme = mode switch
         {
+            Mode.Resume => RESUME_PREFIX,
             Mode.Fixed30 => FIXED_PREFIX,
             Mode.Pickups => EVENT_PREFIX,
             Mode.Authority => RING_PREFIX,
@@ -49,7 +54,8 @@ internal sealed class LanProbe : IDisposable
             .GetAwaiter().GetResult();
         _stream.ReadTimeout = FRAME_MS;
         _stream.WriteTimeout = FRAME_MS;
-        if (mode is Mode.Pickups or Mode.Fixed30) Pickups = new(Log.Write, mode == Mode.Fixed30);
+        if (mode is Mode.Pickups or Mode.Fixed30 or Mode.Resume)
+            Pickups = new(Log.Write, mode != Mode.Pickups, _resume != null);
     }
 
     private static void _Announce(string code)
@@ -80,6 +86,8 @@ internal sealed class LanProbe : IDisposable
                 step ? Mode.Fixed30 : Mode.Pickups,
             _ => throw new InvalidOperationException(INVALID)
         };
+        if (args.Contains(RESUME)) mode = mode == Mode.Fixed30 ? Mode.Resume : throw new InvalidOperationException(INVALID);
+
         return new(join ? null : args[listen + 1], mode);
     }
 
@@ -88,8 +96,16 @@ internal sealed class LanProbe : IDisposable
         if (_arrival == null) return swap;
 
         var tick = _arrival.Tick(swap, ReplayProbe.ACTIVE!.Sample.Heroes != null, _stream, Log.Write);
-        if (tick == null) _Apply(default, default);
-        return tick;
+        if (tick is not { } current)
+        {
+            _Apply(default, default);
+            return null;
+        }
+
+        if (_resume == null) return current;
+
+        var observed = ReplayProbe.ACTIVE.Sample.Coop && Runtime.Coop?.CanReadRings == true;
+        return _resume.Tick(current, observed ? Pickups?.Clock.Paused : null, _neutral, _stream, Log.Write);
     }
 
     internal void Advance(int frame, PadStep? step)
@@ -110,6 +126,7 @@ internal sealed class LanProbe : IDisposable
 
         if (exchange is not { } pair) return;
 
+        if (_resume != null) _neutral = pair.Host == default && pair.Guest == default;
         _Apply(pair.Host, pair.Guest);
     }
 

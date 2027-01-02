@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanClock(bool fixedStep = false)
+internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = null)
 {
     internal readonly record struct Step(uint Address) : IDisposable
     {
@@ -24,6 +24,8 @@ internal sealed class LanClock(bool fixedStep = false)
     private const uint HERO = 0x032135C8, BEFORE_PHYSICS = 0x0320B1B0;
     private const uint NONE = 0, UI_TIME = 8, DELTA = 0x50, REAL = 0x54, ENABLED = 0x60, PAUSED = 0x228;
     private const uint UNIT = 0x101E4980, WORD = sizeof(uint), TIMER_BYTES = PAUSED + sizeof(byte);
+    private const string TAILS = "[tails-v1] {0} {1} {2}";
+    private const string START = "system", BEFORE = "pre", UPDATE = "state", STEP = "world";
     private const string LINE = "[clock-v1] {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}";
     private const string PHYSICS = "w{0}={1:R}", ATTRACTION = "m={0:R}", STATE = "s={0:R}";
     private const string MISSING = "-", SEPARATOR = ",";
@@ -44,13 +46,34 @@ internal sealed class LanClock(bool fixedStep = false)
 
     private readonly Lock _gate = new();
     private readonly List<string> _steps = [];
+    private readonly List<(string Phase, string Pose)> _tails = [];
     private uint _timer;
     private bool _active;
+    private bool? _pausedAtStart;
     private int _system, _game, _pre, _heroPhysics;
 
     internal static bool Supported(IReadOnlyList<RplSymbol> symbols) =>
         symbols.Any(s => s.Value == FRAME_START && s.Size == FRAME_SIZE && s.Name == UPDATE_TIMER) &&
         REQUIRED.All(entry => symbols.Any(s => s.Value == entry.Address && s.Name == entry.Name));
+
+    internal bool? Paused
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _pausedAtStart;
+            }
+        }
+    }
+
+    private void _SystemStart()
+    {
+        _system++;
+        var timer = Volatile.Read(ref _timer);
+        _pausedAtStart = timer != NONE && M.IsMapped(timer, TIMER_BYTES) && M.R8(timer + ENABLED) != NONE
+            ? M.R8(timer + PAUSED) != NONE : null;
+    }
 
     internal Step? Begin(uint target)
     {
@@ -86,9 +109,10 @@ internal sealed class LanClock(bool fixedStep = false)
         {
             if (!_active) return;
 
+            if (trace != null) _Trace(target, instance);
             switch (target)
             {
-                case SYSTEM: _system++; break;
+                case SYSTEM: _SystemStart(); break;
                 case GAME: _game++; break;
                 case PRE_UPDATE: _pre++; break;
                 case WORLD: _steps.Add(string.Format(CULTURE, PHYSICS, flags, delta)); break;
@@ -97,6 +121,21 @@ internal sealed class LanClock(bool fixedStep = false)
                 case BEFORE_PHYSICS when _Sonic(instance): _heroPhysics++; break;
             }
         }
+    }
+
+    private void _Trace(uint target, uint actor)
+    {
+        var phase = target switch
+        {
+            SYSTEM => START,
+            WORLD => STEP,
+            HERO or BEFORE_PHYSICS when actor != NONE && M.IsMapped(StoryCoop.TAILS, WORD) &&
+                actor == M.R32(StoryCoop.TAILS) => target == HERO ? UPDATE : BEFORE,
+            _ => null
+        };
+        if (phase == null) return;
+
+        _tails.Add((phase, LanPickups.Companion()));
     }
 
     private static bool _Sonic(uint actor) =>
@@ -110,6 +149,11 @@ internal sealed class LanClock(bool fixedStep = false)
             var ready = tick > NONE && timer != NONE && M.IsMapped(timer, TIMER_BYTES) && M.IsMapped(UNIT, WORD);
             var line = ready && _active ? _Format(tick, timer) : null;
             _active = ready;
+            if (!ready) _pausedAtStart = null;
+            if (line != null && trace != null)
+                _tails.ForEach(sample => trace(string.Format(CULTURE, TAILS, tick, sample.Phase, sample.Pose)));
+
+            _tails.Clear();
             _steps.Clear();
             _system = _game = _pre = _heroPhysics = (int)NONE;
             return line;

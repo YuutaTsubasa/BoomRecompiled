@@ -186,6 +186,48 @@ def clock_summary(lines, window=None):
             f"Sonic pre-physics {calls['hero']}. Steps {details or '-'}.")
 
 
+def resume_summary(lines, window=None):
+    """Separate pause recovery swaps from logical inputs and compare Tails at each phase."""
+    phases = ("system", "state", "pre", "world", "swap")
+    digests = {phase: hashlib.sha256() for phase in phases}
+    ordered = {phase: hashlib.sha256() for phase in phases}
+    samples, missing = Counter(), Counter()
+    resumes = []
+    for line in lines:
+        if not line.startswith(("[resume-v1]", "[tails-v1]", "[pose-v1]")):
+            continue
+        tag, tick, *fields = line.split()
+        if not tick.isdecimal():
+            raise ValueError("invalid resume sample tick")
+        if window and not window[0] <= int(tick) <= window[1]:
+            continue
+        if tag == "[resume-v1]":
+            role, extra = fields
+            if role not in ("early", "late", "together") or not re.fullmatch(r"extra=\d+", extra):
+                raise ValueError("invalid resume record")
+            resumes.append(f"{tick} {role} {extra}")
+            continue
+        if tag == "[pose-v1]":
+            _, pose, _, _ = fields
+            phase = "swap"
+        else:
+            phase, pose, *motion = fields
+            if phase not in phases[:-1] or len(motion) != (0 if pose == "-" else 2):
+                raise ValueError("invalid Tails phase sample")
+        if "," not in pose:
+            missing[phase] += 1
+            continue
+        samples[phase] += 1
+        observation = pose.partition(":")[2]
+        digests[phase].update(f"{tick} {observation}\n".encode())
+        ordered[phase].update(f"{observation}\n".encode())
+    if not resumes and not any(samples[k] or missing[k] for k in phases[:-1]):
+        return None
+    stats = ", ".join(f"{k} {samples[k]} ({missing[k]} missing) {digests[k].hexdigest()[:16]}/{ordered[k].hexdigest()[:16]}"
+                      for k in phases)
+    return f"Resume {', '.join(resumes) or '-'}. Tails position and ground by tick/in order (SHA-256 prefixes) {stats}."
+
+
 def lan_summary(lines):
     """Validate paired exchanges locally without collecting either peer's replay log."""
     count = 0
@@ -243,6 +285,8 @@ def main():
                 pickups = pickup_summary(log)
                 log.seek(0)
                 clock = clock_summary(log, args.clock_window)
+                log.seek(0)
+                resume = resume_summary(log, args.clock_window)
             print(f"{count} input pairs, SHA-256 {digest}")
             for field in sorted(totals):
                 print(f"{field} on {totals[field]} exchanges, first at {first[field]}")
@@ -252,6 +296,8 @@ def main():
                 print(pickups)
             if clock:
                 print(clock)
+            if resume:
+                print(resume)
             print("Includes the final stop observation. Matching input pairs do not prove simulation sync.")
             return 0
         left, right = (folder / "play.log" for folder in (args.first, args.second))
