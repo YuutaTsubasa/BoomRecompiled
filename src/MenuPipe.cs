@@ -14,7 +14,8 @@ internal sealed class MenuPipe : IDisposable
         LinkBack = 234, LinkEnabled, LinkQuick, LinkLyric, LinkTier0, LinkTier1, LinkTier2, LinkTier3,
         LinkAccepted, LinkAbort, LinkRestore, LinkSplit,
         CoopSingle = 246, CoopInset, CoopSideBySide, CoopWindows, CoopDual,
-        AskSingle, AskInset, AskSideBySide, AskWindows, AskDual
+        AskSingle, AskInset, AskSideBySide, AskWindows, AskDual,
+        LanCopied = Windowed, LanConnected = Fullscreen
     }
 
     internal readonly record struct Request(ScreenMode Mode, bool Coop, bool Confirm)

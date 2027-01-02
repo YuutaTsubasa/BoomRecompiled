@@ -5,43 +5,19 @@ namespace Boom.Launcher;
 
 internal sealed unsafe partial class Picker
 {
-    private const string ONLINE_LABEL = "Online Play", LOCAL_PLAY = "Local Play", CREATE_ROOM = "Create Room", JOIN_ROOM = "Join Room";
-    private const string LOCAL_INFO = "Play on this computer with your usual controllers.";
-    private const string HOST_INFO = "Start the game and invite friends from your browser.";
-    private const string GUEST_INFO = "Open the guest page in your browser. No local game required.";
+    private const string ONLINE_LABEL = "LAN Play", LOCAL_PLAY = "Local Play", CREATE_ROOM = "Host LAN Game", JOIN_ROOM = "Join LAN Game";
+    private const string LOCAL_INFO = "Play here with up to two players in Story Mode or four in Team Challenges.";
+    private const string HOST_INFO = "The game copies an invite to your clipboard at the main menu. Share it privately.";
+    private const string GUEST_INFO = "Copy the host's invitation, then select Join LAN Game within two minutes.";
     private const string LOCAL_TAG = "OFFLINE", HOST_TAG = "HOST", GUEST_TAG = "GUEST";
-    private const string ROOM_SETUP = "Choose and prepare Rise of Lyric in Games before playing locally or hosting.";
-    private const string HOST_NOTE = "Leave guest slots Disabled in Controls. Hosting ends when the game closes.";
-    private const string GUEST_NOTE = "Ask the host for an invitation. Use a keyboard or a standard controller.";
-    private const string LOCAL_NOTE = "Story Mode supports two players. Team Challenges supports up to four.";
+    private const string ROOM_SETUP = "Choose and prepare Rise of Lyric in Games first.";
+    private const string LAN_NOTE = "Use a trusted LAN. Both players need the same release and matching US game versions.";
+    private const string LAN_WARNING = "Experimental LAN play starts a new game. Progress is lost on exit. Players may fall out of sync.";
     private const int ROOM_TOP = 231, ROOM_HEIGHT = 102, ROOM_STEP = 116, ROOM_LABEL_Y = 16;
     private const int ROOM_INFO_Y = 56, ROOM_LABEL_SIZE = 25, ROOM_TAG_X = 1140, ROOM_TAG_WIDTH = 130;
-    private const int ROOM_TAG_Y = 39, ROOM_TEXT_WIDTH = 730;
+    private const int ROOM_TAG_Y = 39, ROOM_TEXT_WIDTH = 780, ROOM_WARNING_Y = 573;
 
-    internal void CacheRoomLogo(string path)
-    {
-#if BOOM_DESKTOP
-        const string suffix = ".tmp";
-        if (_scenes[LYRIC_INDEX] is not { Ready: true } scene) return;
-
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            const string backdrop = "Boom-Scene.png";
-            var scenery = Path.Combine(Path.GetDirectoryName(path)!, backdrop);
-            if (scene.SaveRoomImage(_r, path + suffix, false)) File.Move(path + suffix, path, true);
-            if (scene.SaveRoomImage(_r, scenery + suffix, true)) File.Move(scenery + suffix, scenery, true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException) { }
-#endif
-    }
-
-    private static MenuAction _OnlineAction(ExtraPages extra)
-    {
-        if (!extra.Actionable) return MenuAction.None;
-
-        return extra.Room == RoomAction.Join ? MenuAction.JoinRoom : MenuAction.Play;
-    }
+    private static MenuAction _OnlineAction(ExtraPages extra) => extra.Actionable ? MenuAction.Play : MenuAction.None;
 
     private static SDL_Scancode _ClickOnline(ExtraPages extra, float x, float y)
     {
@@ -75,14 +51,8 @@ internal sealed unsafe partial class Picker
             _Text(GUIDE_X + LIST_INSET, y + ROOM_INFO_Y, DATA_SIZE, info, text, ROOM_TEXT_WIDTH, alignLeft: true);
             _Text(ROOM_TAG_X, y + ROOM_TAG_Y, SECTION_SIZE, tag, active ? INK : accent, ROOM_TAG_WIDTH, Face.ExtraBold);
         });
-        _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, _RoomNote(extra), QUIET, GUIDE_WIDTH, alignLeft: true);
+        _Text(GUIDE_X, ROOM_WARNING_Y, NOTE_SIZE, LAN_WARNING, accent, GUIDE_WIDTH, Face.ExtraBold, true);
+        var note = extra.CanPlay(RoomAction.Create) ? LAN_NOTE : ROOM_SETUP;
+        _Text(GUIDE_X, NOTE_TOP, NOTE_SIZE, note, QUIET, GUIDE_WIDTH, alignLeft: true);
     }
-
-    private string _RoomNote(ExtraPages extra) => extra.Room switch
-    {
-        RoomAction.Join => GUEST_NOTE,
-        _ when !extra.Bound || NeedsBuild[extra.GameIndex] => ROOM_SETUP,
-        RoomAction.Create => HOST_NOTE,
-        _ => LOCAL_NOTE
-    };
 }

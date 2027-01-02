@@ -51,14 +51,14 @@ internal static unsafe partial class Program
 
         private void _ConfigureLink()
         {
-            if (!OperatingSystem.IsWindows() || Game.All[selected].Id is not (MenuPipe.LYRIC or MenuPipe.CRYSTAL)) return;
+            if (session.Lan || !OperatingSystem.IsWindows() || Game.All[selected].Id is not (MenuPipe.LYRIC or MenuPipe.CRYSTAL)) return;
 
             session.SendLink(menu.Partner() >= 0 ? Notice.LinkEnabled : Notice.LinkQuick);
         }
 
         private void _CheckLink()
         {
-            if (_cancelledAt >= 0 || !session.ReadLink(out var request) || !MenuPipe.LinkRequest(request)) return;
+            if (session.Lan || _cancelledAt >= 0 || !session.ReadLink(out var request) || !MenuPipe.LinkRequest(request)) return;
 
             _Link(request);
         }

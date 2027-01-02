@@ -10,23 +10,10 @@ internal static unsafe partial class Program
         {
             _SyncExtras();
             _SyncMods();
-            if (_action == MenuAction.JoinRoom) _JoinRoom();
             if (_action == MenuAction.AddOn && view.Extras is { } extra) _SelectAddOn(extra);
             if (_action != MenuAction.Mod || view.Mods is not { } mods) return;
 
             _ManageMod(mods);
-        }
-
-        private void _JoinRoom()
-        {
-            const string guest = "Boom.Remote.html", error = "Could not open the guest page. Check your default browser and file permissions.";
-            try
-            {
-                view.CacheRoomLogo(library.RoomLogo);
-                using var stream = typeof(Wiiu.CrystalLink).Assembly.GetManifestResourceStream(guest);
-                if (stream == null || !SDL.SDL3.SDL_OpenURL(library.GuestPage(stream))) _message = error;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _message = error; }
         }
 
         private void _SelectAddOn(ExtraPages page)
@@ -52,7 +39,13 @@ internal static unsafe partial class Program
 
         private void _SyncExtras()
         {
-            if (view.Page != Page.Extras || MobileHost.Active || view.Extras?.GameIndex == _selected) return;
+            if (view.Page != Page.Extras || MobileHost.Active) return;
+
+            if (view.Extras is { } current && current.GameIndex == _selected)
+            {
+                current.NeedsBuild = view.NeedsBuild[_selected];
+                return;
+            }
 
             int index = _selected;
             var game = Game.All[index];
@@ -70,7 +63,7 @@ internal static unsafe partial class Program
             }
 
             view.Extras = new ExtraPages(index, folder, backups, Reset, library,
-                files?.Version ?? Formats.Wiiu.WiiUContent.BASE_VERSION, view.InGame);
+                files?.Version ?? Formats.Wiiu.WiiUContent.BASE_VERSION, view.InGame) { NeedsBuild = view.NeedsBuild[index] };
             if (section == null) return;
 
             int tab = Array.IndexOf(view.Extras.Sections, section.Value);

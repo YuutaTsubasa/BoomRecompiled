@@ -353,7 +353,9 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         return CrystalProgress.Linked(_RunDirectory(card, files.Version));
     }
 
-    public ProcessStartInfo Start(Game game, GameFiles files)
+    public ProcessStartInfo Start(Game game, GameFiles files) => Start(game, files, lan: false);
+
+    internal ProcessStartInfo Start(Game game, GameFiles files, bool lan)
     {
         var (dir, exe, rpx) = _CheckBuild(game, files.Version);
         var run = _RunDirectory(game, files.Version);
@@ -367,7 +369,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
             info.ArgumentList.Add(game.Id);
         }
 
-        if (!MobileHost.Active) _ConfigureEnvironment(game, info.Environment);
+        if (!MobileHost.Active) _ConfigureEnvironment(game, info.Environment, lan);
         string[] args = game.WiiU
             ? [RPX_OPTION, rpx, WUX_OPTION, files.Image]
             : [dir, CCI_OPTION, files.Image];
@@ -377,17 +379,7 @@ internal sealed partial class Library(string work, string? appDirectory = null)
         info.ArgumentList.Add(MENU_OPTION);
         info.ArgumentList.Add(ScreenLayout.LAYOUT_OPTION);
         info.ArgumentList.Add(Layout(game).ToString());
-        _AppendVideo(game, files.Version, info.ArgumentList);
-        CheckAwards(game, files.Version);
-        if (game.WiiU)
-        {
-            _AppendLyricOptions(info.ArgumentList, files.Version);
-        }
-        else
-        {
-            info.ArgumentList.Add(RESOLUTION_OPTION);
-            info.ArgumentList.Add(Resolution(game).ToString());
-        }
+        _AppendSettings(game, files.Version, info.ArgumentList, lan);
 
         ConfigureRenderer(game, info);
         ConfigureGameJit(game, info, Environment.ProcessorCount, LinuxDesktopX64);
