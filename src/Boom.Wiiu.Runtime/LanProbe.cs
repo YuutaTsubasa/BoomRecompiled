@@ -4,10 +4,13 @@ namespace Boom.Wiiu;
 
 internal sealed class LanProbe : IDisposable
 {
+    private enum Mode { Basic, Aligned, Authority, Pickups, Fixed30 }
+
     private const UnixFileMode OWNER_READ_WRITE = (UnixFileMode)0b110_000_000;
     private const string LISTEN = "--probe-listen", JOIN = "--probe-join", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
-    private const string EVENTS = "--probe-pickups", EVENT_PREFIX = "boom-lc-pickups-v1";
+    private const string EVENT_PREFIX = "boom-lc-pickups-v1";
+    private const string FIXED = "--probe-fixed30", FIXED_PREFIX = "boom-lc-fixed30-v1";
     private const string RINGS = "--probe-rings", RING_PREFIX = "boom-lc-rings-v1";
     private const string INVITE = "lan.invite", INVALID = "Use one LAN probe role with a fixed replay route.";
     private const int CONNECT_MS = 120000, FRAME_MS = 60000;
@@ -24,18 +27,20 @@ internal sealed class LanProbe : IDisposable
     private readonly LanRings? _rings;
     private readonly bool _authority;
 
-    private LanProbe(string? address, bool align, bool rings, bool events)
+    private LanProbe(string? address, Mode mode)
     {
         _host = address != null;
-        _authority = rings;
-        _arrival = align ? new() : null;
-        _rings = rings || events ? new() : null;
-        var scheme = (events, rings, align) switch
+        _authority = mode == Mode.Authority;
+        _arrival = mode == Mode.Basic ? null : new();
+        _rings = mode is Mode.Basic or Mode.Aligned ? null : new();
+        var scheme = mode switch
         {
-            (true, _, _) => EVENT_PREFIX,
-            (_, true, _) => RING_PREFIX,
-            (_, _, true) => ALIGNED_PREFIX,
-            _ => PREFIX
+            Mode.Fixed30 => FIXED_PREFIX,
+            Mode.Pickups => EVENT_PREFIX,
+            Mode.Authority => RING_PREFIX,
+            Mode.Aligned => ALIGNED_PREFIX,
+            Mode.Basic => PREFIX,
+            _ => throw new InvalidOperationException(INVALID)
         };
         using var timeout = new CancellationTokenSource(CONNECT_MS);
         _stream = (_host
@@ -44,7 +49,7 @@ internal sealed class LanProbe : IDisposable
             .GetAwaiter().GetResult();
         _stream.ReadTimeout = FRAME_MS;
         _stream.WriteTimeout = FRAME_MS;
-        if (events) Pickups = new(Log.Write);
+        if (mode is Mode.Pickups or Mode.Fixed30) Pickups = new(Log.Write, mode == Mode.Fixed30);
     }
 
     private static void _Announce(string code)
@@ -66,14 +71,16 @@ internal sealed class LanProbe : IDisposable
             listen + 1 >= args.Length || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(RemotePlay.SETTING)))
             throw new InvalidOperationException(INVALID);
 
-        var rings = args.Contains(RINGS);
-        var events = args.Contains(EVENTS);
-        var align = args.Contains(ALIGN);
-        if (rings && (!align || Runtime.Coop?.RingProbeSupported != true)) throw new InvalidOperationException(INVALID);
-
-        if (events && (!align || rings || Runtime.Coop?.PickupProbeSupported != true)) throw new InvalidOperationException(INVALID);
-
-        return new(join ? null : args[listen + 1], align, rings, events);
+        var mode = (args.Contains(ALIGN), args.Contains(RINGS), LanPickups.REQUESTED, args.Contains(FIXED)) switch
+        {
+            (false, false, false, false) => Mode.Basic,
+            (true, false, false, false) => Mode.Aligned,
+            (true, true, false, false) when Runtime.Coop?.RingProbeSupported == true => Mode.Authority,
+            (true, false, true, var step) when Runtime.Coop?.PickupProbeSupported == true =>
+                step ? Mode.Fixed30 : Mode.Pickups,
+            _ => throw new InvalidOperationException(INVALID)
+        };
+        return new(join ? null : args[listen + 1], mode);
     }
 
     internal int? Tick(int swap)

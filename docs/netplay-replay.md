@@ -241,6 +241,44 @@ not every internal collision test. Presentation ticks are not physics
 steps. Other threads can advance between samples, and logging can
 affect timings.
 
+### Compare simulation timing
+
+With `--probe-pickups`, each peer records local clock samples after the
+first valid timer boundary. Compare the same interval on both peers.
+
+```sh
+python tools/rol-replay.py --lan <run-directory> --clock-window 654 668
+```
+
+The start is the baseline. The report counts calls after it through
+the end, so this example measures 14 presentation intervals. It rejects
+gaps inside the selected window. The game and UI elapsed times come
+from the engine's accumulated clocks. The sums of sampled frame deltas
+may differ from those times, especially when the game pauses or resumes.
+
+Each `[clock-v1]` line contains the tick, game seconds, UI seconds,
+current game delta (zero when paused), real frame delta, counts for
+system update, game update, action pre-update and Sonic pre-physics,
+then a list of calls and their delta arguments in seconds.
+
+- `w<flags>` records a physical world TimeStep entry with its update
+  flags. A zero-duration call still counts. Internal solver iterations
+  are outside the probe.
+- `s` records Sonic's state update and `m` the magnetic object manager.
+  A dash means no observed calls in these categories.
+- An update on a worker thread can cross a presentation boundary.
+  Compare ordered sequences and totals over a window before treating
+  an empty interval as a missed update.
+
+For a controlled second run, add `--probe-fixed30` to both pickup
+commands. This uses a separate invitation and requests a 1/30-second
+engine step during system updates in the opening stage. It only fills
+an unset fixed-step value and restores it on return if unchanged.
+Check measured deltas for the actual effect. This can slow down play
+on a low-spec machine and change where the route pauses. Keep the
+fresh test saves isolated. This option does not set a presentation
+frame rate, change normal play or synchronize wall clocks.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.

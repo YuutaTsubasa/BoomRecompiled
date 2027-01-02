@@ -59,6 +59,20 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summary(["[pickup-v1] 2 placed"])
 
+    def test_clock_window(self):
+        summary = replay["clock_summary"]
+        rows = ["[clock-v1] 11 2 4 0.1 0.2 1 1 1 1 w3=0.1",
+                "[clock-v1] 12 2.1 4.2 0.1 0.2 1 1 1 1 w3=0.04,w3=0.06,m=0.1",
+                "[clock-v1] 13 2.1 4.4 0 0.2 1 1 0 0 -"]
+        self.assertIsNone(summary([]))
+        for field in ("2 intervals", "Game elapsed 0.100000s", "UI elapsed 0.400000s", "w3=2 (0.100000s)",
+                      "game dt sum 0.100000s", "real dt sum 0.400000s", "System 2"):
+            self.assertIn(field, summary(rows))
+        self.assertIn("Game elapsed 0.000000s", summary(rows, [12, 13]))
+        for invalid in ([], rows[1:], rows[::2], rows + rows, [rows[0], rows[1].replace("0.04", "nan"), rows[2]]):
+            with self.assertRaises(ValueError):
+                summary(invalid, [11, 13])
+
     def test_equal(self):
         pair = run(frame(1, reads=0), frame(2))
         self.assertEqual(compare(pair, pair), (2, {}))

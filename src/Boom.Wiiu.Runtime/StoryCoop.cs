@@ -47,7 +47,7 @@ internal sealed class StoryCoop
         _supported = symbols.Any(s => s.Name == COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
         RingProbeSupported = _supported && LanRingStat.Supported(symbols);
-        PickupProbeSupported = RingProbeSupported && LanPickups.Supported(symbols);
+        PickupProbeSupported = LanPickups.REQUESTED && RingProbeSupported && LanPickups.Supported(symbols);
     }
 
     internal LyricPortraits.Reader? Opened(string path)

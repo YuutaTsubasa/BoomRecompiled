@@ -3,11 +3,12 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanPickups(Action<string> log)
+internal sealed class LanPickups(Action<string> log, bool fixedStep = false)
 {
     internal readonly record struct Contact(int Tick, uint Owner, uint Offset, string Position, uint Collector, string Source,
         uint Phase, byte Used, uint? Count);
 
+    private const string OPTION = "--probe-pickups";
     internal const uint PLACED = 0x03346760, SPAWNED = 0x0334C95C;
     private const string PLACED_NAME = "ProcessEvent__8CbrbRingFR12SEntityEvent";
     private const string SPAWNED_NAME = "ProcessEvent__24CBRBSpawnableCollectibleFR12SEntityEvent";
@@ -21,16 +22,19 @@ internal sealed class LanPickups(Action<string> log)
     private const string POSE = "[pose-v1] {0} {1} {2} {3} {4}";
     private const string EVENT_LINE = "[pickup-v1] {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}";
     private const string POINT = "{0}:{1:R},{2:R},{3:R}", HERO = "{0}:{1}";
+    internal static readonly bool REQUESTED = GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
+    internal readonly LanClock Clock = new(fixedStep);
     private volatile int _tick;
 
     internal static bool Supported(IReadOnlyList<RplSymbol> symbols) =>
         symbols.Any(s => s.Name == PLACED_NAME && s.Value == PLACED && s.Size == PLACED_SIZE) &&
-        symbols.Any(s => s.Name == SPAWNED_NAME && s.Value == SPAWNED && s.Size == SPAWNED_SIZE);
+        symbols.Any(s => s.Name == SPAWNED_NAME && s.Value == SPAWNED && s.Size == SPAWNED_SIZE) && LanClock.Supported(symbols);
 
     internal void Sample(int tick)
     {
         _tick = tick;
+        if (Clock.Sample(tick) is { } sample) log(sample);
         if (tick == FIRST) return;
 
         log(string.Format(CULTURE, POSE, tick, _Hero(StoryCoop.ROSTER), _Hero(StoryCoop.TAILS),
