@@ -96,6 +96,20 @@ internal static class LyricAwardArt
         new("CrystalSky", 311, 62, 48, 54)
     ];
 
+    private static readonly Tile[] SCENERY = [
+        new("Vault", 280, 14, 232, 352), new("Harbor", 755, 480, 235, 340),
+        new("Factory", 506, 480, 235, 340), new("Falls", 258, 480, 235, 340),
+        new("Citadel", 6, 480, 235, 340)
+    ];
+
+    internal static void AddScenery(Dictionary<string, SurfaceMap> art, SurfaceMap main, SurfaceMap secondary)
+    {
+        const int left = 34, top = 18, width = 222, height = 346;
+        art[TitleScene.AwardPictures.BACKDROP] = AwardCrop.Tile(main, left, top, width, height);
+        Array.ForEach(SCENERY, tile =>
+            art[tile.Name] = AwardCrop.Tile(secondary, tile.X, tile.Y, tile.Width, tile.Height));
+    }
+
     internal static Dictionary<string, SurfaceMap> Load(ITitleSource source)
     {
         using var disc = WiiUContent.Open(source.Image, source.DiscKey, source.CommonKey);

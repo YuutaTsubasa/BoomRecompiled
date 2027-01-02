@@ -22,6 +22,7 @@ public sealed unsafe partial class TitleScene
                 using var disc = GameDisc.Open(source);
                 var (main, secondary) = TitleArtwork.Lyric(disc);
                 art[LOGO] = _LyricLogo(main, secondary);
+                LyricAwardArt.AddScenery(art, main, secondary);
             }
             catch (Exception) { }
 
@@ -127,6 +128,22 @@ public sealed unsafe partial class TitleScene
 
             public bool Has(SDL_Renderer* renderer, string name) => _Get(renderer, name, false).Address != nint.Zero;
 
+            public bool DrawBackdrop(SDL_Renderer* renderer, string? name, SDL_FRect area)
+            {
+                var pin = _Get(renderer, name ?? BACKDROP, false);
+                if (pin.Address == nint.Zero && name != null) pin = _Get(renderer, BACKDROP, false);
+
+                if (pin.Address == nint.Zero) return false;
+
+                var src = pin.Bounds;
+                var scale = Math.Max(area.w / src.w, area.h / src.h);
+                src.x += (src.w - area.w / scale) / HALVES;
+                src.y += (src.h - area.h / scale) / HALVES;
+                src.w = area.w / scale;
+                src.h = area.h / scale;
+                return SDL_RenderTexture(renderer, (SDL_Texture*)pin.Address, &src, &area);
+            }
+
             public float DrawLogo(SDL_Renderer* renderer, float left, float middle, float limit, float height)
             {
                 var logo = _Get(renderer, LOGO, false);
@@ -161,6 +178,6 @@ public sealed unsafe partial class TitleScene
             }
         }
 
-        internal const string LOGO = "GameLogo";
+        internal const string LOGO = "GameLogo", BACKDROP = "Backdrop";
     }
 }

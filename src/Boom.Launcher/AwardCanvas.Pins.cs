@@ -1,3 +1,4 @@
+using SDL;
 using static SDL.SDL3;
 
 namespace Boom.Launcher;
@@ -11,6 +12,7 @@ internal abstract unsafe partial class AwardCanvas
     protected const float THUMB = .277f, SHINE_CYCLE = 440f, GLEAM = 10f, FLARE = 3.5f;
     private const int STAR_X = 51, STAR_Y = 47, SHINE_X = 60, SHINE_Y = 37;
     private const int TAIL = 3;
+    private static readonly int[] PAPER_INDICES = [0, 1, 6, 6, 1, 2, 6, 2, 4, 4, 2, 3, 4, 5, 6];
     private static readonly Paint SONIC_PAINT = new(0x167ffc, 0x123394);
     private static readonly Paint AMY_PAINT = new(0xfe518a, 0x9a1657);
     private static readonly Paint TAILS_PAINT = new(0xffad1c, 0xb74413);
@@ -164,7 +166,7 @@ internal abstract unsafe partial class AwardCanvas
         _Stroke(x + peak, y, x + foot, y + height, TAIL, WHITE);
     }
 
-    protected void _Splash(int x, int y, Paint paint, Achievement item, bool earned)
+    private void _Burst(int x, int y, Paint paint)
     {
         const int width = 205, artX = 94, artY = 89, motion = 9;
         const int size = 180, reach = 71, rayY = 52, rayBack = 21, rayLow = 152;
@@ -176,6 +178,42 @@ internal abstract unsafe partial class AwardCanvas
         _Triangle(FOAM, x, y + rayY, x + reach, y + artY, x, y + rayY + motion, glint);
         _Triangle(FOAM, x + width, y + rayBack, x + artX, y + artY, x + width, y + rayBack + motion, glint);
         _Triangle(FOAM, x, y + rayLow, x + reach, y + artY, x, y + rayLow + motion, glint);
+    }
+
+    private void _CardPaper(int x, int y, int width, bool scenic)
+    {
+        const int left = 204, foot = 183, height = 180, count = 7;
+        const int tail = 166, top = 74, tip = 103, low = 115, shoulder = 195, baseX = 191;
+        const byte wash = 247, edge = 196;
+        var near = _Tint(_paper, scenic ? wash : byte.MaxValue);
+        var far = _Tint(_paper, scenic ? edge : byte.MaxValue);
+        SDL_Vertex* vertices = stackalloc SDL_Vertex[count]
+        {
+            new() { position = new() { x = x + left, y = y }, color = near },
+            new() { position = new() { x = x + width, y = y }, color = far },
+            new() { position = new() { x = x + width, y = y + height }, color = far },
+            new() { position = new() { x = x + foot, y = y + height }, color = near },
+            new() { position = new() { x = x + baseX, y = y + low }, color = near },
+            new() { position = new() { x = x + tail, y = y + tip }, color = near },
+            new() { position = new() { x = x + shoulder, y = y + top }, color = near }
+        };
+        fixed (int* indices = PAPER_INDICES)
+            SDL_RenderGeometry(_r, null, vertices, count, indices, PAPER_INDICES.Length);
+    }
+
+    protected void _Splash(int x, int y, int width, Paint paint, Achievement item, bool earned)
+    {
+        const int height = 180, artX = 94, artY = 89, panel = 205;
+        var area = new SDL_FRect { x = x, y = y, w = width, h = height };
+        bool scenic = Pictures?.DrawBackdrop(_r, item.Backdrop, area) == true;
+        if (!scenic) _Burst(x, y, paint);
+        else if (Theme == AwardTheme.Lyric)
+        {
+            area.w = panel;
+            Pictures!.DrawBackdrop(_r, item.Backdrop, area);
+        }
+
+        _CardPaper(x, y, width, scenic);
         var cx = x + artX;
         var cy = y + artY;
         _Medallion(cx, cy, item, earned, NATURAL_SCALE, true);

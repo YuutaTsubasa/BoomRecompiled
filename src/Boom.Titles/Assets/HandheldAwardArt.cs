@@ -13,6 +13,7 @@ internal static class HandheldAwardArt
     private const string LEVELS = "/Levels/", COMBINED = "/All_Combined.asan.cooked";
     private static readonly Archive CRYSTAL = new("Frontend/Map" + COMBINED,
     [
+        new(0x34f6f5e8, 512, 256, [new(TitleScene.AwardPictures.BACKDROP, 0, 0, 512, 256)]),
         new(0x12920b22, 256, 256,
         [
             new("Enemy", 0, 0, 32, 32), new("Shard", 64, 0, 64, 64), new("Blueprint", 128, 0, 64, 64),
@@ -35,6 +36,7 @@ internal static class HandheldAwardArt
 
     private static readonly Archive FIRE = new("WorldMap/Frontend" + COMBINED,
     [
+        new(0x6011d28a, 512, 256, [new("Race", 0, 0, 512, 256)]),
         new(0x9bb549aa, 512, 256, [new("Ring", 0, 0, 64, 64)]),
         new(0xbd0162fb, 256, 256,
         [
@@ -75,10 +77,24 @@ internal static class HandheldAwardArt
         new(0x98fb943d, 256, 128, [new("BlueRing", 0, 0, 32, 32)])
     ]);
 
-    private static readonly Archive ISLANDS = new("Global/Loading/All_Combined.san.cooked",
+    private static readonly Archive CRYSTAL_SCENERY = new("Loading/All_Combined.san.cooked",
     [
         new(0x3770adc6, 512, 512,
         [
+            new("Seaside", 0, 2, 512, 82), new("Scrapyard", 0, 87, 512, 82),
+            new("Canyons", 0, 172, 512, 82), new("Ruins", 0, 257, 512, 82),
+            new("Volcano", 0, 342, 512, 82), new("Fortress", 0, 427, 512, 82)
+        ])
+    ]);
+
+    private static readonly Archive ISLANDS = new("Global/Loading/All_Combined.san.cooked",
+    [
+        new(0x34f6f5e8, 512, 256, [new(TitleScene.AwardPictures.BACKDROP, 56, 0, 400, 256)]),
+        new(0x3770adc6, 512, 512,
+        [
+            new("Tropics", 0, 2, 512, 82), new("Glacier", 0, 87, 512, 82),
+            new("Desert", 0, 172, 512, 82), new("Jungle", 0, 257, 512, 82),
+            new("Castle", 0, 342, 512, 82), new("Swamp", 0, 427, 512, 82),
             new("Stage1", 65, 88, 80, 80, true), new("Stage2", 194, 88, 80, 80, true),
             new("Stage3", 312, 88, 80, 80, true), new("Stage4", 416, 88, 80, 80, true),
             new("Stage5", 85, 173, 80, 80, true), new("Stage6", 19, 3, 80, 80, true),
@@ -110,11 +126,8 @@ internal static class HandheldAwardArt
         using var disc = GameDisc.Open(source);
         Dictionary<string, SurfaceMap> result = [];
         _Load(disc, fire ? FIRE : CRYSTAL, result, fire);
-        if (fire)
-        {
-            _Load(disc, HEROES, result);
-            _Load(disc, ISLANDS, result);
-        }
+        _Load(disc, fire ? ISLANDS : CRYSTAL_SCENERY, result);
+        if (fire) _Load(disc, HEROES, result);
 
         var items = fire ? CARDS : DIAGRAMS;
         Array.ForEach(Enumerable.Range(START, items.Length).ToArray(), i =>

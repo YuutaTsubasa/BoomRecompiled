@@ -7,8 +7,6 @@ internal sealed unsafe partial class Picker
 {
     private const int FEATURE_X = AWARD_LEFT + 216, FEATURE_W = AWARD_END - FEATURE_X - 20;
     private const int FEATURE_GAP = 7, FEATURE_BOTTOM = FEATURE_HEIGHT - FEATURE_GAP;
-    private const int PAGE_CUT = -23, PAGE_LEFT = FEATURE_X - 10, PAGE_TAIL = AWARD_LEFT + 157;
-    private const int BALLOON_TOP = 76, BALLOON_TIP = 102, BALLOON_LOW = 114, BALLOON_RIGHT = PAGE_LEFT + 18;
     private const int AWARD_STATUS_TOP = 11, STATUS_HEIGHT = 27, META_GAP = 12, NUM_SHIFT = 4;
     private const int AWARD_LOGO_LIMIT = 159, AWARD_LOGO_HEIGHT = 33;
     private const int STATUS_W = 103, STATUS_X = AWARD_END - 66, META_TOP = 15;
@@ -88,11 +86,7 @@ internal sealed unsafe partial class Picker
     private void _Feature(Achievement item, int y, bool earned, string progress)
     {
         var paint = _Paint(item.Speaker);
-        uint paper = _paper;
-        _Splash(AWARD_LEFT, y, paint, item, earned);
-        _Plate(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, paper, _AwardColor(PAPER, CRYSTAL_PAPER, FROST_TEXT), PAGE_CUT);
-        _Box(PAGE_LEFT, y, AWARD_END - PAGE_LEFT, FEATURE_HEIGHT, paper);
-        _Triangle(paper, BALLOON_RIGHT, y + BALLOON_TOP, PAGE_TAIL, y + BALLOON_TIP, BALLOON_RIGHT, y + BALLOON_LOW);
+        _Splash(AWARD_LEFT, y, AWARD_WIDTH, paint, item, earned);
         _Box(AWARD_LEFT, y + FEATURE_BOTTOM, AWARD_WIDTH, FEATURE_GAP, earned ? _awardStripe : PIN_STEEL);
         _Brush(ITEM_LEFT, y + NUM_Y, AWARD_NUM_W, NUM_H, PIN_INK);
         float numberTop = _AwardTextTop(y + NUM_Y, NUM_H, GROUP_SIZE);

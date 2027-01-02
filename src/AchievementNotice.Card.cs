@@ -24,8 +24,8 @@ internal sealed class NoticeCaption
 internal sealed unsafe class NoticeCard(SDL_Renderer* renderer, AwardTheme theme, NoticeCaption caption) : AwardCanvas(renderer)
 {
     internal const int WIDTH = 840, HEIGHT = 180;
-    private const int BODY = 204, LEFT = 222, RIGHT = WIDTH - 20, LINE = RIGHT - LEFT;
-    private const int BASE = 172, CUT = -21, TIP = 168, TIP_TOP = 74, TIP_MID = 104, TIP_LOW = 116;
+    private const int LEFT = 222, RIGHT = WIDTH - 20, LINE = RIGHT - LEFT;
+    private const int BASE = 172;
     private const int HEADER = 34, BAND = 38, TOP = HEADER - BAND / HALVES;
     private const int LABEL = 21, GAP = 16, LOGO_WIDTH = 202, LOGO_HEIGHT = 42, LEAN = -6;
     private const int TAG_END = RIGHT - 182, TICK_START = TAG_END + 10, TICK_MID = TICK_START + 8;
@@ -47,9 +47,7 @@ internal sealed unsafe class NoticeCard(SDL_Renderer* renderer, AwardTheme theme
         SDL_SetRenderDrawBlendMode(_r, SDL_BlendMode.SDL_BLENDMODE_BLEND);
         var item = caption.Item;
         var paint = _Paint(item.Speaker);
-        _Splash(ORIGIN, ORIGIN, paint, item, true);
-        _Plate(BODY, ORIGIN, WIDTH, HEIGHT, _paper, _paper, CUT);
-        _Triangle(_paper, BODY, TIP_TOP, TIP, TIP_MID, BODY, TIP_LOW);
+        _Splash(ORIGIN, ORIGIN, WIDTH, paint, item, true);
         _Box(ORIGIN, BASE, WIDTH, HEIGHT - BASE, _awardStripe);
         _Brush(NUMBER_X, NUMBER_Y, NUMBER_W, NUMBER_H, PIN_INK);
         _Label(caption.Number, NUMBER_X + LEAN * CENTER, NUMBER_Y + NUMBER_H * CENTER, NUMBER_W - HEADER_INSET / HALVES, NUMBER_SIZE, WHITE, true);

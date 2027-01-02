@@ -49,6 +49,7 @@ internal static unsafe class AchievementNoticeTests
         pins.Wait();
         Equal(true, pictures.Ready);
         Equal(false, pins.Has(null, FIRE));
+        Equal(false, pins.DrawBackdrop(null, FIRE, default));
         Equal((float)EMPTY, pins.DrawLogo(null, EMPTY, EMPTY, SINGLE, SINGLE));
         Equal(false, pins.Draw(null, FIRE, true, EMPTY, EMPTY, SINGLE));
         Equal(READS, source.Attempts);
