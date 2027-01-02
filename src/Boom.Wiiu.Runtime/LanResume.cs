@@ -4,14 +4,40 @@ namespace Boom.Wiiu;
 
 internal sealed class LanResume
 {
-    private const byte UNKNOWN = 0, PAUSED = 1, RUNNING = 2, READY = 3;
+    private const byte UNKNOWN = 0, PAUSED = 1, RUNNING = 2, READY = 3, ANCHORED = 4;
     internal const int MAX_EXTRA = 8;
-    private const int NONE = 0;
+    private const int NONE = 0, MARKER_FRAMES = 1, FIRST_ADVANCE = 1;
+    private const string MARKER = "resume", ADVANCING = "advancing";
     private const string INVALID = "Lost LAN resume alignment.";
     private const string TRACE = "[resume-v1] {0} {1} extra={2}";
     private const string TOGETHER = "together", EARLY = "early", LATE = "late";
     private bool _armed;
     private int _extra, _skipped;
+
+    internal bool Waiting { get; private set; }
+
+    internal PadStep Prepare(PadStep step)
+    {
+        if (step.Until != MARKER) return step;
+
+        if (!_armed || Waiting || step.Frames != MARKER_FRAMES) throw new InvalidDataException(INVALID);
+
+        Waiting = true;
+        return step with { Until = null };
+    }
+
+    internal int? WaitForStep(int swap, int steps, bool neutral, Stream stream, Action<string> log)
+    {
+        if (!Waiting || !neutral || steps is < NONE or > FIRST_ADVANCE) throw new InvalidDataException(INVALID);
+
+        if (steps == NONE) return _Skip();
+
+        stream.WriteByte(ANCHORED);
+        if (stream.ReadByte() != ANCHORED) throw new InvalidDataException(INVALID);
+
+        Waiting = false;
+        return _Complete(swap - _skipped, ADVANCING, log);
+    }
 
     internal int? Tick(int swap, bool? paused, bool neutral, Stream stream, Action<string> log)
     {

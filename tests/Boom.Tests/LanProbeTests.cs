@@ -11,6 +11,8 @@ internal static class LanProbeTests
     private const string GUEST = "guest=";
     private const string PREFIX = "boom-lc-probe-v1", ONE_SAMPLE = "heroes=one-sided";
     private const int TRUNCATE = 1;
+    private const string WAIT_FOR_RESUME = "1 @resume";
+    private static readonly PadStep MARKER = PadStep.Parse(WAIT_FOR_RESUME, _ => VpadButtons.A);
     private static readonly string HASH = new('A', DIGEST_LENGTH);
     private static readonly LanSample SAMPLE = new(FRAME, HASH, null);
     private static readonly RemotePad P1 = new(VpadButtons.A, 1, -1, 0, 0);
@@ -57,6 +59,7 @@ internal static class LanProbeTests
         host.ReadTimeout = guest.ReadTimeout = TIMEOUT_MS;
         _Arrival(host, guest);
         _Resume(host, guest);
+        _Anchored(host, guest);
         _Rings(host, guest);
         var sent = new List<string>();
         var received = new List<string>();
@@ -127,6 +130,26 @@ internal static class LanProbeTests
         peer.GetAwaiter().GetResult();
     }
 
+    private static void _Anchored(Stream early, Stream late)
+    {
+        const int after = FRAME + 1, next = after + 1, moving = 1, frozen = 0;
+        static void Run(Stream stream, PadStep marker, int extra)
+        {
+            var probe = new LanResume();
+            Equal(FRAME, probe.Tick(FRAME, true, false, stream, _ => { }));
+            Equal(null, probe.Prepare(marker).Until);
+            Enumerable.Range(after, extra).ToList().ForEach(swap =>
+                Equal(null, probe.WaitForStep(swap, frozen, true, stream, _ => { })));
+            Equal(after, probe.WaitForStep(after + extra, moving, true, stream, _ => { }));
+            Equal(false, probe.Waiting);
+            Equal(next, probe.Tick(next + extra, false, true, stream, _ => { }));
+        }
+
+        var peer = Task.Run(() => Run(late, MARKER, LanResume.MAX_EXTRA));
+        Run(early, MARKER, frozen);
+        peer.GetAwaiter().GetResult();
+    }
+
     internal static void ResumeGuards()
     {
         const byte local = 0, paused = 1, running = 2, bad = 255;
@@ -138,6 +161,16 @@ internal static class LanProbeTests
             Equal(FRAME, probe.Tick(FRAME, true, true, stream, _ => { }));
             return probe;
         }
+
+        const int frozen = 0, advancing = 1, multiple = 2;
+        using var mismatch = Peer(running);
+        var anchor = Arm(mismatch);
+        Throws<InvalidDataException>(() => new LanResume().Prepare(MARKER));
+        Throws<InvalidDataException>(() => anchor.Prepare(MARKER with { Frames = multiple }));
+        anchor.Prepare(MARKER);
+        Throws<InvalidDataException>(() => anchor.WaitForStep(next, frozen, false, mismatch, _ => { }));
+        Throws<InvalidDataException>(() => anchor.WaitForStep(next, multiple, true, mismatch, _ => { }));
+        Throws<InvalidDataException>(() => anchor.WaitForStep(next, advancing, true, mismatch, _ => { }));
 
         using var held = Peer(running);
         Throws<InvalidDataException>(() => Arm(held).Tick(next, true, false, held, _ => { }));
@@ -241,11 +274,17 @@ internal static class LanProbeTests
         clock.Observe(world, missing, flags, step);
         clock.Observe(world, missing, flags, step);
         clock.Observe(magnet, missing, flags, delta);
+        const int advancing = 2;
+        Equal(advancing, clock.Advancing);
         Equal(expected, clock.Sample(next));
+        Equal(AUTOMATIC, clock.Advancing);
         Equal(false, clock.Paused);
         M.W8(timer + paused, yes);
         Equal(false, clock.Paused);
         Equal(frozen, clock.Sample(last));
+        clock.Observe(world, missing, flags, missing);
+        clock.Observe(world, missing, flags, double.NaN);
+        Equal(AUTOMATIC, clock.Advancing);
         clock.Observe(system, missing, flags, delta);
         Equal(true, clock.Paused);
         const uint fixedOffset = 0x204, changed = 42;

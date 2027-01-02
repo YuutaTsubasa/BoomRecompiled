@@ -219,7 +219,7 @@ def resume_summary(lines, window=None):
             continue
         if tag == "[resume-v1]":
             role, extra = fields
-            if role not in ("early", "late", "together") or not re.fullmatch(r"extra=\d+", extra):
+            if role not in ("early", "late", "together", "advancing") or not re.fullmatch(r"extra=\d+", extra):
                 raise ValueError("invalid resume record")
             resumes.append(f"{tick} {role} {extra}")
             continue

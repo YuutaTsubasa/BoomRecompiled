@@ -352,6 +352,32 @@ This trades CPU overlap for more consistent ordering in a diagnostic
 run. Compare the same fixed route under both modes. Check positive
 steps separately when a pause or loading screen falls in the window.
 
+### Keep post-resume input on the same physics step
+
+For a scripted co-op pause in `--probe-serial` mode, replace **one**
+neutral input line of length one with `1 @resume` on both routes at
+the same logical tick. Split a longer neutral interval if needed.
+Place it after releasing the menu button while both timers are still
+paused. For example, to replace a ten-tick neutral interval, use
+
+```text
+3 .
+1 @resume
+6 .
+```
+
+Both peers send a neutral pad for the marker. Each side can then
+present up to eight extra local swaps without consuming more input.
+The next logical tick waits for both peers to observe exactly one
+positive world step after the marker. A missing peer marker, held pad,
+late marker, multiple advances or an exhausted wait fails the run.
+The `advancing` resume record reports the next logical tick and the
+number of local swaps omitted. Raw clocks still include frozen calls.
+
+This aligns the start of the following route segment. It does not
+reschedule subsequent inputs if physics falls behind later. Unmarked
+pauses keep the existing timer handshake.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.
