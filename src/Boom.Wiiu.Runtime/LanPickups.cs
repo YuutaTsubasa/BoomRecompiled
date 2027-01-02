@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceHeroes = false, LanPhysics? physics = null)
+internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceHeroes = false, LanPhysics? physics = null, bool syncPause = false)
 {
     internal readonly record struct Contact(int Tick, uint Owner, uint Offset, string Position, uint Collector, string Source,
         uint Phase, byte Used, uint? Count);
@@ -24,7 +24,7 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false, boo
     private const string POINT = "{0}:{1:R},{2:R},{3:R}", HERO = "{0}:{1}";
     internal static readonly bool REQUESTED = GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
-    internal readonly LanClock Clock = new(fixedStep, traceHeroes ? log : null);
+    internal readonly LanClock Clock = new(fixedStep, traceHeroes ? log : null, syncPause);
     internal readonly LanPhysics? Physics = physics;
     private volatile int _tick;
 

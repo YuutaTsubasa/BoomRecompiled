@@ -292,6 +292,7 @@ internal static partial class LanProbeTests
         Equal(AUTOMATIC, clock.Advancing);
         clock.Observe(system, missing, flags, delta);
         Equal(true, clock.Paused);
+        _MenuTimer(timer, frameTime, system, paused);
         const uint fixedOffset = 0x204, changed = 42;
         Equal(null, clock.Begin(system));
         var experiment = new LanClock(true);

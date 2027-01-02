@@ -457,7 +457,17 @@ and the first running swap must have exactly one. A mismatch with
 other controls held or inconsistent step counts stops the probe.
 
 This applies to both scripted and live inputs under `--probe-live`.
-Generate a fresh v2 live invitation. Earlier live peers cannot join.
+Generate a fresh v3 live invitation. Earlier live peers cannot join.
+
+In a supported opening-stage run, the live probe gives positive pause
+menu animation updates a fixed 1/30-second step. The engine can otherwise
+advance that animation by slightly different amounts even with fixed
+physics. A one-tick change in when the menu closes can change how long a
+held direction moves the player and which rings they reach. The probe
+checks both the UI update and animation functions before connecting.
+Controller events with zero elapsed time, other callers and regular
+gameplay retain their original timing.
+
 Other modes and the explicit `1 @resume` marker still require neutral
 pads for alignment. Check the per-player traces for divergence as usual.
 

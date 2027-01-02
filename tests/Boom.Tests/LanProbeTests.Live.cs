@@ -1,3 +1,4 @@
+using Boom.Formats.Wiiu;
 using Boom.Wiiu;
 using static Boom.Tests.Check;
 
@@ -6,6 +7,50 @@ namespace Boom.Tests;
 internal static partial class LanProbeTests
 {
     private const uint NO_BUTTONS = 0;
+
+    internal static void MenuSymbols()
+    {
+        const string advance = "Advance__12CFlashPlayerFf", update = "Update__15CFlashUIElementFf";
+        const uint advanceSize = 0x1E4, updateSize = 0x50, instruction = 4;
+        const byte info = 0;
+        var player = new RplSymbol(advance, LanClock.ADVANCE_UI, advanceSize, info, AUTOMATIC);
+        var element = new RplSymbol(update, LanClock.UPDATE_UI, updateSize, info, AUTOMATIC);
+        Equal(true, LanClock.SupportsPause([player, element]));
+        Equal(false, LanClock.SupportsPause([element]));
+        Equal(false, LanClock.SupportsPause([player, element with { Value = element.Value + instruction }]));
+        Equal(false, LanClock.SupportsPause([player with { Size = advanceSize - instruction }, element]));
+        Equal(false, LanClock.SupportsPause([player, element with { Name = advance }]));
+    }
+
+    private static void _MenuTimer(uint timer, uint frameTime, uint system, uint paused)
+    {
+        const double elapsed = 0.029, idle = 0;
+        const float step = 1f / 30f;
+        const byte running = 0, stopped = 1;
+        const uint call = LanClock.ADVANCE_RETURN, noFlags = 0;
+        var live = new LanClock(fixedStep: true, syncPause: true);
+        var serial = new LanClock(fixedStep: true);
+        Equal(elapsed, live.MenuDelta(call, elapsed));
+        void Update(LanClock clock)
+        {
+            clock.Observe(frameTime, timer, noFlags, elapsed);
+            clock.Sample(FRAME);
+            clock.Observe(system, timer, noFlags, elapsed);
+        }
+
+        Update(live);
+        Update(serial);
+        Equal((double)step, live.MenuDelta(call, elapsed));
+        Equal(elapsed, serial.MenuDelta(call, elapsed));
+        Equal(elapsed, live.MenuDelta(LanClock.UPDATE_UI, elapsed));
+        Equal(idle, live.MenuDelta(call, idle));
+        Equal(-elapsed, live.MenuDelta(call, -elapsed));
+        Equal(double.PositiveInfinity, live.MenuDelta(call, double.PositiveInfinity));
+        M.W8(timer + paused, running);
+        Update(live);
+        Equal(elapsed, live.MenuDelta(call, elapsed));
+        M.W8(timer + paused, stopped);
+    }
 
     internal static void LiveInput()
     {
