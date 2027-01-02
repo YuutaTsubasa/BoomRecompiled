@@ -27,6 +27,7 @@ internal static class LanProbeTests
         using var host = listen.GetAwaiter().GetResult();
         host.ReadTimeout = guest.ReadTimeout = TIMEOUT_MS;
         _Arrival(host, guest);
+        _Resume(host, guest);
         _Rings(host, guest);
         var sent = new List<string>();
         var received = new List<string>();
@@ -75,6 +76,56 @@ internal static class LanProbeTests
         sender.Exchange(host, true, FRAME, collected, null, _ => { });
         readOnly.GetAwaiter().GetResult();
         Equal(true, observations.Single().Contains(GUEST, StringComparison.Ordinal));
+    }
+
+    private static void _Resume(Stream early, Stream late)
+    {
+        const int paused = 5, release = 6, next = 7, again = 8, done = 9;
+        var a = new LanResume();
+        var b = new LanResume();
+        var peer = Task.Run(() =>
+        {
+            Equal(paused, b.Tick(paused, true, false, late, _ => { }));
+            Equal(null, b.Tick(release, true, true, late, _ => { }));
+            Equal(release, b.Tick(next, false, true, late, _ => { }));
+            Equal(next, b.Tick(again, true, false, late, _ => { }));
+            Equal(again, b.Tick(done, false, true, late, _ => { }));
+        });
+        Equal(paused, a.Tick(paused, true, false, early, _ => { }));
+        Equal(release, a.Tick(release, false, true, early, _ => { }));
+        Equal(next, a.Tick(next, true, false, early, _ => { }));
+        Equal(again, a.Tick(again, false, true, early, _ => { }));
+        peer.GetAwaiter().GetResult();
+    }
+
+    internal static void ResumeGuards()
+    {
+        const byte local = 0, paused = 1, running = 2, bad = 255;
+        const int next = FRAME + 1, second = next + 1;
+        static MemoryStream Peer(byte signal) => new([local, paused, local, signal]);
+        static LanResume Arm(Stream stream)
+        {
+            var probe = new LanResume();
+            Equal(FRAME, probe.Tick(FRAME, true, true, stream, _ => { }));
+            return probe;
+        }
+
+        using var held = Peer(running);
+        Throws<InvalidDataException>(() => Arm(held).Tick(next, true, false, held, _ => { }));
+        using var invalid = Peer(bad);
+        Throws<InvalidDataException>(() => Arm(invalid).Tick(next, true, true, invalid, _ => { }));
+        using var disconnected = Peer(paused);
+        Throws<InvalidDataException>(() => Arm(disconnected).Tick(next, false, true, disconnected, _ => { }));
+        using var lost = Peer(running);
+        var late = Arm(lost);
+        Equal(null, late.Tick(next, true, true, lost, _ => { }));
+        Throws<InvalidDataException>(() => late.Tick(second, null, true, lost, _ => { }));
+        using var stalled = Peer(running);
+        var bounded = Arm(stalled);
+        Enumerable.Range(next, LanResume.MAX_EXTRA).ToList()
+            .ForEach(swap => Equal(null, bounded.Tick(swap, true, true, stalled, _ => { })));
+
+        Throws<InvalidDataException>(() => bounded.Tick(next + LanResume.MAX_EXTRA, true, true, stalled, _ => { }));
     }
 
     private static void _Arrival(Stream early, Stream late)
@@ -162,8 +213,12 @@ internal static class LanProbeTests
         clock.Observe(world, missing, flags, step);
         clock.Observe(magnet, missing, flags, delta);
         Equal(expected, clock.Sample(next));
+        Equal(false, clock.Paused);
         M.W8(timer + paused, yes);
+        Equal(false, clock.Paused);
         Equal(frozen, clock.Sample(last));
+        clock.Observe(system, missing, flags, delta);
+        Equal(true, clock.Paused);
         const uint fixedOffset = 0x204, changed = 42;
         Equal(null, clock.Begin(system));
         var experiment = new LanClock(true);
@@ -182,6 +237,7 @@ internal static class LanProbeTests
         Equal(changed, M.R32(timer + fixedOffset));
         Equal(null, experiment.Begin(system));
         Equal(null, clock.Sample(AUTOMATIC));
+        Equal(null, clock.Paused);
         Equal(null, clock.Sample(FRAME));
     }
 
@@ -232,6 +288,14 @@ internal static class LanProbeTests
         M.W32(label, other);
         Equal(null, probe.Observe(LanPickups.PLACED, owner, message));
         M.W32(StoryCoop.ROSTER, missing);
+        const uint state = 0x1B48, speed = 0x161C;
+        const string companion = "17:1.25,-2,3:1 2 1.25", absent = "-";
+        M.W32(StoryCoop.TAILS, owner);
+        M.W32(owner + state, other);
+        M.WF32(owner + speed, east);
+        Equal(companion, LanPickups.Companion());
+        M.W32(StoryCoop.TAILS, missing);
+        Equal(absent, LanPickups.Companion());
     }
 
     internal static void Frames()

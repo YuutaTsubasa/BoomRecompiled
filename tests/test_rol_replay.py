@@ -32,6 +32,25 @@ class ReplayTests(unittest.TestCase):
             with self.subTest(rows=rows), self.assertRaises(ValueError):
                 lan_summary(rows)
 
+    def test_resume_reporting(self):
+        report = replay["resume_summary"]
+        pose = "[pose-v1] 9 - 6:1,2,3:1 - -"
+        world = "[tails-v1] 9 world 6:1,2,3:1 0 1.5"
+        self.assertIsNone(report([pose]))
+        rows = [pose, world, "[resume-v1] 8 late extra=1", "[tails-v1] 8 system -"]
+        self.assertIn("8 late extra=1", report(rows))
+        original = report([world]).split("world ")[1].split(",")[0]
+        delayed = report([world.replace("9 world", "10 world")]).split("world ")[1].split(",")[0]
+        self.assertNotEqual(original, delayed)
+        self.assertEqual(original.split("/")[1], delayed.split("/")[1])
+        self.assertIn("system 0 (1 missing)", report(rows))
+        self.assertEqual(report(rows, (9, 10)), report([pose, world]))
+        self.assertEqual(report(rows), report([s.replace("6:", "7:") for s in rows]))
+        self.assertNotEqual(report(rows), report([s.replace("1,2,3", "1,2,4") for s in rows]))
+        for line in ("[resume-v1] 8 late extra=-1", "[tails-v1] 8 unknown -"):
+            with self.assertRaises(ValueError):
+                report([line])
+
     def test_ring_reporting(self):
         report = replay["ring_summary"]
         self.assertIsNone(report([]))

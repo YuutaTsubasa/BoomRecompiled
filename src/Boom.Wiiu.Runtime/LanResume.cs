@@ -1,0 +1,74 @@
+using System.Globalization;
+
+namespace Boom.Wiiu;
+
+internal sealed class LanResume
+{
+    private const byte UNKNOWN = 0, PAUSED = 1, RUNNING = 2, READY = 3;
+    internal const int MAX_EXTRA = 8;
+    private const int NONE = 0;
+    private const string INVALID = "Lost LAN resume alignment.";
+    private const string TRACE = "[resume-v1] {0} {1} extra={2}";
+    private const string TOGETHER = "together", EARLY = "early", LATE = "late";
+    private bool _armed;
+    private int _extra, _skipped;
+
+    internal int? Tick(int swap, bool? paused, bool neutral, Stream stream, Action<string> log)
+    {
+        var tick = swap - _skipped;
+        if (_extra != NONE)
+        {
+            if (paused == null) throw new InvalidDataException(INVALID);
+
+            if (paused.Value) return _Skip();
+
+            stream.WriteByte(READY);
+            return _Complete(tick, LATE, log);
+        }
+
+        var state = paused switch { true => PAUSED, false => RUNNING, null => UNKNOWN };
+        stream.WriteByte(state);
+        var peer = stream.ReadByte();
+        if (peer is not (UNKNOWN or PAUSED or RUNNING)) throw new InvalidDataException(INVALID);
+
+        if (state == PAUSED && peer == PAUSED)
+        {
+            _armed = true;
+            return tick;
+        }
+
+        return _armed ? _Align(tick, state, peer, neutral, stream, log) : tick;
+    }
+
+    private int? _Align(int tick, byte state, int peer, bool neutral, Stream stream, Action<string> log)
+    {
+        if (state == UNKNOWN || peer == UNKNOWN) throw new InvalidDataException(INVALID);
+
+        if (state == peer) return _Complete(tick, TOGETHER, log);
+
+        if (!neutral) throw new InvalidDataException(INVALID);
+
+        if (state == PAUSED) return _Skip();
+
+        if (stream.ReadByte() != READY) throw new InvalidDataException(INVALID);
+
+        return _Complete(tick, EARLY, log);
+    }
+
+    private int? _Skip()
+    {
+        if (_extra >= MAX_EXTRA) throw new InvalidDataException(INVALID);
+
+        _extra++;
+        _skipped++;
+        return null;
+    }
+
+    private int _Complete(int tick, string role, Action<string> log)
+    {
+        log(string.Format(CultureInfo.InvariantCulture, TRACE, tick, role, _extra));
+        _armed = false;
+        _extra = NONE;
+        return tick;
+    }
+}

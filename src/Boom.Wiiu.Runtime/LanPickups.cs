@@ -3,7 +3,7 @@ using Boom.Formats.Wiiu;
 
 namespace Boom.Wiiu;
 
-internal sealed class LanPickups(Action<string> log, bool fixedStep = false)
+internal sealed class LanPickups(Action<string> log, bool fixedStep = false, bool traceTails = false)
 {
     internal readonly record struct Contact(int Tick, uint Owner, uint Offset, string Position, uint Collector, string Source,
         uint Phase, byte Used, uint? Count);
@@ -24,7 +24,7 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false)
     private const string POINT = "{0}:{1:R},{2:R},{3:R}", HERO = "{0}:{1}";
     internal static readonly bool REQUESTED = GameLaunch.Arguments.Contains(OPTION);
     private static readonly CultureInfo CULTURE = CultureInfo.InvariantCulture;
-    internal readonly LanClock Clock = new(fixedStep);
+    internal readonly LanClock Clock = new(fixedStep, traceTails ? log : null);
     private volatile int _tick;
 
     internal static bool Supported(IReadOnlyList<RplSymbol> symbols) =>
@@ -44,6 +44,18 @@ internal sealed class LanPickups(Action<string> log, bool fixedStep = false)
     private static bool _Valid(uint address, uint length) =>
         address >= Runtime.DEFAULT_HEAP_START && address < Runtime.DEFAULT_HEAP_END &&
         length <= Runtime.DEFAULT_HEAP_END - address && M.IsMapped(address, length);
+
+    internal static string Companion()
+    {
+        const uint state = 0x1B48, speed = 0x161C;
+        const string format = "{0} {1} {2:R}";
+        if (!M.IsMapped(StoryCoop.TAILS, WORD)) return UNKNOWN;
+
+        var actor = M.R32(StoryCoop.TAILS);
+        return _Valid(actor, state + WORD)
+            ? string.Format(CULTURE, format, _Hero(StoryCoop.TAILS), M.R32(actor + state), M.RF32(actor + speed))
+            : UNKNOWN;
+    }
 
     private static string _Hero(uint slot)
     {
