@@ -8,6 +8,7 @@ namespace Boom.Tests;
 internal static class LanProbeTests
 {
     private const int TIMEOUT_MS = 5000, FRAME = 42, DIGEST_LENGTH = 64, AUTOMATIC = 0;
+    private const string GUEST = "guest=";
     private const string PREFIX = "boom-lc-probe-v1", ONE_SAMPLE = "heroes=one-sided";
     private const int TRUNCATE = 1;
     private static readonly string HASH = new('A', DIGEST_LENGTH);
@@ -69,6 +70,11 @@ internal static class LanProbeTests
         Pair(lagging, collected);
         Equal((collected, lagging), changes.Last());
         Equal(false, hostWrites);
+        var observations = new List<string>();
+        var readOnly = Task.Run(() => receiver.Exchange(guest, false, FRAME, lagging, null, observations.Add));
+        sender.Exchange(host, true, FRAME, collected, null, _ => { });
+        readOnly.GetAwaiter().GetResult();
+        Equal(true, observations.Single().Contains(GUEST, StringComparison.Ordinal));
     }
 
     private static void _Arrival(Stream early, Stream late)
@@ -123,6 +129,55 @@ internal static class LanProbeTests
         Equal(null, LanRingStat.Read());
         M.W32(root, missing);
         Equal(null, LanRingStat.Read());
+    }
+
+    internal static void Pickups()
+    {
+        const uint page = 0x10000, table = 0x11470000, tags = 0x102B0000, tag = 0x102B2CC0, pooled = 0x102B3E50;
+        const uint owner = 0x12300000, message = owner + 0x200, entity = owner + 0x400, label = owner + 0x800;
+        const uint eventType = 16, text = 4, collector = 8, id = 17, kind = 0x6C, ring = 1, other = 2;
+        const uint pointer = 8, x = 0x5C, y = 0x6C, z = 0x7C, ground = 0x1534, taken = 0x51;
+        const byte yes = 1, no = 0;
+        const uint name = 0x41420000, missing = 0;
+        const float east = 1.25f, north = -2f, altitude = 3;
+        const string pose = "17:1.25,-2,3:1", placed = "placed 17:1.25,-2,3 17 0 0 1", dynamicRing = "spawned";
+        var trace = new List<string>();
+        var probe = new LanPickups(trace.Add);
+        M.Initialize();
+        M.Map(table, page);
+        M.Map(tags, page);
+        M.Map(owner, page);
+        M.W32(StoryCoop.ROSTER, owner);
+        M.W32(owner + pointer, entity);
+        M.W8(owner + ground, yes);
+        M.W32(entity + pointer, id);
+        M.WF32(entity + x, east);
+        M.WF32(entity + y, north);
+        M.WF32(entity + z, altitude);
+        M.W32(tag, name);
+        M.W32(pooled, name);
+        M.W32(label, name);
+        M.W32(message, eventType);
+        M.W32(message + text, label);
+        M.W32(message + collector, id);
+        M.W8(owner + taken, no);
+        Equal(null, probe.Observe(LanPickups.PLACED, owner, message));
+        probe.Sample(FRAME);
+        Equal(true, trace.Single().Contains(pose, StringComparison.Ordinal));
+        Equal(null, probe.Observe(LanPickups.PLACED, uint.MaxValue, message));
+        Equal(null, probe.Observe(LanPickups.PLACED, owner, uint.MaxValue));
+        var hit = probe.Observe(LanPickups.PLACED, owner, message)!.Value;
+        M.W8(owner + taken, yes);
+        probe.Complete(hit);
+        Equal(true, trace.Last().Contains(placed, StringComparison.Ordinal));
+        M.W32(owner + kind, other);
+        Equal(null, probe.Observe(LanPickups.SPAWNED, owner, message));
+        M.W32(owner + kind, ring);
+        probe.Complete(probe.Observe(LanPickups.SPAWNED, owner, message)!.Value);
+        Equal(true, trace.Last().Contains(dynamicRing, StringComparison.Ordinal));
+        M.W32(label, other);
+        Equal(null, probe.Observe(LanPickups.PLACED, owner, message));
+        M.W32(StoryCoop.ROSTER, missing);
     }
 
     internal static void Frames()

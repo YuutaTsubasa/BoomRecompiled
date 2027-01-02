@@ -15,11 +15,12 @@ internal sealed class StoryCoop
     private const string CONTROL = "IsPlayerControlled__15CBrbAICompanionCFv";
     private const uint COUNT_ADDRESS = 0x031F57B0, CONTROL_ADDRESS = 0x031F57A8;
     private const int COUNT_SIZE = 76, CONTROL_SIZE = 8;
-    private const uint ROSTER = 0x114707A4, HUMAN = 7184, WORD = 4;
-    private const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
+    private const uint HUMAN = 7184, WORD = 4;
+    internal const uint ROSTER = 0x114707A4;
+    internal const uint TAILS = ROSTER + WORD, KNUCKLES = TAILS + WORD, AMY = KNUCKLES + WORD;
     private const int NONE = 0, SOLO = 1, PAIR = 2, STABLE_POLLS = 6;
     private readonly bool _supported;
-    internal readonly bool RingProbeSupported;
+    internal readonly bool RingProbeSupported, PickupProbeSupported;
     private volatile bool _intro;
     internal bool CanReadRings => RingProbeSupported && _intro;
     private Action<string>? _firstLevel;
@@ -46,6 +47,7 @@ internal sealed class StoryCoop
         _supported = symbols.Any(s => s.Name == COUNT && s.Value == COUNT_ADDRESS && s.Size == COUNT_SIZE) &&
             symbols.Any(s => s.Name == CONTROL && s.Value == CONTROL_ADDRESS && s.Size == CONTROL_SIZE);
         RingProbeSupported = _supported && LanRingStat.Supported(symbols);
+        PickupProbeSupported = RingProbeSupported && LanPickups.Supported(symbols);
     }
 
     internal LyricPortraits.Reader? Opened(string path)

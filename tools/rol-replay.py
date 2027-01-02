@@ -83,6 +83,59 @@ def ring_summary(lines):
             f"Different observed rows {rows}, first tick {first or '-'}, local corrections {applied}.")
 
 
+def pickup_summary(lines):
+    """Summarize locally. Phase 3 starts attraction and does not award a ring."""
+    poses = complete = contacts = taken = gains = unknown = 0
+    first_contact = first_taken = None
+    times, pending = Counter(), Counter()
+    unmatched = unidentified = 0
+    positions, events = hashlib.sha256(), hashlib.sha256()
+    for line in lines:
+        if line.startswith("[pose-v1] "):
+            _, tick, *heroes = line.split()
+            if len(heroes) != 4 or not tick.isdecimal():
+                raise ValueError("invalid pose sample")
+            poses += 1
+            if all("," in hero for hero in heroes):
+                complete += 1
+                positions.update((tick + " " + " ".join(hero.partition(":")[2] for hero in heroes) + "\n").encode())
+        if not line.startswith("[pickup-v1] "):
+            continue
+        _, tick, kind, ring, collector, phase, before, after, start, end, source = line.split()
+        if kind not in ("placed", "spawned") or not tick.isdecimal():
+            raise ValueError("invalid pickup event")
+        key = kind, ring.partition(":")[0]
+        if phase == "3":
+            if ring != "-":
+                pending[key] += 1
+            else:
+                unidentified += 1
+            first_contact = first_contact or tick
+            contacts += 1
+        if (before, after) == ("0", "1"):
+            first_taken = first_taken or tick
+            taken += 1
+            times[tick] += 1
+            if ring == "-":
+                unidentified += 1
+            elif pending[key]:
+                pending[key] -= 1
+            else:
+                unmatched += 1
+        if "-" in (start, end):
+            unknown += 1
+        else:
+            gains += int(end) - int(start)
+        events.update(f"{tick} {kind} {ring} {collector} {phase} {before} {after} {source}\n".encode())
+    if not poses and not contacts and not taken:
+        return None
+    return (f"Complete poses {complete}/{poses}, SHA-256 {positions.hexdigest() if complete else '-'}. "
+            f"Attractions {contacts} (first {first_contact or '-'}), consumed {taken} (first {first_taken or '-'}), "
+            f"peak per tick {max(times.values(), default=0)}, observed stat delta {gains}, unknown deltas {unknown}. "
+            f"Pending attractions {pending.total()}, unmatched pickups {unmatched}, unknown IDs {unidentified}. "
+            f"Local event SHA-256 {events.hexdigest() if contacts or taken else '-'}.")
+
+
 def lan_summary(lines):
     """Validate paired exchanges locally without collecting either peer's replay log."""
     count = 0
@@ -132,11 +185,15 @@ def main():
                 count, digest, totals, first = lan_summary(log)
                 log.seek(0)
                 rings = ring_summary(log)
+                log.seek(0)
+                pickups = pickup_summary(log)
             print(f"{count} input pairs, SHA-256 {digest}")
             for field in sorted(totals):
                 print(f"{field} on {totals[field]} exchanges, first at {first[field]}")
             if rings:
                 print(rings)
+            if pickups:
+                print(pickups)
             print("Includes the final stop observation. Matching input pairs do not prove simulation sync.")
             return 0
         left, right = (folder / "play.log" for folder in (args.first, args.second))
