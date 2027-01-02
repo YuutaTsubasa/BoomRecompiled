@@ -208,6 +208,39 @@ progress statistic in the test run and may affect its autosaves. It does
 not reconcile individual ring objects, health, collision timing or
 player positions. Even identical totals can hide different pickups.
 
+### Trace individual rings without corrections
+
+For the same US opening-stage route, use `--probe-align --probe-pickups`
+on both peers with fresh test saves. This has a distinct invitation
+and cannot be combined with `--probe-rings`. Both peers still exchange
+the cumulative count. Neither writes it back. Coordinates and entity
+IDs stay in the local log. Run the same `--lan` report on each machine.
+
+* `[pose-v1]` records the exchange tick, then Sonic, Tails, Knuckles
+  and Amy in that order. Each sample contains `entity:x,y,z:ground`.
+  Missing values use `-`. The pose digest covers complete samples,
+  including ticks and ground flags but excluding local IDs.
+* `[pickup-v1]` records the last observed tick at callback entry,
+  placed or spawned ring, ring `entity:x,y,z`, collector ID, phase,
+  used flag before and after, cumulative count before and after, and
+  collector pose if found. Coordinates are sampled before the handler.
+  Multiple events can share a tick. Phase 3 starts attraction. A change
+  from 0 to 1 in the used flag marks consumption. Count changes are
+  reported independently, even when one handler produces no increase.
+
+The report pairs attractions with subsequent consumption by ring kind
+and local ID. A pending attraction at the end of a route may simply have
+been interrupted by pausing. A missing ID cannot establish a match.
+
+Use the first attraction position to compare placed rings. A moving
+ring can reach the collector at a different location. IDs are local
+and pooled objects may be reused. The event digest includes local IDs,
+so inspect the sequence before attributing a difference to physics.
+The probe observes the game's magnetic contact and pickup callbacks,
+not every internal collision test. Presentation ticks are not physics
+steps. Other threads can advance between samples, and logging can
+affect timings.
+
 ### Read the results
 
 The samples describe the preceding swap, before applying the new pair.

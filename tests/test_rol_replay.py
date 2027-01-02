@@ -43,6 +43,22 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             report(["[rings-v1] tick=2 incomplete"])
 
+    def test_pickup_reporting(self):
+        summary = replay["pickup_summary"]
+        self.assertIsNone(summary(["[rings-v1] tick=3 applied=2"]))
+        pose = "[pose-v1] 2" + " 6:1,2,3:1" * 4
+        rows = [pose, "[pose-v1] 3 - - - -", "[pickup-v1] 2 placed 7:1,2,3 6 3 0 0 0 0 -",
+                "[pickup-v1] 3 placed 7:1,2,3 6 1 0 1 0 1 -", "[pickup-v1] 3 spawned 8:1,2,3 6 1 0 1 1 2 -",
+                "[pickup-v1] 3 spawned 8:1,2,3 6 1 1 1 - - -"]
+        for field in ("Complete poses 1/2", "Attractions 1 (first 2)", "consumed 2 (first 3)",
+                      "peak per tick 2", "observed stat delta 2", "unknown deltas 1", "Pending attractions 0", "unmatched pickups 1"):
+            self.assertIn(field, summary(rows))
+        self.assertIn("Pending attractions 1", summary(rows[:3]))
+        self.assertIn("unknown IDs 1", summary([rows[2].replace("7:1,2,3", "-")]))
+        self.assertNotEqual(summary(rows), summary([pose.replace("2,3", "2,4"), *rows[1:]]))
+        with self.assertRaises(ValueError):
+            summary(["[pickup-v1] 2 placed"])
+
     def test_equal(self):
         pair = run(frame(1, reads=0), frame(2))
         self.assertEqual(compare(pair, pair), (2, {}))

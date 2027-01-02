@@ -52,6 +52,8 @@ MAX_INVITE_BYTES = 192
 
 
 def probe_options(args):
+    if args.probe_pickups and (args.probe_rings or not args.probe_align or args.resume):
+        raise ValueError("Pickup tracing needs an aligned fresh run without ring corrections.")
     if args.probe_rings and (not args.probe_align or args.resume):
         raise ValueError("Ring authority requires aligned runs with empty test saves.")
     if args.probe_align and not (args.probe_listen or args.probe_join):
@@ -64,6 +66,8 @@ def probe_options(args):
         prefix = b"boom-lc-arrival-v1~" if args.probe_align else b"boom-lc-probe-v1~"
         if args.probe_rings:
             prefix = b"boom-lc-rings-v1~"
+        if args.probe_pickups:
+            prefix = b"boom-lc-pickups-v1~"
         if len(invite) > MAX_INVITE_BYTES or not invite.startswith(prefix):
             raise ValueError("Use a matching LC probe invitation.")
         return invite
@@ -106,6 +110,8 @@ def play(args):
         cmd.append("--replay-probe")
     if args.probe_rings:
         cmd.append("--probe-rings")
+    if args.probe_pickups:
+        cmd.append("--probe-pickups")
     if args.probe_align:
         cmd.append("--probe-align")
     if args.probe_listen:
@@ -434,6 +440,7 @@ def main():
     start.add_argument("--binding", type=Path)
     start.add_argument("--resume", type=Path, help="Previous isolated run containing save/game_01.sav")
     start.add_argument("--interactive", action="store_true")
+    start.add_argument("--probe-pickups", action="store_true", help="Observe first-level ring contacts without corrections")
     start.add_argument("--probe-rings", action="store_true", help="Test host total-ring authority in the first level")
     start.add_argument("--probe-align", action="store_true", help="Align the first observed hero sample")
     lan = start.add_mutually_exclusive_group()

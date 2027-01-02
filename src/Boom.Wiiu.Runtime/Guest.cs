@@ -86,6 +86,14 @@ public static unsafe class Guest
 
         if (target is CraterTalk.SEQUENCE or CraterTalk.DIALOG && CraterTalk.Intercept(c, target)) return;
 
+        if (target is LanPickups.PLACED or LanPickups.SPAWNED && LanProbe.Pickups is { } probe &&
+            probe.Observe(target, c.r3, c.r4) is { } hit)
+        {
+            _entries[index](c);
+            probe.Complete(hit);
+            return;
+        }
+
         if (PhotoCamera.Intercept(c, target, index)) return;
 
         _entries[index](c);

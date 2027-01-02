@@ -14,7 +14,7 @@ internal sealed class LanRings
     private const string UNAVAILABLE = "-";
     private (uint? Host, uint? Guest)? _previous;
 
-    internal void Exchange(Stream stream, bool host, int tick, uint? local, Action<uint, uint> apply, Action<string> log)
+    internal void Exchange(Stream stream, bool host, int tick, uint? local, Action<uint, uint>? apply, Action<string> log)
     {
         Span<byte> packet = stackalloc byte[WORD];
         BinaryPrimitives.WriteUInt32LittleEndian(packet, local ?? MISSING);
@@ -32,7 +32,7 @@ internal sealed class LanRings
             log(string.Format(CultureInfo.InvariantCulture, OBSERVED, tick, _Label(first), _Label(second)));
         }
 
-        if (host || first is not { } target || second is not { } current || target == current) return;
+        if (host || apply == null || first is not { } target || second is not { } current || target == current) return;
 
         apply(current, target);
         log(string.Format(CultureInfo.InvariantCulture, APPLIED, tick, target));

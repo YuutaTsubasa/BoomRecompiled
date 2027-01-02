@@ -23,6 +23,7 @@ Action[] tests =
     LanProbeTests.Pair,
     LanProbeTests.Frames,
     LanProbeTests.RingStat,
+    LanProbeTests.Pickups,
     BotRaceTests.Pair,
     BotRaceTests.PrivateRace,
     BotRaceTests.Session,
