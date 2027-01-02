@@ -195,7 +195,7 @@ internal static class LyricAchievement
             "Repeat Knuckles' rising attack before landing with Jump Fix off.",
             "Fan Challenge", "Knuckles", AwardIcon.Triple),
         new(62, SECRET, "There's nothing like a lazy day on the beach.",
-            "Relax as Sonic for one minute on the beach where you land on Bygone Island.",
+            "Keep the game in focus. Stand still as Sonic for one minute where you land on Bygone Island.",
             "Sonic", "TV / Translate This", AwardIcon.Palm),
         new(63, SECRET, "Anything for a free chili dog.",
             "Visit Chef Woody as Sonic after recovering his supplies.",
