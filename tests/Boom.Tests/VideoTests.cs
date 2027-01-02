@@ -15,20 +15,27 @@ internal static class VideoTests
         {
             var library = new Library(work.FullName);
             var game = Game.All.First();
-            VideoOptions original = default;
-            Equal(original, library.Video(game));
+            var original = default(VideoOptions);
+            var initial = new VideoOptions(true, VideoOptions.NATIVE);
+            Array.ForEach(Game.All, title => Equal(initial, library.Video(title)));
             var wide = new VideoOptions(true, VideoOptions.STANDARD);
             library.SaveVideo(game, wide);
             var reopened = new Library(work.FullName);
             Equal(wide, reopened.Video(game));
-            Equal(original, reopened.Video(Game.All.Last()));
+            Equal(initial, reopened.Video(Game.All.Last()));
             const int next = 1, back = -1;
             Equal(VideoOptions.HIGH, original.ChangeRate(back).Rate);
             Equal(original, original.ChangeRate(next).ChangeRate(next).ChangeRate(next));
             Equal(original, VideoOptions.Parse([interpolation, unsupported]));
             Equal(original, VideoOptions.Parse([interpolation]));
-            library.SaveVideo(game, original);
-            Equal(original, reopened.Video(game));
+            Array.ForEach(Game.All, title =>
+            {
+                library.SaveVideo(title, original);
+                Equal(original, reopened.Video(title));
+                var fixedRate = original with { Rate = VideoOptions.STANDARD };
+                library.SaveVideo(title, fixedRate);
+                Equal(fixedRate, reopened.Video(title));
+            });
         }
         finally { work.Delete(true); }
     }
@@ -70,7 +77,7 @@ internal static class VideoTests
             var game = Game.All.First(g => g.WiiU);
             var handheld = Game.All.First(g => !g.WiiU);
             var original = new VideoOptions(true, VideoOptions.STANDARD);
-            Equal(default(VideoOptions), library.Video(game));
+            Equal(new VideoOptions(true, VideoOptions.NATIVE), library.Video(game));
             var tv = original with { DoubleTv = true };
             var shadows = original with { DoubleShadows = true };
             var both = tv with { DoubleShadows = true };

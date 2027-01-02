@@ -91,14 +91,16 @@ internal sealed unsafe partial class Picker
     {
         float left = _Keycap(x, KEY_MID, key, fill) + HINT_GAP;
         _Text(left, FOOTER_BAR_LABEL_TOP, FOOTER_BAR_LABEL_SIZE, label, WHITE,
-            Math.Min(FOOTER_BAR_LABEL_LIMIT, WIDTH - left - HINT_GAP), alignLeft: true);
+            x == BACK_KEY ? WIDTH - left - HINT_GAP : FOOTER_BAR_LABEL_LIMIT, alignLeft: true);
     }
 
     private string _BackCaption()
     {
         if (Page == Page.Games) return QUIT_LABEL;
 
-        return InGame && !FromSettings ? RESUME_LABEL : BACK_LABEL;
+        if (FromSettings || Editor is { MouseOpen: true } or { Capturing: true }) return BACK_LABEL;
+
+        return InGame ? RESUME_LABEL : BACK_TO_GAMES;
     }
 
     private void _Hint(int x, string key, string caption, uint fill = WHITE)

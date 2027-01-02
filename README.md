@@ -125,7 +125,8 @@ presentation attempts.
 Choose these options in **Settings** for each game. Changes made from the
 in-game menu take effect when you select **Resume**.
 
-- **Aspect Ratio → 16:9** keeps the existing composition. **Widescreen**
+- **Aspect Ratio** defaults to **Widescreen** for games without saved video settings.
+  Choose **16:9** to keep the original composition. **Widescreen**
   adapts the 3D camera to the window in supported gameplay scenes. The HUD
   follows the left, center and right anchors along the top and bottom.
   Try Single Screen for the largest play area. Movies, menus and the
@@ -287,7 +288,7 @@ In Quick mode the launcher reads the selected slot when starting *Rise of Lyric*
 
 ## Desktop Extras
 
-Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act. The **Control Guide** still lists your bindings.
+Open **Extras** from the launcher or its in-game settings. Use Left and Right to switch sections, Up and Down to pick a row, and Confirm to act.
 
 - **Completion Tracker** in *Rise of Lyric* shows each slot's last saved percentage and seven contributing goals. Total Rings Collected counts toward 25,000 across stages. Story progress counts milestones, not levels.
 - **Extras → Achievements** tracks 64 local achievements in *Rise of Lyric*, 50 in *Shattered Crystal* and 100 in *Fire & Ice*. Each game has five groups. Use Up and Down to browse, Confirm to jump to the next group, or click a group or ring.
@@ -314,14 +315,14 @@ press **P**, or click the left stick to cycle Auto, Nintendo, Xbox and
 PlayStation. Auto follows the last controller used. Unknown models use
 Nintendo labels. Keyboard input restores keyboard hints.
 
-Open **Extras → Control Guide** with a controller, including from the in-game pause menu,
-to see which physical buttons match the game’s original controls. The guide
-uses your current bindings. Original prompts baked into game artwork stay
-unchanged.
-
 On desktop, open the **Controls** tab next to **Settings**
 or press **F6** in the launcher or pause menu. Each game and the launcher
 have separate profiles. Keyboard and controller bindings are saved independently.
+
+In a game profile, select **Guide** at the bottom of **Controls**, press **G**
+or use **View / Share** on a controller. The guide shows the selected player’s
+current bindings. Press **Esc** to return to the editor. Original prompts in
+game artwork stay unchanged.
 
 ### Rise of Lyric local multiplayer (desktop)
 

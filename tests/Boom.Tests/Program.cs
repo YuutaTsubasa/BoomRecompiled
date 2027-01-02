@@ -259,6 +259,7 @@ Action[] tests =
     LinkExchangeTests.Pair,
     LinkExchangeTests.Stacked,
     BackgroundTests.ImprovementMenu,
+    ImprovementTests.ShoulderNavigation,
     ImprovementTests.ChangeNotifications,
     SuitTests.MissingAddOn,
     SuitTests.AddOnDetection,

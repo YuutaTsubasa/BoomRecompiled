@@ -1,5 +1,6 @@
 extern alias TitleLibrary;
 
+using TitleLibrary::Boom.Titles;
 using TitleLibrary::Boom.Titles.Assets;
 using static Boom.Tests.Check;
 
@@ -44,6 +45,7 @@ internal static class HandheldFontTests
         Equal(byte.MinValue, pair.Rgba[channels + alpha]);
         Equal(inkHeight, font.Render(settings)!.Height);
         Equal(inkHeight, font.Render(guide)!.Height);
+        Array.ForEach(Enum.GetValues<TitlePrompt>(), prompt => Equal(inkHeight, font.Render(TitleScene.Caption(prompt))!.Height));
         Equal(font.Render(caps)!.Width, font.Render(preview)!.Width);
         Equal(null, font.Render(blank));
         Equal(null, font.Render(unsupported));

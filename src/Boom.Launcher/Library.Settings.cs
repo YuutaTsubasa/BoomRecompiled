@@ -11,7 +11,10 @@ internal sealed partial class Library
     private const string VIDEO_SETTING = ".video", SEPARATOR = " ";
     internal VideoOptions Video(Game game)
     {
-        var options = VideoOptions.Parse(_ReadSetting(game, VIDEO_SETTING)?.Split(SEPARATOR) ?? []);
+        var saved = _ReadSetting(game, VIDEO_SETTING);
+        if (saved == null) return new(Wide: true, VideoOptions.NATIVE);
+
+        var options = VideoOptions.Parse(saved.Split(SEPARATOR));
         return game.WiiU && !MobileHost.Active ? options : options with { DoubleTv = false, DoubleShadows = false };
     }
     internal void SaveVideo(Game game, VideoOptions options)

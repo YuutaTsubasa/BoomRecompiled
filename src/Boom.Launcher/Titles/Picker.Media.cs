@@ -78,13 +78,13 @@ internal sealed unsafe partial class Picker
     {
         Array.ForEach(Game.Indices, i =>
         {
-            if (Game.All[i].WiiU && MobileHost.Active && Page is Page.Games or Page.Title) return;
+            if (Game.All[i].WiiU && MobileHost.Active && (Page == Page.Games || Page == Page.Title && i != selected)) return;
 
             _UpdateScene(i, files[i], shot);
-            if (Game.All[i].WiiU && !MobileHost.Active && !shot && Page == Page.Games)
+            if (!MobileHost.Active && !shot && Page == Page.Games && (Game.All[i].WiiU || i == selected))
                 _scenes[i]?.UpdateSettings(_r, false, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);
         });
-        if (Page is Page.Settings or Page.Controls or Page.Mods or Page.Extras && files[selected] != null)
+        if (Page != Page.Games && files[selected] != null)
             _scenes[selected]?.UpdateSettings(_r, shot, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);
 
         if (shot || InGame) return;
@@ -117,7 +117,17 @@ internal sealed unsafe partial class Picker
     partial void _AdvanceTitle(int index)
     {
         _scenes[index]?.Update(_r, false);
+        _scenes[index]?.UpdateSettings(_r, false, SETTINGS_HEADING, CONTROLS_HEADING, PREVIEW_LABEL);
         _voice?.Loop();
+    }
+
+    private void _GamePrompt(int index, TitlePrompt prompt, float centerY, float size, float limit)
+    {
+        var area = new SDL_FRect { x = CENTER_X - limit / HALVES, y = centerY - size / HALVES, w = limit, h = size };
+        if (_scenes[index]?.DrawPrompt(_r, area, prompt) == true) return;
+
+        var top = prompt == TitlePrompt.PressStart ? PROMPT_TEXT_TOP : LOADING_TOP;
+        _Text(CENTER_X, top, size, TitleScene.Caption(prompt), WHITE, limit, Face.BlackItalic);
     }
 
     partial void _DrawBrand(int index, ref bool rendered)

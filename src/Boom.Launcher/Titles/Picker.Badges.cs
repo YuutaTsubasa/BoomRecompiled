@@ -49,6 +49,6 @@ internal sealed unsafe partial class Picker
         _Text(GUIDE_X, SUBTITLE_Y, SUBTITLE_SIZE, Game.All[selected].Name, WHITE, GUIDE_WIDTH, Face.BlackItalic, true);
     }
 
-    private bool _DrawHeadingArt(int index, GameFiles? files, SDL_FRect area) =>
-        files != null && _scenes[index] is { } scene && scene.Files == files && scene.DrawSubtitle(_r, area, centered: false);
+    private bool _DrawHeadingArt(int index, GameFiles? files, SDL_FRect area, bool centered = false) =>
+        files != null && _scenes[index] is { } scene && scene.Files == files && scene.DrawSubtitle(_r, area, centered);
 }
