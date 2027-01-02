@@ -6,6 +6,22 @@ namespace Boom.Wiiu.Gpu;
 
 internal sealed class ProgramCache
 {
+    internal sealed class RestoredPrograms
+    {
+        private readonly HashSet<uint> _loaded = [];
+        private bool _warm;
+
+        internal void Loaded(uint program) => _loaded.Add(program);
+
+        internal void Used(uint program) => _warm = _warm || _loaded.Contains(program);
+
+        internal bool PreferBinaries(bool excavating)
+        {
+            if (!excavating) _warm = false;
+            return _warm;
+        }
+    }
+
     private const string EXTENSION = ".glbin", TEMP = ".tmp", DELIMITER = "\0", DOT = ".";
     private const string CRLF = "\r\n", LF = "\n";
     private const string STAGE_EXTENSION = ".spvcache", ALL_FILES = "*";

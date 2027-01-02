@@ -105,6 +105,7 @@ internal static unsafe partial class Vulkan
 
     internal static void WarmNextPipeline()
     {
+        if (MeshPreparation.BATCH_ENABLED) _meshes?.Advance();
         if (_worker is { IsCompleted: false }) return;
 
         if (_worker != null)
@@ -123,7 +124,7 @@ internal static unsafe partial class Vulkan
 
         if (Surfaces.Frame % SAVE_INTERVAL == 0) _SavePipelines();
         Gl.AdvanceLookahead();
-        if (_worker != null) return;
+        if (MeshPreparation.BATCH_ENABLED || _worker != null) return;
 
         _meshes?.Advance();
     }

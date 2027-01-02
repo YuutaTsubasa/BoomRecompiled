@@ -119,6 +119,32 @@ internal static partial class ShaderTests
             worker.Clear();
             Equal(true, worker.Take(pixel) == null);
 
+            using var release = new ManualResetEventSlim();
+            const int timeoutMs = 5000;
+            Equal(true, worker.TryStart(() => release.Wait(timeoutMs) ? new(other, [marker]) : null));
+            try
+            {
+                Equal(true, worker.Take(other) == null);
+                Equal(false, Start());
+            }
+            finally { release.Set(); }
+
+            Equal(true, SpinWait.SpinUntil(() => !worker.Busy, timeoutMs));
+            Equal(true, worker.Take(pixel) == null);
+            Equal(true, Start());
+            Equal(marker, worker.Take(other)!.Single());
+            Equal(true, SpinWait.SpinUntil(() => !worker.Busy, timeoutMs));
+            Equal(marker, worker.Take(pixel)!.Single());
+            Equal(true, worker.Take(pixel) == null);
+
+            Equal(false, worker.TryStart());
+            Equal(true, worker.TryStart(Compile, () => null, () => new(other, [marker])));
+            Equal(false, worker.TryStart(Compile));
+            worker.Finish();
+            Equal(marker, worker.Take(other)!.Single());
+            Equal(marker, worker.Take(pixel)!.Single());
+            Equal(true, worker.Take(pixel) == null);
+
             File.WriteAllBytes(pixel, [marker]);
             Equal(false, Start());
         }
@@ -178,6 +204,21 @@ internal static partial class ShaderTests
             Equal(true, source.Contains(right));
             Equal(true, source.Contains(product));
         });
+    }
+
+    internal static void RestoredProgramVisit()
+    {
+        const uint restoredProgram = 42, otherProgram = 43;
+        var restored = new ProgramCache.RestoredPrograms();
+        restored.Loaded(restoredProgram);
+        restored.Used(otherProgram);
+        Equal(false, restored.PreferBinaries(true));
+        restored.Used(restoredProgram);
+        Equal(true, restored.PreferBinaries(true));
+        restored.Used(otherProgram);
+        Equal(true, restored.PreferBinaries(true));
+        Equal(false, restored.PreferBinaries(false));
+        Equal(false, restored.PreferBinaries(true));
     }
 
     internal static void Gx2ProgramCache()
