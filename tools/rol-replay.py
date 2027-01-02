@@ -186,15 +186,31 @@ def clock_summary(lines, window=None):
             f"Sonic pre-physics {calls['hero']}. Steps {details or '-'}.")
 
 
+def _advancing_world(tick, steps, pending):
+    """Match world entries to the clock emitted after the phase records for the same swap."""
+    deltas = [float(step.split("=")[1]) for step in steps.split(",") if step.startswith("w") and "=" in step]
+    if not all(map(math.isfinite, deltas)):
+        raise ValueError("invalid physics delta")
+    for actor, entries in pending.items():
+        if len(entries) != len(deltas) or any(sample != tick for sample, _ in entries):
+            raise ValueError("world samples disagree with the clock")
+        for (_, pose), dt in zip(entries, deltas):
+            if dt > 0:
+                yield actor, "advancing", pose
+
+
 def resume_summary(lines, window=None):
-    """Separate pause recovery swaps from logical inputs and compare Tails at each phase."""
-    phases = ("system", "state", "pre", "world", "swap")
-    digests = {phase: hashlib.sha256() for phase in phases}
-    ordered = {phase: hashlib.sha256() for phase in phases}
+    """Compare each companion at equivalent phases, retaining pre-Sonic trace compatibility."""
+    phases = ("system", "state", "pre", "world", "advancing", "swap")
+    pending = {}
+    slots = {"[tails-v1]": ("Tails", 1), "[sonic-v1]": ("Sonic", 0)}
+    keys = [(tag, phase) for tag in slots for phase in phases]
+    digests = {key: hashlib.sha256() for key in keys}
+    ordered = {key: hashlib.sha256() for key in keys}
     samples, missing = Counter(), Counter()
     resumes = []
     for line in lines:
-        if not line.startswith(("[resume-v1]", "[tails-v1]", "[pose-v1]")):
+        if not line.startswith(("[resume-v1]", "[tails-v1]", "[sonic-v1]", "[pose-v1]", "[clock-v1]")):
             continue
         tag, tick, *fields = line.split()
         if not tick.isdecimal():
@@ -207,25 +223,44 @@ def resume_summary(lines, window=None):
                 raise ValueError("invalid resume record")
             resumes.append(f"{tick} {role} {extra}")
             continue
-        if tag == "[pose-v1]":
-            _, pose, _, _ = fields
-            phase = "swap"
+        if tag == "[clock-v1]":
+            if len(fields) != 9:
+                raise ValueError("invalid phase clock")
+            observations = list(_advancing_world(tick, fields[-1], pending))
+            pending.clear()
+        elif tag == "[pose-v1]":
+            if len(fields) != 4:
+                raise ValueError("invalid swap pose")
+            observations = [(key, "swap", fields[index]) for key, (_, index) in slots.items()]
         else:
             phase, pose, *motion = fields
-            if phase not in phases[:-1] or len(motion) != (0 if pose == "-" else 2):
-                raise ValueError("invalid Tails phase sample")
-        if "," not in pose:
-            missing[phase] += 1
+            if phase not in phases[:-2] or len(motion) != (0 if pose == "-" else 2):
+                raise ValueError(f"invalid {slots[tag][0]} phase sample")
+            if phase == "world":
+                pending.setdefault(tag, []).append((tick, pose))
+            observations = [(tag, phase, pose)]
+        for actor, phase, pose in observations:
+            key = actor, phase
+            if "," not in pose:
+                missing[key] += 1
+                continue
+            samples[key] += 1
+            observation = pose.partition(":")[2]
+            digests[key].update(f"{tick} {observation}\n".encode())
+            ordered[key].update(f"{observation}\n".encode())
+
+    reports = []
+    for tag, (name, _) in slots.items():
+        if not any(samples[tag, k] or missing[tag, k] for k in phases[:-1]):
             continue
-        samples[phase] += 1
-        observation = pose.partition(":")[2]
-        digests[phase].update(f"{tick} {observation}\n".encode())
-        ordered[phase].update(f"{observation}\n".encode())
-    if not resumes and not any(samples[k] or missing[k] for k in phases[:-1]):
+        stats = ", ".join(
+            f"{k} {samples[tag, k]} ({missing[tag, k]} missing) "
+            f"{digests[tag, k].hexdigest()[:16]}/{ordered[tag, k].hexdigest()[:16]}" for k in phases
+            if k != "advancing" or samples[tag, k] or missing[tag, k])
+        reports.append(f"{name} position and ground by tick/in order (SHA-256 prefixes) {stats}.")
+    if not resumes and not reports:
         return None
-    stats = ", ".join(f"{k} {samples[k]} ({missing[k]} missing) {digests[k].hexdigest()[:16]}/{ordered[k].hexdigest()[:16]}"
-                      for k in phases)
-    return f"Resume {', '.join(resumes) or '-'}. Tails position and ground by tick/in order (SHA-256 prefixes) {stats}."
+    return f"Resume {', '.join(resumes) or '-'}. " + "\n".join(reports)
 
 
 def lan_summary(lines):

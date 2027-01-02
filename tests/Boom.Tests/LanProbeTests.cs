@@ -24,12 +24,19 @@ internal static class LanProbeTests
         Equal(false, probe.Join(AUTOMATIC));
         probe.Signal(worker);
         probe.Idle(other);
+        probe.Finish(AUTOMATIC);
         Throws<InvalidDataException>(() => probe.Join(AUTOMATIC));
         probe.Idle(worker);
         Equal(false, probe.Join(AUTOMATIC));
 
         var log = new List<string>();
-        var pickups = new LanPickups(log.Add, joinPhysics: true);
+        var serial = new LanPhysics(serial: true);
+        serial.Signal(worker);
+        Throws<InvalidDataException>(() => serial.Finish(AUTOMATIC));
+        serial.Idle(worker);
+        serial.Finish(AUTOMATIC);
+
+        var pickups = new LanPickups(log.Add, physics: new());
         pickups.BeforeDispatch(LanPhysics.SET_POSITION, other, worker, other, AUTOMATIC);
         pickups.BeforeDispatch(other, LanPhysics.PLACEMENT, worker, other, AUTOMATIC);
         new LanPickups(log.Add).BeforeDispatch(LanPhysics.SET_POSITION, LanPhysics.PLACEMENT, worker, other, AUTOMATIC);
@@ -315,9 +322,12 @@ internal static class LanProbeTests
         M.W32(StoryCoop.TAILS, owner);
         M.W32(owner + state, other);
         M.WF32(owner + speed, east);
-        Equal(companion, LanPickups.Companion());
+        Equal(companion, LanPickups.Companion(StoryCoop.TAILS));
+        Equal(absent, LanPickups.Companion(StoryCoop.ROSTER));
         M.W32(StoryCoop.TAILS, missing);
-        Equal(absent, LanPickups.Companion());
+        Equal(absent, LanPickups.Companion(StoryCoop.TAILS));
+        M.W32(StoryCoop.ROSTER, owner);
+        Equal(companion, LanPickups.Companion(StoryCoop.ROSTER));
     }
 
     internal static void Frames()

@@ -4,12 +4,13 @@ namespace Boom.Wiiu;
 
 internal sealed class LanProbe : IDisposable
 {
-    private enum Mode { Basic, Aligned, Authority, Pickups, Fixed30, Resume, Physics }
+    private enum Mode { Basic, Aligned, Authority, Pickups, Fixed30, Resume, Physics, Serial }
 
     private const UnixFileMode OWNER_READ_WRITE = (UnixFileMode)0b110_000_000;
     private const string LISTEN = "--probe-listen", JOIN = "--probe-join", PREFIX = "boom-lc-probe-v1";
     private const string ALIGN = "--probe-align", ALIGNED_PREFIX = "boom-lc-arrival-v1";
     private const string EVENT_PREFIX = "boom-lc-pickups-v1";
+    private const string SERIAL = "--probe-serial", SERIAL_PREFIX = "boom-lc-serial-v1";
     private const string PHYSICS = "--probe-physics", PHYSICS_PREFIX = "boom-lc-physics-v1";
     private const string RESUME = "--probe-resume", RESUME_PREFIX = "boom-lc-resume-v1";
     private const string FIXED = "--probe-fixed30", FIXED_PREFIX = "boom-lc-fixed30-v1";
@@ -37,9 +38,10 @@ internal sealed class LanProbe : IDisposable
         _authority = mode == Mode.Authority;
         _arrival = mode == Mode.Basic ? null : new();
         _rings = mode is Mode.Basic or Mode.Aligned ? null : new();
-        _resume = mode is Mode.Resume or Mode.Physics ? new() : null;
+        _resume = mode is Mode.Resume or Mode.Physics or Mode.Serial ? new() : null;
         var scheme = mode switch
         {
+            Mode.Serial => SERIAL_PREFIX,
             Mode.Physics => PHYSICS_PREFIX,
             Mode.Resume => RESUME_PREFIX,
             Mode.Fixed30 => FIXED_PREFIX,
@@ -56,8 +58,13 @@ internal sealed class LanProbe : IDisposable
             .GetAwaiter().GetResult();
         _stream.ReadTimeout = FRAME_MS;
         _stream.WriteTimeout = FRAME_MS;
-        if (mode is Mode.Pickups or Mode.Fixed30 or Mode.Resume or Mode.Physics)
-            Pickups = new(Log.Write, mode != Mode.Pickups, _resume != null, mode == Mode.Physics);
+        if (mode is Mode.Pickups or Mode.Fixed30 or Mode.Resume or Mode.Physics or Mode.Serial)
+            Pickups = new(Log.Write, mode != Mode.Pickups, _resume != null, mode switch
+            {
+                Mode.Physics => new(),
+                Mode.Serial => new(serial: true),
+                _ => null
+            });
     }
 
     private static void _Announce(string code)
@@ -95,11 +102,14 @@ internal sealed class LanProbe : IDisposable
         };
         if (args.Contains(RESUME)) mode = mode == Mode.Fixed30 ? Mode.Resume : throw new InvalidOperationException(INVALID);
 
-        if (args.Contains(PHYSICS))
-            mode = mode == Mode.Resume && Runtime.Coop?.PhysicsProbeSupported == true
-                ? Mode.Physics : throw new InvalidOperationException(INVALID);
+        var physics = args.Contains(PHYSICS);
+        var serial = args.Contains(SERIAL);
+        if (!physics && !serial) return mode;
 
-        return mode;
+        if (physics && serial || mode != Mode.Resume || Runtime.Coop?.PhysicsProbeSupported != true)
+            throw new InvalidOperationException(INVALID);
+
+        return serial ? Mode.Serial : Mode.Physics;
     }
 
     internal int? Tick(int swap)

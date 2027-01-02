@@ -24,6 +24,7 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
     private const uint HERO = 0x032135C8, BEFORE_PHYSICS = 0x0320B1B0;
     private const uint NONE = 0, UI_TIME = 8, DELTA = 0x50, REAL = 0x54, ENABLED = 0x60, PAUSED = 0x228;
     private const uint UNIT = 0x101E4980, WORD = sizeof(uint), TIMER_BYTES = PAUSED + sizeof(byte);
+    private const string SONIC = "[sonic-v1] {0} {1} {2}";
     private const string TAILS = "[tails-v1] {0} {1} {2}";
     private const string START = "system", BEFORE = "pre", UPDATE = "state", STEP = "world";
     private const string LINE = "[clock-v1] {0} {1} {2} {3} {4} {5} {6} {7} {8} {9}";
@@ -46,7 +47,7 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
 
     private readonly Lock _gate = new();
     private readonly List<string> _steps = [];
-    private readonly List<(string Phase, string Pose)> _tails = [];
+    private readonly List<(string Format, string Phase, string Pose)> _poses = [];
     private uint _timer;
     private bool _active;
     private bool? _pausedAtStart;
@@ -117,29 +118,33 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
                 case PRE_UPDATE: _pre++; break;
                 case WORLD: _steps.Add(string.Format(CULTURE, PHYSICS, flags, delta)); break;
                 case MAGNET or MAGNET_THUNK: _steps.Add(string.Format(CULTURE, ATTRACTION, delta)); break;
-                case HERO when _Sonic(instance): _steps.Add(string.Format(CULTURE, STATE, delta)); break;
-                case BEFORE_PHYSICS when _Sonic(instance): _heroPhysics++; break;
+                case HERO when _Matches(instance, StoryCoop.ROSTER): _steps.Add(string.Format(CULTURE, STATE, delta)); break;
+                case BEFORE_PHYSICS when _Matches(instance, StoryCoop.ROSTER): _heroPhysics++; break;
             }
         }
     }
 
     private void _Trace(uint target, uint actor)
     {
-        var phase = target switch
+        if (target is SYSTEM or WORLD)
         {
-            SYSTEM => START,
-            WORLD => STEP,
-            HERO or BEFORE_PHYSICS when actor != NONE && M.IsMapped(StoryCoop.TAILS, WORD) &&
-                actor == M.R32(StoryCoop.TAILS) => target == HERO ? UPDATE : BEFORE,
-            _ => null
-        };
-        if (phase == null) return;
+            var phase = target == SYSTEM ? START : STEP;
+            _poses.Add((SONIC, phase, LanPickups.Companion(StoryCoop.ROSTER)));
+            _poses.Add((TAILS, phase, LanPickups.Companion(StoryCoop.TAILS)));
+            return;
+        }
 
-        _tails.Add((phase, LanPickups.Companion()));
+        if (target is not (HERO or BEFORE_PHYSICS)) return;
+
+        var action = target == HERO ? UPDATE : BEFORE;
+        if (_Matches(actor, StoryCoop.ROSTER))
+            _poses.Add((SONIC, action, LanPickups.Companion(StoryCoop.ROSTER)));
+        else if (_Matches(actor, StoryCoop.TAILS))
+            _poses.Add((TAILS, action, LanPickups.Companion(StoryCoop.TAILS)));
     }
 
-    private static bool _Sonic(uint actor) =>
-        actor != NONE && M.IsMapped(StoryCoop.ROSTER, WORD) && actor == M.R32(StoryCoop.ROSTER);
+    private static bool _Matches(uint actor, uint slot) =>
+        actor != NONE && M.IsMapped(slot, WORD) && actor == M.R32(slot);
 
     internal string? Sample(int tick)
     {
@@ -151,9 +156,9 @@ internal sealed class LanClock(bool fixedStep = false, Action<string>? trace = n
             _active = ready;
             if (!ready) _pausedAtStart = null;
             if (line != null && trace != null)
-                _tails.ForEach(sample => trace(string.Format(CULTURE, TAILS, tick, sample.Phase, sample.Pose)));
+                _poses.ForEach(sample => trace(string.Format(CULTURE, sample.Format, tick, sample.Phase, sample.Pose)));
 
-            _tails.Clear();
+            _poses.Clear();
             _steps.Clear();
             _system = _game = _pre = _heroPhysics = (int)NONE;
             return line;
