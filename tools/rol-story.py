@@ -48,7 +48,26 @@ def file1_digest(folder):
     return hashlib.sha256((folder / "save/game_01.sav").read_bytes()).hexdigest()
 
 
+MAX_INVITE_BYTES = 192
+
+
+def probe_options(args):
+    if args.probe_align and not (args.probe_listen or args.probe_join):
+        raise ValueError("Select a LAN role before enabling arrival alignment.")
+    if (args.probe_listen or args.probe_join) and (not args.replay_probe or args.interactive):
+        raise ValueError("LAN requires --replay-probe and a noninteractive route.")
+    if args.probe_join:
+        with args.probe_join.open("rb") as source:
+            invite = source.read(MAX_INVITE_BYTES + 1)
+        prefix = b"boom-lc-arrival-v1~" if args.probe_align else b"boom-lc-probe-v1~"
+        if len(invite) > MAX_INVITE_BYTES or not invite.startswith(prefix):
+            raise ValueError("Use a matching LC probe invitation.")
+        return invite
+    return None
+
+
 def play(args):
+    invitation = probe_options(args)
     root = args.app.resolve().parent / "__work__"
     files = json.loads((args.binding or root / "launcher/rol.json").read_text(encoding="utf-8-sig"))
     version = files.get("Version", 0)
@@ -81,6 +100,13 @@ def play(args):
         cmd.append("--vulkan-wiiu")
     if args.replay_probe:
         cmd.append("--replay-probe")
+    if args.probe_align:
+        cmd.append("--probe-align")
+    if args.probe_listen:
+        cmd.extend(["--probe-listen", args.probe_listen])
+    if invitation:
+        (folder / "lan.invite").write_bytes(invitation)
+        cmd.append("--probe-join")
     if args.interactive:
         cmd.append("--retry-step-input")
     env = dict(os.environ, SDL_AUDIO_DRIVER="dummy", SDL_AUDIODRIVER="dummy")
@@ -402,6 +428,10 @@ def main():
     start.add_argument("--binding", type=Path)
     start.add_argument("--resume", type=Path, help="Previous isolated run containing save/game_01.sav")
     start.add_argument("--interactive", action="store_true")
+    start.add_argument("--probe-align", action="store_true", help="Align the first observed hero sample")
+    lan = start.add_mutually_exclusive_group()
+    lan.add_argument("--probe-listen", metavar="IP:PORT", help="LAN replay probe host (P1)")
+    lan.add_argument("--probe-join", type=Path, metavar="INVITE", help="LAN replay probe guest (P2)")
     start.add_argument("--replay-probe", action="store_true", help="Log per-swap replay fingerprints")
     start.add_argument("--vulkan", action="store_true")
     start.add_argument("--seconds", type=int, default=1800)

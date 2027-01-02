@@ -14,6 +14,7 @@ internal sealed class ReplayProbe
     private readonly MemoryStream _header = new();
     private readonly BinaryWriter _writer;
     private int _reads;
+    internal LanSample Sample { get; private set; }
 
     private ReplayProbe() => _writer = new(_header);
 
@@ -41,8 +42,11 @@ internal sealed class ReplayProbe
             var input = Convert.ToHexString(_input.GetHashAndReset());
             var stack = M.IsMapped(cpu.r1, stackSize) ? _Digest(M.Span(cpu.r1, stackSize)) : UNAVAILABLE;
             var heroes = Runtime.Coop?.ReplayHeroes();
+            var digest = heroes == null ? null : _Words(heroes);
+            var observed = heroes?.Any(word => word != uint.MaxValue) == true;
+            Sample = new(draws, input, observed ? digest : null, Runtime.Coop?.Active == true);
             Log.Write(string.Format(System.Globalization.CultureInfo.InvariantCulture, LINE,
-                frame, _reads, input, _Cpu(cpu), stack, heroes == null ? UNAVAILABLE : _Words(heroes), draws));
+                frame, _reads, input, _Cpu(cpu), stack, digest ?? UNAVAILABLE, draws));
             _reads = empty;
         }
     }

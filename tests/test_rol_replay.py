@@ -3,7 +3,9 @@ import runpy
 import unittest
 from pathlib import Path
 
-compare = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-replay.py"))["compare"]
+replay = runpy.run_path(str(Path(__file__).resolve().parents[1] / "tools/rol-replay.py"))
+compare = replay["compare"]
+lan_summary = replay["lan_summary"]
 
 
 def frame(n, reads=1, buttons="A", cpu="B", stack="-", heroes="-", draws=4):
@@ -15,6 +17,21 @@ def run(*rows):
 
 
 class ReplayTests(unittest.TestCase):
+    def test_lan(self):
+        first = "[lan-v1] 1 reads=match draws=match heroes=unavailable coop=neither pair=" + "A" * 64
+        end = "[lan-v1] 2 reads=different draws=match heroes=one-sided coop=both pair=stop"
+        inputs, digest, totals, starts = lan_summary(run(first, end))
+        aligned = [first, "[lan-arrival] swap=10 tick=2", end, "[story] stopped at 2"]
+        self.assertEqual(lan_summary(aligned), (inputs, digest, totals, starts))
+        self.assertEqual(inputs, 1)
+        self.assertEqual(len(digest), 64)
+        self.assertEqual(totals["heroes=match"], 0)
+        self.assertEqual(starts["reads=different"], 2)
+        for rows in (run(first), run(end), run(first, first), run(first, end, end),
+                     run(first, end) + ["[fatal] bad"], [first, end]):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                lan_summary(rows)
+
     def test_equal(self):
         pair = run(frame(1, reads=0), frame(2))
         self.assertEqual(compare(pair, pair), (2, {}))

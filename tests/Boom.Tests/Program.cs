@@ -20,6 +20,8 @@ Action[] tests =
     ModelModTests.ModelPackOverrides,
     ModelModTests.ModelPackPriority,
     ModelModTests.InvalidModelPacks,
+    LanProbeTests.Pair,
+    LanProbeTests.Frames,
     BotRaceTests.Pair,
     BotRaceTests.PrivateRace,
     BotRaceTests.Session,

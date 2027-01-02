@@ -3,7 +3,7 @@
 Before testing rollback, check whether two local executions consume the same
 controller input and arrive at the same observed state. The probe is opt-in
 and requires a developer build with the headless [story runner](rol-story.md).
-It adds no network service. Keep game files, logs, routes, captures and saves
+The ordinary probe opens no network connection. Keep game files, logs, routes, captures and saves
 on the machine holding the game, under the ignored `__work__` directory.
 
 ## Repeat a route
@@ -62,6 +62,138 @@ event waits before comparing simulation behavior. Register and stack values
 can reflect allocation order, temporary data or scheduling. A draw-count
 difference alone can reflect loading. The probe samples a running guest and
 introduces some logging overhead. It does not pause all worker threads.
+
+## Pair two native runs over a LAN
+
+This developer experiment runs two independent instances of Rise of Lyric.
+Each machine needs its own prepared game and a matching probe build. Use
+the same region, revision, renderer and settings. Start with empty saves.
+The headless runner exchanges scripted input, with no browser or video
+stream. It does not provide a playable multiplayer menu or rollback.
+
+Give each machine a local route with **the same total frame count**. Use
+fixed button and stick steps only. Interactive input, touch and file-open
+waits cannot be paired. For example, use these two 260-frame routes to
+check the path from boot. They do not establish that a level is playable.
+
+Host (GamePad, P1)
+
+```text
+29 .
+5 PLUS
+5 .
+6 A
+74 .
+6 A
+74 .
+6 A
+55 .
+```
+
+Guest (first Pro Controller, P2)
+
+```text
+81 .
+7 X 0.5 -1
+60 .
+6 PLUS
+106 .
+```
+
+1. On the host, replace the example address with a private IPv4 address
+   of this machine. Use a free port above 1023. For same-machine tests
+   use loopback and two isolated runs.
+
+   ```powershell
+   python tools/rol-story.py run __work__/host/BoomRecompiled.exe __work__/p1.route --replay-probe --probe-listen 192.168.1.2:27316
+   ```
+
+2. Wait for `lan.invite` in the printed run directory. Pass only this
+   single-use file privately to the guest. Keep it out of source control,
+   screenshots and issue reports. The connection uses the existing pinned
+   TLS transport with a dedicated probe invitation prefix. The host waits
+   up to 120 seconds for the guest to reach its first exchange. A failed
+   handshake needs a fresh run.
+3. On the guest, run
+
+   ```powershell
+   python tools/rol-story.py run __work__/host/BoomRecompiled.exe __work__/p2.route --replay-probe --probe-join __work__/lan.invite
+   ```
+
+4. Run `python tools/rol-replay.py --lan RUN_DIRECTORY` separately on
+   each machine. Compare the input counts and SHA-256 summaries. Keep
+   logs, captures and saves local. A successful report means a complete
+   exchange through the stop frame, even when samples differ.
+
+Each presentation exchanges a sequence number, the next local pad
+(buttons and signed 8-bit axes), a draw count, controller-read and hero
+digests, and observation flags. Both peers apply the same quantized P1
+and P2 values. They wait for each other on every presentation. A slow
+peer slows both runs. A sequence error, mismatched end or stalled
+connection fails the run. Each stream read or write has a 60-second
+timeout.
+
+Add `--probe-align` on **both** machines to test the first level load.
+The first machine to see a hero waits up to 150 seconds at presentation.
+The other machine continues rendering loading frames with neutral pads,
+without consuming route ticks. Both resume on the same input tick. The
+invitation prefix distinguishes this mode. Check `[lan-arrival]` for the
+local swap and shared tick. Subsequent LAN observations use the shared
+tick while the ordinary replay trace keeps local swap numbers. This
+barrier runs once and assumes matching routes and levels. It cannot
+synchronize guest clocks, other threads or later transitions.
+
+### Check the first level transition
+
+For a longer US base-game test, replace the last line of the host example
+with the following steps. They repeat confirm, then skip the opening movies.
+
+```text
+144 .
+6 A
+194 .
+6 A
+94 .
+5 PLUS
+74 .
+6 A
+245 .
+6 PLUS
+315 .
+```
+
+Use this guest route in place of the entire short one. Both routes now
+have 1,300 ticks. Repeat with and without `--probe-align` on both peers.
+The guest tries Plus several times during the transition. Menu and movie
+timings can vary. Inspect the local capture and check `coop=both` before
+counting the run as a two-player sample.
+
+```text
+81 .
+7 X 0.5 -1
+592 .
+8 PLUS
+42 . 0 1
+3 A
+156 .
+8 PLUS
+138 . 0 1
+8 PLUS
+115 . 0 1
+8 A
+134 . 0 1
+```
+
+### Read the results
+
+The samples describe the preceding swap, before applying the new pair.
+The final stop includes one last observation. `reads` compares the ordered
+controller calls including their results and status bytes. `heroes`
+compares the sampled human flags, states and speeds. `unavailable` means
+neither side had a usable sample, and `one-sided` means only one did.
+`coop=both` indicates both games detected two players. It does not verify
+positions, level identity or the rest of the simulation. A matching pair
+digest alone cannot establish any of these.
 
 ## What remains for rollback
 

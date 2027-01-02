@@ -132,7 +132,7 @@ internal static unsafe partial class Display
 
         using var cancel = MenuStartup.OpenCancelEvent();
         using var connection = MenuStartup.Connection;
-        var deadline = SDL_GetTicks() + WINDOW_TIMEOUT;
+        var deadline = SDL_GetTicks() + WINDOW_TIMEOUT + LanProbe.StartupAllowance;
         bool Drained() => _PollEvent(waiting, players);
 
         bool Pump()
